@@ -12,5 +12,6 @@ typealias GoldenHandler = (input: JsonObject) -> JsonObject
  * `{"error": "<code>"}` when the logic fails with an error code.
  */
 object GoldenHandlers {
-  val registry: Map<String, GoldenHandler> = mapOf("protected-segments" to ::protectedSegmentsCase)
+  val registry: Map<String, GoldenHandler> =
+    mapOf("protected-segments" to ::protectedSegmentsCase, "glossary" to ::glossaryCase)
 }
