@@ -196,7 +196,24 @@ object ProtectedSegments {
     name.contains('.') && name.substringAfterLast('.') in EXTENSIONS
 
   fun mask(text: String): Masked {
-    if (text.isEmpty()) return Masked(text, emptyList())
+    val ordered = protectedRanges(text)
+    if (ordered.isEmpty()) return Masked(text, emptyList())
+    val out = StringBuilder()
+    val segments = ArrayList<String>(ordered.size)
+    var pos = 0
+    for (range in ordered) {
+      out.append(text, pos, range.first)
+      out.append(placeholder(segments.size))
+      segments.add(text.substring(range.first, range.last + 1))
+      pos = range.last + 1
+    }
+    out.append(text, pos, text.length)
+    return Masked(out.toString(), segments)
+  }
+
+  /** The protected ranges of [text] (UTF-16, inclusive ends), sorted and non-overlapping. */
+  fun protectedRanges(text: String): List<IntRange> {
+    if (text.isEmpty()) return emptyList()
     val spans = Spans()
     val lines = lines(text)
 
@@ -264,19 +281,7 @@ object ProtectedSegments {
     spans.addMatches(text, ISSUE)
     spans.addMatches(text, MENTION)
 
-    val ordered = spans.sorted()
-    if (ordered.isEmpty()) return Masked(text, emptyList())
-    val out = StringBuilder()
-    val segments = ArrayList<String>(ordered.size)
-    var pos = 0
-    for (range in ordered) {
-      out.append(text, pos, range.first)
-      out.append(placeholder(segments.size))
-      segments.add(text.substring(range.first, range.last + 1))
-      pos = range.last + 1
-    }
-    out.append(text, pos, text.length)
-    return Masked(out.toString(), segments)
+    return spans.sorted()
   }
 
   private fun fenceOf(text: String, line: Line): String? {

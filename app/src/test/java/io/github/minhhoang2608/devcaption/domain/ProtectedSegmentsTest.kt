@@ -95,4 +95,15 @@ class ProtectedSegmentsTest {
       (ProtectedSegments.restore("⟦ 0 ⟧", listOf("x")) as RestoreResult.Invalid).error,
     )
   }
+
+  @Test
+  fun protectedRangesAgreeWithMaskSegments() {
+    val text =
+      "Run `npm ci` then open https://example.com/a and see getUserById() in app/Main.kt ok"
+    val ranges = ProtectedSegments.protectedRanges(text)
+    assertEquals(
+      ProtectedSegments.mask(text).segments,
+      ranges.map { text.substring(it.first, it.last + 1) },
+    )
+  }
 }
