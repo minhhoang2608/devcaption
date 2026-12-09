@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption
 
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
+import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
@@ -35,6 +36,15 @@ class AppContainerTest {
       val repo: GlossaryRepository = c.glossaryRepository
       assertTrue(repo.javaClass.simpleName.isNotEmpty())
       assertSame(c.glossaryRepository, c.glossaryRepository)
+    }
+  }
+
+  @Test
+  fun historyRepositoryIsStableInBothModes() {
+    for (e2e in listOf(true, false)) {
+      val c = AppContainer(isE2E = e2e)
+      assertInstanceOf(FakeHistoryRepository::class.java, c.historyRepository)
+      assertSame(c.historyRepository, c.historyRepository)
     }
   }
 }
