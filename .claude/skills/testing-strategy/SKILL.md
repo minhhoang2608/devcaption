@@ -42,7 +42,7 @@ Every acceptance criterion maps to a test at the lowest level that can prove it.
 
 ## Only on a real phone (`test:real-device`)
 
-The microphone picking up a laptop speaker, real Deepgram accuracy and diarization, real OpenRouter quality and latency, the "DevCaption" entry in another app's text-selection menu, a one-hour session in the background with the screen off, battery use, Android Keystore. The Tester flags these and a human checks them on the nightly APK.
+The microphone picking up a laptop speaker, real Deepgram accuracy and diarization, real OpenRouter quality and latency, the "DevCaption" entry in another app's text-selection menu, a one-hour session in the background with the screen off, battery use, Android Keystore. The Tester flags these and a human checks them on a debug APK built on demand.
 
 ## Rules
 

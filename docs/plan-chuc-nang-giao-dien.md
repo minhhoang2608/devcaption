@@ -236,6 +236,6 @@ Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). B
 ## 7. Quy trình phát hành
 
 - `dev` là nhánh tích hợp; `main` chỉ người merge khi chốt một milestone.
-- Mỗi ngày 17:00 có APK debug từ `dev` (workflow Nightly APK) để cài thử.
+- APK debug từ `dev` chỉ được build khi người dùng yêu cầu (workflow Debug APK, chạy tay hoặc bằng `scripts/download-latest-apk.ps1`) để cài thử.
 - Cuối mỗi milestone: người gắn tag `v0.x.0` trên `main`, build APK ký bằng keystore cá nhân, đăng lên GitHub Releases.
 - Thử thật: video họp tiếng Anh phát từ laptop, điện thoại cách 50 cm; ghi lỗi vào GitHub Issues bằng mẫu Bug.
