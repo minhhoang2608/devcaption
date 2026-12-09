@@ -1,20 +1,18 @@
-# Nightly APK: builds an installable debug APK of `dev` at 17:00 Vietnam time (10:00 UTC) so a human can
-# install it on a phone and check the day's work (real Deepgram / OpenRouter / ML Kit; the API keys are typed
-# into the app's Settings, never baked into the build). Also runnable by hand.
+# Debug APK: builds an installable debug APK of `dev` ONLY WHEN A HUMAN ASKS (Actions -> Run workflow, or
+# scripts/download-latest-apk.ps1). There is no schedule. Install it on a phone to check the work (real
+# Deepgram / OpenRouter / ML Kit; the API keys are typed into the app's Settings, never baked into the build).
 # The APK is an artifact (kept 7 days); scripts/download-latest-apk.ps1 fetches it to the local machine.
 # Signed release APKs (tag v*) are built by a human, see docs/factory-setup.md.
-name: Nightly APK
-run-name: Nightly APK from dev
+name: Debug APK
+run-name: Debug APK from dev
 
 on:
-  schedule:
-    - cron: "0 10 * * *"
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: nightly-apk
+  group: debug-apk
   cancel-in-progress: false
 
 jobs:

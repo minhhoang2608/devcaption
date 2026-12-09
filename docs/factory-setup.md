@@ -102,7 +102,7 @@ and start a new Claude Code session. **Delete the file when you're done**, so th
 | **Pause one ticket**    | Add `needs-human`. Remove it to resume; the resume sweep picks it up within 30 minutes.                                                        |
 | **Fewer parallel Devs** | Lower `MAX_PARALLEL_DEVS` in `.github/factory.env` (roles are enabled in `DEV_ROLES_PRIORITY` order: dev-1, dev-2, dev-3).                     |
 | **Change requirements** | Edit `docs/*.md` and push to `dev`. BA creates new tickets or comments on affected open ones.                                                   |
-| **Try the app**         | Every day at 17:00 Vietnam time `nightly-apk.yml` builds a debug APK of `dev`. Run `scripts/download-latest-apk.ps1` and install it.           |
+| **Try the app**         | Nothing builds an APK by itself. When you want one, run `scripts/download-latest-apk.ps1` (it starts `debug-apk.yml` and downloads the APK) or Actions → Debug APK → Run workflow, then install it.           |
 | **Release**             | Manually: PR `dev` → `main`, merge, tag `v0.x.0`, build `assembleRelease` signed with your own keystore (never committed), attach the APK to a GitHub Release. |
 | **Progress**            | Issues filtered by `status:*` labels, or the daily report.                                                                                       |
 
@@ -112,7 +112,7 @@ Filter issues by `label:needs-human`. Each one has an escalation comment that sa
 
 - **Spec ambiguous / blocked:** answer in the issue (edit the acceptance criteria if needed) and remove `needs-human`.
 - **Limit exceeded** (review rounds, CI-fix, rebase, failures): look at the PR, then fix it yourself, close it, or reset the counter (delete the hidden `<!-- factory:counter … -->` comments) and remove `needs-human`.
-- **`test:real-device`:** install the nightly APK, check the listed items (microphone, background, text-selection menu, real translation quality), then close the issue or open a bug.
+- **`test:real-device`:** install a debug APK (build it on demand), check the listed items (microphone, background, text-selection menu, real translation quality), then close the issue or open a bug.
 - **Workflow change needed:** agents cannot edit `.github/workflows/`. Apply the change described in the PR yourself.
 
 ## Claude Pro usage limit
@@ -137,7 +137,7 @@ Every day at 08:00 (Vietnam time) a **Claude scheduled task on your computer** (
 | `tester.yml`                   | dispatched after each merge                                                     | Tests → verify ACs → close or file bugs                                                                   |
 | `e2e.yml`                      | dispatched after merges, or by the Tester                                       | E2E APK (`-Pe2e=true`) + Maestro on an Android emulator (API 34)                                          |
 | `ui-audit.yml`                 | dispatch                                                                        | Compares screens with `docs/design/screens/`, files UI bugs                                               |
-| `nightly-apk.yml`              | daily 10:00 UTC, dispatch                                                       | Debug APK of `dev` as the `devcaption-apk` artifact (7 days)                                              |
+| `debug-apk.yml`                | dispatch only (no schedule)                                                     | Debug APK of `dev` as the `devcaption-apk` artifact (7 days)                                              |
 
 ## Claude Code hooks (`.claude/settings.json`)
 
