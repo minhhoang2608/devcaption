@@ -57,8 +57,8 @@ class AppContainerTest {
   @Test
   fun historyRepositoryIsStableInBothModes() {
     for (e2e in listOf(true, false)) {
-      val c = AppContainer(isE2E = e2e)
-      assertInstanceOf(FakeHistoryRepository::class.java, c.historyRepository)
+      val c = AppContainer(context, isE2E = e2e)
+      assertTrue(c.historyRepository is FakeHistoryRepository)
       assertSame(c.historyRepository, c.historyRepository)
     }
   }
