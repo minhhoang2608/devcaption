@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import org.junit.Assert.assertNull
@@ -41,8 +42,10 @@ class AppContainerTest {
   @Test
   fun e2eExposesTranslationFakes() {
     val c = AppContainer(context, isE2E = true)
-    assertTrue(c.translateEngine is ProtectedTranslateEngine)
-    assertTrue(AppContainer(context, isE2E = false).translateEngine is ProtectedTranslateEngine)
+    val e2eEngine = c.translateEngine as ProtectedTranslateEngine
+    assertTrue(e2eEngine.inner is FakeTranslateEngine)
+    val real = AppContainer(context, isE2E = false).translateEngine as ProtectedTranslateEngine
+    assertTrue(real.inner is OpenRouterTranslateEngine)
     assertTrue(c.usageCounter is FakeUsageCounter)
   }
 
@@ -88,10 +91,12 @@ class AppContainerTest {
         io.github.minhhoang2608.devcaption.domain.TranslationSource.MLKIT,
         e2e.translate(offline, d).source,
       )
-      org.junit.Assert.assertEquals(
-        io.github.minhhoang2608.devcaption.domain.TranslationSource.OPENROUTER,
-        real.translate(offline, d).source,
-      )
+      // The real engine has no hooks: without a stored key it fails before any network call.
+      org.junit.Assert.assertThrows(
+        io.github.minhhoang2608.devcaption.domain.InvalidKey::class.java
+      ) {
+        kotlinx.coroutines.runBlocking { real.translate(offline, d) }
+      }
     }
 
   @Test

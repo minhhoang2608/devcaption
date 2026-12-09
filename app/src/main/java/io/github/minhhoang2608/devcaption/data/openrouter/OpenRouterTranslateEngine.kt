@@ -1,0 +1,138 @@
+package io.github.minhhoang2608.devcaption.data.openrouter
+
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.EmptyResponse
+import io.github.minhhoang2608.devcaption.domain.InvalidKey
+import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.NoCredit
+import io.github.minhhoang2608.devcaption.domain.PromptBuilder
+import io.github.minhhoang2608.devcaption.domain.RateLimited
+import io.github.minhhoang2608.devcaption.domain.ServerError
+import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.Timeout
+import io.github.minhhoang2608.devcaption.domain.TranslateEngine
+import io.github.minhhoang2608.devcaption.domain.TranslateResult
+import io.github.minhhoang2608.devcaption.domain.TranslationSource
+import java.io.IOException
+import java.io.InterruptedIOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+
+/** Translates through OpenRouter chat completions. Never logs; never keeps the key in a field. */
+class OpenRouterTranslateEngine(
+  private val client: OkHttpClient,
+  private val keyStore: KeyStore,
+  private val settings: SettingsRepository,
+  private val baseUrl: HttpUrl = "https://openrouter.ai/api/v1/".toHttpUrl(),
+  private val keepTerms: suspend () -> Boolean = { true },
+  private val glossaryLines: suspend (String) -> List<String> = { emptyList() },
+) : TranslateEngine {
+
+  override suspend fun translate(text: String, direction: Direction): TranslateResult {
+    val key = keyStore.read(KeyService.OPENROUTER)
+    if (key.isNullOrBlank()) throw InvalidKey()
+    val model = settings.settings.first().defaultModel
+    val prompt = PromptBuilder.text(direction, keepTerms(), glossaryLines(text), text)
+    val body =
+      buildJsonObject {
+          put("model", model)
+          put(
+            "messages",
+            buildJsonArray {
+              add(
+                buildJsonObject {
+                  put("role", "system")
+                  put("content", prompt.system)
+                }
+              )
+              add(
+                buildJsonObject {
+                  put("role", "user")
+                  put("content", prompt.user)
+                }
+              )
+            },
+          )
+          put("temperature", prompt.temperature)
+          put("max_tokens", 2048)
+          put("stream", false)
+        }
+        .toString()
+    val request =
+      Request.Builder()
+        .url(baseUrl.newBuilder().addPathSegments("chat/completions").build())
+        .header("Authorization", "Bearer $key")
+        .header("X-Title", "DevCaption")
+        .post(body.toRequestBody("application/json".toMediaType()))
+        .build()
+
+    val response =
+      try {
+        // The 6 s limit is the client's callTimeout (real time, see openRouterClient()). A
+        // coroutine withTimeout would fire at once under runTest's virtual time while the
+        // network call is still pending.
+        client.newCall(request).await()
+      } catch (_: InterruptedIOException) {
+        throw Timeout()
+      } catch (_: IOException) {
+        throw ServerError(0)
+      }
+    return response.use { parse(it) }
+  }
+
+  private fun parse(response: Response): TranslateResult {
+    when (val code = response.code) {
+      401 -> throw InvalidKey()
+      402 -> throw NoCredit()
+      429 -> throw RateLimited()
+      408 -> throw ServerError(code)
+      in 500..599 -> throw ServerError(code)
+      !in 200..299 -> throw ServerError(code)
+    }
+    val content =
+      try {
+        val root = Json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+        val message = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")
+        (message?.jsonObject?.get("content") as? JsonPrimitive)?.contentOrNull
+      } catch (_: Exception) {
+        null
+      }
+    if (content.isNullOrBlank()) throw EmptyResponse()
+    return TranslateResult(content.trim(), TranslationSource.OPENROUTER)
+  }
+
+  private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation { cancel() }
+    enqueue(
+      object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+          if (cont.isActive) cont.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+          if (cont.isActive) cont.resume(response) else response.close()
+        }
+      }
+    )
+  }
+}
