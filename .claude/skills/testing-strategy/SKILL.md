@@ -19,7 +19,7 @@ Every acceptance criterion maps to a test at the lowest level that can prove it.
 - Domain code (`domain/`) is plain Kotlin with no Android imports, so it is tested on the JVM without Robolectric.
 - **Inject time.** Everything that depends on time (`RateLimiter`, `UsageCounter`, `CaptionQueue`, timeouts, reconnect backoff) takes a `Clock`/`TimeSource` and a `CoroutineDispatcher`. Tests use `kotlinx-coroutines-test` (`runTest`, virtual time, `advanceTimeBy`) — never `Thread.sleep` or real delays.
 - Flows and `StateFlow` are asserted with Turbine.
-- **HTTP and WebSocket:** `OpenRouterClient` and `DeepgramSocket` take a base URL; tests point them at `MockWebServer` (including `withWebSocketUpgrade`). Recorded sample responses live in `app/src/test/resources/fixtures/` (OpenRouter: ok, 429, 5xx, empty choices, slow > 6 s; Deepgram: interim, final with speakers, close codes).
+- **HTTP and WebSocket:** `OpenRouterClient`, `DeepgramSocket` and `SonioxSocket` take a base URL; tests point them at `MockWebServer` (including `withWebSocketUpgrade`). Recorded sample responses live in `app/src/test/resources/fixtures/` (OpenRouter: ok, 429, 5xx, empty choices, slow > 6 s; Deepgram: interim, final with speakers, close codes).
 - **ML Kit** sits behind `OfflineTranslator`; tests use `FakeOfflineTranslator`. Never load a real model in tests.
 - `KeyStore` is behind an interface; tests use an in-memory fake. Android Keystore itself is only exercised on a real device.
 
