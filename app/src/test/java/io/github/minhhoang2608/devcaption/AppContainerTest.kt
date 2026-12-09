@@ -91,10 +91,12 @@ class AppContainerTest {
         io.github.minhhoang2608.devcaption.domain.TranslationSource.MLKIT,
         e2e.translate(offline, d).source,
       )
-      org.junit.Assert.assertEquals(
-        io.github.minhhoang2608.devcaption.domain.TranslationSource.OPENROUTER,
-        real.translate(offline, d).source,
-      )
+      // The real engine has no hooks: without a stored key it fails before any network call.
+      org.junit.Assert.assertThrows(
+        io.github.minhhoang2608.devcaption.domain.InvalidKey::class.java
+      ) {
+        kotlinx.coroutines.runBlocking { real.translate(offline, d) }
+      }
     }
 
   @Test
