@@ -63,4 +63,16 @@ class AppContainerTest {
       assertSame(c.historyRepository, c.historyRepository)
     }
   }
+
+  @Test
+  fun settingsSingletonsAreStable() {
+    for (e2e in listOf(true, false)) {
+      val c = AppContainer(context, isE2E = e2e)
+      assertSame(c.keyStore, c.keyStore)
+      assertSame(c.settingsRepository, c.settingsRepository)
+      assertSame(c.keyChecker, c.keyChecker)
+      assertSame(c.modelCatalog, c.modelCatalog)
+      assertSame(c.offlinePackManager, c.offlinePackManager)
+    }
+  }
 }

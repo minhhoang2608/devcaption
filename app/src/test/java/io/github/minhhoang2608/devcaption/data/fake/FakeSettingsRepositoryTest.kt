@@ -1,0 +1,50 @@
+package io.github.minhhoang2608.devcaption.data.fake
+
+import app.cash.turbine.test
+import io.github.minhhoang2608.devcaption.domain.AppSettings
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+
+class FakeSettingsRepositoryTest {
+  @Test
+  fun emitsInitialThenUpdates() = runTest {
+    val r = FakeSettingsRepository()
+    r.settings.test {
+      assertEquals(AppSettings(), awaitItem())
+      r.setDefaultModel("a:free")
+      assertEquals("a:free", awaitItem().defaultModel)
+      r.setFallbackModels(listOf("b:free"))
+      assertEquals(listOf("b:free"), awaitItem().fallbackModels)
+      r.setOfflineOnly(true)
+      assertEquals(true, awaitItem().offlineOnly)
+      r.setDailyCap(50)
+      assertEquals(50, awaitItem().dailyCap)
+      r.setCaptionSizeViSp(24)
+      assertEquals(24, awaitItem().captionSizeViSp)
+      r.setCaptionSizeEnSp(18)
+      assertEquals(18, awaitItem().captionSizeEnSp)
+    }
+  }
+
+  @Test
+  fun captionSizeClamped() = runTest {
+    val r = FakeSettingsRepository()
+    r.setCaptionSizeViSp(100)
+    r.setCaptionSizeEnSp(1)
+    r.settings.test {
+      val s = awaitItem()
+      assertEquals(32, s.captionSizeViSp)
+      assertEquals(16, s.captionSizeEnSp)
+    }
+  }
+
+  @Test
+  fun dailyCapZeroThrows() = runTest {
+    val r = FakeSettingsRepository()
+    assertThrows(IllegalArgumentException::class.java) {
+      kotlinx.coroutines.runBlocking { r.setDailyCap(0) }
+    }
+  }
+}

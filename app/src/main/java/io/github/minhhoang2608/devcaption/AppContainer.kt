@@ -6,13 +6,23 @@ import io.github.minhhoang2608.devcaption.data.db.AppDatabase
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
+import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.KeyChecker
+import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
+import io.github.minhhoang2608.devcaption.domain.ModelCatalog
+import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
+import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 
@@ -36,4 +46,11 @@ class AppContainer(private val appContext: Context, private val isE2E: Boolean) 
   val database: AppDatabase by lazy {
     if (isE2E) AppDatabase.inMemory(appContext) else AppDatabase.build(appContext)
   }
+
+  /** Fakes in both modes for now; real implementations come in sibling tickets of #3. */
+  val keyStore: KeyStore by lazy { InMemoryKeyStore() }
+  val settingsRepository: SettingsRepository by lazy { FakeSettingsRepository() }
+  val keyChecker: KeyChecker by lazy { FakeKeyChecker() }
+  val modelCatalog: ModelCatalog by lazy { FakeModelCatalog() }
+  val offlinePackManager: OfflinePackManager by lazy { FakeOfflinePackManager() }
 }
