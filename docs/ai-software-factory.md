@@ -92,7 +92,7 @@ flowchart TD
 | `type:epic`                                   | Ticket cha đã được chia sub-ticket; không giao cho Dev                        |
 | `priority:p0`…`p3`                            | Ưu tiên (p0 cao nhất)                                                         |
 | `area:ui` / `area:core` / `area:infra`        | Khu vực code, **do Tech Lead gắn**; không giới hạn Dev nào được làm           |
-| `report:weekly`                               | Issue báo cáo hằng tuần                                                       |
+| `report:daily`                                | Issue báo cáo hằng ngày (8h sáng giờ Việt Nam)                                |
 
 Mỗi ticket chỉ có một label `status:*` tại một thời điểm. Ticket cha không có label status.
 
@@ -139,7 +139,7 @@ Tester chạy trên **GitHub Actions**, nên máy người không cần Android 
 
 **Hằng ngày:**
 
-- Xem tiến độ theo label hoặc báo cáo hằng tuần (issue `report:weekly`).
+- Đọc báo cáo hằng ngày lúc 8h sáng (issue `report:daily`: xong gì trong 24 giờ qua, kẹt gì, đang làm gì, bao nhiêu lượt chạy), hoặc lọc issue theo label.
 - Xử lý hàng `needs-human`: review quá số vòng, CI đỏ mãi, spec mơ hồ, việc cần sửa `.github/workflows/`, việc chỉ kiểm tra được trên điện thoại.
 - Cài APK hằng đêm (`scripts/download-latest-apk.ps1`), dùng thử, ghi lỗi bằng mẫu Bug.
 - Đổi yêu cầu: sửa `docs/` rồi push, BA tự tạo/cập nhật ticket.

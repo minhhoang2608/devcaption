@@ -33,7 +33,7 @@ labels=(
   "area:ui|006B75|Compose screens, navigation, theme, strings"
   "area:core|5319E7|Domain, data, network clients, audio service"
   "area:infra|444444|CI, tooling, scaffolding"
-  "report:weekly|EDEDED|Weekly factory report"
+  "report:daily|EDEDED|Daily factory report (08:00 Vietnam time)"
 )
 
 for entry in "${labels[@]}"; do

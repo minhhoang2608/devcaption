@@ -1,12 +1,12 @@
-# Weekly factory report (Monday 08:00 Vietnam time): an issue labelled report:weekly listing done,
-# blocked (needs-human), in progress, and agent runs / Actions minutes. No Claude call, so it uses
-# no Pro quota and runs even when the factory is disabled.
-name: Weekly report
-run-name: Weekly factory report
+# Daily factory report (every day 08:00 Vietnam time = 01:00 UTC): an issue labelled report:daily listing
+# what was done, blocked (needs-human), in progress, and agent runs / Actions minutes in the last 24 hours.
+# No Claude call, so it uses no Pro quota and runs even when the factory is disabled.
+name: Daily report
+run-name: Daily factory report
 
 on:
   schedule:
-    - cron: "0 1 * * 1"
+    - cron: "0 1 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -27,4 +27,4 @@ jobs:
         with:
           ref: dev
       - uses: ./.github/actions/factory-setup
-      - run: '"$FACTORY_BIN/weekly-report.sh"'
+      - run: '"$FACTORY_BIN/daily-report.sh"'
