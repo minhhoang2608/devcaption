@@ -34,7 +34,9 @@ class AppContainer(private val appContext: Context, private val isE2E: Boolean) 
    * Fake inner engine in both modes, always wrapped by the mask/restore layer; #8 and #35 replace
    * the non-E2E branch.
    */
-  val translateEngine: TranslateEngine by lazy { ProtectedTranslateEngine(FakeTranslateEngine()) }
+  val translateEngine: TranslateEngine by lazy {
+    ProtectedTranslateEngine(FakeTranslateEngine(e2eHooks = isE2E))
+  }
   val usageCounter: UsageCounter by lazy { FakeUsageCounter() }
   val languageDetector = LanguageDetector
 

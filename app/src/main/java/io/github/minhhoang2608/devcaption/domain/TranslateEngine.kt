@@ -6,9 +6,16 @@ enum class TranslationSource(val label: String) {
   MLKIT("ML Kit · offline"),
 }
 
-data class TranslateResult(val text: String, val source: TranslationSource)
+data class TranslateResult(
+  val text: String,
+  val source: TranslationSource,
+  val warning: TranslateWarning? = null,
+)
 
-/** Translates text. Real engines (#6, #8) and the fallback chain implement this. */
+/**
+ * Translates text. Real engines (#6, #8) and the fallback chain implement this. Failures are thrown
+ * as [TranslateError].
+ */
 interface TranslateEngine {
   suspend fun translate(text: String, direction: Direction): TranslateResult
 }

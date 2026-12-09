@@ -2,20 +2,52 @@ package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
+import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
+import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 
-/** Deterministic engine for UI work, unit tests and E2E. No delay, no network. */
-class FakeTranslateEngine(var source: TranslationSource = TranslationSource.OPENROUTER) :
-  TranslateEngine {
+/**
+ * Deterministic engine for UI work, unit tests and E2E. No delay, no network.
+ *
+ * [failWith] makes every call throw. With [e2eHooks] (E2E build only) two magic inputs trigger
+ * fallback behaviour for Maestro: [OFFLINE_INPUT] and [PACK_MISSING_INPUT].
+ */
+class FakeTranslateEngine(
+  var source: TranslationSource = TranslationSource.OPENROUTER,
+  private val e2eHooks: Boolean = false,
+) : TranslateEngine {
   private val fixtures =
     mapOf(
       "The deployment failed on staging." to "Triển khai thất bại trên staging.",
       "Bản build bị lỗi." to "The build failed.",
     )
 
+  private var failure: TranslateError? = null
+
+  /** Warning attached to every successful result. */
+  var warning: TranslateWarning? = null
+
+  /** Makes [translate] throw [error]; `null` clears it. */
+  fun failWith(error: TranslateError?) {
+    failure = error
+  }
+
   override suspend fun translate(text: String, direction: Direction): TranslateResult {
+    failure?.let { throw it }
+    if (e2eHooks) {
+      when (text.trim()) {
+        OFFLINE_INPUT ->
+          return TranslateResult("[VI] $OFFLINE_INPUT", TranslationSource.MLKIT, warning)
+        PACK_MISSING_INPUT -> throw TranslateError.OfflinePackMissing
+      }
+    }
     val out = fixtures[text] ?: if (direction == Direction.EN_VI) "[VI] $text" else "[EN] $text"
-    return TranslateResult(out, source)
+    return TranslateResult(out, source, warning)
+  }
+
+  companion object {
+    const val OFFLINE_INPUT = "offline-test"
+    const val PACK_MISSING_INPUT = "pack-missing-test"
   }
 }
