@@ -4,8 +4,8 @@ import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
-import org.junit.jupiter.api.Assertions.assertInstanceOf
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

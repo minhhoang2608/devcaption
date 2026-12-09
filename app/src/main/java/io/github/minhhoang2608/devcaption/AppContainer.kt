@@ -6,10 +6,10 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
+import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
-import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 
 /** Manual DI container. The only place that reads the E2E flag. */
 class AppContainer(private val isE2E: Boolean) {
