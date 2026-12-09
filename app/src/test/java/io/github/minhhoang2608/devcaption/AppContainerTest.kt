@@ -93,4 +93,13 @@ class AppContainerTest {
         real.translate(offline, d).source,
       )
     }
+
+  @Test
+  fun rateLimiterPerModeAndStable() {
+    val e = AppContainer(context, isE2E = true)
+    assertTrue(e.rateLimiter is io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter)
+    val n = AppContainer(context, isE2E = false)
+    assertTrue(n.rateLimiter is io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter)
+    assertSame(n.rateLimiter, n.rateLimiter)
+  }
 }
