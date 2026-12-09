@@ -119,4 +119,19 @@ class AppContainerTest {
     assertTrue(n.rateLimiter is io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter)
     assertSame(n.rateLimiter, n.rateLimiter)
   }
+
+  @Test
+  fun keyStoreAndSettingsUseRealClassesOnlyOutsideE2e() {
+    val real = AppContainer(context, isE2E = false)
+    assertTrue(real.keyStore is io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore)
+    assertTrue(
+      real.settingsRepository
+        is io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
+    )
+    val e2e = AppContainer(context, isE2E = true)
+    assertTrue(e2e.keyStore is io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore)
+    assertTrue(
+      e2e.settingsRepository is io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+    )
+  }
 }

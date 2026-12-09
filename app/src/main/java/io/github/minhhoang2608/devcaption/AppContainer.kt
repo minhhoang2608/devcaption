@@ -20,6 +20,11 @@ import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterKeyChecker
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
 import io.github.minhhoang2608.devcaption.data.openrouter.openRouterClient
+import io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore
+import io.github.minhhoang2608.devcaption.data.secure.AndroidKeystoreCipher
+import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
+import io.github.minhhoang2608.devcaption.data.settings.secureKeysDataStore
+import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
@@ -65,9 +70,17 @@ class AppContainer(private val appContext: Context, private val isE2E: Boolean) 
     if (isE2E) AppDatabase.inMemory(appContext) else AppDatabase.build(appContext)
   }
 
-  /** Fakes in both modes for now; real implementations come in sibling tickets of #3. */
-  val keyStore: KeyStore by lazy { InMemoryKeyStore() }
-  val settingsRepository: SettingsRepository by lazy { FakeSettingsRepository() }
+  /** Keystore-encrypted keys and DataStore settings in normal builds; Fakes in E2E. */
+  val keyStore: KeyStore by lazy {
+    if (isE2E) InMemoryKeyStore()
+    else AndroidKeyStore(appContext.secureKeysDataStore, AndroidKeystoreCipher())
+  }
+  val settingsRepository: SettingsRepository by lazy {
+    if (isE2E) FakeSettingsRepository()
+    else DataStoreSettingsRepository(appContext.settingsDataStore)
+  }
+
+  /** Network clients; Fakes in E2E mode. */
   /** Built only outside E2E mode, so the E2E build never creates a network client. */
   private val httpClient: OkHttpClient by lazy {
     OkHttpClient.Builder()

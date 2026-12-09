@@ -1,0 +1,75 @@
+package io.github.minhhoang2608.devcaption.data.settings
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import io.github.minhhoang2608.devcaption.domain.AppSettings
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class DataStoreSettingsRepositoryTest {
+  @TempDir lateinit var dir: File
+
+  private fun open(): Pair<DataStoreSettingsRepository, CoroutineScope> {
+    val scope = CoroutineScope(Dispatchers.IO + Job())
+    val ds = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "s.preferences_pb") }
+    return DataStoreSettingsRepository(ds) to scope
+  }
+
+  @Test
+  fun emptyFileGivesDefaults() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(AppSettings(), repo.settings.first())
+    scope.cancel()
+  }
+
+  @Test
+  fun valuesSurviveNewInstance() = runBlocking {
+    val (repo, scope) = open()
+    repo.setDefaultModel("x/y:free")
+    repo.setFallbackModels(listOf("b/b", "a/a", "c/c"))
+    repo.setCaptionSizeViSp(24)
+    repo.setCaptionSizeEnSp(18)
+    repo.setDailyCap(500)
+    repo.setOfflineOnly(true)
+    scope.cancel()
+    val (repo2, scope2) = open()
+    assertEquals(
+      AppSettings("x/y:free", listOf("b/b", "a/a", "c/c"), 24, 18, 500, true),
+      repo2.settings.first(),
+    )
+    repo2.setFallbackModels(emptyList())
+    assertEquals(emptyList<String>(), repo2.settings.first().fallbackModels)
+    scope2.cancel()
+  }
+
+  @Test
+  fun sizesAreClampedAndCapRejected() = runBlocking {
+    val (repo, scope) = open()
+    repo.setCaptionSizeViSp(10)
+    repo.setCaptionSizeEnSp(40)
+    assertEquals(16, repo.settings.first().captionSizeViSp)
+    assertEquals(32, repo.settings.first().captionSizeEnSp)
+    repo.setCaptionSizeViSp(24)
+    assertEquals(24, repo.settings.first().captionSizeViSp)
+    repo.setCaptionSizeEnSp(10)
+    repo.setCaptionSizeViSp(40)
+    assertEquals(16, repo.settings.first().captionSizeEnSp)
+    assertEquals(32, repo.settings.first().captionSizeViSp)
+    repo.setDailyCap(7)
+    for (bad in listOf(0, -5)) {
+      assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.setDailyCap(bad) } }
+    }
+    assertEquals(7, repo.settings.first().dailyCap)
+    repo.setDailyCap(1)
+    assertEquals(1, repo.settings.first().dailyCap)
+    scope.cancel()
+  }
+}
