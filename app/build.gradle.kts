@@ -57,6 +57,21 @@ tasks.withType<Test>().configureEach {
   systemProperty("e2e", (findProperty("e2e") == "true").toString())
 }
 
+// Golden fixtures (tests/golden, read-only). The JUnit 5 runner is added with the domain logic
+// tickets; until then no test carries the `golden` tag and the task passes with nothing to run.
+val goldenTest =
+  tasks.register<Test>("goldenTest") {
+    group = "verification"
+    description = "Runs the golden fixtures in tests/golden."
+    val unitTest = tasks.named<Test>("testDebugUnitTest")
+    dependsOn(unitTest)
+    testClassesDirs = files(unitTest.map { it.testClassesDirs })
+    classpath = files(unitTest.map { it.classpath })
+    useJUnitPlatform { includeTags("golden") }
+    systemProperty("golden.dir", rootProject.file("tests/golden").absolutePath)
+    filter { isFailOnNoMatchingTests = false }
+  }
+
 // AC3: the merged manifest declares exactly the allowed permissions and no
 // analytics / Firebase / ads dependency is on the runtime classpath.
 val expectedPermissions =
