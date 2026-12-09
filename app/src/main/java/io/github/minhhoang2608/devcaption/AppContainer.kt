@@ -3,10 +3,12 @@ package io.github.minhhoang2608.devcaption
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
+import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
@@ -22,4 +24,7 @@ class AppContainer(private val isE2E: Boolean) {
 
   /** Fake in both modes until the Room persistence ticket adds the real repository (#5 sibling). */
   val glossaryRepository: GlossaryRepository by lazy { FakeGlossaryRepository() }
+
+  /** Fake in both modes until the Room history ticket replaces the non-E2E branch. */
+  val historyRepository: HistoryRepository by lazy { FakeHistoryRepository() }
 }
