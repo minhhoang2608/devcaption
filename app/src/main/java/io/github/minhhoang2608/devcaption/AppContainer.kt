@@ -2,12 +2,14 @@ package io.github.minhhoang2608.devcaption
 
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
+import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 
 /** Manual DI container. The only place that reads the E2E flag. */
 class AppContainer(private val isE2E: Boolean) {
@@ -17,4 +19,7 @@ class AppContainer(private val isE2E: Boolean) {
   val translateEngine: TranslateEngine by lazy { FakeTranslateEngine() }
   val usageCounter: UsageCounter by lazy { FakeUsageCounter() }
   val languageDetector = LanguageDetector
+
+  /** Fake in both modes until the Room persistence ticket adds the real repository (#5 sibling). */
+  val glossaryRepository: GlossaryRepository by lazy { FakeGlossaryRepository() }
 }

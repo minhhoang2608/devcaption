@@ -5,7 +5,9 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AppContainerTest {
@@ -24,5 +26,15 @@ class AppContainerTest {
     val c = AppContainer(isE2E = true)
     assertInstanceOf(FakeTranslateEngine::class.java, c.translateEngine)
     assertInstanceOf(FakeUsageCounter::class.java, c.usageCounter)
+  }
+
+  @Test
+  fun glossaryRepositoryIsStableInBothModes() {
+    for (e2e in listOf(true, false)) {
+      val c = AppContainer(isE2E = e2e)
+      val repo: GlossaryRepository = c.glossaryRepository
+      assertTrue(repo.javaClass.simpleName.isNotEmpty())
+      assertSame(c.glossaryRepository, c.glossaryRepository)
+    }
   }
 }

@@ -52,6 +52,7 @@ dependencies {
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.kotlinx.serialization.json)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.turbine)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
