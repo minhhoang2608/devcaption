@@ -1,6 +1,8 @@
 package io.github.minhhoang2608.devcaption
 
+import android.content.Context
 import io.github.minhhoang2608.devcaption.data.RealEngines
+import io.github.minhhoang2608.devcaption.data.db.AppDatabase
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
@@ -14,7 +16,7 @@ import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 
 /** Manual DI container. The only place that reads the E2E flag. */
-class AppContainer(private val isE2E: Boolean) {
+class AppContainer(private val appContext: Context, private val isE2E: Boolean) {
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
   /** Fake in both modes for now; #8 and #35 replace the non-E2E branch. */
@@ -27,4 +29,7 @@ class AppContainer(private val isE2E: Boolean) {
 
   /** Fake in both modes until the Room history ticket replaces the non-E2E branch. */
   val historyRepository: HistoryRepository by lazy { FakeHistoryRepository() }
+  val database: AppDatabase by lazy {
+    if (isE2E) AppDatabase.inMemory(appContext) else AppDatabase.build(appContext)
+  }
 }
