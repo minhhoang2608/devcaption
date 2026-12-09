@@ -35,4 +35,43 @@ class PromptBuilderTest {
     assertEquals("  hi ⟦0⟧\n", p.user)
     assertEquals(0.2, p.temperature)
   }
+
+  private fun pairs(n: Int) = (1..n).map { ContextPair("e$it", "v$it") }
+
+  @Test
+  fun liveContextLinesOldestFirst() {
+    val p = PromptBuilder.live(Direction.EN_VI, true, emptyList(), pairs(3), "x")
+    assertTrue(
+      p.system.endsWith(
+        "Ngữ cảnh 3 câu trước:\n- e1 → v1\n- e2 → v2\n- e3 → v3\n" +
+          "Dịch ngắn gọn, giữ ý, không thêm thông tin."
+      )
+    )
+  }
+
+  @Test
+  fun liveUsesOnlyLastThree() {
+    val s = PromptBuilder.live(Direction.EN_VI, true, emptyList(), pairs(5), "x").system
+    assertFalse("e1 →" in s || "e2 →" in s)
+    assertTrue("- e3 → v3\n- e4 → v4\n- e5 → v5\n" in s)
+  }
+
+  @Test
+  fun liveNoContextSaysChuaCo() {
+    val s = PromptBuilder.live(Direction.EN_VI, true, emptyList(), emptyList(), "x").system
+    assertTrue(
+      s.endsWith("Ngữ cảnh 3 câu trước:\n- (chưa có)\nDịch ngắn gọn, giữ ý, không thêm thông tin.")
+    )
+  }
+
+  @Test
+  fun liveSharesTextRules() {
+    for (keep in listOf(true, false)) for (g in listOf(emptyList(), listOf("- a → b"))) {
+      val t = PromptBuilder.text(Direction.EN_VI, keep, g, "m")
+      val l = PromptBuilder.live(Direction.EN_VI, keep, g, pairs(1), "m")
+      assertTrue(l.system.startsWith(t.system + "\n"))
+      assertEquals("m", l.user)
+      assertEquals(0.2, l.temperature)
+    }
+  }
 }
