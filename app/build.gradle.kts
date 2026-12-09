@@ -47,9 +47,11 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.material3)
+  implementation(libs.kotlinx.coroutines.core)
 
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.kotlinx.serialization.json)
+  testImplementation(libs.kotlinx.coroutines.test)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
