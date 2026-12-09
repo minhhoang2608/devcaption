@@ -12,6 +12,7 @@ import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
+import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 
@@ -19,8 +20,11 @@ import io.github.minhhoang2608.devcaption.domain.UsageCounter
 class AppContainer(private val appContext: Context, private val isE2E: Boolean) {
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
-  /** Fake in both modes for now; #8 and #35 replace the non-E2E branch. */
-  val translateEngine: TranslateEngine by lazy { FakeTranslateEngine() }
+  /**
+   * Fake inner engine in both modes, always wrapped by the mask/restore layer; #8 and #35 replace
+   * the non-E2E branch.
+   */
+  val translateEngine: TranslateEngine by lazy { ProtectedTranslateEngine(FakeTranslateEngine()) }
   val usageCounter: UsageCounter by lazy { FakeUsageCounter() }
   val languageDetector = LanguageDetector
 
