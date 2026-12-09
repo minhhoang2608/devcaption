@@ -53,7 +53,7 @@ gh auth login               # once
 scripts/setup-labels.sh     # idempotent; re-run any time
 ```
 
-This creates the status, type, priority, `area:ui` / `area:core` / `area:infra`, `agent:dev-1` / `dev-2` / `dev-3`, `needs-human`, `test:real-device` and `report:weekly` labels.
+This creates the status, type, priority, `area:ui` / `area:core` / `area:infra`, `agent:dev-1` / `dev-2` / `dev-3`, `needs-human` and `test:real-device` labels.
 
 ### 5. Rulesets (Settings → Rules → Rulesets → New branch ruleset)
 
@@ -104,7 +104,7 @@ and start a new Claude Code session. **Delete the file when you're done**, so th
 | **Change requirements** | Edit `docs/*.md` and push to `dev`. BA creates new tickets or comments on affected open ones.                                                   |
 | **Try the app**         | Every day at 17:00 Vietnam time `nightly-apk.yml` builds a debug APK of `dev`. Run `scripts/download-latest-apk.ps1` and install it.           |
 | **Release**             | Manually: PR `dev` → `main`, merge, tag `v0.x.0`, build `assembleRelease` signed with your own keystore (never committed), attach the APK to a GitHub Release. |
-| **Progress**            | Issues filtered by `status:*` labels, or the weekly report.                                                                                     |
+| **Progress**            | Issues filtered by `status:*` labels, or the daily report.                                                                                       |
 
 ## Daily: the `needs-human` queue
 
@@ -119,9 +119,9 @@ Filter issues by `label:needs-human`. Each one has an escalation comment that sa
 
 Agents share your Pro quota with claude.ai and local Claude Code. When it runs out, the run finishes **green with a "paused" warning**: labels and counters stay, nothing is escalated. After the reset, the resume sweep re-dispatches unfinished work. To spend less, lower `MAX_PARALLEL_DEVS` or `MAX_DEV_RUNS_PER_DAY`, or switch `MODEL_*` in `factory.env`.
 
-## Weekly report
+## Daily report
 
-Every Monday at 08:00 (Vietnam time), `weekly-report.yml` opens an issue labelled `report:weekly` and closes last week's: done, blocked (`needs-human`), in progress with their Dev, and a runs table per workflow.
+Every day at 08:00 (Vietnam time) a **Claude scheduled task on your computer** (task `devcaption-daily-report` in the Claude desktop app, Scheduled) reads the repo with `gh` and sends you a report of the last 24 hours: done, blocked (`needs-human`), in progress with their Dev, PRs, failed runs. It creates no issue and changes nothing on GitHub. It runs while the app is open and the computer is awake; if the computer was off at 08:00, it runs at the next launch. Each run uses a little of your Claude Pro quota.
 
 ## Workflows
 
@@ -138,7 +138,6 @@ Every Monday at 08:00 (Vietnam time), `weekly-report.yml` opens an issue labelle
 | `e2e.yml`                      | dispatched after merges, or by the Tester                                       | E2E APK (`-Pe2e=true`) + Maestro on an Android emulator (API 34)                                          |
 | `ui-audit.yml`                 | dispatch                                                                        | Compares screens with `docs/design/screens/`, files UI bugs                                               |
 | `nightly-apk.yml`              | daily 10:00 UTC, dispatch                                                       | Debug APK of `dev` as the `devcaption-apk` artifact (7 days)                                              |
-| `weekly-report.yml`            | Monday 01:00 UTC, dispatch                                                      | Weekly report issue (no Claude)                                                                           |
 
 ## Claude Code hooks (`.claude/settings.json`)
 
