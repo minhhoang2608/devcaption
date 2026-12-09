@@ -1,0 +1,52 @@
+{
+  "name": "speaker change flushes",
+  "input": {
+    "events": [
+      {
+        "type": "final",
+        "atMs": 0,
+        "speaker": 0,
+        "text": "A."
+      },
+      {
+        "type": "final",
+        "atMs": 500,
+        "speaker": 1,
+        "text": "B."
+      },
+      {
+        "type": "final",
+        "atMs": 800,
+        "speaker": 1,
+        "text": "C."
+      },
+      {
+        "type": "stop",
+        "atMs": 5000
+      }
+    ]
+  },
+  "expected": {
+    "batches": [
+      {
+        "flushAtMs": 500,
+        "reason": "speaker",
+        "speaker": 0,
+        "sentences": [
+          "A."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 3500,
+        "reason": "window",
+        "speaker": 1,
+        "sentences": [
+          "B.",
+          "C."
+        ],
+        "engine": "llm"
+      }
+    ]
+  }
+}

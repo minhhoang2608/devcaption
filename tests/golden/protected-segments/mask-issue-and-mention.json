@@ -1,0 +1,14 @@
+{
+  "name": "mask issue and mention",
+  "input": {
+    "op": "mask",
+    "text": "Fixed in #123, thanks @alex."
+  },
+  "expected": {
+    "masked": "Fixed in ⟦0⟧, thanks ⟦1⟧.",
+    "segments": [
+      "#123",
+      "@alex"
+    ]
+  }
+}

@@ -1,0 +1,319 @@
+{
+  "name": "over rate limit goes offline",
+  "input": {
+    "rateLimit": {
+      "limit": 18,
+      "windowMs": 60000
+    },
+    "events": [
+      {
+        "type": "final",
+        "atMs": 0,
+        "speaker": 0,
+        "text": "S0."
+      },
+      {
+        "type": "final",
+        "atMs": 3000,
+        "speaker": 0,
+        "text": "S1."
+      },
+      {
+        "type": "final",
+        "atMs": 6000,
+        "speaker": 0,
+        "text": "S2."
+      },
+      {
+        "type": "final",
+        "atMs": 9000,
+        "speaker": 0,
+        "text": "S3."
+      },
+      {
+        "type": "final",
+        "atMs": 12000,
+        "speaker": 0,
+        "text": "S4."
+      },
+      {
+        "type": "final",
+        "atMs": 15000,
+        "speaker": 0,
+        "text": "S5."
+      },
+      {
+        "type": "final",
+        "atMs": 18000,
+        "speaker": 0,
+        "text": "S6."
+      },
+      {
+        "type": "final",
+        "atMs": 21000,
+        "speaker": 0,
+        "text": "S7."
+      },
+      {
+        "type": "final",
+        "atMs": 24000,
+        "speaker": 0,
+        "text": "S8."
+      },
+      {
+        "type": "final",
+        "atMs": 27000,
+        "speaker": 0,
+        "text": "S9."
+      },
+      {
+        "type": "final",
+        "atMs": 30000,
+        "speaker": 0,
+        "text": "S10."
+      },
+      {
+        "type": "final",
+        "atMs": 33000,
+        "speaker": 0,
+        "text": "S11."
+      },
+      {
+        "type": "final",
+        "atMs": 36000,
+        "speaker": 0,
+        "text": "S12."
+      },
+      {
+        "type": "final",
+        "atMs": 39000,
+        "speaker": 0,
+        "text": "S13."
+      },
+      {
+        "type": "final",
+        "atMs": 42000,
+        "speaker": 0,
+        "text": "S14."
+      },
+      {
+        "type": "final",
+        "atMs": 45000,
+        "speaker": 0,
+        "text": "S15."
+      },
+      {
+        "type": "final",
+        "atMs": 48000,
+        "speaker": 0,
+        "text": "S16."
+      },
+      {
+        "type": "final",
+        "atMs": 51000,
+        "speaker": 0,
+        "text": "S17."
+      },
+      {
+        "type": "final",
+        "atMs": 54000,
+        "speaker": 0,
+        "text": "S18."
+      },
+      {
+        "type": "final",
+        "atMs": 57000,
+        "speaker": 0,
+        "text": "S19."
+      },
+      {
+        "type": "stop",
+        "atMs": 59000
+      }
+    ]
+  },
+  "expected": {
+    "batches": [
+      {
+        "flushAtMs": 3000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S0."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 6000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S1."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 9000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S2."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 12000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S3."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 15000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S4."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 18000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S5."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 21000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S6."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 24000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S7."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 27000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S8."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 30000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S9."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 33000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S10."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 36000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S11."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 39000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S12."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 42000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S13."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 45000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S14."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 48000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S15."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 51000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S16."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 54000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S17."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 57000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "S18."
+        ],
+        "engine": "offline"
+      },
+      {
+        "flushAtMs": 59000,
+        "reason": "stop",
+        "speaker": 0,
+        "sentences": [
+          "S19."
+        ],
+        "engine": "offline"
+      }
+    ]
+  }
+}

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevCaption – logo</title>
+<style>
+:root{color-scheme:light dark;font-family:Roboto,"Segoe UI",system-ui,sans-serif}
+body{margin:0;padding:24px;background:light-dark(#fff,#04140d);color:light-dark(#0c0f0e,#e6f2ec);line-height:1.5}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 10px}
+p{margin:0 0 8px;max-width:62ch;color:light-dark(#4a5550,#9db3a8);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:end}
+.tile{display:grid;gap:6px;justify-items:center;font-size:12px;color:light-dark(#4a5550,#9db3a8)}
+.circle{border-radius:50%;overflow:hidden}.squircle{border-radius:30%;overflow:hidden}.rsq{border-radius:18%;overflow:hidden}
+.panel{padding:18px;border-radius:14px;display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.light{background:#f6f8f7}.dark{background:#0a2118}.wall{background:linear-gradient(135deg,#5b4b8a,#d98c5f)}
+.themed{width:64px;height:64px;border-radius:50%;background:#d7e8df;display:grid;place-items:center}
+.themed{overflow:hidden}.themed img{width:64px;height:64px;transform:scale(1.45);filter:invert(19%) sepia(30%) saturate(900%) hue-rotate(110deg)}
+.dk .themed{background:#1f3a2f}.dk .themed img{filter:invert(85%) sepia(20%) saturate(500%) hue-rotate(90deg)}
+img{display:block}
+</style>
+</head>
+<body>
+<h1>Logo DevCaption</h1>
+<p>Bong bóng phụ đề (nghe dịch trực tiếp) bọc cặp dấu code ‹ › (code giữ nguyên khi dịch). Vạch đen là câu chữ, vạch hồng là thuật ngữ được tô màu như trong màn Dịch.</p>
+
+<h2>Icon launcher theo các kiểu mask của Android</h2>
+<div class="row">
+  <div class="tile"><img class="circle" src="devcaption-icon.svg" width="144" height="144" alt="">Tròn 144</div>
+  <div class="tile"><img class="squircle" src="devcaption-icon.svg" width="144" height="144" alt="">Squircle 144</div>
+  <div class="tile"><img class="rsq" src="devcaption-icon.svg" width="144" height="144" alt="">Bo góc 144</div>
+  <div class="tile"><img class="circle" src="devcaption-icon.svg" width="72" height="72" alt="">72</div>
+  <div class="tile"><img class="circle" src="devcaption-icon.svg" width="48" height="48" alt="">48</div>
+  <div class="tile"><img class="circle" src="devcaption-icon.svg" width="32" height="32" alt="">32</div>
+  <div class="tile"><img class="rsq" src="devcaption-icon.svg" width="20" height="20" alt="">20</div>
+</div>
+
+<h2>Trên màn hình chính</h2>
+<div class="row">
+  <div class="panel light"><img class="circle" src="devcaption-icon.svg" width="64" height="64" alt=""><img class="squircle" src="devcaption-icon.svg" width="64" height="64" alt=""></div>
+  <div class="panel dark"><img class="circle" src="devcaption-icon.svg" width="64" height="64" alt=""><img class="squircle" src="devcaption-icon.svg" width="64" height="64" alt=""></div>
+  <div class="panel wall"><img class="circle" src="devcaption-icon.svg" width="64" height="64" alt=""><img class="squircle" src="devcaption-icon.svg" width="64" height="64" alt=""></div>
+</div>
+
+<h2>Icon theo theme (Android 13+) và biểu tượng thông báo</h2>
+<div class="row">
+  <div class="panel light"><div class="themed"><img src="devcaption-monochrome.svg" alt=""></div></div>
+  <div class="panel dark dk"><div class="themed"><img src="devcaption-monochrome.svg" alt=""></div></div>
+  <div class="panel dark"><img src="devcaption-monochrome.svg" width="48" height="48" style="filter:invert(1)" alt=""><img src="devcaption-monochrome.svg" width="24" height="24" style="filter:invert(1)" alt=""></div>
+</div>
+
+<h2>Wordmark</h2>
+<div class="row">
+  <div class="panel light"><img src="devcaption-wordmark-light.svg" width="300" alt="DevCaption"></div>
+  <div class="panel dark"><img src="devcaption-wordmark-dark.svg" width="300" alt="DevCaption"></div>
+</div>
+</body>
+</html>

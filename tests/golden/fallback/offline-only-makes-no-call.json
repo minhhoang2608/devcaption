@@ -1,0 +1,22 @@
+{
+  "name": "offline only makes no call",
+  "input": {
+    "models": [
+      "model-a:free",
+      "model-b:free",
+      "model-c:free"
+    ],
+    "offlineOnly": true,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": true,
+    "hasKey": true,
+    "outcomes": {
+      "model-a:free": "ok"
+    }
+  },
+  "expected": {
+    "engine": "offline",
+    "calls": []
+  }
+}

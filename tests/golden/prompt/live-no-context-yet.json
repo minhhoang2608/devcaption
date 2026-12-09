@@ -1,0 +1,17 @@
+{
+  "name": "live no context yet",
+  "input": {
+    "mode": "live",
+    "src": "en",
+    "dst": "vi",
+    "keepTerms": true,
+    "glossaryLines": [],
+    "context": [],
+    "maskedText": "Good morning everyone."
+  },
+  "expected": {
+    "system": "Bạn là phiên dịch viên chuyên ngành phần mềm.\nDịch từ tiếng Anh sang tiếng Việt.\nQuy tắc:\n1. Giữ nguyên code block, inline code, tên biến, hàm, class, đường dẫn, URL, lệnh, log, mã lỗi, và mọi chỗ giữ dạng ⟦số⟧ đúng vị trí.\n2. Giữ tiếng Anh các thuật ngữ IT phổ biến (deploy, merge, pull request...).\n3. Bắt buộc theo bảng thuật ngữ: (không có)\n4. Văn phong tự nhiên như kỹ sư Việt Nam trao đổi.\n5. Chỉ trả về bản dịch, không giải thích.\nNgữ cảnh 3 câu trước:\n- (chưa có)\nDịch ngắn gọn, giữ ý, không thêm thông tin.",
+    "user": "Good morning everyone.",
+    "temperature": 0.2
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "live with context",
+  "input": {
+    "mode": "live",
+    "src": "en",
+    "dst": "vi",
+    "keepTerms": true,
+    "glossaryLines": [],
+    "context": [
+      {
+        "en": "Can we move the release to Thursday?",
+        "vi": "Chúng ta có thể dời ngày release sang thứ Năm không?"
+      },
+      {
+        "en": "The staging build still has two P1 bugs.",
+        "vi": "Bản build trên staging vẫn còn hai bug P1."
+      }
+    ],
+    "maskedText": "So who's taking the hotfix for the API gateway?"
+  },
+  "expected": {
+    "system": "Bạn là phiên dịch viên chuyên ngành phần mềm.\nDịch từ tiếng Anh sang tiếng Việt.\nQuy tắc:\n1. Giữ nguyên code block, inline code, tên biến, hàm, class, đường dẫn, URL, lệnh, log, mã lỗi, và mọi chỗ giữ dạng ⟦số⟧ đúng vị trí.\n2. Giữ tiếng Anh các thuật ngữ IT phổ biến (deploy, merge, pull request...).\n3. Bắt buộc theo bảng thuật ngữ: (không có)\n4. Văn phong tự nhiên như kỹ sư Việt Nam trao đổi.\n5. Chỉ trả về bản dịch, không giải thích.\nNgữ cảnh 3 câu trước:\n- Can we move the release to Thursday? → Chúng ta có thể dời ngày release sang thứ Năm không?\n- The staging build still has two P1 bugs. → Bản build trên staging vẫn còn hai bug P1.\nDịch ngắn gọn, giữ ý, không thêm thông tin.",
+    "user": "So who's taking the hotfix for the API gateway?",
+    "temperature": 0.2
+  }
+}

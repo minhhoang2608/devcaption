@@ -1,0 +1,14 @@
+{
+  "name": "mask stack trace",
+  "input": {
+    "op": "mask",
+    "text": "It crashed:\njava.lang.IllegalStateException: Fragment not attached\n    at com.example.app.MainActivity.onCreate(MainActivity.kt:42)\nAny idea?"
+  },
+  "expected": {
+    "masked": "It crashed:\n⟦0⟧\n    ⟦1⟧\nAny idea?",
+    "segments": [
+      "java.lang.IllegalStateException: Fragment not attached",
+      "at com.example.app.MainActivity.onCreate(MainActivity.kt:42)"
+    ]
+  }
+}

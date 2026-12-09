@@ -1,0 +1,16 @@
+{
+  "name": "offline restore missing term is not an error",
+  "input": {
+    "op": "offline_restore",
+    "terms": [
+      {
+        "source": "deploy",
+        "replacement": "deploy"
+      }
+    ],
+    "translated": "Vui lòng triển khai bản sửa."
+  },
+  "expected": {
+    "text": "Vui lòng triển khai bản sửa."
+  }
+}

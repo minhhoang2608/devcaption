@@ -1,0 +1,10 @@
+{
+  "name": "utc input",
+  "input": {
+    "op": "date",
+    "instant": "2026-12-31T23:59:59Z"
+  },
+  "expected": {
+    "date": "2026-12-31"
+  }
+}

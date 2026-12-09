@@ -1,0 +1,21 @@
+{
+  "name": "no key goes offline with warning",
+  "input": {
+    "models": [
+      "model-a:free",
+      "model-b:free",
+      "model-c:free"
+    ],
+    "offlineOnly": false,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": true,
+    "hasKey": false,
+    "outcomes": {}
+  },
+  "expected": {
+    "engine": "offline",
+    "calls": [],
+    "warning": "openrouter_key_missing"
+  }
+}

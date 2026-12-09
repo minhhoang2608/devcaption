@@ -1,0 +1,13 @@
+{
+  "name": "restore duplicated",
+  "input": {
+    "op": "restore",
+    "segments": [
+      "`npm ci`"
+    ],
+    "translated": "Chạy ⟦0⟧, rồi chạy lại ⟦0⟧."
+  },
+  "expected": {
+    "error": "placeholder_duplicated"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "restore reordered",
+  "input": {
+    "op": "restore",
+    "segments": [
+      "getUserById()",
+      "UserRepository"
+    ],
+    "translated": "Trong ⟦1⟧, hãy gọi ⟦0⟧."
+  },
+  "expected": {
+    "text": "Trong UserRepository, hãy gọi getUserById()."
+  }
+}

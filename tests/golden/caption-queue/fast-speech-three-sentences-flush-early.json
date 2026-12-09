@@ -1,0 +1,59 @@
+{
+  "name": "fast speech three sentences flush early",
+  "input": {
+    "events": [
+      {
+        "type": "final",
+        "atMs": 0,
+        "speaker": 0,
+        "text": "A."
+      },
+      {
+        "type": "final",
+        "atMs": 400,
+        "speaker": 0,
+        "text": "B."
+      },
+      {
+        "type": "final",
+        "atMs": 900,
+        "speaker": 0,
+        "text": "C."
+      },
+      {
+        "type": "final",
+        "atMs": 1200,
+        "speaker": 0,
+        "text": "D."
+      },
+      {
+        "type": "stop",
+        "atMs": 2000
+      }
+    ]
+  },
+  "expected": {
+    "batches": [
+      {
+        "flushAtMs": 900,
+        "reason": "size",
+        "speaker": 0,
+        "sentences": [
+          "A.",
+          "B.",
+          "C."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 2000,
+        "reason": "stop",
+        "speaker": 0,
+        "sentences": [
+          "D."
+        ],
+        "engine": "llm"
+      }
+    ]
+  }
+}

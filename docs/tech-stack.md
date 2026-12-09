@@ -1,0 +1,167 @@
+# DevCaption – Kỹ thuật
+
+> Quyết định kỹ thuật. Agent chỉ đọc, không sửa. Chi tiết cách viết code ở các skill trong `.claude/skills/`
+> (`android-conventions`, `translation-logic`, `live-captions`, `service-contracts`, `testing-strategy`).
+
+## 1. Kiến trúc
+
+Kotlin thuần, thư viện chính thức, **không máy chủ riêng**. App gọi thẳng các dịch vụ bằng API key người dùng nhập trong Cài đặt.
+
+```text
+Màn Dịch / bôi đen / Share ─┐
+                            ├─► ProtectedSegments ─► PromptBuilder ─► FallbackEngine ─┬─► OpenRouter (model :free)
+Trực tiếp: Mic ─► AudioRecord ─► DeepgramSocket ─► CaptionQueue ─┘                     └─► ML Kit offline (dự phòng)
+                                   (chữ tạm, câu chốt, người nói)
+Room (glossary, history, session, segment, speaker, usage_day) · DataStore (cài đặt) · Android Keystore (API key)
+```
+
+- Màu xanh trên sơ đồ trong plan là dịch vụ cloud miễn phí; đường đứt đỏ là lối dự phòng offline: phụ đề không bao giờ dừng, chỉ đổi nguồn dịch.
+- API key nằm trong Android Keystore, không bao giờ ở trong repo, `BuildConfig` hay log.
+- Mọi engine là interface (`TranslateEngine`, `SpeechEngine`, `OfflineTranslator`), có bản giả `Fake…` dùng cho test và bản build E2E. Đổi sang Soniox hoặc model khác chỉ cần thêm một lớp mới.
+
+## 2. Tech stack
+
+| Hạng mục           | Chọn                                                                                             | Lý do                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Ngôn ngữ, UI       | Kotlin 2.x, Jetpack Compose, Material 3                                                          | Chuẩn hiện tại của Android, ít code giao diện              |
+| Phiên bản Android  | minSdk 26 (Android 8), targetSdk 35                                                              | Phủ gần hết máy đang dùng                                  |
+| Kiến trúc          | MVVM, ViewModel + StateFlow, DI thủ công (`AppContainer`)                                        | App nhỏ, không cần Hilt                                    |
+| Mạng               | OkHttp (HTTP + WebSocket), kotlinx.serialization                                                 | Một thư viện cho cả OpenRouter và Deepgram                 |
+| Nhận dạng giọng nói | Deepgram Nova-3 streaming: `language=en`, `interim_results`, `diarize`, `smart_format`, `keyterm` | 200 $ tín dụng free, tiếng Anh tốt, tách người nói        |
+| Dịch LLM           | OpenRouter `/api/v1/chat/completions`, model `:free` chọn trong Cài đặt, danh sách dự phòng      | API kiểu OpenAI, 1.000 lượt/ngày sau khi nạp 10 $          |
+| Dịch offline       | Google ML Kit Translation (gói EN↔VI khoảng 30 MB)                                               | Miễn phí, không giới hạn, chạy trên máy                    |
+| Lưu trữ            | Room (SQLite + FTS4), DataStore cho cài đặt                                                      | Tìm kiếm lịch sử và transcript nhanh                       |
+| Bảo mật key        | Android Keystore (AES-GCM) bọc giá trị trong DataStore                                           | Key không nằm dạng chữ thường trên máy                     |
+| Âm thanh           | `AudioRecord` + foreground service loại `microphone`                                             | Bắt buộc từ Android 14 để thu âm khi chạy nền              |
+| Định dạng code     | Spotless + ktfmt (Google style)                                                                  | CI kiểm tra, agent tự chạy                                 |
+| Build, phát hành   | Gradle KTS + version catalog, GitHub Actions, GitHub Releases                                    | APK debug mỗi đêm; APK ký khi người gắn tag `v*`           |
+| Kiểm thử           | JUnit 5, Turbine, MockWebServer, kotlinx-coroutines-test, Robolectric (Room), Maestro (E2E)      | Test prompt, hàng đợi, fallback không cần mạng thật        |
+
+Không dùng: Hilt, Retrofit, RxJava, Firebase, analytics, quảng cáo, dịch vụ trả phí (trừ Soniox về sau, khi người quyết định).
+
+## 3. Cấu trúc code
+
+```text
+app/src/main/java/.../devcaption/
+├─ ui/
+│  ├─ translate/    TranslateScreen, ViewModel
+│  ├─ live/         LiveScreen, CaptionList
+│  ├─ glossary/     GlossaryScreen
+│  ├─ history/      HistoryScreen, TranscriptView
+│  ├─ settings/     SettingsScreen (key, model, cỡ chữ), StatsScreen
+│  ├─ process/      ProcessTextActivity (bôi đen), cửa sổ nổi
+│  └─ theme/        màu, chữ theo docs/design
+├─ domain/
+│  ├─ TranslateEngine.kt   interface
+│  ├─ FallbackEngine.kt    LLM → ML Kit
+│  ├─ ProtectedSegments.kt giữ nguyên code, URL, lệnh…
+│  ├─ PromptBuilder.kt
+│  ├─ Glossary.kt
+│  ├─ RateLimiter.kt       18/phút
+│  ├─ UsageCounter.kt      đếm theo ngày UTC
+│  ├─ CaptionQueue.kt      gộp câu ≤ 3 giây
+│  └─ LiveSession.kt       ghép STT + dịch
+├─ data/
+│  ├─ openrouter/   OpenRouterClient
+│  ├─ deepgram/     DeepgramSocket
+│  ├─ mlkit/        MlKitTranslator
+│  ├─ db/           AppDatabase, DAO
+│  ├─ secure/       KeyStore
+│  └─ fake/         Fake… (test và bản build E2E)
+└─ service/LiveCaptionService.kt
+```
+
+Lệnh Gradle mà CI gọi: `spotlessCheck`, `lintDebug`, `testDebugUnitTest`, `goldenTest`, `assembleDebug`, và `assembleDebug -Pe2e=true` cho bản E2E.
+
+## 4. Luồng dịch văn bản
+
+1. Nhận văn bản (màn Dịch, `ACTION_PROCESS_TEXT`, `ACTION_SEND`).
+2. `ProtectedSegments` thay mọi đoạn kỹ thuật bằng chỗ giữ `⟦0⟧`, `⟦1⟧`…
+3. `PromptBuilder` dựng prompt (mục 6) với các thuật ngữ khớp trong bảng.
+4. `FallbackEngine`: kiểm tra RateLimiter và hạn mức ngày → gọi OpenRouter (timeout 6 giây, thử model dự phòng một lần) → nếu không được thì ML Kit.
+5. Khôi phục đoạn kỹ thuật đúng từng byte; nếu thiếu chỗ giữ thì coi là lỗi và chuyển offline.
+6. Hiện kết quả kèm nguồn dịch, tô thuật ngữ; lưu vào `history`; cộng `usage_day`.
+
+## 5. Luồng nghe trực tiếp
+
+1. Người dùng bấm Bắt đầu → xin quyền mic → khởi động `LiveCaptionService` (foreground service loại `microphone`).
+2. `AudioRecord` đọc PCM 16-bit mono 16 kHz, mỗi khung 100 ms, gửi qua WebSocket tới Deepgram.
+3. Deepgram trả kết quả tạm (`is_final=false`) → hiện dòng nghiêng tiếng Anh; kết quả chốt kèm số người nói → đưa vào hàng đợi.
+4. Hàng đợi gộp các câu chốt trong cửa sổ tối đa 3 giây, gọi OpenRouter không quá 18 lần/phút.
+5. Nhận bản dịch → thay dòng nghiêng bằng câu tiếng Việt, lưu `segment` vào Room.
+6. Nếu hết lượt, lỗi 429 hoặc quá 6 giây → dịch câu đó bằng ML Kit, gắn nhãn "offline".
+7. Mất WebSocket → thử lại sau 1, 2, 4, 8 giây, giữ nguyên phiên và transcript.
+
+## 6. Prompt dịch IT (bản đầu)
+
+System message (đoạn kỹ thuật đã được thay bằng chỗ giữ `⟦số⟧` trước khi gửi):
+
+```text
+Bạn là phiên dịch viên chuyên ngành phần mềm.
+Dịch từ {src} sang {dst}.
+Quy tắc:
+1. Giữ nguyên code block, inline code, tên biến, hàm, class, đường dẫn, URL, lệnh, log, mã lỗi, và mọi chỗ giữ dạng ⟦số⟧ đúng vị trí.
+2. {keep_terms ? "Giữ tiếng Anh" : "Dịch"} các thuật ngữ IT phổ biến (deploy, merge, pull request...).
+3. Bắt buộc theo bảng thuật ngữ:
+{glossary_lines}
+4. Văn phong tự nhiên như kỹ sư Việt Nam trao đổi.
+5. Chỉ trả về bản dịch, không giải thích.
+```
+
+Chế độ trực tiếp thêm vào cuối:
+
+```text
+Ngữ cảnh 3 câu trước:
+{context}
+Dịch ngắn gọn, giữ ý, không thêm thông tin.
+```
+
+- `{src}`, `{dst}`: "tiếng Anh" hoặc "tiếng Việt".
+- `{glossary_lines}`: mỗi dòng `- term → nghĩa` hoặc `- term → giữ nguyên`, chỉ các thuật ngữ có trong đầu vào; không có thì cả dòng 3 là `3. Bắt buộc theo bảng thuật ngữ: (không có)`.
+- `{context}`: 3 câu đã dịch gần nhất, mỗi dòng `- <tiếng Anh> → <tiếng Việt>`; chưa có thì `- (chưa có)`.
+- User message chỉ chứa văn bản đã thay chỗ giữ. `temperature` 0.2.
+- Bản chính xác từng dòng nằm trong `tests/golden/README.md` (mục `prompt`); đổi câu chữ prompt thì sửa cả hai.
+
+## 7. Bảng dữ liệu (Room)
+
+| Bảng        | Trường chính                                                             |
+| ----------- | ------------------------------------------------------------------------ |
+| `glossary`  | `term`, `translation`, `keepEnglish`, `note`                             |
+| `history`   | `source`, `result`, `direction`, `engine`, `favorite`, `createdAt` (+ FTS4) |
+| `session`   | `title`, `startedAt`, `durationSec`, `llmCalls`, `offlineCalls`          |
+| `segment`   | `sessionId`, `speaker`, `startMs`, `textEn`, `textVi`, `engine` (+ FTS4) |
+| `speaker`   | `sessionId`, `index`, `name`, `color`                                    |
+| `usage_day` | `date` (UTC), `openRouterCalls`, `deepgramSeconds`                       |
+
+`usage_day` tính theo ngày UTC vì giới hạn của OpenRouter đặt lại lúc 0h UTC, tức 7h sáng giờ Việt Nam. Thời gian lưu dạng epoch millis UTC. Tìm không dấu: lưu thêm cột đã bỏ dấu cho FTS.
+
+## 8. Quyền Android
+
+`RECORD_AUDIO`, `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `WAKE_LOCK`. Không xin quyền nào khác.
+
+## 9. Chi phí: 0 đ mỗi tháng, chỉ nạp 10,8 $ một lần
+
+| Hạng mục                          | Dịch vụ                          | Chi phí        | Loại              |
+| --------------------------------- | -------------------------------- | -------------- | ----------------- |
+| Dịch văn bản IT                   | OpenRouter model free            | 0 $            | Free              |
+| Mở 1.000 lượt/ngày                | Nạp OpenRouter, gồm phí 5,5%     | 10,8 $         | Một lần           |
+| Nhận dạng tiếng Anh               | Deepgram, 200 $ tín dụng tặng    | 0 $            | Free 9–16 tháng   |
+| Dịch trực tiếp, 1–1,5 h/ngày      | OpenRouter model free            | 0 $            | Free              |
+| Dịch trực tiếp, sau khi hết lượt  | ML Kit offline                   | 0 $            | Free              |
+| Build APK                         | GitHub Actions                   | 0 $            | Free              |
+| Sau khi hết tín dụng Deepgram     | Soniox, ví dụ 44 h/tháng         | 5–8 $/tháng    | Trả phí           |
+| Muốn dịch IT nhiều hơn 1,5 h/ngày | Model rẻ trên OpenRouter         | 0,03–0,10 $/h  | Trừ vào 10 $      |
+
+Giả định họp có 10–15 câu/phút, tức 600–900 lượt/giờ; gộp câu trong 3 giây giữ mức dưới 18 lượt/phút. Deepgram ước tính 400–700 giờ từ 200 $ tín dụng, tuỳ add-on tách người nói. Giá Soniox các trang ghi lệch nhau, 0,12–0,18 $/giờ. Đo lại toàn bộ ở M0.
+
+## 10. Rủi ro chính và cách giảm
+
+| Rủi ro                                              | Ảnh hưởng  | Cách giảm                                                                                       |
+| --------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
+| Model free bị gỡ, chậm hoặc lỗi 429                 | Cao        | Danh sách model dự phòng, timeout 6 giây, tự chuyển ML Kit, chọn model trong Cài đặt            |
+| Âm thanh qua loa → mic kém rõ                       | Trung bình | Đặt máy gần loa, thử ở M0; có thanh mức âm để căn chỉnh                                         |
+| Thu cả giọng của mình                               | Thấp       | Nút "Tạm dừng khi tôi nói", ẩn người nói được đánh dấu là "Tôi"                                 |
+| Android dừng service chạy nền, hao pin              | Trung bình | Foreground service đúng loại, hướng dẫn tắt tối ưu pin, khuyên cắm sạc                          |
+| Dữ liệu họp gửi qua model free có thể bị lưu        | Trung bình | Đọc điều khoản từng model; công tắc "Chỉ dùng offline" cho cuộc họp nhạy cảm                   |
+| Giá hoặc chính sách thay đổi                        | Trung bình | Engine là interface, đổi sang Soniox hoặc model khác chỉ cần thêm lớp mới                       |
+| Bản dịch ML Kit kém thuật ngữ IT                    | Thấp       | Thay thuật ngữ trong bảng trước và sau khi dịch offline                                         |

@@ -1,0 +1,14 @@
+{
+  "name": "restore missing",
+  "input": {
+    "op": "restore",
+    "segments": [
+      "`npm ci`",
+      "v1.2.3"
+    ],
+    "translated": "Chạy ⟦0⟧ sau khi nâng cấp."
+  },
+  "expected": {
+    "error": "placeholder_missing"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "mask inline code",
+  "input": {
+    "op": "mask",
+    "text": "The pipeline fails when `npm ci` runs on the staging runner."
+  },
+  "expected": {
+    "masked": "The pipeline fails when ⟦0⟧ runs on the staging runner.",
+    "segments": [
+      "`npm ci`"
+    ]
+  }
+}

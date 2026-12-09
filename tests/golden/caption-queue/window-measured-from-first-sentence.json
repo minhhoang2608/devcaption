@@ -1,0 +1,52 @@
+{
+  "name": "window measured from first sentence",
+  "input": {
+    "events": [
+      {
+        "type": "final",
+        "atMs": 0,
+        "speaker": 0,
+        "text": "A."
+      },
+      {
+        "type": "final",
+        "atMs": 2500,
+        "speaker": 0,
+        "text": "B."
+      },
+      {
+        "type": "final",
+        "atMs": 3100,
+        "speaker": 0,
+        "text": "C."
+      },
+      {
+        "type": "stop",
+        "atMs": 10000
+      }
+    ]
+  },
+  "expected": {
+    "batches": [
+      {
+        "flushAtMs": 3000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "A.",
+          "B."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 6100,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "C."
+        ],
+        "engine": "llm"
+      }
+    ]
+  }
+}

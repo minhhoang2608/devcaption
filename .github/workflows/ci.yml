@@ -1,0 +1,136 @@
+# CI: format, Android lint, JVM unit tests, golden tests and a debug build of the app, plus a lint of the
+# factory itself (actionlint + shellcheck). The Android job is skipped until the app exists, and the
+# always-running `ci-gate` job is the single required check for the dev ruleset.
+# Not gated by FACTORY_ENABLED: CI always runs.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # github.workflow is the caller's name when reused (e.g. "Tester"), so Tester never cancels CI.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  detect:
+    name: Detect apps
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.detect.outputs.android }}
+      golden: ${{ steps.detect.outputs.golden }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: detect
+        run: |
+          has() { if [[ -e "$1" ]]; then echo true; else echo false; fi; }
+          golden=false
+          if [[ -d tests/golden ]] && [[ -n "$(find tests/golden -type f ! -name '.gitkeep' ! -name 'README.md' -print -quit)" ]]; then
+            golden=true
+          fi
+          {
+            echo "android=$(has app/build.gradle.kts)"
+            echo "golden=$golden"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  factory-lint:
+    name: Factory lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+      - name: shellcheck
+        run: shellcheck scripts/*.sh scripts/factory/*.sh
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Prettier (repo-wide, see .prettierrc.json / .prettierignore)
+        run: |
+          npm ci
+          npm run format:check
+      - name: Claude hooks parse
+        run: for f in .claude/hooks/*.mjs; do node --check "$f"; done
+
+  commit-messages:
+    name: No AI attribution
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Commit messages have no AI attribution
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git log --format='%B' "$BASE..$HEAD" | grep -qiE '^co-authored-by:|generated with \[?claude code'; then
+            echo "::error::Commit messages must not contain Co-Authored-By: or 'Generated with Claude Code' (see CLAUDE.md)."
+            git log --format='%h %s' -i -E --grep='^co-authored-by:|generated with \[?claude code' "$BASE..$HEAD"
+            exit 1
+          fi
+          echo "OK: $(git rev-list --count "$BASE..$HEAD") commit(s) are clean."
+
+  android:
+    name: Android (format, lint, unit + golden tests)
+    needs: detect
+    if: needs.detect.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Format (Spotless + ktfmt)
+        run: ./gradlew spotlessCheck --no-daemon
+      - name: Android lint
+        run: ./gradlew lintDebug --no-daemon
+      - name: Unit tests (JVM, services faked)
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Golden tests (tests/golden, read-only fixtures)
+        if: needs.detect.outputs.golden == 'true'
+        run: |
+          if ! ./gradlew tasks --all --no-daemon -q | grep -qE '^(app:)?goldenTest( |$)'; then
+            echo "::error::tests/golden has fixtures but the build has no 'goldenTest' task."
+            exit 1
+          fi
+          ./gradlew goldenTest --no-daemon
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-reports
+          path: app/build/reports/
+          if-no-files-found: ignore
+
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs: [detect, factory-lint, commit-messages, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All required jobs passed or were skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            if [[ "$r" == failure || "$r" == cancelled ]]; then exit 1; fi
+          done

@@ -1,0 +1,15 @@
+{
+  "name": "mask paths and file names",
+  "input": {
+    "op": "mask",
+    "text": "Edit app/build.gradle.kts and ~/.ssh/config, then open C:\\Users\\dev\\notes.txt now."
+  },
+  "expected": {
+    "masked": "Edit ⟦0⟧ and ⟦1⟧, then open ⟦2⟧ now.",
+    "segments": [
+      "app/build.gradle.kts",
+      "~/.ssh/config",
+      "C:\\Users\\dev\\notes.txt"
+    ]
+  }
+}

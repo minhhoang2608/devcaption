@@ -1,0 +1,12 @@
+{
+  "name": "devcaption-repo",
+  "private": true,
+  "description": "Repo-level tooling (Prettier for factory files). The Android app is built with Gradle (./gradlew).",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
+  }
+}

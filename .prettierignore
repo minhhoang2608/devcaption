@@ -1,0 +1,17 @@
+# Human-owned inputs: never reformatted by tools or agents
+docs/
+tests/golden/
+personal_docs/
+
+# Generated / vendored
+node_modules/
+package-lock.json
+build/
+**/build/
+.gradle/
+.factory/
+
+# Kotlin and Gradle files are formatted by Spotless (ktfmt)
+app/
+*.kts
+gradle/

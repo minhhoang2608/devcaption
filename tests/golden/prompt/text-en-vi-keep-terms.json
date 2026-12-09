@@ -1,0 +1,19 @@
+{
+  "name": "text en vi keep terms",
+  "input": {
+    "mode": "text",
+    "src": "en",
+    "dst": "vi",
+    "keepTerms": true,
+    "glossaryLines": [
+      "- deploy → giữ nguyên",
+      "- requirement → yêu cầu"
+    ],
+    "maskedText": "Please deploy ⟦0⟧ and update the requirement."
+  },
+  "expected": {
+    "system": "Bạn là phiên dịch viên chuyên ngành phần mềm.\nDịch từ tiếng Anh sang tiếng Việt.\nQuy tắc:\n1. Giữ nguyên code block, inline code, tên biến, hàm, class, đường dẫn, URL, lệnh, log, mã lỗi, và mọi chỗ giữ dạng ⟦số⟧ đúng vị trí.\n2. Giữ tiếng Anh các thuật ngữ IT phổ biến (deploy, merge, pull request...).\n3. Bắt buộc theo bảng thuật ngữ:\n- deploy → giữ nguyên\n- requirement → yêu cầu\n4. Văn phong tự nhiên như kỹ sư Việt Nam trao đổi.\n5. Chỉ trả về bản dịch, không giải thích.",
+    "user": "Please deploy ⟦0⟧ and update the requirement.",
+    "temperature": 0.2
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "restore altered placeholder",
+  "input": {
+    "op": "restore",
+    "segments": [
+      "`npm ci`"
+    ],
+    "translated": "Chạy ⟦ 0 ⟧ trên runner."
+  },
+  "expected": {
+    "error": "placeholder_missing"
+  }
+}

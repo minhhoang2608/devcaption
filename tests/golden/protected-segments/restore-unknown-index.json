@@ -1,0 +1,13 @@
+{
+  "name": "restore unknown index",
+  "input": {
+    "op": "restore",
+    "segments": [
+      "`npm ci`"
+    ],
+    "translated": "Chạy ⟦0⟧ và ⟦3⟧."
+  },
+  "expected": {
+    "error": "placeholder_unknown"
+  }
+}

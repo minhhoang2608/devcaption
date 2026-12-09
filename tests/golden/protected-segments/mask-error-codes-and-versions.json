@@ -1,0 +1,15 @@
+{
+  "name": "mask error codes and versions",
+  "input": {
+    "op": "mask",
+    "text": "The job failed with HTTP 503 and ECONNREFUSED after upgrading to v1.2.3."
+  },
+  "expected": {
+    "masked": "The job failed with ⟦0⟧ and ⟦1⟧ after upgrading to ⟦2⟧.",
+    "segments": [
+      "HTTP 503",
+      "ECONNREFUSED",
+      "v1.2.3"
+    ]
+  }
+}

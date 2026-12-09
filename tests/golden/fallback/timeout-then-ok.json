@@ -1,0 +1,27 @@
+{
+  "name": "timeout then ok",
+  "input": {
+    "models": [
+      "model-a:free",
+      "model-b:free",
+      "model-c:free"
+    ],
+    "offlineOnly": false,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": true,
+    "hasKey": true,
+    "outcomes": {
+      "model-a:free": "timeout",
+      "model-b:free": "ok"
+    }
+  },
+  "expected": {
+    "engine": "llm",
+    "model": "model-b:free",
+    "calls": [
+      "model-a:free",
+      "model-b:free"
+    ]
+  }
+}

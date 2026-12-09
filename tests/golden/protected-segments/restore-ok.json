@@ -1,0 +1,13 @@
+{
+  "name": "restore ok",
+  "input": {
+    "op": "restore",
+    "segments": [
+      "`npm ci`"
+    ],
+    "translated": "Pipeline bị lỗi khi chạy ⟦0⟧ trên runner staging."
+  },
+  "expected": {
+    "text": "Pipeline bị lỗi khi chạy `npm ci` trên runner staging."
+  }
+}

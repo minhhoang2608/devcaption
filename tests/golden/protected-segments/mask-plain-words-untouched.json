@@ -1,0 +1,11 @@
+{
+  "name": "mask plain words untouched",
+  "input": {
+    "op": "mask",
+    "text": "Please deploy the API and update the JSON config on-call today, and/or ping QA."
+  },
+  "expected": {
+    "masked": "Please deploy the API and update the JSON config on-call today, and/or ping QA.",
+    "segments": []
+  }
+}

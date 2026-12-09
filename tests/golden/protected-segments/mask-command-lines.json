@@ -1,0 +1,14 @@
+{
+  "name": "mask command lines",
+  "input": {
+    "op": "mask",
+    "text": "Try:\n$ git rebase origin/dev\nor\n  ./gradlew clean assembleDebug\nthen push."
+  },
+  "expected": {
+    "masked": "Try:\n⟦0⟧\nor\n  ⟦1⟧\nthen push.",
+    "segments": [
+      "$ git rebase origin/dev",
+      "./gradlew clean assembleDebug"
+    ]
+  }
+}

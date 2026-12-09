@@ -1,0 +1,13 @@
+{
+  "name": "mask code wins over url",
+  "input": {
+    "op": "mask",
+    "text": "Use `curl https://api.example.com/health` to test."
+  },
+  "expected": {
+    "masked": "Use ⟦0⟧ to test.",
+    "segments": [
+      "`curl https://api.example.com/health`"
+    ]
+  }
+}

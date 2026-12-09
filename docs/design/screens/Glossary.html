@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevCaption – Thuật ngữ</title>
+<style>
+:root{--primary:#00a86b;--primary-dark:#007a4e;--primary-container:#e8f7f0;--on-primary-container:#006b44;--term-bg:#ffe1e8;--term-fg:#8a1c3a;--ink:#111111;--muted:#5d6762;--outline:#d6dbd8;--divider:#e6e9e7;--surface-variant:#f1f3f2;--result-bg:#f3fbf7;--result-outline:#bfe8d4;--code-bg:#e9ecea;--speaker-1:#007a4e;--speaker-2:#b0204a}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#eef1ef;font-family:Roboto,"Segoe UI",system-ui,sans-serif;display:grid;justify-items:center;gap:12px}
+.phone{border:10px solid #121614;border-radius:34px;background:#fff;color:var(--ink);overflow:hidden;width:360px;font-size:13.5px;line-height:1.45;display:grid;grid-template-rows:auto auto 1fr auto}
+.sb{display:flex;justify-content:space-between;padding:6px 16px 4px;font-size:12px;font-weight:700}
+.ab{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px 10px;border-bottom:1px solid var(--divider)}
+.ab b{font-size:17px;flex:1}
+.ab i{font-style:normal;font-size:12px;background:var(--primary-container);color:var(--on-primary-container);padding:2px 8px;border-radius:99px;font-weight:700}
+.ab .ic{width:28px;height:28px;display:grid;place-items:center;color:var(--muted);font-size:16px}
+.scr{padding:12px 14px;display:grid;gap:10px;min-height:470px;align-content:start}
+.lang{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;text-align:center;font-weight:700}
+.lang span{background:var(--surface-variant);border-radius:8px;padding:7px}
+.lang em{font-style:normal;color:var(--primary);font-size:18px}
+.ta{border:1px solid var(--outline);border-radius:10px;padding:10px;min-height:96px}
+.ta.out{background:var(--result-bg);border-color:var(--result-outline)}
+code{background:var(--code-bg);color:var(--ink);font-size:12px;font-family:"JetBrains Mono",ui-monospace,monospace;border-radius:3px;padding:0 3px}
+.k{background:var(--term-bg);color:var(--term-fg);border-radius:3px;padding:0 3px;font-weight:600}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btns span{border:1px solid var(--outline);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
+.cap{border-left:4px solid var(--c);padding:4px 0 4px 10px}
+.cap b{color:var(--c);font-size:12px}
+.cap div{font-size:20px;font-weight:600;line-height:1.35}
+.cap small{display:block;color:var(--muted);font-size:14px}
+.cap.live div{color:var(--muted);font-weight:400;font-style:italic;font-size:14px}
+.stat{display:flex;justify-content:space-between;font-size:12px;background:var(--surface-variant);border-radius:8px;padding:6px 10px;font-weight:600}
+.stop{background:var(--ink);color:#fff;text-align:center;border-radius:99px;padding:14px;font-weight:800;margin-top:6px;min-height:48px}
+.gl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;border-bottom:1px solid #eceeed;padding:7px 0}
+.gl b{font-size:14px}
+.gl span{font-size:12px;color:var(--muted);grid-column:1}
+.gl i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--primary-container);color:var(--on-primary-container)}
+.gl i.vi{background:var(--term-bg);color:var(--term-fg)}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--divider);padding:6px 8px 10px;text-align:center;font-size:12px;font-weight:600;color:var(--muted)}
+.nav span{display:grid;gap:2px;justify-items:center;padding:4px 0;min-height:48px;align-content:center}
+.nav span::before{content:"";width:56px;height:26px;border-radius:99px}
+.nav span.on{color:var(--ink)}
+.nav span.on::before{background:var(--primary-container)}
+.note{max-width:360px;font-size:13px;color:var(--muted);text-align:center;margin:0}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="sb"><span>9:43</span><span>5G ▮▮▮</span></div>
+  <div class="ab"><b>Thuật ngữ</b><i>152 mục</i><span class="ic" title="Lịch sử">🕘</span><span class="ic" title="Cài đặt">⚙</span></div>
+  <div class="scr">
+    <div class="ta" style="min-height:0;padding:8px 10px;color:var(--muted)">Tìm thuật ngữ…</div>
+    <div class="gl"><b>deploy</b><span>triển khai</span><i>Giữ EN</i></div>
+    <div class="gl"><b>pull request</b><span>yêu cầu hợp nhất</span><i>Giữ EN</i></div>
+    <div class="gl"><b>backlog</b><span>danh sách việc tồn</span><i>Giữ EN</i></div>
+    <div class="gl"><b>requirement</b><span>yêu cầu</span><i class="vi">Dịch VI</i></div>
+    <div class="gl"><b>Project Falcon</b><span>tên dự án nội bộ</span><i>Giữ EN</i></div>
+    <div class="gl"><b>on-call</b><span>trực sự cố</span><i class="vi">Dịch VI</i></div>
+    <div class="btns"><span>+ Thêm</span><span>Nhập CSV</span><span>Xuất CSV</span></div>
+  </div>
+  <nav class="nav"><span class="">Dịch</span><span class="">Trực tiếp</span><span class="on">Thuật ngữ</span></nav>
+</div>
+<p class="note">Thuật ngữ: chọn giữ tiếng Anh hay dịch.</p>
+</body>
+</html>

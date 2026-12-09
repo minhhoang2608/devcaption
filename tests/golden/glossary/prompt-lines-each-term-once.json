@@ -1,0 +1,44 @@
+{
+  "name": "prompt lines each term once",
+  "input": {
+    "op": "prompt_lines",
+    "glossary": [
+      {
+        "term": "deploy",
+        "translation": "triển khai",
+        "keepEnglish": true
+      },
+      {
+        "term": "pull request",
+        "translation": "yêu cầu hợp nhất",
+        "keepEnglish": true
+      },
+      {
+        "term": "request",
+        "translation": "yêu cầu",
+        "keepEnglish": false
+      },
+      {
+        "term": "requirement",
+        "translation": "yêu cầu",
+        "keepEnglish": false
+      },
+      {
+        "term": "on-call",
+        "translation": "trực sự cố",
+        "keepEnglish": false
+      },
+      {
+        "term": "Project Falcon",
+        "translation": "tên dự án nội bộ",
+        "keepEnglish": true
+      }
+    ],
+    "text": "deploy, then deploy again."
+  },
+  "expected": {
+    "lines": [
+      "- deploy → giữ nguyên"
+    ]
+  }
+}

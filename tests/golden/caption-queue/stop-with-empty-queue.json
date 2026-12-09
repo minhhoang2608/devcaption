@@ -1,0 +1,14 @@
+{
+  "name": "stop with empty queue",
+  "input": {
+    "events": [
+      {
+        "type": "stop",
+        "atMs": 1000
+      }
+    ]
+  },
+  "expected": {
+    "batches": []
+  }
+}

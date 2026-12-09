@@ -1,0 +1,13 @@
+{
+  "name": "mask url in parentheses",
+  "input": {
+    "op": "mask",
+    "text": "Docs are here (https://developer.android.com/guide)."
+  },
+  "expected": {
+    "masked": "Docs are here (⟦0⟧).",
+    "segments": [
+      "https://developer.android.com/guide"
+    ]
+  }
+}

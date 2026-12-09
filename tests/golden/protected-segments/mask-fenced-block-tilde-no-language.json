@@ -1,0 +1,13 @@
+{
+  "name": "mask fenced block tilde no language",
+  "input": {
+    "op": "mask",
+    "text": "Output:\n~~~\nBUILD FAILED in 12s\n  3 actionable tasks\n~~~"
+  },
+  "expected": {
+    "masked": "Output:\n⟦0⟧",
+    "segments": [
+      "~~~\nBUILD FAILED in 12s\n  3 actionable tasks\n~~~"
+    ]
+  }
+}

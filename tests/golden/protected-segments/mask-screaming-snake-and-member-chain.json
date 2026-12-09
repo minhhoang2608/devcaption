@@ -1,0 +1,14 @@
+{
+  "name": "mask screaming snake and member chain",
+  "input": {
+    "op": "mask",
+    "text": "Set MAX_RETRY_COUNT before reading config.network.timeout please."
+  },
+  "expected": {
+    "masked": "Set ⟦0⟧ before reading ⟦1⟧ please.",
+    "segments": [
+      "MAX_RETRY_COUNT",
+      "config.network.timeout"
+    ]
+  }
+}
