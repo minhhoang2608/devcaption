@@ -10,7 +10,7 @@ description: How DevCaption's live captions work – LiveCaptionService (microph
 1. User taps **Bắt đầu** → request `RECORD_AUDIO` (and `POST_NOTIFICATIONS` on 13+); if denied, show the explanation screen.
 2. Start `LiveCaptionService` with `startForeground(…, FOREGROUND_SERVICE_TYPE_MICROPHONE)`; ongoing notification with **Dừng** and **Tạm dừng** actions, icon `ic_notification`. Keep the screen on while the Trực tiếp screen is visible.
 3. `AudioRecord`: `VOICE_RECOGNITION` source (fallback `MIC`), PCM 16-bit, mono, 16 kHz, 100 ms frames (3 200 bytes). A level meter (RMS) is exposed for the UI.
-4. `DeepgramSocket` streams frames to Nova-3 (parameters in `service-contracts`).
+4. `FallbackSpeechEngine` picks the speech engine: `DeepgramSocket` (Nova-3) first, `SonioxSocket` when Deepgram is out of credit or its key fails, or when the user picked "Chỉ Soniox" (parameters and switch rules in `service-contracts`). Both implement `SpeechEngine` and produce the same interim / final / speaker events, so `CaptionQueue` and the UI do not know which one runs.
 5. Interim results (`is_final=false`) → replace the single italic English line at the bottom. They never go to the LLM.
 6. Final results (with `speaker` from diarization) → `CaptionQueue`.
 7. `CaptionQueue` batches finals of **one speaker** for at most **3 s** (or until 3 sentences, a speaker change, `UtteranceEnd` or stop; exact rules in golden `caption-queue/`), then sends one translation request through `FallbackEngine` with the last 3 translated sentences as context, respecting the **18 calls/min** limiter. When a batch translates, the italic line is replaced by the Vietnamese sentences, each with its speaker.
@@ -25,7 +25,8 @@ description: How DevCaption's live captions work – LiveCaptionService (microph
 - Fallback never stops captions: if the LLM is over the limit or failing, the batch goes to ML Kit and the sentences carry the "offline" label.
 - "Tạm dừng khi tôi nói" pauses audio frames; speakers marked as "Tôi" are hidden from the caption list (still stored).
 - Speaker colours: assign from a fixed palette in order of first appearance; names editable (table `speaker(sessionId, index, name, color)`).
-- Count Deepgram seconds into `usage_day.deepgramSeconds` (UTC day).
+- Count seconds per engine into `usage_day.deepgramSeconds` / `usage_day.sonioxSeconds` (UTC day).
+- Switching from Deepgram to Soniox mid-session keeps the session, the transcript and the queue, shows "Đang dùng Soniox (dự phòng)" and never switches back within the session. Soniox is paid: never open a Soniox stream unless the mode and the failure rules call for it.
 - Release `AudioRecord` and close the socket on every exit path, including the service being killed (`onDestroy`) and the user revoking the permission.
 
 ## Testing

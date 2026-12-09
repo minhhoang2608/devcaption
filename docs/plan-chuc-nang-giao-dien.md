@@ -10,7 +10,7 @@ DevCaption là app Android cá nhân cho dân IT người Việt:
 - **Dịch văn bản IT Anh ↔ Việt**: đọc hiểu tài liệu, tin nhắn, ticket bằng tiếng Anh. Giữ nguyên code, log, lệnh, tên biến; áp bảng thuật ngữ; văn phong như kỹ sư Việt Nam trao đổi.
 - **Nghe dịch trực tiếp Anh → Việt**: điện thoại đặt cạnh laptop trong cuộc họp tiếng Anh, nghe qua mic và hiện phụ đề tiếng Việt liên tục, tách theo người nói, lưu transcript.
 
-Một người dùng, không đăng nhập, không máy chủ riêng, không thương mại, ưu tiên miễn phí: OpenRouter (model `:free`), Deepgram (tín dụng tặng 200 $), ML Kit offline. Chi phí dự kiến 0 đ/tháng, chỉ nạp OpenRouter 10,8 $ một lần để mở 1.000 lượt/ngày.
+Một người dùng, không đăng nhập, không máy chủ riêng, không thương mại, ưu tiên miễn phí: OpenRouter (model `:free`), Deepgram (tín dụng tặng 200 $) với Soniox làm nguồn nhận dạng dự phòng khi Deepgram hết hạn mức, ML Kit offline. Chi phí dự kiến 0 đ/tháng, chỉ nạp OpenRouter 10,8 $ một lần để mở 1.000 lượt/ngày.
 
 ## 2. Phạm vi
 
@@ -95,7 +95,7 @@ OpenRouter lỗi 429, hết lượt, lỗi máy chủ hoặc quá 6 giây → d�
 
 #### F-17 · Cài đặt và API key (M1)
 
-- AC1: Nhập key OpenRouter và Deepgram; key được mã hoá bằng Android Keystore (AES-GCM) và chỉ hiện dạng rút gọn (`sk-…abcd`).
+- AC1: Nhập key OpenRouter và Deepgram, và key Soniox (không bắt buộc, chỉ để dự phòng, xem F-19); key được mã hoá bằng Android Keystore (AES-GCM) và chỉ hiện dạng rút gọn (`sk-…abcd`).
 - AC2: Nút "Kiểm tra" cho từng key, báo "Hợp lệ" hoặc lỗi cụ thể.
 - AC3: Chọn model mặc định từ danh sách model `:free` và sắp xếp danh sách model dự phòng.
 - AC4: Chỉnh cỡ chữ phụ đề 16–32sp (mặc định tiếng Việt 20sp, tiếng Anh 14sp), hạn mức lượt/ngày (mặc định 1.000), công tắc "Chỉ dùng offline".
@@ -120,8 +120,8 @@ OpenRouter lỗi 429, hết lượt, lỗi máy chủ hoặc quá 6 giây → d�
 
 #### F-18 · Thống kê lượt dùng (M2)
 
-- AC1: Đếm lượt OpenRouter theo **ngày UTC** (đặt lại lúc 0h UTC = 7h sáng giờ Việt Nam) và số giây Deepgram.
-- AC2: Màn thống kê: lượt LLM, lượt offline, phút Deepgram theo ngày (7 ngày gần nhất).
+- AC1: Đếm lượt OpenRouter theo **ngày UTC** (đặt lại lúc 0h UTC = 7h sáng giờ Việt Nam) và số giây Deepgram, số giây Soniox.
+- AC2: Màn thống kê: lượt LLM, lượt offline, phút Deepgram và phút Soniox theo ngày (7 ngày gần nhất).
 
 ### B. Nghe dịch trực tiếp
 
@@ -172,8 +172,22 @@ OpenRouter lỗi 429, hết lượt, lỗi máy chủ hoặc quá 6 giây → d�
 
 #### Chung cho nghe trực tiếp
 
+- Deepgram hết hạn mức hoặc key không dùng được → tự chuyển sang Soniox nếu đã nhập key (F-19).
 - Mất kết nối Deepgram → hiện "Mất kết nối, đang thử lại", tự kết nối lại sau 1, 2, 4, 8 giây, giữ nguyên phiên và transcript.
 - Hết lượt LLM → nhãn "đang dùng offline" trên thanh trạng thái.
+
+#### F-19 · Dự phòng nhận dạng giọng nói: Soniox (M4)
+
+Khi key Deepgram hết hạn mức (hết tín dụng 200 $), phụ đề trực tiếp vẫn phải chạy được bằng key Soniox mà người dùng tự nhập. Soniox là dịch vụ trả phí nên chỉ dùng khi cần.
+
+- AC1: Cài đặt có ô key Soniox (không bắt buộc), lưu bằng Android Keystore như các key khác, hiện dạng rút gọn, có nút "Kiểm tra" báo "Hợp lệ" hoặc lỗi cụ thể. Không có key Soniox thì app vẫn dùng bình thường với Deepgram.
+- AC2: Cài đặt có mục "Nguồn nhận dạng giọng nói" với ba lựa chọn: **Tự động** (mặc định: Deepgram trước, Soniox khi Deepgram không dùng được), **Chỉ Deepgram**, **Chỉ Soniox**.
+- AC3: Ở chế độ Tự động, khi Deepgram báo hết tín dụng hoặc hạn mức, hoặc key không hợp lệ lúc kết nối, hoặc đóng kết nối vì lỗi xác thực, app chuyển sang Soniox ngay, kể cả giữa phiên đang nghe. Phiên và transcript đã có được giữ nguyên, không mất câu đã chốt. Lỗi mạng thông thường vẫn chỉ kết nối lại Deepgram theo 1, 2, 4, 8 giây, không chuyển sang Soniox.
+- AC4: Khi đang dùng Soniox, thanh trạng thái hiện "Đang dùng Soniox (dự phòng)". Trong cùng một phiên không chuyển ngược về Deepgram; phiên sau thử lại Deepgram trước.
+- AC5: Soniox cho kết quả giống Deepgram với phần còn lại của app: chữ tạm tiếng Anh in nghiêng, câu chốt, người nói và màu theo người nói, thuật ngữ trong bảng Thuật ngữ được gửi làm từ khoá (context) để nhận dạng đúng hơn.
+- AC6: Cần Soniox mà chưa có key (hoặc key sai, hết tiền) → thông báo rõ nguyên nhân, kèm nút tới Cài đặt, không treo màn Trực tiếp.
+- AC7: Số giây Soniox được đếm theo ngày UTC và hiện trong Thống kê (F-18). Key Soniox không bao giờ xuất hiện trong log, lỗi hay ảnh chụp màn hình.
+- AC8: _(máy thật)_ Dùng key Deepgram đã hết hạn mức (hoặc cố ý sai) và key Soniox thật: phiên tự chuyển sang Soniox, phụ đề tiếp tục, chất lượng nhận dạng và tách người nói chấp nhận được qua mic.
 
 ## 4. Màn hình
 
@@ -182,10 +196,10 @@ OpenRouter lỗi 429, hết lượt, lỗi máy chủ hoặc quá 6 giây → d�
 | Màn hình                    | Tính năng              | Thiết kế                         |
 | --------------------------- | ---------------------- | -------------------------------- |
 | Dịch                        | F-01, F-02, F-03, F-05 | `design/screens/Translate.html`  |
-| Trực tiếp                   | F-09 … F-15            | `design/screens/Live.html`       |
+| Trực tiếp                   | F-09 … F-15, F-19      | `design/screens/Live.html`       |
 | Thuật ngữ                   | F-04                   | `design/screens/Glossary.html`   |
 | Lịch sử (bản dịch, phiên)   | F-08, F-16             | theo token chung, như Thuật ngữ  |
-| Cài đặt, Thống kê           | F-17, F-18             | theo token chung                 |
+| Cài đặt, Thống kê           | F-17, F-18, F-19       | theo token chung                 |
 | Cửa sổ nổi khi bôi đen      | F-06                   | thẻ kết quả của màn Dịch         |
 | Hướng dẫn khi chưa có key   | F-17                   | theo token chung                 |
 
@@ -203,9 +217,9 @@ Mỗi milestone là một bản APK có tiêu chí "xong khi" kiểm tra đượ
 | M3  | v0.3 · Nghe trực tiếp | 10/01/2027 | Phụ đề tiếng Việt chạy liên tục trong cuộc họp, chạy nền           | Chạy nền 60 phút liên tục không lỗi; phụ đề tiếng Việt trễ ≤ 3 giây   |
 | M4  | v1.0 · Phát hành   | 17/01/2027 | Hoàn thiện transcript, ổn định và dùng trong họp thật                 | 3 cuộc họp thật không mất phụ đề; APK v1.0 trên GitHub Releases      |
 
-Tính năng theo mốc: M1 = F-01…F-05, F-17 · M2 = F-06, F-07, F-08, F-18 · M3 = F-09…F-13 · M4 = F-14, F-15, F-16.
+Tính năng theo mốc: M1 = F-01…F-05, F-17 · M2 = F-06, F-07, F-08, F-18 · M3 = F-09…F-13 · M4 = F-14, F-15, F-16, F-19.
 
-## 6. Thứ tự ticket gợi ý (T-01 … T-21)
+## 6. Thứ tự ticket gợi ý (T-01 … T-22)
 
 Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). Bảng này là gợi ý thứ tự và phụ thuộc. Cỡ S = 1, M = 3, L = 5 điểm. Ticket đánh dấu **người** là việc đo đạc ở M0, không giao cho agent.
 
@@ -231,7 +245,8 @@ Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). B
 | T-18   | M4  | M  | Lưu, xem lại và xuất transcript                          | F-16       | T-16            |
 | T-19   | M4  | M  | Đặt tên người nói, tạm dừng khi tôi nói                  | F-14, F-15 | T-15            |
 | T-20   | M4  | M  | Tự kết nối lại, màn thống kê sử dụng                     | F-18       | T-15, T-13      |
-| T-21   | M4  | L  | **Người + agent:** dùng trong 3 cuộc họp thật, sửa lỗi, ra v1.0 | –   | T-18, T-19, T-20 |
+| T-22   | M4  | L  | SonioxSocket, chọn nguồn nhận dạng, tự chuyển khi Deepgram hết hạn mức, key Soniox, đếm giây | F-19, F-17, F-18 | T-15, T-09, T-20 |
+| T-21   | M4  | L  | **Người + agent:** dùng trong 3 cuộc họp thật, sửa lỗi, ra v1.0 | –   | T-18, T-19, T-20, T-22 |
 
 ## 7. Quy trình phát hành
 

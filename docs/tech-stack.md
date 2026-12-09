@@ -10,14 +10,16 @@ Kotlin thuần, thư viện chính thức, **không máy chủ riêng**. App g�
 ```text
 Màn Dịch / bôi đen / Share ─┐
                             ├─► ProtectedSegments ─► PromptBuilder ─► FallbackEngine ─┬─► OpenRouter (model :free)
-Trực tiếp: Mic ─► AudioRecord ─► DeepgramSocket ─► CaptionQueue ─┘                     └─► ML Kit offline (dự phòng)
+Trực tiếp: Mic ─► AudioRecord ─► FallbackSpeechEngine ─► CaptionQueue ─┘               └─► ML Kit offline (dự phòng)
+                                   ├─ DeepgramSocket (chính)
+                                   └─ SonioxSocket (dự phòng khi Deepgram hết hạn mức)
                                    (chữ tạm, câu chốt, người nói)
 Room (glossary, history, session, segment, speaker, usage_day) · DataStore (cài đặt) · Android Keystore (API key)
 ```
 
 - Màu xanh trên sơ đồ trong plan là dịch vụ cloud miễn phí; đường đứt đỏ là lối dự phòng offline: phụ đề không bao giờ dừng, chỉ đổi nguồn dịch.
 - API key nằm trong Android Keystore, không bao giờ ở trong repo, `BuildConfig` hay log.
-- Mọi engine là interface (`TranslateEngine`, `SpeechEngine`, `OfflineTranslator`), có bản giả `Fake…` dùng cho test và bản build E2E. Đổi sang Soniox hoặc model khác chỉ cần thêm một lớp mới.
+- Mọi engine là interface (`TranslateEngine`, `SpeechEngine`, `OfflineTranslator`), có bản giả `Fake…` dùng cho test và bản build E2E. Soniox là một `SpeechEngine` thứ hai; model khác chỉ cần thêm một lớp mới.
 
 ## 2. Tech stack
 
@@ -26,8 +28,9 @@ Room (glossary, history, session, segment, speaker, usage_day) · DataStore (cà
 | Ngôn ngữ, UI       | Kotlin 2.x, Jetpack Compose, Material 3                                                          | Chuẩn hiện tại của Android, ít code giao diện              |
 | Phiên bản Android  | minSdk 26 (Android 8), targetSdk 35                                                              | Phủ gần hết máy đang dùng                                  |
 | Kiến trúc          | MVVM, ViewModel + StateFlow, DI thủ công (`AppContainer`)                                        | App nhỏ, không cần Hilt                                    |
-| Mạng               | OkHttp (HTTP + WebSocket), kotlinx.serialization                                                 | Một thư viện cho cả OpenRouter và Deepgram                 |
+| Mạng               | OkHttp (HTTP + WebSocket), kotlinx.serialization                                                 | Một thư viện cho OpenRouter, Deepgram và Soniox                 |
 | Nhận dạng giọng nói | Deepgram Nova-3 streaming: `language=en`, `interim_results`, `diarize`, `smart_format`, `keyterm` | 200 $ tín dụng free, tiếng Anh tốt, tách người nói        |
+| Nhận dạng dự phòng | Soniox real-time WebSocket (`stt-rt-v6`): `pcm_s16le` 16 kHz, `enable_speaker_diarization`, `context.terms` | Trả phí, chỉ dùng khi Deepgram hết hạn mức; key do người dùng nhập |
 | Dịch LLM           | OpenRouter `/api/v1/chat/completions`, model `:free` chọn trong Cài đặt, danh sách dự phòng      | API kiểu OpenAI, 1.000 lượt/ngày sau khi nạp 10 $          |
 | Dịch offline       | Google ML Kit Translation (gói EN↔VI khoảng 30 MB)                                               | Miễn phí, không giới hạn, chạy trên máy                    |
 | Lưu trữ            | Room (SQLite + FTS4), DataStore cho cài đặt                                                      | Tìm kiếm lịch sử và transcript nhanh                       |
@@ -37,7 +40,7 @@ Room (glossary, history, session, segment, speaker, usage_day) · DataStore (cà
 | Build, phát hành   | Gradle KTS + version catalog, GitHub Actions, GitHub Releases                                    | APK debug mỗi đêm; APK ký khi người gắn tag `v*`           |
 | Kiểm thử           | JUnit 5, Turbine, MockWebServer, kotlinx-coroutines-test, Robolectric (Room), Maestro (E2E)      | Test prompt, hàng đợi, fallback không cần mạng thật        |
 
-Không dùng: Hilt, Retrofit, RxJava, Firebase, analytics, quảng cáo, dịch vụ trả phí (trừ Soniox về sau, khi người quyết định).
+Không dùng: Hilt, Retrofit, RxJava, Firebase, analytics, quảng cáo, dịch vụ trả phí (trừ Soniox, chỉ dùng làm nguồn nhận dạng dự phòng bằng key của người dùng).
 
 ## 3. Cấu trúc code
 
@@ -64,6 +67,7 @@ app/src/main/java/.../devcaption/
 ├─ data/
 │  ├─ openrouter/   OpenRouterClient
 │  ├─ deepgram/     DeepgramSocket
+│  ├─ soniox/       SonioxSocket (SpeechEngine dự phòng)
 │  ├─ mlkit/        MlKitTranslator
 │  ├─ db/           AppDatabase, DAO
 │  ├─ secure/       KeyStore
@@ -91,6 +95,7 @@ Lệnh Gradle mà CI gọi: `spotlessCheck`, `lintDebug`, `testDebugUnitTest`, `
 5. Nhận bản dịch → thay dòng nghiêng bằng câu tiếng Việt, lưu `segment` vào Room.
 6. Nếu hết lượt, lỗi 429 hoặc quá 6 giây → dịch câu đó bằng ML Kit, gắn nhãn "offline".
 7. Mất WebSocket → thử lại sau 1, 2, 4, 8 giây, giữ nguyên phiên và transcript.
+8. Deepgram báo hết tín dụng/hạn mức hoặc key không dùng được (HTTP 401/402/403 lúc kết nối, hoặc đóng với mã lỗi xác thực) → `FallbackSpeechEngine` chuyển sang `SonioxSocket` nếu có key Soniox (chế độ Tự động), vẫn trong cùng phiên, gắn nhãn "Đang dùng Soniox (dự phòng)". Không chuyển ngược trong phiên đó. Lỗi mạng thông thường chỉ kết nối lại cùng một engine.
 
 ## 6. Prompt dịch IT (bản đầu)
 
@@ -131,7 +136,7 @@ Dịch ngắn gọn, giữ ý, không thêm thông tin.
 | `session`   | `title`, `startedAt`, `durationSec`, `llmCalls`, `offlineCalls`          |
 | `segment`   | `sessionId`, `speaker`, `startMs`, `textEn`, `textVi`, `engine` (+ FTS4) |
 | `speaker`   | `sessionId`, `index`, `name`, `color`                                    |
-| `usage_day` | `date` (UTC), `openRouterCalls`, `deepgramSeconds`                       |
+| `usage_day` | `date` (UTC), `openRouterCalls`, `deepgramSeconds`, `sonioxSeconds`      |
 
 `usage_day` tính theo ngày UTC vì giới hạn của OpenRouter đặt lại lúc 0h UTC, tức 7h sáng giờ Việt Nam. Thời gian lưu dạng epoch millis UTC. Tìm không dấu: lưu thêm cột đã bỏ dấu cho FTS.
 
@@ -149,7 +154,7 @@ Dịch ngắn gọn, giữ ý, không thêm thông tin.
 | Dịch trực tiếp, 1–1,5 h/ngày      | OpenRouter model free            | 0 $            | Free              |
 | Dịch trực tiếp, sau khi hết lượt  | ML Kit offline                   | 0 $            | Free              |
 | Build APK                         | GitHub Actions                   | 0 $            | Free              |
-| Sau khi hết tín dụng Deepgram     | Soniox, ví dụ 44 h/tháng         | 5–8 $/tháng    | Trả phí           |
+| Sau khi hết tín dụng Deepgram     | Soniox (dự phòng, key riêng), ví dụ 44 h/tháng | 5–8 $/tháng    | Trả phí           |
 | Muốn dịch IT nhiều hơn 1,5 h/ngày | Model rẻ trên OpenRouter         | 0,03–0,10 $/h  | Trừ vào 10 $      |
 
 Giả định họp có 10–15 câu/phút, tức 600–900 lượt/giờ; gộp câu trong 3 giây giữ mức dưới 18 lượt/phút. Deepgram ước tính 400–700 giờ từ 200 $ tín dụng, tuỳ add-on tách người nói. Giá Soniox các trang ghi lệch nhau, 0,12–0,18 $/giờ. Đo lại toàn bộ ở M0.
@@ -163,5 +168,6 @@ Giả định họp có 10–15 câu/phút, tức 600–900 lượt/giờ; gộp
 | Thu cả giọng của mình                               | Thấp       | Nút "Tạm dừng khi tôi nói", ẩn người nói được đánh dấu là "Tôi"                                 |
 | Android dừng service chạy nền, hao pin              | Trung bình | Foreground service đúng loại, hướng dẫn tắt tối ưu pin, khuyên cắm sạc                          |
 | Dữ liệu họp gửi qua model free có thể bị lưu        | Trung bình | Đọc điều khoản từng model; công tắc "Chỉ dùng offline" cho cuộc họp nhạy cảm                   |
-| Giá hoặc chính sách thay đổi                        | Trung bình | Engine là interface, đổi sang Soniox hoặc model khác chỉ cần thêm lớp mới                       |
+| Giá hoặc chính sách thay đổi                        | Trung bình | Engine là interface; Soniox đã có sẵn làm nguồn nhận dạng dự phòng (F-19), model khác chỉ cần thêm lớp mới |
+| Deepgram hết hạn mức giữa cuộc họp                  | Trung bình | Tự chuyển sang Soniox trong cùng phiên, nhãn "Đang dùng Soniox (dự phòng)", đếm giây từng nguồn |
 | Bản dịch ML Kit kém thuật ngữ IT                    | Thấp       | Thay thuật ngữ trong bảng trước và sau khi dịch offline                                         |

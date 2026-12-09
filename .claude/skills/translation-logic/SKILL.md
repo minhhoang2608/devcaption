@@ -57,5 +57,5 @@ The exact system prompt, line by line, is specified in `tests/golden/README.md` 
 
 ## Usage counting
 
-- `usage_day(date, openRouterCalls, deepgramSeconds)` keyed by the **UTC** date (`LocalDate.now(ZoneOffset.UTC)`), because OpenRouter resets its free quota at 00:00 UTC (07:00 in Vietnam). Count only calls that reached OpenRouter (including 429).
+- `usage_day(date, openRouterCalls, deepgramSeconds, sonioxSeconds)` keyed by the **UTC** date (`LocalDate.now(ZoneOffset.UTC)`), because OpenRouter resets its free quota at 00:00 UTC (07:00 in Vietnam). Count only calls that reached OpenRouter (including 429).
 - The 18/min limiter is in memory (resets on process death is fine).

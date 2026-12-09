@@ -3,9 +3,9 @@
 DevCaption is a personal Android app for a Vietnamese software developer. It does two things:
 
 1. **IT text translation** (EN↔VI): paste, share or select text in any app ("DevCaption" in the text-selection menu) and get a translation that keeps code, commands, URLs, logs and identifiers byte for byte, applies the user's glossary, and reads like Vietnamese engineers talk.
-2. **Live captions**: during an English meeting the phone listens through its microphone, Deepgram turns speech into English text, and an LLM (OpenRouter free models, with ML Kit offline as the fallback) shows Vietnamese captions per speaker, saved as a searchable transcript.
+2. **Live captions**: during an English meeting the phone listens through its microphone, Deepgram (or Soniox as the backup when Deepgram is out of credit) turns speech into English text, and an LLM (OpenRouter free models, with ML Kit offline as the fallback) shows Vietnamese captions per speaker, saved as a searchable transcript.
 
-Single user, **no login, no backend, non-commercial, free first**. The app calls OpenRouter, Deepgram and ML Kit directly with API keys the user types into Cài đặt; the keys are stored with Android Keystore.
+Single user, **no login, no backend, non-commercial, free first**. The app calls OpenRouter, Deepgram, Soniox (backup speech engine) and ML Kit directly with API keys the user types into Cài đặt; the keys are stored with Android Keystore.
 
 The project is built by an AI software factory. Read the source documents before you plan anything:
 

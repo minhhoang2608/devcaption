@@ -15,7 +15,7 @@ Kotlin 2.x, Jetpack Compose + Material 3, minSdk 26, targetSdk 35, MVVM (ViewMod
 ui/        translate/ live/ glossary/ history/ settings/ process/ (ProcessTextActivity) theme/ components/ nav/
 domain/    TranslateEngine, FallbackEngine, PromptBuilder, ProtectedSegments, Glossary, RateLimiter,
            UsageCounter, LiveSession, CaptionQueue, SpeechEngine  (plain Kotlin, no android.* imports)
-data/      openrouter/ deepgram/ mlkit/ db/ secure/ settings/ (DataStore) fake/ (Fake… implementations)
+data/      openrouter/ deepgram/ soniox/ mlkit/ db/ secure/ settings/ (DataStore) fake/ (Fake… implementations)
 service/   LiveCaptionService
 AppContainer.kt   manual DI: builds real or fake implementations
 ```
