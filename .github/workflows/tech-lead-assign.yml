@@ -1,12 +1,13 @@
-# Runs continuously, not just on a timer. A merge, an escalation or newly ready tickets dispatch this
-# workflow right away (kick_assign in scripts/factory/lib.sh), so a Dev that finishes a ticket gets the
-# next one within minutes. The 30-minute cron below is the safety net (GitHub may start scheduled runs
-# a few minutes late):
+# Runs continuously, not just on a timer. Newly ready tickets, a merge or an escalation dispatch this
+# workflow right away (kick_assign in scripts/factory/lib.sh). The 30-minute cron below is the safety net
+# (GitHub may start scheduled runs a few minutes late):
 #  1. resume – re-dispatch tickets/PRs that are mid-flow with no agent run queued or running
-#     (for example after a Claude usage-limit pause has reset). No Claude call.
-#  2. assign – give each idle Dev (dev-1, dev-2, dev-3, all fullstack) the best eligible ticket
-#     the highest-priority eligible ticket (dependencies merged, no module overlap with work in flight).
-#     Claude is called only when there is at least one idle Dev and one eligible ticket.
+#     (for example after a Claude usage-limit pause has reset), and start the next queued ticket of every
+#     Dev that has nothing running. No Claude call.
+#  2. assign – give every eligible ticket (dependencies merged, no Dev yet) to a Dev right away, without
+#     waiting for a Dev to be free. A Dev can hold many tickets: they wait in its queue (status:ready +
+#     agent:<role>) and the Dev starts the next one itself when it finishes one (dev_next in lib.sh).
+#     Claude is called only when there is at least one eligible ticket.
 name: Tech Lead assign
 run-name: Tech Lead assign + resume
 
@@ -75,17 +76,17 @@ jobs:
             You are the **Tech Lead** of the DevCaption AI software factory, in ASSIGN mode.
             Read `CLAUDE.md` and the "Assign" section of `.claude/agents/tech-lead.md`.
 
-            `.factory/input.json` contains `idle_roles`, `eligible` tickets (dependencies already merged) and
-            `in_flight` tickets (being worked on right now).
-            Goal: keep every idle Dev busy. Give each idle role a ticket whenever a compatible one is eligible;
-            leave a role idle only when no compatible ticket exists or the only candidates touch the same module as
-            a ticket you are already assigning or that is in flight. Choose at most one ticket per idle role:
+            `.factory/input.json` contains `eligible` tickets (dependencies already merged, no Dev yet) and `roles`:
+            for each Dev, the tickets it is `working` on, the PRs `in_review`, and its `queued` tickets.
+            Goal: assign EVERY eligible ticket to a Dev now. Do not wait for a Dev to be free: a Dev can hold many
+            tickets, works through its queue one ticket at a time and starts the next one by itself.
             - dev-1, dev-2 and dev-3 are all fullstack: any of them may take any area (area:ui, area:core, area:infra).
-              Prefer giving a Dev a ticket that continues the module it touched last (see `in_flight` and recent history in the
-              ticket bodies) only when priorities are equal.
-            - Highest priority first (p0 > p3), then oldest (lowest number). Bugs before features at equal priority.
-            - Never pick two tickets that touch the same module (for example the same DB tables or schema, the same screen,
-              or the same package), and never one that overlaps a ticket in `in_flight`. Leave it for a later round.
+            - Keep the queues balanced: give each ticket to the Dev with the least work (working + queued).
+            - Tickets that touch the same module (the same DB tables or schema, the same screen, the same package,
+              the same engine or client) go to the SAME Dev, so they run one after another instead of in parallel
+              and do not conflict. This outranks balancing.
+            - Order matters inside a queue: the Dev takes its queue by priority (p0 first), bugs before features,
+              then the oldest ticket, so you do not need to order them yourself.
 
             Write `.factory/result.json`: `{"assignments":[{"issue":N,"role":"dev-1|dev-2|dev-3","reason":"<short>"}]}`
             (an empty list is fine).

@@ -8,7 +8,7 @@ This is the **human** checklist. The process itself is described in `docs/ai-sof
 docs/ push ─► BA: feature tickets ─► Tech Lead triage: split each feature into ui / core / infra sub-tickets
                 (user-facing, no area)        (interface + Fake first; feature becomes a parent; sub-tickets → status:ready)
                                                              │
-              (event-driven, + 30-min resume sweep) Tech Lead assign ─► dev-1 / dev-2 / dev-3 (all fullstack) ─► PR ─► CI (ci-gate)
+              (continuous, + 30-min sweep) Tech Lead assign ─► queue of dev-1 / dev-2 / dev-3 (all fullstack) ─► PR ─► CI (ci-gate)
                                                                                                                     │
           Tester ◄── merge (status:testing) ◄── Tech Lead review (commit status tech-lead-review)
             │  sub-ticket verified → closed;          │ changes / CI red / conflict
@@ -130,7 +130,7 @@ Every day at 08:00 (Vietnam time) a **Claude scheduled task on your computer** (
 | `ci.yml`                       | PR into dev, push to dev, dispatch, called by Tester                            | Spotless, Android lint, unit tests, golden tests, debug build (once `app/` exists), actionlint, shellcheck, Prettier. `ci-gate` is the required check. |
 | `ba.yml`                       | push to `docs/**` on dev, dispatch                                              | BA (Opus) creates missing feature tickets → triage                                                        |
 | `tech-lead-triage.yml`         | `status:triage` added by a human, dispatch                                      | Splits features into ui / core / infra sub-tickets → `status:ready`                                       |
-| `tech-lead-assign.yml`         | every 30 min, dispatch                                                          | Resume sweep, then assign idle Devs                                                                       |
+| `tech-lead-assign.yml`         | every 30 min, dispatch                                                          | Resume sweep (starts each idle Dev's next queued ticket), then queue every eligible ticket on a Dev                                                                       |
 | `dev.yml` (+ `_dev-agent.yml`) | dispatch, or a human adding `agent:*` / `status:changes-requested` / `status:needs-rebase` | Plan (Opus) → implement (Sonnet) → PR; one concurrency group per Dev (dev-1, dev-2, dev-3)     |
 | `tech-lead-review.yml`         | CI completed on `feat/**` / `fix/**`, dispatch                                  | CI red → back to Dev. Green → review → status + merge.                                                    |
 | `conflict-check.yml`           | push to dev, dispatch                                                           | Conflicting PRs → `status:needs-rebase` → Dev                                                             |

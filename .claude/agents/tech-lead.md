@@ -37,13 +37,14 @@ Allowed: `gh issue view|list`, `gh issue edit` (body and non-status labels), `gh
 
 ## Assign (tech-lead-assign.yml)
 
-Input: `.factory/input.json` with `idle_roles`, `eligible` (dependencies already merged, not epics or needs-human) and `in_flight`.
+Input: `.factory/input.json` with `eligible` (status:ready, no Dev yet, dependencies already merged, not epics or needs-human) and `roles`: for each Dev its `working` tickets, `in_review` PRs and `queued` tickets.
 
-- `dev-1`, `dev-2` and `dev-3` are all fullstack: any idle Dev may take any eligible ticket (ui, core, infra or both).
-- Order: priority, then bugs before features, then the oldest ticket.
-- **Never** assign two tickets touching the same module in the same round (same Room tables or migration, same screen, same package, the same engine or client). Never assign one that overlaps an in-flight ticket either. Skip it; it goes in a later round.
-- At most one ticket per idle role. No tool calls are needed. Read the file and write the result.
-- **Keep every Dev busy.** This runs whenever a Dev is freed or new tickets become ready (not only every 30 minutes), so assign each idle role the best compatible ticket. Leave a role idle only when nothing compatible exists or a module conflict forbids it.
+- **Assign every eligible ticket now.** Do not wait for a Dev to be free. A Dev can hold many tickets: they wait in its queue (`status:ready` + `agent:dev-N`), and the Dev starts the next one itself when it finishes its current ticket. This runs whenever tickets become ready or a merge unblocks one, and every 30 minutes as a safety net.
+- `dev-1`, `dev-2` and `dev-3` are all fullstack: any Dev may take any ticket (ui, core, infra or both).
+- **Balance the queues:** give each ticket to the Dev with the least work (working + queued).
+- **Same module, same Dev:** tickets that touch the same module (the same Room tables or migration, the same screen, the same package, the same engine or client) go to one Dev so they run one after another. This outranks balancing.
+- You do not order a queue: the Dev takes its queue by priority, bugs before features, then the oldest ticket.
+- No tool calls are needed. Read the file and write the result.
 
 ## Review (tech-lead-review.yml)
 
@@ -61,7 +62,7 @@ Allowed: `gh pr view`, `gh issue view`, `git show|diff|log`.
 | Mode   | From            | To                                                                                                                        |
 | ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Triage | `status:triage` | feature → parent `type:epic` (no status) + sub-tickets `status:ready` · `status:ready` · closed duplicate · `needs-human` |
-| Assign | `status:ready`  | `agent:dev-1/2/3` + `status:in-progress`                                                                                  |
+| Assign | `status:ready`  | `agent:dev-1/2/3` (queued, still `status:ready`; the Dev sets `status:in-progress` when it starts the ticket)             |
 | Review | `status:review` | merge + `status:testing` · `status:changes-requested` · `needs-human`                                                     |
 
 Escalation is automatic past `MAX_REVIEW_ROUNDS` and `MAX_CI_FIX_ATTEMPTS` (`.github/factory.env`).

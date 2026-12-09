@@ -8,7 +8,7 @@ Dự án được làm như một dây chuyền: con người chỉ chuẩn bị
 
 - Tất cả agent chạy bằng **Claude Code GitHub Actions** dưới **một danh tính GitHub** (app Claude chính thức), xác thực bằng **gói Claude Pro** của chủ repo.
 - **Agent chỉ đọc, viết code và ghi kết quả vào `.factory/result.json`. Việc đổi label, đặt commit status, merge và đóng ticket do các script của workflow làm** (`scripts/factory/`), theo quy tắc cố định, nên agent không thể tự đổi trạng thái sai. Mỗi script xong việc thì **chủ động gọi workflow của bước tiếp theo** (`workflow_dispatch`), vì GitHub không kích hoạt workflow từ thao tác dùng `GITHUB_TOKEN`.
-- Có **3 agent Dev chạy song song: `dev-1`, `dev-2`, `dev-3`, cả ba đều fullstack** (Compose UI, logic, Room, client mạng, service, hạ tầng). Ai rảnh thì nhận ticket ưu tiên cao nhất, bất kể khu vực. Mỗi Dev làm một ticket tại một thời điểm; PR nào xong trước thì merge trước; PR bị conflict thì Dev đó tự rebase.
+- Có **3 agent Dev chạy song song: `dev-1`, `dev-2`, `dev-3`, cả ba đều fullstack** (Compose UI, logic, Room, client mạng, service, hạ tầng). Tech Lead giao ticket cho Dev ngay khi ticket đủ điều kiện, không đợi Dev rảnh; mỗi Dev có một hàng đợi và tự nhận ticket kế tiếp khi xong ticket trước. Mỗi Dev làm một ticket tại một thời điểm; PR nào xong trước thì merge trước; PR bị conflict thì Dev đó tự rebase.
 - **Mô hình:** BA và bước lên plan của Dev dùng **Opus**; bước code của Dev, Tech Lead và Tester dùng **Sonnet** để tiết kiệm hạn mức. Đổi trong `.github/factory.env`.
 
 ## Hai cấp ticket
@@ -18,9 +18,9 @@ BA chỉ viết **ticket tính năng theo góc nhìn người dùng** (thường
 | Cấp                  | Ai tạo    | Nội dung                                                                                             | Ai làm                                                                                         |
 | -------------------- | --------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | **Ticket tính năng** | BA        | Người dùng làm được gì; tiêu chí chấp nhận từ đầu đến cuối; không có chi tiết kỹ thuật               | Không ai code trực tiếp. Sau triage nó thành **ticket cha** (`type:epic`, không status, không giao) |
-| **Sub-ticket**       | Tech Lead | Một PR công việc kỹ thuật, gắn khu vực code `area:ui` / `area:core` / `area:infra` (hoặc ui + core), có `Parent: #N` và `Depends on #N` | Bất kỳ Dev nào đang rảnh |
+| **Sub-ticket**       | Tech Lead | Một PR công việc kỹ thuật, gắn khu vực code `area:ui` / `area:core` / `area:infra` (hoặc ui + core), có `Parent: #N` và `Depends on #N` | Bất kỳ Dev nào (xếp vào hàng đợi của Dev đó) |
 
-Khu vực (`area:*`) **không quyết định ai làm** (cả 3 Dev đều fullstack). Nó dùng để định cỡ ticket và để Tech Lead không giao cùng lúc hai ticket sửa cùng một module.
+Khu vực (`area:*`) **không quyết định ai làm** (cả 3 Dev đều fullstack). Nó dùng để định cỡ ticket và để Tech Lead xếp các ticket sửa cùng một module vào cùng một Dev.
 
 Tech Lead bảo đảm các sub-ticket **cùng nhau phủ hết** tiêu chí chấp nhận của ticket cha và sắp thứ tự phụ thuộc (nền tảng → interface và schema → màn hình). Khi **mọi sub-ticket đã đóng**, **BA kiểm tra ticket cha từ đầu đến cuối** rồi mới đóng (đổi sang Tester bằng `BA_VERIFIES_FEATURES=false`).
 
@@ -43,7 +43,7 @@ Hai ticket giữa chạy song song trên hai Dev khác nhau. Tính năng nhỏ t
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | **BA** (Opus)                        | Push thay đổi yêu cầu trong `docs/` (không tính `factory-setup.md`, `ai-software-factory.md`, `design/`), hoặc chạy tay. Kiểm tra tính năng: sau khi Tester xử lý xong các sub-ticket | Đọc plan, so với issue đã có (kể cả đã đóng), tạo ticket tính năng còn thiếu theo thứ tự milestone; tối đa `MAX_BA_ISSUES_PER_RUN` ticket mỗi lần và tự chạy tiếp; kiểm tra ticket cha từ đầu đến cuối | Issue `status:triage` + `type:feature` + `priority:*`; đóng ticket cha khi đạt |
 | **Tech Lead – Triage** (Sonnet)      | Có issue `status:triage` (từ BA hoặc bug từ Tester)                                                                               | Theo lô tối đa `MAX_TRIAGE_PER_RUN`; chia sub-ticket theo khu vực code, interface trước, gắn phụ thuộc, loại, ưu tiên                                                     | Sub-ticket `status:ready`; ticket tính năng thành ticket cha    |
-| **Tech Lead – Phân công** (Sonnet)   | Ngay khi có Dev rảnh hoặc ticket mới `ready`, và quét dự phòng mỗi 30 phút                                                        | Với từng Dev rảnh: chọn ticket ưu tiên cao nhất đã đủ phụ thuộc, không trùng module với việc đang làm                                                                     | `agent:dev-1` / `dev-2` / `dev-3` + `status:in-progress`        |
+| **Tech Lead – Phân công** (Sonnet)   | Liên tục: ngay khi có ticket mới `ready`, khi merge mở khoá ticket phụ thuộc, và quét dự phòng mỗi 30 phút                                                        | Giao **mọi** ticket đã đủ phụ thuộc cho một Dev (cân bằng hàng đợi; ticket cùng module về cùng một Dev), không đợi Dev rảnh                                                                     | `agent:dev-1` / `dev-2` / `dev-3` (ticket vào hàng đợi, vẫn `status:ready`)        |
 | **Dev 1 / 2 / 3** (plan Opus, code Sonnet) | Được giao ticket, Tech Lead yêu cầu sửa, CI đỏ, hoặc PR bị conflict                                                          | Lên plan (comment trên ticket), tạo nhánh `feat/<số>-<slug>`, code + test, mở PR vào `dev`; sửa theo góp ý; rebase khi conflict                                         | PR + `status:review`                                            |
 | **Tech Lead – Review** (Sonnet)      | CI chạy xong trên PR                                                                                                              | CI đỏ thì trả về Dev. CI xanh thì review theo từng tiêu chí và quy tắc repo; ổn thì check xanh và **squash merge ngay**                                                   | Merge vào `dev`, `status:testing`                               |
 | **Tester** (Sonnet)                  | Có merge mới vào `dev`                                                                                                            | Workflow chạy toàn bộ test; Tester đối chiếu từng tiêu chí của sub-ticket với code và kết quả test; lỗi thì tạo bug                                                       | Đóng sub-ticket hoặc tạo bug `status:triage`                    |
@@ -54,7 +54,7 @@ Hai ticket giữa chạy song song trên hai Dev khác nhau. Tính năng nhỏ t
 flowchart TD
     D["Push docs/ hoặc chạy tay"] --> BA["BA: ticket tính năng<br/>status:triage, chưa có area"]
     BA --> TL1["Tech Lead triage: chia sub-ticket ui / core / infra<br/>interface trước, có Parent và Depends on"]
-    TL1 -->|"sub-ticket status:ready"| TL2["Tech Lead phân công<br/>cho Dev 1/2/3 đang rảnh<br/>(+ quét dự phòng mỗi 30 phút)"]
+    TL1 -->|"sub-ticket status:ready"| TL2["Tech Lead phân công<br/>cho Dev 1/2/3 ngay lập tức<br/>(+ quét dự phòng mỗi 30 phút)"]
     TL1 -->|"ticket gốc"| PAR["Ticket cha type:epic<br/>không giao cho Dev"]
     TL2 --> DEV["Dev: plan (Opus) + code (Sonnet) + test<br/>mở PR vào dev, status:review"]
     DEV --> CI["CI: spotless, lint, unit, golden, build, ci-gate"]
@@ -63,7 +63,7 @@ flowchart TD
     TL3 -->|"cần sửa"| DEV
     TL3 -->|"conflict với dev"| RB["Dev rebase lên dev mới nhất"] --> CI
     TL3 -->|"ổn"| M["Squash merge vào dev<br/>status:testing"]
-    M -.->|"Dev rảnh, mở khoá ticket phụ thuộc"| TL2
+    M -.->|"mở khoá ticket phụ thuộc"| TL2
     M --> T{"Tester test trên dev<br/>(+ E2E Maestro trên emulator)"}
     T -->|"đạt"| DONE["Đóng sub-ticket<br/>status:done"]
     T -->|"lỗi"| BUG["Tạo bug<br/>status:triage"] --> TL1
@@ -78,7 +78,7 @@ flowchart TD
 | Label                                         | Ý nghĩa                                                                       |
 | --------------------------------------------- | ----------------------------------------------------------------------------- |
 | `status:triage`                               | Ticket mới, chờ Tech Lead kiểm tra                                            |
-| `status:ready`                                | Đã duyệt, chờ phân công                                                       |
+| `status:ready`                                | Đã duyệt. Chưa có `agent:*` là chờ phân công; có `agent:*` là đang trong hàng đợi của Dev đó |
 | `agent:dev-1` / `agent:dev-2` / `agent:dev-3` | Đã giao cho Dev tương ứng (cả ba đều fullstack)                               |
 | `status:in-progress`                          | Dev đang làm                                                                  |
 | `status:review`                               | Có PR, chờ Tech Lead review                                                   |
@@ -101,9 +101,10 @@ GitHub không cho cùng một danh tính vừa mở PR vừa bấm "Approve", n�
 
 ## 3 Dev fullstack chạy song song
 
-- Mỗi Dev giữ **một ticket đang làm** (đang code, chờ review, đang sửa hoặc đang rebase). **Ngay khi PR được merge, Dev đó rảnh và được giao ticket tiếp theo.** Phân công chỉ gọi Claude khi có Dev rảnh **và** có ticket đủ điều kiện.
-- Thứ tự chọn: ưu tiên cao trước, bug trước tính năng cùng mức, rồi ticket cũ trước. Ngang nhau thì ưu tiên giao cho Dev vừa làm cùng module.
-- Tech Lead **không giao cùng lúc hai ticket đụng cùng module** (cùng bảng Room hoặc migration, cùng màn hình, cùng engine/client).
+- Tech Lead đọc ticket và **giao liên tục**, không đợi Dev nào rảnh: mọi ticket đã đủ phụ thuộc được gắn `agent:dev-N` ngay. Một Dev có thể giữ **nhiều ticket cùng lúc**; các ticket chưa làm nằm trong hàng đợi của Dev đó (`status:ready` + `agent:dev-N`). Phân công chỉ gọi Claude khi có ticket đủ điều kiện chưa giao.
+- Mỗi Dev vẫn **làm một ticket tại một thời điểm**. **Khi xong một ticket (PR đã mở, ticket chuyển sang chờ review), Dev tự nhận ticket kế tiếp trong hàng đợi của mình**, không đợi PR được merge hay đợi Tech Lead giao lại. Quét dự phòng mỗi 30 phút khởi động lại Dev nào đang rảnh mà hàng đợi còn ticket.
+- Thứ tự trong hàng đợi: ưu tiên cao trước, bug trước tính năng cùng mức, rồi ticket cũ trước.
+- Tech Lead cân bằng hàng đợi giữa ba Dev, và giao các ticket **đụng cùng module** (cùng bảng Room hoặc migration, cùng màn hình, cùng engine/client) cho **cùng một Dev** để chúng chạy tuần tự, không xung đột.
 - Ticket có phụ thuộc chỉ được giao khi các ticket nó cần đã merge vào `dev`.
 - Giảm số Dev chạy song song bằng `MAX_PARALLEL_DEVS` (thứ tự bật theo `DEV_ROLES_PRIORITY`).
 
@@ -168,7 +169,7 @@ Agent dùng hạn mức gói Claude Pro. Ngoài ra tốn phút GitHub Actions: b
 
 ## Quyết định đã chốt
 
-- [x] 3 Dev đều fullstack (`dev-1`, `dev-2`, `dev-3`), ai rảnh nhận ticket ưu tiên cao nhất.
+- [x] 3 Dev đều fullstack (`dev-1`, `dev-2`, `dev-3`); ticket được giao liên tục vào hàng đợi từng Dev, Dev xong ticket nào tự nhận ticket kế tiếp.
 - [x] Khu vực code `area:ui` / `area:core` / `area:infra`, chỉ để định cỡ và tránh trùng module.
 - [x] Chia việc theo interface + bản giả để UI và lõi làm song song.
 - [x] Test: unit + golden + Room + E2E Maestro trên emulator; mọi dịch vụ ngoài đều giả lập trong CI.

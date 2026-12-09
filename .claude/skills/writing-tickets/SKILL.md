@@ -7,10 +7,10 @@ description: Ticket templates (BA feature ticket and Tech Lead sub-ticket), acce
 
 Tickets come in two levels:
 
-| Level          | Written by         | Content                                                                                       | Labels                                                          | Assigned?                                       |
-| -------------- | ------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------- |
-| **Feature**    | BA                 | What the user can do: user-facing, end-to-end acceptance criteria. No implementation details. | `type:feature`, `priority:*`, `status:triage` (**no `area:*`**) | No. Triage turns it into a parent (`type:epic`) |
-| **Sub-ticket** | Tech Lead (triage) | One PR of technical work in one code area, with technical acceptance criteria                 | `type:feature` / `type:chore`, `priority:*`, `area:*`           | Yes, to any idle Dev (all three are fullstack)  |
+| Level          | Written by         | Content                                                                                       | Labels                                                          | Assigned?                                        |
+| -------------- | ------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------ |
+| **Feature**    | BA                 | What the user can do: user-facing, end-to-end acceptance criteria. No implementation details. | `type:feature`, `priority:*`, `status:triage` (**no `area:*`**) | No. Triage turns it into a parent (`type:epic`)  |
+| **Sub-ticket** | Tech Lead (triage) | One PR of technical work in one code area, with technical acceptance criteria                 | `type:feature` / `type:chore`, `priority:*`, `area:*`           | Yes, queued on any Dev (all three are fullstack) |
 
 Bugs filed by the Tester are single tickets. Triage adds `area:*` and marks them ready, or splits them when they are bigger than one PR.
 
