@@ -49,6 +49,7 @@ dependencies {
   implementation(libs.androidx.compose.material3)
 
   testImplementation(libs.junit.jupiter)
+  testImplementation(libs.kotlinx.serialization.json)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -57,8 +58,8 @@ tasks.withType<Test>().configureEach {
   systemProperty("e2e", (findProperty("e2e") == "true").toString())
 }
 
-// Golden fixtures (tests/golden, read-only). The JUnit 5 runner is added with the domain logic
-// tickets; until then no test carries the `golden` tag and the task passes with nothing to run.
+// Golden fixtures (tests/golden, read-only). The JUnit 5 runner is GoldenTest (tag `golden`): one
+// dynamic test per JSON file, skipped until the domain handler is registered in GoldenHandlers.
 val goldenTest =
   tasks.register<Test>("goldenTest") {
     group = "verification"
@@ -67,7 +68,10 @@ val goldenTest =
     dependsOn(unitTest)
     testClassesDirs = files(unitTest.map { it.testClassesDirs })
     classpath = files(unitTest.map { it.classpath })
-    useJUnitPlatform { includeTags("golden") }
+    useJUnitPlatform {
+      excludeTags.clear()
+      includeTags("golden")
+    }
     systemProperty("golden.dir", rootProject.file("tests/golden").absolutePath)
     filter { isFailOnNoMatchingTests = false }
   }
