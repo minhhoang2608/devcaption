@@ -9,10 +9,12 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
@@ -32,19 +34,28 @@ import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
+import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
+import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Manual DI container. The only place that reads the E2E flag. */
-class AppContainer(private val appContext: Context, private val isE2E: Boolean) {
+class AppContainer(
+  private val appContext: Context,
+  private val isE2E: Boolean,
+  private val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+) {
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
   /** Always wrapped by the mask/restore layer. E2E keeps the fake engine (no network). */
@@ -103,4 +114,9 @@ class AppContainer(private val appContext: Context, private val isE2E: Boolean) 
     if (isE2E) FakeModelCatalog() else OpenRouterModelCatalog(httpClient)
   }
   val offlinePackManager: OfflinePackManager by lazy { FakeOfflinePackManager() }
+  /** Fake in both modes; the Deepgram, Soniox and service tickets replace the non-E2E branch. */
+  val speechEngine: SpeechEngine by lazy { FakeSpeechEngine() }
+
+  /** Fake in both modes; the live-caption service ticket replaces the non-E2E branch. */
+  val liveSessionController: LiveSessionController by lazy { FakeLiveSessionController(appScope) }
 }
