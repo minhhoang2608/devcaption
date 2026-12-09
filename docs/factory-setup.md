@@ -53,7 +53,7 @@ gh auth login               # once
 scripts/setup-labels.sh     # idempotent; re-run any time
 ```
 
-This creates the status, type, priority, `area:ui` / `area:core` / `area:infra`, `agent:dev-1` / `dev-2` / `dev-3`, `needs-human`, `test:real-device` and `report:daily` labels.
+This creates the status, type, priority, `area:ui` / `area:core` / `area:infra`, `agent:dev-1` / `dev-2` / `dev-3`, `needs-human` and `test:real-device` labels.
 
 ### 5. Rulesets (Settings → Rules → Rulesets → New branch ruleset)
 
@@ -121,7 +121,7 @@ Agents share your Pro quota with claude.ai and local Claude Code. When it runs o
 
 ## Daily report
 
-Every day at 08:00 (Vietnam time), `daily-report.yml` opens an issue labelled `report:daily` and closes the previous one. It covers the last 24 hours: done, blocked (`needs-human`), in progress with their Dev, and a runs table per workflow.
+Every day at 08:00 (Vietnam time) a **Claude scheduled task on your computer** (task `devcaption-daily-report` in the Claude desktop app, Scheduled) reads the repo with `gh` and sends you a report of the last 24 hours: done, blocked (`needs-human`), in progress with their Dev, PRs, failed runs. It creates no issue and changes nothing on GitHub. It runs while the app is open and the computer is awake; if the computer was off at 08:00, it runs at the next launch. Each run uses a little of your Claude Pro quota.
 
 ## Workflows
 
@@ -138,7 +138,6 @@ Every day at 08:00 (Vietnam time), `daily-report.yml` opens an issue labelled `r
 | `e2e.yml`                      | dispatched after merges, or by the Tester                                       | E2E APK (`-Pe2e=true`) + Maestro on an Android emulator (API 34)                                          |
 | `ui-audit.yml`                 | dispatch                                                                        | Compares screens with `docs/design/screens/`, files UI bugs                                               |
 | `nightly-apk.yml`              | daily 10:00 UTC, dispatch                                                       | Debug APK of `dev` as the `devcaption-apk` artifact (7 days)                                              |
-| `daily-report.yml`             | daily 01:00 UTC (08:00 Vietnam), dispatch                                       | Daily report issue (no Claude)                                                                            |
 
 ## Claude Code hooks (`.claude/settings.json`)
 
