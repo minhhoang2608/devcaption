@@ -13,8 +13,5 @@ typealias GoldenHandler = (input: JsonObject) -> JsonObject
  */
 object GoldenHandlers {
   val registry: Map<String, GoldenHandler> =
-    mapOf(
-      "protected-segments" to ::protectedSegmentsCase,
-      "glossary" to ::glossaryCase,
-    )
+    mapOf("protected-segments" to ::protectedSegmentsCase, "glossary" to ::glossaryCase)
 }
