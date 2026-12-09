@@ -1,0 +1,121 @@
+import com.android.build.api.artifact.SingleArtifact
+
+plugins {
+  alias(libs.plugins.android.application)
+  alias(libs.plugins.kotlin.android)
+  alias(libs.plugins.kotlin.compose)
+}
+
+android {
+  namespace = "io.github.minhhoang2608.devcaption"
+  compileSdk = 35
+
+  defaultConfig {
+    applicationId = "io.github.minhhoang2608.devcaption"
+    minSdk = 26
+    targetSdk = 35
+    versionCode = 1
+    versionName = "0.1.0"
+    // E2E build: fake engines, no network. Never put keys here.
+    buildConfigField("boolean", "E2E", (findProperty("e2e") == "true").toString())
+  }
+
+  buildTypes {
+    release {
+      isMinifyEnabled = false
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+  }
+
+  buildFeatures {
+    compose = true
+    buildConfig = true
+  }
+}
+
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+dependencies {
+  implementation(platform(libs.androidx.compose.bom))
+  implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.lifecycle.runtime.ktx)
+  implementation(libs.androidx.compose.ui)
+  implementation(libs.androidx.compose.material3)
+
+  testImplementation(libs.junit.jupiter)
+  testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+tasks.withType<Test>().configureEach {
+  useJUnitPlatform { excludeTags("golden") }
+  systemProperty("e2e", (findProperty("e2e") == "true").toString())
+}
+
+// AC3: the merged manifest declares exactly the allowed permissions and no
+// analytics / Firebase / ads dependency is on the runtime classpath.
+val expectedPermissions =
+  setOf(
+    "android.permission.RECORD_AUDIO",
+    "android.permission.INTERNET",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.WAKE_LOCK",
+  )
+val bannedDependencies =
+  listOf(
+    Regex("com\\.google\\.firebase:.*"),
+    Regex("com\\.google\\.android\\.gms:play-services-(ads|analytics|measurement).*"),
+    Regex("com\\.google\\.android\\.gms\\.ads:.*"),
+    Regex(".*(crashlytics|analytics).*"),
+  )
+
+androidComponents {
+  onVariants(selector().withName("debug")) { variant ->
+    val runtimeModules =
+      variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root ->
+        val seen = mutableSetOf<String>()
+        fun walk(component: org.gradle.api.artifacts.result.ResolvedComponentResult) {
+          val id = component.moduleVersion?.let { "${it.group}:${it.name}" }
+          if (id != null && seen.add(id)) {
+            component.dependencies
+              .filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()
+              .forEach { walk(it.selected) }
+          }
+        }
+        walk(root)
+        seen.toList()
+      }
+    val verify =
+      tasks.register("verifyManifestPermissions") {
+        group = "verification"
+        description = "Fails if the merged manifest permissions or dependencies are not allowed."
+        val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        inputs.file(manifest)
+        inputs.property("modules", runtimeModules)
+        doLast {
+          val text = manifest.get().asFile.readText()
+          val found =
+            Regex("<uses-permission[^>]*android:name=\"([^\"]+)\"")
+              .findAll(text)
+              .map { it.groupValues[1] }
+              .toSet()
+          check(found == expectedPermissions) {
+            "Merged manifest permissions differ. Missing: ${expectedPermissions - found}, unexpected: ${found - expectedPermissions}"
+          }
+          val banned =
+            runtimeModules.get().filter { id -> bannedDependencies.any { it.matches(id) } }
+          check(banned.isEmpty()) { "Banned analytics/Firebase/ads dependencies: $banned" }
+        }
+      }
+    tasks
+      .matching { it.name == "testDebugUnitTest" || it.name == "lintDebug" }
+      .configureEach { dependsOn(verify) }
+  }
+}
