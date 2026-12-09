@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
@@ -75,4 +76,21 @@ class AppContainerTest {
       assertSame(c.offlinePackManager, c.offlinePackManager)
     }
   }
+
+  @Test
+  fun e2eHooksOnlyInE2eContainer() =
+    kotlinx.coroutines.test.runTest {
+      val offline = FakeTranslateEngine.OFFLINE_INPUT
+      val e2e = AppContainer(context, isE2E = true).translateEngine
+      val real = AppContainer(context, isE2E = false).translateEngine
+      val d = io.github.minhhoang2608.devcaption.domain.Direction.EN_VI
+      org.junit.Assert.assertEquals(
+        io.github.minhhoang2608.devcaption.domain.TranslationSource.MLKIT,
+        e2e.translate(offline, d).source,
+      )
+      org.junit.Assert.assertEquals(
+        io.github.minhhoang2608.devcaption.domain.TranslationSource.OPENROUTER,
+        real.translate(offline, d).source,
+      )
+    }
 }
