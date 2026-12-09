@@ -19,7 +19,7 @@ class FoldTest {
   }
 
   @Test
-  fun toneMarks() = {
+  fun toneMarks() {
     val s = "ạảãàáâậầấẩẫăắằặẳẵ"
     assertEquals("a".repeat(s.length), s.fold())
   }
