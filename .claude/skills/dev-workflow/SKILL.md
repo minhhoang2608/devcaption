@@ -14,6 +14,10 @@ description: The shared workflow of the three fullstack Dev agents (dev-1, dev-2
 - `.factory/linked-run-logs.md`: the failed steps of the CI/E2E runs linked in the ticket. Read it first for a bug filed from a red run. Never report `blocked` because "the log cannot be read": the file is there, or fetch it with `gh run view <id> --log-failed`.
 - `CLAUDE.md`, `docs/`, `.claude/agents/dev.md` for scope, and the skills it names.
 
+## Your queue
+
+You may hold several tickets at once. Tickets you have not started are queued (`status:ready` + your `agent:dev-N`). You work on **one ticket at a time**; when you finish one (PR opened, `status:review`) the workflow starts the next queued ticket for you by itself. Do nothing about the queue: work only on the ticket of this run.
+
 ## Planning run (Opus, only for newly assigned tickets)
 
 Write `.factory/plan.md` with no other file changes, about 60 lines at most:

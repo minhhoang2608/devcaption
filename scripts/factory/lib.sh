@@ -102,8 +102,13 @@ escalate() {
 
 The factory skips this ticket until the \`needs-human\` label is removed. ([run]($RUN_URL))"
   notice "#$issue escalated to needs-human: $reason"
-  # A Dev holding this ticket is free again (busy tickets exclude needs-human): give it the next one now.
-  if [[ -n "$(role_of_issue "$issue")" ]]; then kick_assign; fi
+  # A Dev holding this ticket is free again (busy tickets exclude needs-human): it takes its next queued ticket.
+  local role
+  role="$(role_of_issue "$issue")"
+  if [[ -n "$role" ]]; then
+    dev_next "$role" || log "could not start the next ticket of $role"
+    kick_assign
+  fi
 }
 
 # Called when an agent run failed (not paused). Counts failures and escalates past the limit.
@@ -182,12 +187,13 @@ park_waiting() {
   local issue="$1" blockers="$2" reason="$3" role
   role="$(role_of_issue "$issue")"
   set_status "$issue" status:ready
-  [[ -n "$role" ]] && gh issue edit "$issue" --remove-label "agent:$role" >/dev/null
+  if [[ -n "$role" ]]; then gh issue edit "$issue" --remove-label "agent:$role" >/dev/null; fi
   comment "$issue" "<!-- factory:waiting $blockers -->
 :hourglass_flowing_sand: **Waiting for dependencies** (#${blockers// /, #}). $reason
 
 No human is needed: the ticket returns to \`status:ready\` and is assigned again once those tickets are merged into dev. ([run]($RUN_URL))"
   notice "#$issue is waiting for: $blockers"
+  if [[ -n "$role" ]]; then dev_next "$role" || log "could not start the next ticket of $role"; fi
   kick_assign
 }
 
@@ -281,9 +287,78 @@ pr_conversation() {
 }
 
 # Continuous assignment: ask the Tech Lead to assign right away instead of waiting for the 30-minute
-# sweep. Call it whenever a Dev is freed (merge, escalation) or new tickets become ready. The assign
-# workflow only calls Claude when an idle Dev has a compatible ticket, and a pending run is collapsed
+# sweep. Call it whenever new tickets become ready or a merge may have unblocked one. The assign
+# workflow only calls Claude when there is an eligible ticket, and a pending run is collapsed
 # by its concurrency group, so extra kicks are cheap. Never fails the caller.
 kick_assign() {
   dispatch tech-lead-assign.yml || log "could not dispatch tech-lead-assign.yml"
+}
+
+# ---------- Dev queues ----------
+# The Tech Lead assigns tickets as soon as they are eligible, without waiting for a Dev to be free, so a Dev
+# can hold many tickets. A ticket that is assigned but not started is QUEUED: status:ready + agent:<role>.
+# Each Dev works one ticket at a time (the dev-N concurrency group) and, when it finishes one (PR opened,
+# waiting or escalated), takes the next queued ticket itself with dev_next. The resume sweep covers lost hand-offs.
+
+# Dev roles enabled by MAX_PARALLEL_DEVS, in DEV_ROLES_PRIORITY order (space separated).
+enabled_roles() {
+  tr ',' '\n' <<<"${DEV_ROLES_PRIORITY:-dev-1,dev-2,dev-3}" | head -n "${MAX_PARALLEL_DEVS:-3}" | tr '\n' ' '
+}
+
+# Issue numbers queued for <role>, best first: priority (p0 first), bugs before features, then oldest.
+# shellcheck disable=SC2016
+queued_for_role() {
+  gh issue list --state open --label "agent:$1" --label status:ready --limit 100 --json number,labels \
+    --jq '[.[] | select([.labels[].name] | (index("needs-human") or index("type:epic")) | not)
+              | [.labels[].name] as $l
+              | {n: .number,
+                 p: (($l | map(select(startswith("priority:p")) | .[10:]) | first // "9") | tonumber),
+                 b: (if ($l | index("type:bug")) then 0 else 1 end)}]
+          | sort_by([.p, .b, .n]) | .[].n'
+}
+
+# True when a ticket of <role> is being worked on right now (a ticket in review is not: the Dev is free then).
+# shellcheck disable=SC2016
+role_has_active_work() {
+  local found
+  found="$(gh issue list --state open --label "agent:$1" --limit 100 --json number,labels \
+    --jq '.[] | select(([.labels[].name] | index("needs-human") | not)
+                       and ([.labels[].name] | any(. == "status:in-progress" or . == "status:changes-requested" or . == "status:needs-rebase")))
+              | .number')"
+  [[ -n "$found" ]]
+}
+
+# Display titles of queued or running dev.yml runs of <role>, not counting the current run.
+other_dev_runs() {
+  gh run list --workflow dev.yml --limit 50 --json databaseId,status,displayTitle \
+    --jq ".[] | select(.status != \"completed\" and ((.databaseId | tostring) != \"${GITHUB_RUN_ID:-0}\") and (.displayTitle | contains(\"($1 \")))
+          | .displayTitle"
+}
+
+# Start the next queued ticket of <role> whose dependencies are merged. Does nothing when the Dev already has
+# another run queued or running (that run calls dev_next itself when it ends) or has a ticket in progress
+# (the resume sweep re-dispatches it if its run was lost).
+dev_next() {
+  local role="$1" n body dep ok
+  if [[ -n "$(other_dev_runs "$role")" ]]; then
+    log "$role already has a run queued or running"
+    return 0
+  fi
+  if role_has_active_work "$role"; then
+    log "$role has a ticket in progress"
+    return 0
+  fi
+  for n in $(queued_for_role "$role"); do
+    body="$(gh issue view "$n" --json body --jq .body)"
+    ok=true
+    for dep in $( { deps_of_body "$body"; waiting_blockers "$n"; } | sort -u); do
+      if ! dep_satisfied "$dep"; then ok=false; log "#$n waits for #$dep"; break; fi
+    done
+    if [[ "$ok" == true ]]; then
+      dispatch dev.yml -f issue="$n" -f role="$role" -f reason=assigned
+      summary "$role takes its next queued ticket: #$n"
+      return 0
+    fi
+  done
+  log "$role has no queued ticket ready to start"
 }

@@ -66,7 +66,7 @@ All sub-tickets closed → the BA verifies the parent feature end to end → clo
 | Label                                         | Meaning                                                                                                                                           |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `status:triage`                               | New ticket, waiting for Tech Lead                                                                                                                 |
-| `status:ready`                                | Triaged, waiting for assignment                                                                                                                   |
+| `status:ready`                                | Triaged. Without an `agent:*` label it waits for assignment; with one it is queued for that Dev                                                   |
 | `status:in-progress`                          | A Dev is working on it                                                                                                                            |
 | `status:review`                               | PR open, waiting for Tech Lead review                                                                                                             |
 | `status:changes-requested`                    | Tech Lead (or CI) asked for changes                                                                                                               |

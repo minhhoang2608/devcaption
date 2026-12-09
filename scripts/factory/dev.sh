@@ -41,6 +41,15 @@ route() {
     set_output run false
     return 0
   fi
+  # A duplicate hand-off for a ticket that already has its PR (or is merged) must not start new work.
+  if [[ "$reason" == assigned ]] && {
+    [[ "$(current_status "$issue")" =~ ^status:(testing|done)$ ]] ||
+      { [[ "$(current_status "$issue")" == status:review ]] && [[ -n "$(pr_for_issue "$issue")" ]]; }
+  }; then
+    notice "#$issue is already past development ($(current_status "$issue")); skipping."
+    set_output run false
+    return 0
+  fi
 
   local today runs
   today="$(date -u +%Y-%m-%dT00:00:00Z)"
@@ -158,6 +167,8 @@ apply() {
   if [[ "$outcome" == no_changes ]]; then
     dispatch tech-lead-review.yml -f pr="$pr"
   fi
+  # The ticket is in review, so this Dev is free: start the next ticket queued for it.
+  dev_next "$ROLE"
 }
 
 # Save PR context for the agent: latest review feedback and, after a CI failure, the failed log.
