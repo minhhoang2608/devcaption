@@ -40,6 +40,18 @@ class AppContainerTest {
   }
 
   @Test
+  fun keyCheckerAndCatalogAreRealOutsideE2eAndFakeInE2e() {
+    val real = AppContainer(context, isE2E = false)
+    assertTrue(real.keyChecker is io.github.minhhoang2608.devcaption.data.RealKeyChecker)
+    assertTrue(
+      real.modelCatalog is io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
+    )
+    val e2e = AppContainer(context, isE2E = true)
+    assertTrue(e2e.keyChecker is io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker)
+    assertTrue(e2e.modelCatalog is io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog)
+  }
+
+  @Test
   fun e2eExposesTranslationFakes() {
     val c = AppContainer(context, isE2E = true)
     val e2eEngine = c.translateEngine as ProtectedTranslateEngine
