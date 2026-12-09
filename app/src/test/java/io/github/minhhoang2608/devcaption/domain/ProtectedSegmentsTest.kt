@@ -1,0 +1,98 @@
+package io.github.minhhoang2608.devcaption.domain
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ProtectedSegmentsTest {
+  private fun roundTrip(text: String): Masked {
+    val masked = ProtectedSegments.mask(text)
+    assertEquals(RestoreResult.Ok(text), ProtectedSegments.restore(masked.text, masked.segments))
+    return masked
+  }
+
+  @Test
+  fun inlineCodeIsMasked() {
+    val m = roundTrip("The pipeline fails when `npm ci` runs on the staging runner.")
+    assertEquals(listOf("`npm ci`"), m.segments)
+    assertTrue("⟦0⟧" in m.text)
+  }
+
+  @Test
+  fun technicalKindsRoundTripAsOwnSegments() {
+    val fenced = "  ```kotlin\n  val a = 1\n\n  val b = 2\n  ```"
+    val text =
+      "$fenced\nSee https://example.com/a?b=1 and app/src/main/AndroidManifest.xml\n" +
+        "./gradlew assembleDebug\nCall getUserById() now."
+    val m = roundTrip(text)
+    assertEquals(
+      listOf(
+        fenced.trimStart(),
+        "https://example.com/a?b=1",
+        "app/src/main/AndroidManifest.xml",
+        "./gradlew assembleDebug",
+        "getUserById()",
+      ),
+      m.segments,
+    )
+  }
+
+  @Test
+  fun plainWordsAreLeftAlone() {
+    for (t in listOf("deploy", "API", "on-call", "deploy the API on-call")) {
+      val m = roundTrip(t)
+      assertEquals(t, m.text)
+      assertTrue(m.segments.isEmpty())
+    }
+  }
+
+  @Test fun emptyText() = assertEquals(Masked("", emptyList()), ProtectedSegments.mask(""))
+
+  @Test
+  fun adjacentSegments() {
+    assertEquals(listOf("`a`", "`b`"), roundTrip("`a``b`").segments)
+    assertEquals(listOf("foo()", "bar()"), roundTrip("foo()bar()").segments)
+    assertEquals(listOf("https://x.io/a"), roundTrip("(https://x.io/a).").segments)
+  }
+
+  @Test
+  fun existingPlaceholderTextIsKept() {
+    val m = ProtectedSegments.mask("odd ⟦0⟧ text with `x`")
+    assertEquals(listOf("`x`"), m.segments)
+    assertEquals("odd ⟦0⟧ text with ⟦0⟧", m.text)
+  }
+
+  @Test
+  fun crlfRoundTrip() {
+    val m = roundTrip("Run:\r\n$ git status\r\n```\r\nx\r\n```\r\nDone")
+    assertEquals(listOf("$ git status", "```\r\nx\r\n```"), m.segments)
+  }
+
+  @Test
+  fun unterminatedFenceIsNotABlock() {
+    val m = roundTrip("```\nno end here")
+    assertTrue(m.segments.none { it.startsWith("```") })
+  }
+
+  @Test
+  fun restoreAcceptsEmptyAndReordered() {
+    assertEquals(RestoreResult.Ok("abc"), ProtectedSegments.restore("abc", emptyList()))
+    assertEquals(RestoreResult.Ok("y x"), ProtectedSegments.restore("⟦1⟧ ⟦0⟧", listOf("x", "y")))
+  }
+
+  @Test
+  fun restoreErrors() {
+    assertEquals(
+      PlaceholderError.UNKNOWN,
+      (ProtectedSegments.restore("⟦2⟧", listOf("x")) as RestoreResult.Invalid).error,
+    )
+    assertEquals(
+      PlaceholderError.DUPLICATED,
+      (ProtectedSegments.restore("⟦0⟧⟦0⟧", listOf("x")) as RestoreResult.Invalid).error,
+    )
+    assertEquals(
+      PlaceholderError.MISSING,
+      (ProtectedSegments.restore("⟦ 0 ⟧", listOf("x")) as RestoreResult.Invalid).error,
+    )
+  }
+}
