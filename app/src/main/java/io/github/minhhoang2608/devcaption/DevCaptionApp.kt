@@ -8,6 +8,6 @@ class DevCaptionApp : Application() {
 
   override fun onCreate() {
     super.onCreate()
-    container = AppContainer(isE2E = BuildConfig.E2E)
+    container = AppContainer(this, isE2E = BuildConfig.E2E)
   }
 }

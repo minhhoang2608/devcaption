@@ -4,7 +4,11 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.android)
   alias(libs.plugins.kotlin.compose)
+  alias(libs.plugins.ksp)
+  alias(libs.plugins.androidx.room)
 }
+
+room { schemaDirectory("$projectDir/schemas") }
 
 android {
   namespace = "io.github.minhhoang2608.devcaption"
@@ -36,6 +40,11 @@ android {
     compose = true
     buildConfig = true
   }
+
+  testOptions { unitTests.isIncludeAndroidResources = true }
+
+  // Room schema JSON as debug assets (Robolectric merges them) so MigrationTestHelper finds it.
+  sourceSets["debug"].assets.srcDir("$projectDir/schemas")
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
@@ -49,10 +58,19 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.kotlinx.coroutines.core)
 
+  implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.room.ktx)
+  ksp(libs.androidx.room.compiler)
+
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.kotlinx.serialization.json)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.turbine)
+  testImplementation(libs.junit4)
+  testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.room.testing)
+  testImplementation(libs.androidx.test.core)
+  testRuntimeOnly(libs.junit.vintage.engine)
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 

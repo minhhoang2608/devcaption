@@ -1,38 +1,53 @@
 package io.github.minhhoang2608.devcaption
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
-import org.junit.jupiter.api.Assertions.assertInstanceOf
-import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class AppContainerTest {
+  private val context: Context = ApplicationProvider.getApplicationContext()
+
   @Test
-  fun e2eUsesFakeEngines() {
-    assertSame(FakeEngines, AppContainer(isE2E = true).engines)
+  fun e2eUsesFakeEnginesAndInMemoryDatabase() {
+    val container = AppContainer(context, isE2E = true)
+    assertSame(FakeEngines, container.engines)
+    assertNull(container.database.openHelper.databaseName)
+    container.database.close()
   }
 
   @Test
-  fun normalBuildUsesRealEngines() {
-    assertSame(RealEngines, AppContainer(isE2E = false).engines)
+  fun normalBuildUsesRealEnginesAndFileDatabase() {
+    val container = AppContainer(context, isE2E = false)
+    assertSame(RealEngines, container.engines)
+    org.junit.Assert.assertEquals("devcaption.db", container.database.openHelper.databaseName)
+    container.database.close()
   }
 
   @Test
   fun e2eExposesTranslationFakes() {
-    val c = AppContainer(isE2E = true)
-    assertInstanceOf(FakeTranslateEngine::class.java, c.translateEngine)
-    assertInstanceOf(FakeUsageCounter::class.java, c.usageCounter)
+    val c = AppContainer(context, isE2E = true)
+    assertTrue(c.translateEngine is FakeTranslateEngine)
+    assertTrue(c.usageCounter is FakeUsageCounter)
   }
 
   @Test
   fun glossaryRepositoryIsStableInBothModes() {
     for (e2e in listOf(true, false)) {
-      val c = AppContainer(isE2E = e2e)
+      val c = AppContainer(context, isE2E = e2e)
       val repo: GlossaryRepository = c.glossaryRepository
       assertTrue(repo.javaClass.simpleName.isNotEmpty())
       assertSame(c.glossaryRepository, c.glossaryRepository)
@@ -42,8 +57,8 @@ class AppContainerTest {
   @Test
   fun historyRepositoryIsStableInBothModes() {
     for (e2e in listOf(true, false)) {
-      val c = AppContainer(isE2E = e2e)
-      assertInstanceOf(FakeHistoryRepository::class.java, c.historyRepository)
+      val c = AppContainer(context, isE2E = e2e)
+      assertTrue(c.historyRepository is FakeHistoryRepository)
       assertSame(c.historyRepository, c.historyRepository)
     }
   }
