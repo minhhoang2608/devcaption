@@ -1,0 +1,14 @@
+package io.github.minhhoang2608.devcaption.domain
+
+/** Where a translation came from. [label] is shown next to the result. */
+enum class TranslationSource(val label: String) {
+  OPENROUTER("OpenRouter · free"),
+  MLKIT("ML Kit · offline"),
+}
+
+data class TranslateResult(val text: String, val source: TranslationSource)
+
+/** Translates text. Real engines (#6, #8) and the fallback chain implement this. */
+interface TranslateEngine {
+  suspend fun translate(text: String, direction: Direction): TranslateResult
+}
