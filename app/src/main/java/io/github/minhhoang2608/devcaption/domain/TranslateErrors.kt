@@ -9,3 +9,16 @@ sealed class TranslateException(message: String) : Exception(message)
  */
 class PlaceholderMismatch(val error: PlaceholderError, val index: Int?) :
   TranslateException("${error.code}${index?.let { " at $it" } ?: ""}")
+
+/** OpenRouter failures. Messages are fixed codes, never a body, URL or key. */
+class RateLimited : TranslateException("openrouter_429")
+
+class NoCredit : TranslateException("openrouter_402")
+
+class InvalidKey : TranslateException("openrouter_401")
+
+class Timeout : TranslateException("openrouter_timeout")
+
+class ServerError(val code: Int) : TranslateException("openrouter_$code")
+
+class EmptyResponse : TranslateException("openrouter_empty")

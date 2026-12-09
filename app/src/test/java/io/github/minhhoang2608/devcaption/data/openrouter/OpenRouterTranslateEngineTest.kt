@@ -1,0 +1,157 @@
+package io.github.minhhoang2608.devcaption.data.openrouter
+
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.AppSettings
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.EmptyResponse
+import io.github.minhhoang2608.devcaption.domain.InvalidKey
+import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.NoCredit
+import io.github.minhhoang2608.devcaption.domain.PromptBuilder
+import io.github.minhhoang2608.devcaption.domain.RateLimited
+import io.github.minhhoang2608.devcaption.domain.ServerError
+import io.github.minhhoang2608.devcaption.domain.Timeout
+import io.github.minhhoang2608.devcaption.domain.TranslateException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+class OpenRouterTranslateEngineTest {
+  private val key = "sk-test-SECRET123456"
+  private lateinit var server: MockWebServer
+  private lateinit var engine: OpenRouterTranslateEngine
+
+  @BeforeEach
+  fun setUp() {
+    server = MockWebServer().also { it.start() }
+    engine = engineWith(InMemoryKeyStore(mapOf(KeyService.OPENROUTER to key)))
+  }
+
+  @AfterEach fun tearDown() = server.shutdown()
+
+  private fun engineWith(
+    keys: InMemoryKeyStore,
+    client: okhttp3.OkHttpClient = openRouterClient(),
+  ) =
+    OpenRouterTranslateEngine(
+      client = client,
+      keyStore = keys,
+      settings = FakeSettingsRepository(AppSettings(defaultModel = "x/y:free")),
+      baseUrl = server.url("/"),
+    )
+
+  private fun ok(content: String) =
+    MockResponse()
+      .setBody(
+        """{"choices":[{"message":{"role":"assistant","content":${Json.encodeToString(String.serializer(), content)}}}]}"""
+      )
+
+  @Test
+  fun returnsContentWithOpenRouterSource() = runTest {
+    server.enqueue(ok("  Triển khai thất bại trên staging.\n"))
+    val r = engine.translate("Deploy failed on staging.", Direction.EN_VI)
+    assertEquals("Triển khai thất bại trên staging.", r.text)
+    assertEquals("OpenRouter · free", r.source.label)
+  }
+
+  @Test
+  fun requestMatchesContract() = runTest {
+    server.enqueue(ok("x"))
+    engine.translate("Deploy failed.", Direction.EN_VI)
+    val req = server.takeRequest()
+    assertEquals("/chat/completions", req.path)
+    assertEquals("POST", req.method)
+    assertEquals("Bearer $key", req.getHeader("Authorization"))
+    assertNotNull(req.getHeader("X-Title"))
+    val raw = req.body.readUtf8()
+    assertFalse(raw.contains(key))
+    assertFalse(req.path!!.contains(key))
+    val others = req.headers.filter { it.first != "Authorization" }
+    assertTrue(others.none { it.second.contains(key) })
+    val body = Json.parseToJsonElement(raw).jsonObject
+    assertEquals("x/y:free", body["model"]!!.jsonPrimitive.content)
+    assertEquals(0.2, body["temperature"]!!.jsonPrimitive.double)
+    assertEquals(2048, body["max_tokens"]!!.jsonPrimitive.int)
+    assertFalse(body["stream"]!!.jsonPrimitive.boolean)
+    val msgs = body["messages"]!!.jsonArray.map { it.jsonObject }
+    assertEquals(listOf("system", "user"), msgs.map { it["role"]!!.jsonPrimitive.content })
+    val prompt = PromptBuilder.text(Direction.EN_VI, true, emptyList(), "Deploy failed.")
+    assertEquals(prompt.system, msgs[0]["content"]!!.jsonPrimitive.content)
+    assertEquals("Deploy failed.", msgs[1]["content"]!!.jsonPrimitive.content)
+  }
+
+  private fun assertFails(response: MockResponse, check: (TranslateException) -> Unit) = runTest {
+    server.enqueue(response)
+    val e = assertThrows<TranslateException> { engine.translate("hi", Direction.EN_VI) }
+    check(e)
+    for (s in listOf(e.message.orEmpty(), e.toString(), e.stackTraceToString())) {
+      assertFalse(s.contains(key))
+    }
+    assertFalse(engine.toString().contains(key))
+  }
+
+  @Test
+  fun mapsStatusCodes() {
+    assertFails(MockResponse().setResponseCode(429)) { assertTrue(it is RateLimited) }
+    assertFails(MockResponse().setResponseCode(402)) { assertTrue(it is NoCredit) }
+    assertFails(MockResponse().setResponseCode(401).setBody("bad $key")) {
+      assertTrue(it is InvalidKey)
+    }
+    assertFails(MockResponse().setResponseCode(500)) { assertEquals(500, (it as ServerError).code) }
+    assertFails(MockResponse().setResponseCode(503)) { assertEquals(503, (it as ServerError).code) }
+    // OkHttp retries a 408 once, so queue a second one.
+    server.enqueue(MockResponse().setResponseCode(408))
+    assertFails(MockResponse().setResponseCode(408)) { assertTrue(it is ServerError) }
+  }
+
+  @Test
+  fun mapsEmptyResponses() {
+    assertFails(MockResponse().setBody("""{"choices":[]}""")) { assertTrue(it is EmptyResponse) }
+    assertFails(ok("")) { assertTrue(it is EmptyResponse) }
+    assertFails(ok("   ")) { assertTrue(it is EmptyResponse) }
+    assertFails(MockResponse().setBody("""{"choices":[{"message":{"content":null}}]}""")) {
+      assertTrue(it is EmptyResponse)
+    }
+    assertFails(MockResponse().setBody("not json")) { assertTrue(it is EmptyResponse) }
+  }
+
+  @Test
+  fun slowResponseTimesOut() = runTest {
+    val fast = openRouterClient().newBuilder().callTimeout(300, TimeUnit.MILLISECONDS).build()
+    val e = engineWith(InMemoryKeyStore(mapOf(KeyService.OPENROUTER to key)), fast)
+    server.enqueue(ok("late").setHeadersDelay(5, TimeUnit.SECONDS))
+    assertThrows<Timeout> { e.translate("hi", Direction.EN_VI) }
+  }
+
+  @Test
+  fun defaultClientHasSixSecondCallTimeout() {
+    assertEquals(6000, openRouterClient().callTimeoutMillis)
+  }
+
+  @Test
+  fun missingKeyThrowsInvalidKeyWithoutRequest() = runTest {
+    for (keys in
+      listOf(InMemoryKeyStore(), InMemoryKeyStore(mapOf(KeyService.OPENROUTER to " ")))) {
+      assertThrows<InvalidKey> { engineWith(keys).translate("hi", Direction.EN_VI) }
+    }
+    assertEquals(0, server.requestCount)
+  }
+}

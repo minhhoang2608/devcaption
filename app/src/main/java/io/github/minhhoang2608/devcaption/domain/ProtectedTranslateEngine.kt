@@ -5,7 +5,7 @@ package io.github.minhhoang2608.devcaption.domain
  * If the engine damages a placeholder the call fails with [PlaceholderMismatch] (no partial
  * result).
  */
-class ProtectedTranslateEngine(private val inner: TranslateEngine) : TranslateEngine {
+class ProtectedTranslateEngine(internal val inner: TranslateEngine) : TranslateEngine {
   override suspend fun translate(text: String, direction: Direction): TranslateResult {
     val masked = ProtectedSegments.mask(text)
     if (masked.segments.isEmpty()) return inner.translate(text, direction)

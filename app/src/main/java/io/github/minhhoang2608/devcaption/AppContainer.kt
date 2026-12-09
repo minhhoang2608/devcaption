@@ -14,6 +14,8 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
+import io.github.minhhoang2608.devcaption.data.openrouter.openRouterClient
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
@@ -33,12 +35,12 @@ import io.github.minhhoang2608.devcaption.domain.UsageCounter
 class AppContainer(private val appContext: Context, private val isE2E: Boolean) {
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
-  /**
-   * Fake inner engine in both modes, always wrapped by the mask/restore layer; #8 and #35 replace
-   * the non-E2E branch.
-   */
+  /** Always wrapped by the mask/restore layer. E2E keeps the fake engine (no network). */
   val translateEngine: TranslateEngine by lazy {
-    ProtectedTranslateEngine(FakeTranslateEngine(e2eHooks = isE2E))
+    ProtectedTranslateEngine(
+      if (isE2E) FakeTranslateEngine(e2eHooks = true)
+      else OpenRouterTranslateEngine(openRouterClient(), keyStore, settingsRepository)
+    )
   }
   val usageCounter: UsageCounter by lazy { FakeUsageCounter() }
   /** One shared limiter (18 calls / 60 s); not consumed until the engine chain ticket. */

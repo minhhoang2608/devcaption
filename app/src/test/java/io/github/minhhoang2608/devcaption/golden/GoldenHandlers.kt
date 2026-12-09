@@ -17,5 +17,6 @@ object GoldenHandlers {
       "protected-segments" to ::protectedSegmentsCase,
       "glossary" to ::glossaryCase,
       "rate-limit" to ::rateLimitCase,
+      "prompt" to ::promptCase,
     )
 }

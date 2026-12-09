@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import org.junit.Assert.assertNull
@@ -41,8 +42,10 @@ class AppContainerTest {
   @Test
   fun e2eExposesTranslationFakes() {
     val c = AppContainer(context, isE2E = true)
-    assertTrue(c.translateEngine is ProtectedTranslateEngine)
-    assertTrue(AppContainer(context, isE2E = false).translateEngine is ProtectedTranslateEngine)
+    val e2eEngine = c.translateEngine as ProtectedTranslateEngine
+    assertTrue(e2eEngine.inner is FakeTranslateEngine)
+    val real = AppContainer(context, isE2E = false).translateEngine as ProtectedTranslateEngine
+    assertTrue(real.inner is OpenRouterTranslateEngine)
     assertTrue(c.usageCounter is FakeUsageCounter)
   }
 
