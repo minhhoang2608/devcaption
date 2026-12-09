@@ -1,0 +1,16 @@
+{
+  "name": "text vi en translate terms no glossary",
+  "input": {
+    "mode": "text",
+    "src": "vi",
+    "dst": "en",
+    "keepTerms": false,
+    "glossaryLines": [],
+    "maskedText": "Triển khai ⟦0⟧ lên staging."
+  },
+  "expected": {
+    "system": "Bạn là phiên dịch viên chuyên ngành phần mềm.\nDịch từ tiếng Việt sang tiếng Anh.\nQuy tắc:\n1. Giữ nguyên code block, inline code, tên biến, hàm, class, đường dẫn, URL, lệnh, log, mã lỗi, và mọi chỗ giữ dạng ⟦số⟧ đúng vị trí.\n2. Dịch các thuật ngữ IT phổ biến (deploy, merge, pull request...).\n3. Bắt buộc theo bảng thuật ngữ: (không có)\n4. Văn phong tự nhiên như kỹ sư Việt Nam trao đổi.\n5. Chỉ trả về bản dịch, không giải thích.",
+    "user": "Triển khai ⟦0⟧ lên staging.",
+    "temperature": 0.2
+  }
+}

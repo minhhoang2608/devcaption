@@ -1,0 +1,17 @@
+{
+  "name": "daily cap",
+  "input": {
+    "op": "remaining",
+    "dailyCap": 1000,
+    "usedToday": 998,
+    "newCalls": 3
+  },
+  "expected": {
+    "allowed": [
+      true,
+      true,
+      false
+    ],
+    "remainingAfter": 0
+  }
+}

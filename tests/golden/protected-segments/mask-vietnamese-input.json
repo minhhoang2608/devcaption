@@ -1,0 +1,15 @@
+{
+  "name": "mask vietnamese input",
+  "input": {
+    "op": "mask",
+    "text": "Lỗi ở hàm parseConfig() khi đọc config.yaml trên nhánh feat/12-login."
+  },
+  "expected": {
+    "masked": "Lỗi ở hàm ⟦0⟧ khi đọc ⟦1⟧ trên nhánh ⟦2⟧.",
+    "segments": [
+      "parseConfig()",
+      "config.yaml",
+      "feat/12-login"
+    ]
+  }
+}

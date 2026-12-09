@@ -1,0 +1,13 @@
+{
+  "name": "mask fenced block",
+  "input": {
+    "op": "mask",
+    "text": "Run this:\n```bash\n./gradlew test --info\n```\nThen merge."
+  },
+  "expected": {
+    "masked": "Run this:\n⟦0⟧\nThen merge.",
+    "segments": [
+      "```bash\n./gradlew test --info\n```"
+    ]
+  }
+}

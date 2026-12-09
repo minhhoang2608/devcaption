@@ -1,0 +1,13 @@
+{
+  "name": "mask url trailing punctuation",
+  "input": {
+    "op": "mask",
+    "text": "See https://example.com/docs?page=2&lang=en, then retry."
+  },
+  "expected": {
+    "masked": "See ⟦0⟧, then retry.",
+    "segments": [
+      "https://example.com/docs?page=2&lang=en"
+    ]
+  }
+}

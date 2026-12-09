@@ -1,0 +1,10 @@
+{
+  "name": "late evening vietnam",
+  "input": {
+    "op": "date",
+    "instant": "2026-12-14T23:30:00+07:00"
+  },
+  "expected": {
+    "date": "2026-12-14"
+  }
+}

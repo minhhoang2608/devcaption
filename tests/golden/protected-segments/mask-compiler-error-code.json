@@ -1,0 +1,14 @@
+{
+  "name": "mask compiler error code",
+  "input": {
+    "op": "mask",
+    "text": "Fix TS2322 and ORA-00942 before the release."
+  },
+  "expected": {
+    "masked": "Fix ⟦0⟧ and ⟦1⟧ before the release.",
+    "segments": [
+      "TS2322",
+      "ORA-00942"
+    ]
+  }
+}

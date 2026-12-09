@@ -1,0 +1,10 @@
+{
+  "name": "before 7am vietnam is previous day",
+  "input": {
+    "op": "date",
+    "instant": "2026-12-15T06:59:59+07:00"
+  },
+  "expected": {
+    "date": "2026-12-14"
+  }
+}

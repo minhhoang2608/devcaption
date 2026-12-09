@@ -1,0 +1,24 @@
+{
+  "name": "no credit 402 goes offline",
+  "input": {
+    "models": [
+      "model-a:free",
+      "model-b:free",
+      "model-c:free"
+    ],
+    "offlineOnly": false,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": true,
+    "hasKey": true,
+    "outcomes": {
+      "model-a:free": "402"
+    }
+  },
+  "expected": {
+    "engine": "offline",
+    "calls": [
+      "model-a:free"
+    ]
+  }
+}

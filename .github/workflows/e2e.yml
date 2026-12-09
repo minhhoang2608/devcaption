@@ -1,0 +1,106 @@
+# E2E: Android emulator on the Linux runner + Maestro flows against a debug build in E2E mode (fake engines).
+# Separate from the Tester on purpose: an emulator run takes 15+ minutes, and in one workflow it would block
+# every ticket verification behind it. It is expensive (the repo is on the 2,000 minute Free plan), so it only
+# runs on demand: when the Tester or BA reports it needs E2E evidence (kick_e2e, which skips it when dev has not
+# changed since the last run or a batch is still being merged), nightly, or by hand. A run is never
+# cancelled by newer merges (that starved it before); extra requests collapse into one pending run. When it
+# finishes it starts the Tester again, which reads the result. When it fails it files a bug (e2e-report.sh).
+name: E2E
+run-name: E2E on dev
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * *" # 01:00 in Vietnam
+
+permissions: {}
+
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: E2E (Android emulator + Maestro)
+    if: vars.FACTORY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            last="$(gh run list --workflow e2e.yml --status completed --limit 1 --repo "$GITHUB_REPOSITORY" --json headSha --jq '.[0].headSha // ""')"
+            if [[ "$last" == "$(git rev-parse HEAD)" ]]; then
+              echo "run=false" >>"$GITHUB_OUTPUT"
+              echo "dev has not changed since the last E2E run – nightly run skipped." >>"$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          if [[ -f app/build.gradle.kts && -d .maestro ]]; then
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "run=false" >>"$GITHUB_OUTPUT"
+            echo "No .maestro flows yet – E2E skipped." >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Enable KVM
+        if: steps.check.outputs.run == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v6
+        if: steps.check.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.check.outputs.run == 'true'
+      - name: Build E2E APK (fake speech + translation engines, fixture data)
+        if: steps.check.outputs.run == 'true'
+        # -Pe2e=true sets BuildConfig.E2E: Deepgram, OpenRouter and ML Kit are replaced by fakes that read
+        # app/src/main/assets/e2e/*.json, so the flows need no network, no microphone and no API keys.
+        run: ./gradlew assembleDebug -Pe2e=true --no-daemon
+      - name: Install Maestro
+        if: steps.check.outputs.run == 'true'
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >>"$GITHUB_PATH"
+      - name: Run Maestro flows on emulator
+        if: steps.check.outputs.run == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: >-
+            adb install -r app/build/outputs/apk/debug/app-debug.apk &&
+            maestro test .maestro --format junit --output maestro-results/report.xml --test-output-dir maestro-results
+      - name: Upload E2E results and screenshots
+        if: always() && steps.check.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: maestro-results/
+          if-no-files-found: ignore
+      - name: File a bug when the flows failed
+        if: failure() && steps.check.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: bash scripts/factory/e2e-report.sh maestro-results/report.xml
+      - name: Verify again with the new result
+        if: always() && vars.FACTORY_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tester.yml --ref dev --repo "$GITHUB_REPOSITORY"

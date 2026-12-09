@@ -1,0 +1,13 @@
+{
+  "name": "restore fenced block exact",
+  "input": {
+    "op": "restore",
+    "segments": [
+      "```bash\n./gradlew test --info\n```"
+    ],
+    "translated": "Chạy lệnh này:\n⟦0⟧\nRồi merge."
+  },
+  "expected": {
+    "text": "Chạy lệnh này:\n```bash\n./gradlew test --info\n```\nRồi merge."
+  }
+}

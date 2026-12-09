@@ -1,0 +1,21 @@
+{
+  "name": "offline model missing",
+  "input": {
+    "models": [
+      "model-a:free",
+      "model-b:free",
+      "model-c:free"
+    ],
+    "offlineOnly": true,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": false,
+    "hasKey": true,
+    "outcomes": {}
+  },
+  "expected": {
+    "engine": "error",
+    "calls": [],
+    "error": "offline_model_missing"
+  }
+}

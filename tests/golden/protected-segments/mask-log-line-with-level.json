@@ -1,0 +1,13 @@
+{
+  "name": "mask log line with level",
+  "input": {
+    "op": "mask",
+    "text": "We saw this:\n2026-12-14 10:02:11 ERROR PaymentWorker timeout after 30s\nIs it the DB?"
+  },
+  "expected": {
+    "masked": "We saw this:\n⟦0⟧\nIs it the DB?",
+    "segments": [
+      "2026-12-14 10:02:11 ERROR PaymentWorker timeout after 30s"
+    ]
+  }
+}

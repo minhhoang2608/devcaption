@@ -1,0 +1,25 @@
+{
+  "name": "invalid key 401 offline with warning",
+  "input": {
+    "models": [
+      "model-a:free",
+      "model-b:free",
+      "model-c:free"
+    ],
+    "offlineOnly": false,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": true,
+    "hasKey": true,
+    "outcomes": {
+      "model-a:free": "401"
+    }
+  },
+  "expected": {
+    "engine": "offline",
+    "calls": [
+      "model-a:free"
+    ],
+    "warning": "openrouter_key_invalid"
+  }
+}

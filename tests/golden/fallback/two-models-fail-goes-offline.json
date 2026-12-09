@@ -1,0 +1,27 @@
+{
+  "name": "two models fail goes offline",
+  "input": {
+    "models": [
+      "model-a:free",
+      "model-b:free",
+      "model-c:free"
+    ],
+    "offlineOnly": false,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": true,
+    "hasKey": true,
+    "outcomes": {
+      "model-a:free": "429",
+      "model-b:free": "500",
+      "model-c:free": "ok"
+    }
+  },
+  "expected": {
+    "engine": "offline",
+    "calls": [
+      "model-a:free",
+      "model-b:free"
+    ]
+  }
+}

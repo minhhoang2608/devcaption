@@ -1,0 +1,49 @@
+{
+  "name": "utterance end flushes",
+  "input": {
+    "events": [
+      {
+        "type": "final",
+        "atMs": 0,
+        "speaker": 0,
+        "text": "A."
+      },
+      {
+        "type": "utterance_end",
+        "atMs": 1200
+      },
+      {
+        "type": "final",
+        "atMs": 2000,
+        "speaker": 0,
+        "text": "B."
+      },
+      {
+        "type": "stop",
+        "atMs": 2500
+      }
+    ]
+  },
+  "expected": {
+    "batches": [
+      {
+        "flushAtMs": 1200,
+        "reason": "utterance_end",
+        "speaker": 0,
+        "sentences": [
+          "A."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 2500,
+        "reason": "stop",
+        "speaker": 0,
+        "sentences": [
+          "B."
+        ],
+        "engine": "llm"
+      }
+    ]
+  }
+}

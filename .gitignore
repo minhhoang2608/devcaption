@@ -1,0 +1,52 @@
+# Private notes (never committed)
+personal_docs/
+
+# Secrets – never commit. Only *.example / *.sample templates are allowed.
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+!debug.keystore
+keystore.properties
+secrets/
+credentials.json
+google-services.json
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Factory scratch (agent result files, inputs)
+.factory/
+
+# Repo tooling (Prettier)
+node_modules/
+
+# Gradle / Android
+.gradle/
+build/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Test reports / E2E artifacts
+test-results/
+maestro-results/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json

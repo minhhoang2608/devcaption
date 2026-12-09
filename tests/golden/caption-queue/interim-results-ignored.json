@@ -1,0 +1,42 @@
+{
+  "name": "interim results ignored",
+  "input": {
+    "events": [
+      {
+        "type": "interim",
+        "atMs": 0,
+        "speaker": 0,
+        "text": "Hel"
+      },
+      {
+        "type": "final",
+        "atMs": 300,
+        "speaker": 0,
+        "text": "Hello."
+      },
+      {
+        "type": "interim",
+        "atMs": 600,
+        "speaker": 0,
+        "text": "How a"
+      },
+      {
+        "type": "stop",
+        "atMs": 1000
+      }
+    ]
+  },
+  "expected": {
+    "batches": [
+      {
+        "flushAtMs": 1000,
+        "reason": "stop",
+        "speaker": 0,
+        "sentences": [
+          "Hello."
+        ],
+        "engine": "llm"
+      }
+    ]
+  }
+}

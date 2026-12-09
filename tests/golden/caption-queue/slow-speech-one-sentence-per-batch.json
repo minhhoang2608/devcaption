@@ -1,0 +1,45 @@
+{
+  "name": "slow speech one sentence per batch",
+  "input": {
+    "events": [
+      {
+        "type": "final",
+        "atMs": 0,
+        "speaker": 0,
+        "text": "Hello everyone."
+      },
+      {
+        "type": "final",
+        "atMs": 5000,
+        "speaker": 0,
+        "text": "Let's start."
+      },
+      {
+        "type": "stop",
+        "atMs": 9000
+      }
+    ]
+  },
+  "expected": {
+    "batches": [
+      {
+        "flushAtMs": 3000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "Hello everyone."
+        ],
+        "engine": "llm"
+      },
+      {
+        "flushAtMs": 8000,
+        "reason": "window",
+        "speaker": 0,
+        "sentences": [
+          "Let's start."
+        ],
+        "engine": "llm"
+      }
+    ]
+  }
+}

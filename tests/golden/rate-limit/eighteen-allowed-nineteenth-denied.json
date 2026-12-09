@@ -1,0 +1,51 @@
+{
+  "name": "eighteen allowed nineteenth denied",
+  "input": {
+    "limit": 18,
+    "windowMs": 60000,
+    "requestsAtMs": [
+      0,
+      1000,
+      2000,
+      3000,
+      4000,
+      5000,
+      6000,
+      7000,
+      8000,
+      9000,
+      10000,
+      11000,
+      12000,
+      13000,
+      14000,
+      15000,
+      16000,
+      17000,
+      17500
+    ]
+  },
+  "expected": {
+    "allowed": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  }
+}

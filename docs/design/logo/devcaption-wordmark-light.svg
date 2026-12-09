@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 108" width="420" height="108" role="img" aria-label="DevCaption">
+  <!-- Wordmark for light backgrounds. The text uses the system font (Roboto on Android); outline it before print use. -->
+  <rect width="108" height="108" rx="26" fill="#00a86b"/>
+  <path d="M38 32H70A10 10 0 0 1 80 42V58A10 10 0 0 1 70 68H52L37 78L40 68H38A10 10 0 0 1 28 58V42A10 10 0 0 1 38 32Z" fill="#ffffff"/>
+  <path d="M42.5 43L36 50L42.5 57M65.5 43L72 50L65.5 57" fill="none" stroke="#00a86b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="47" y="44.5" width="14" height="4.5" rx="2.25" fill="#04140d"/>
+  <rect x="47" y="51.5" width="9" height="4.5" rx="2.25" fill="#c2185b"/>
+  <text x="128" y="69" font-family="Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="46" font-weight="700" letter-spacing="-1"><tspan fill="#007a4e">Dev</tspan><tspan fill="#0c0f0e">Caption</tspan></text>
+</svg>

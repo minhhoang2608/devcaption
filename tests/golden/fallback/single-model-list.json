@@ -1,0 +1,22 @@
+{
+  "name": "single model list",
+  "input": {
+    "models": [
+      "model-a:free"
+    ],
+    "offlineOnly": false,
+    "rateLimited": false,
+    "dailyCapReached": false,
+    "offlineModelReady": true,
+    "hasKey": true,
+    "outcomes": {
+      "model-a:free": "500"
+    }
+  },
+  "expected": {
+    "engine": "offline",
+    "calls": [
+      "model-a:free"
+    ]
+  }
+}

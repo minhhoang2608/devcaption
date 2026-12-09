@@ -1,0 +1,11 @@
+{
+  "name": "restore no segments",
+  "input": {
+    "op": "restore",
+    "segments": [],
+    "translated": "Vui lòng triển khai bản mới."
+  },
+  "expected": {
+    "text": "Vui lòng triển khai bản mới."
+  }
+}

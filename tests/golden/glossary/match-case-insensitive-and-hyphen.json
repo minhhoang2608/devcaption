@@ -1,0 +1,45 @@
+{
+  "name": "match case insensitive and hyphen",
+  "input": {
+    "op": "match",
+    "glossary": [
+      {
+        "term": "deploy",
+        "translation": "triển khai",
+        "keepEnglish": true
+      },
+      {
+        "term": "pull request",
+        "translation": "yêu cầu hợp nhất",
+        "keepEnglish": true
+      },
+      {
+        "term": "request",
+        "translation": "yêu cầu",
+        "keepEnglish": false
+      },
+      {
+        "term": "requirement",
+        "translation": "yêu cầu",
+        "keepEnglish": false
+      },
+      {
+        "term": "on-call",
+        "translation": "trực sự cố",
+        "keepEnglish": false
+      },
+      {
+        "term": "Project Falcon",
+        "translation": "tên dự án nội bộ",
+        "keepEnglish": true
+      }
+    ],
+    "text": "Who is ON-CALL tonight? Then DEPLOY."
+  },
+  "expected": {
+    "terms": [
+      "on-call",
+      "deploy"
+    ]
+  }
+}

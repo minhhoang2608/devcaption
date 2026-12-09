@@ -1,0 +1,11 @@
+{
+  "name": "mask empty",
+  "input": {
+    "op": "mask",
+    "text": ""
+  },
+  "expected": {
+    "masked": "",
+    "segments": []
+  }
+}

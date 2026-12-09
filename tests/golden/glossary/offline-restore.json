@@ -1,0 +1,20 @@
+{
+  "name": "offline restore",
+  "input": {
+    "op": "offline_restore",
+    "terms": [
+      {
+        "source": "deploy",
+        "replacement": "deploy"
+      },
+      {
+        "source": "on-call",
+        "replacement": "trực sự cố"
+      }
+    ],
+    "translated": "Vui lòng ⟦G0⟧ bản sửa và nhờ ⟦G1⟧ xem lại."
+  },
+  "expected": {
+    "text": "Vui lòng deploy bản sửa và nhờ trực sự cố xem lại."
+  }
+}

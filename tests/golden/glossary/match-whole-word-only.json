@@ -1,0 +1,42 @@
+{
+  "name": "match whole word only",
+  "input": {
+    "op": "match",
+    "glossary": [
+      {
+        "term": "deploy",
+        "translation": "triển khai",
+        "keepEnglish": true
+      },
+      {
+        "term": "pull request",
+        "translation": "yêu cầu hợp nhất",
+        "keepEnglish": true
+      },
+      {
+        "term": "request",
+        "translation": "yêu cầu",
+        "keepEnglish": false
+      },
+      {
+        "term": "requirement",
+        "translation": "yêu cầu",
+        "keepEnglish": false
+      },
+      {
+        "term": "on-call",
+        "translation": "trực sự cố",
+        "keepEnglish": false
+      },
+      {
+        "term": "Project Falcon",
+        "translation": "tên dự án nội bộ",
+        "keepEnglish": true
+      }
+    ],
+    "text": "The redeploy job and the requirements doc."
+  },
+  "expected": {
+    "terms": []
+  }
+}

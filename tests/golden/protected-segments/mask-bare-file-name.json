@@ -1,0 +1,14 @@
+{
+  "name": "mask bare file name",
+  "input": {
+    "op": "mask",
+    "text": "The error is in settings.gradle.kts, not in README.md."
+  },
+  "expected": {
+    "masked": "The error is in ⟦0⟧, not in ⟦1⟧.",
+    "segments": [
+      "settings.gradle.kts",
+      "README.md"
+    ]
+  }
+}

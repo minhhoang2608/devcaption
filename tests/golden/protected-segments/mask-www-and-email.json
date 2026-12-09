@@ -1,0 +1,14 @@
+{
+  "name": "mask www and email",
+  "input": {
+    "op": "mask",
+    "text": "Ping ops@example.com or check www.example.org/status today."
+  },
+  "expected": {
+    "masked": "Ping ⟦0⟧ or check ⟦1⟧ today.",
+    "segments": [
+      "ops@example.com",
+      "www.example.org/status"
+    ]
+  }
+}
