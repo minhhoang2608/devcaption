@@ -1,0 +1,55 @@
+package io.github.minhhoang2608.devcaption.ui.nav
+
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AppShellTest {
+  @get:Rule val rule = createComposeRule()
+
+  private fun show() = rule.setContent { DevCaptionTheme { DevCaptionAppShell() } }
+
+  @Test
+  fun bottomBar_showsThreeTabs() {
+    show()
+    rule.onNodeWithTag("tab_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_live").assertIsDisplayed()
+    rule.onNodeWithTag("tab_glossary").assertIsDisplayed()
+    // "Dịch" also appears as the top-bar title on the start tab, so match the tab nodes' text.
+    rule.onNodeWithText("Trực tiếp").assertIsDisplayed()
+    rule.onNodeWithText("Thuật ngữ").assertIsDisplayed()
+  }
+
+  @Test
+  fun topBar_showsHistoryAndSettings_withContentDescriptions() {
+    show()
+    rule.onNodeWithContentDescription("Lịch sử").assertIsDisplayed().assertHasClickAction()
+    rule.onNodeWithContentDescription("Cài đặt").assertIsDisplayed().assertHasClickAction()
+  }
+
+  @Test
+  fun tappingEachTab_showsItsScreen() {
+    show()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithTag("screen_live").assertIsDisplayed()
+    rule.onNodeWithTag("screen_translate").assertDoesNotExist()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    rule.onNodeWithTag("screen_glossary").assertIsDisplayed()
+    rule.onNodeWithTag("screen_live").assertDoesNotExist()
+    rule.onNodeWithTag("tab_translate").performClick()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+  }
+}

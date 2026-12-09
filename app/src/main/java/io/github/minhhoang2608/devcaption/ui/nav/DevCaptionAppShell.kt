@@ -1,0 +1,84 @@
+package io.github.minhhoang2608.devcaption.ui.nav
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryScreen
+import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
+import io.github.minhhoang2608.devcaption.ui.translate.TranslateScreen
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DevCaptionAppShell(onHistoryClick: () -> Unit = {}, onSettingsClick: () -> Unit = {}) {
+  val navController = rememberNavController()
+  val backStackEntry by navController.currentBackStackEntryAsState()
+  val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
+  val currentTab =
+    TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
+
+  Scaffold(
+    modifier = Modifier.semantics { testTagsAsResourceId = true },
+    topBar = {
+      TopAppBar(
+        title = { Text(stringResource(currentTab.label)) },
+        actions = {
+          IconButton(onClick = onHistoryClick, modifier = Modifier.testTag("action_history")) {
+            Icon(painterResource(R.drawable.ic_history), stringResource(R.string.action_history))
+          }
+          IconButton(onClick = onSettingsClick, modifier = Modifier.testTag("action_settings")) {
+            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.action_settings))
+          }
+        },
+      )
+    },
+    bottomBar = {
+      NavigationBar {
+        TopLevelTab.entries.forEach { tab ->
+          NavigationBarItem(
+            selected = tab == currentTab,
+            onClick = {
+              navController.navigate(tab.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+              }
+            },
+            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+            label = { Text(stringResource(tab.label)) },
+            modifier = Modifier.testTag(tab.testTag),
+          )
+        }
+      }
+    },
+  ) { padding ->
+    NavHost(
+      navController = navController,
+      startDestination = TopLevelTab.Translate.route,
+      modifier = Modifier.padding(padding),
+    ) {
+      composable(TopLevelTab.Translate.route) { TranslateScreen() }
+      composable(TopLevelTab.Live.route) { LiveScreen() }
+      composable(TopLevelTab.Glossary.route) { GlossaryScreen() }
+    }
+  }
+}
