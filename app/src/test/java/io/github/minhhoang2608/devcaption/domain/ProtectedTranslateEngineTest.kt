@@ -31,45 +31,39 @@ class ProtectedTranslateEngineTest {
   }
 
   @Test
-  fun missingPlaceholderThrows() = runTest {
-    val inner = Recording { it.replace(Regex("⟦\\d+⟧"), "") }
-    val e =
-      assertThrows<PlaceholderMismatch> {
-        ProtectedTranslateEngine(inner).translate("Run `npm ci` now.", Direction.EN_VI)
-      }
-    assertEquals(PlaceholderError.MISSING, e.error)
-    assertEquals(1, inner.inputs.size)
-    assertFalse("npm" in e.message.orEmpty())
+  fun damagedPlaceholdersAreRetriedChunkByChunk() = runTest {
+    val damages =
+      listOf<(String) -> String>(
+        { it.replace(Regex("⟦\\d+⟧"), "") },
+        { it.replace("⟦0⟧", "⟦ 0 ⟧") },
+        { it.replace("⟦0⟧", "⟦7⟧") },
+        { it.replace("⟦0⟧", "⟦0⟧ ⟦0⟧") },
+      )
+    damages.forEach { damage ->
+      val inner = Recording { if ("⟦" in it) damage(it) else "VI($it)" }
+      val r = ProtectedTranslateEngine(inner).translate("Run `npm ci` now.", Direction.EN_VI)
+      assertEquals("VI(Run ) `npm ci` VI( now.)", r.text)
+      assertFalse("⟦" in r.text)
+      assertTrue(inner.inputs.drop(1).none { "⟦" in it })
+    }
   }
 
   @Test
-  fun alteredPlaceholderThrows() = runTest {
-    val spaced = Recording { it.replace("⟦0⟧", "⟦ 0 ⟧") }
-    assertEquals(
-      PlaceholderError.MISSING,
-      assertThrows<PlaceholderMismatch> {
-          ProtectedTranslateEngine(spaced).translate("Run `npm ci` now.", Direction.EN_VI)
-        }
-        .error,
-    )
-    val renumbered = Recording { it.replace("⟦0⟧", "⟦7⟧") }
-    assertEquals(
-      PlaceholderError.UNKNOWN,
-      assertThrows<PlaceholderMismatch> {
-          ProtectedTranslateEngine(renumbered).translate("Run `npm ci` now.", Direction.EN_VI)
-        }
-        .error,
-    )
+  fun chunkedRetryKeepsFencedBlockAndCommandIndent() = runTest {
+    val text = "Do this:\n```sh\nnpm ci\n```\nthen\n  $ ./gradlew test\ndone"
+    val inner = Recording { if ("⟦" in it) "" else it.uppercase() }
+    val r = ProtectedTranslateEngine(inner).translate(text, Direction.EN_VI)
+    assertTrue("```sh\nnpm ci\n```" in r.text)
+    assertTrue("$ ./gradlew test" in r.text)
+    assertFalse("⟦" in r.text)
   }
 
   @Test
-  fun duplicatedPlaceholderThrows() = runTest {
-    val inner = Recording { it.replace("⟦0⟧", "⟦0⟧ ⟦0⟧") }
-    val e =
-      assertThrows<PlaceholderMismatch> {
-        ProtectedTranslateEngine(inner).translate("Run `npm ci` now.", Direction.EN_VI)
-      }
-    assertEquals(PlaceholderError.DUPLICATED, e.error)
+  fun chunkReturningPlaceholderStillThrows() = runTest {
+    val inner = Recording { "⟦5⟧" }
+    assertThrows<PlaceholderMismatch> {
+      ProtectedTranslateEngine(inner).translate("Run `npm ci` now.", Direction.EN_VI)
+    }
   }
 
   @Test
