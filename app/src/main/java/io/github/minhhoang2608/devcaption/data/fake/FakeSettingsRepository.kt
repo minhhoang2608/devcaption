@@ -29,4 +29,7 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
   override suspend fun setOfflineOnly(offlineOnly: Boolean) =
     state.update { it.copy(offlineOnly = offlineOnly) }
+
+  override suspend fun setKeepTerms(keepTerms: Boolean) =
+    state.update { it.copy(keepTerms = keepTerms) }
 }

@@ -44,6 +44,7 @@ import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
+import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import java.util.concurrent.TimeUnit
@@ -63,11 +64,23 @@ class AppContainer(
 ) {
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
-  /** Always wrapped by the mask/restore layer. E2E keeps the fake engine (no network). */
+  /**
+   * Always wrapped by the mask/restore layer. The OpenRouter engine reads "Giữ thuật ngữ" and the
+   * glossary per call through [TextPromptInputs].
+   */
   val translateEngine: TranslateEngine by lazy {
     ProtectedTranslateEngine(
       if (isE2E) FakeTranslateEngine(e2eHooks = true)
-      else OpenRouterTranslateEngine(openRouterClientFactory(), keyStore, settingsRepository)
+      else {
+        val inputs = TextPromptInputs(settingsRepository, glossaryRepository)
+        OpenRouterTranslateEngine(
+          openRouterClientFactory(),
+          keyStore,
+          settingsRepository,
+          keepTerms = inputs::keepTerms,
+          glossaryLines = inputs::glossaryLines,
+        )
+      }
     )
   }
   val usageCounter: UsageCounter by lazy { FakeUsageCounter() }

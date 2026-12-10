@@ -12,6 +12,7 @@ class AppSettingsTest {
     assertEquals(14, s.captionSizeEnSp)
     assertEquals(1000, s.dailyCap)
     assertEquals(false, s.offlineOnly)
+    assertEquals(true, s.keepTerms)
     assertTrue(s.fallbackModels.isEmpty())
     assertEquals(16..32, AppSettings.CAPTION_SIZE_RANGE)
   }

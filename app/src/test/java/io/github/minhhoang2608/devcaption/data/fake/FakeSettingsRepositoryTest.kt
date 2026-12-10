@@ -29,6 +29,16 @@ class FakeSettingsRepositoryTest {
   }
 
   @Test
+  fun keepTermsDefaultsToTrueAndCanBeChanged() = runTest {
+    val r = FakeSettingsRepository()
+    r.settings.test {
+      assertEquals(true, awaitItem().keepTerms)
+      r.setKeepTerms(false)
+      assertEquals(false, awaitItem().keepTerms)
+    }
+  }
+
+  @Test
   fun captionSizeClamped() = runTest {
     val r = FakeSettingsRepository()
     r.setCaptionSizeViSp(100)
