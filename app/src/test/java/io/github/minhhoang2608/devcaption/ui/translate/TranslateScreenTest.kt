@@ -66,6 +66,20 @@ class TranslateScreenTest {
   }
 
   @Test
+  fun usageBar_mergedTextMatchesHomNay() {
+    show(TranslateUiState(input = "x", usage = UsageToday(3, 997)))
+    val texts =
+      rule
+        .onNodeWithTag("translate_usage", useUnmergedTree = false)
+        .fetchSemanticsNode()
+        .config
+        .getOrNull(SemanticsProperties.Text)
+        .orEmpty()
+        .joinToString(" ") { it.text }
+    assertTrue(texts, Regex("Hôm nay: .*").containsMatchIn(texts))
+  }
+
+  @Test
   fun translateDisabledWhenInputEmpty() {
     show(TranslateUiState())
     rule.onNodeWithTag("translate_button").assertIsNotEnabled()
