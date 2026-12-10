@@ -25,7 +25,7 @@ if [[ -n "$exec_file" && -f "$exec_file" ]]; then
     | join("\n")' "$exec_file" 2>/dev/null || true)"
 fi
 
-limit_re='usage limit|hit your limit|limit reached|limit will reset|rate[_ ]limit|out of extra usage|overloaded|status 429|status 529|"429"|"529"'
+limit_re='usage limit|hit your ([0-9a-z-]+ )?limit|limit reached|limit will reset|rate[_ ]limit|out of extra usage|overloaded|status 429|status 529|"429"|"529"'
 
 valid_result=false
 if [[ -s "$result_file" ]] && jq -e 'type == "object"' "$result_file" >/dev/null 2>&1; then valid_result=true; fi
@@ -52,6 +52,9 @@ case "$outcome" in
       if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then printf '> %s
 ' "$reset_msg" >>"$GITHUB_STEP_SUMMARY"; fi
     fi
+    # Do not wait for GitHub's best-effort cron: wake the resume sweep right after the reset.
+    "$(dirname "$0")/resume-timer.sh" schedule "$reset_msg" ||
+      echo "::warning::Could not set the resume timer; the 30-minute resume sweep will pick this up."
     ;;
   failed)
     echo "::error::Agent run failed (step outcome: $step_outcome)."

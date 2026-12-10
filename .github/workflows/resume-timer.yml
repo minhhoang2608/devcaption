@@ -1,0 +1,45 @@
+# Dispatched by scripts/factory/resume-timer.sh when an agent run is paused by the Claude usage limit.
+# Sleeps until the limit has reset, then dispatches the resume sweep (tech-lead-assign.yml), so the
+# factory does not depend on GitHub's best-effort cron to wake up. No Claude call.
+name: Resume timer
+run-name: Resume timer (${{ inputs.resume_at }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      resume_at:
+        description: Epoch second (UTC) at which to dispatch the resume sweep
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: resume-timer
+  cancel-in-progress: false
+
+jobs:
+  wait:
+    if: vars.FACTORY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # GitHub-hosted jobs stop at 6 hours; a longer wait is capped and a new pause sets a new timer.
+    timeout-minutes: 350
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESUME_AT: ${{ inputs.resume_at }}
+    steps:
+      - name: Wait for the usage limit to reset
+        run: |
+          set -euo pipefail
+          [[ "$RESUME_AT" =~ ^[0-9]+$ ]] || { echo "::error::resume_at must be an epoch second"; exit 1; }
+          wait=$((RESUME_AT - $(date -u +%s)))
+          max=$((340 * 60))
+          ((wait > max)) && wait=$max
+          if ((wait > 0)); then
+            echo "Sleeping ${wait}s, until $(date -u -d "@$(( $(date -u +%s) + wait ))" '+%F %H:%M UTC')."
+            sleep "$wait"
+          fi
+      - name: Dispatch the resume sweep
+        run: gh workflow run tech-lead-assign.yml --ref dev
