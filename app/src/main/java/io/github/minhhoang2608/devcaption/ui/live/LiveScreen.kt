@@ -123,7 +123,9 @@ fun LiveScreen(
         )
       }
     } else {
-      Box(Modifier.weight(1f).fillMaxWidth().testTag("live_captions_slot"))
+      Box(Modifier.weight(1f).fillMaxWidth().testTag("live_captions_slot")) {
+        CaptionList(state.captions, state.captionSizeViSp, state.captionSizeEnSp)
+      }
       if (state.showLevel) {
         val level = state.audioLevel.coerceIn(0f, 1f)
         Box(

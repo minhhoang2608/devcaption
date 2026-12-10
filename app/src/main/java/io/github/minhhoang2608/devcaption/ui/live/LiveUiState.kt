@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
+import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
 
 data class LiveUiState(
@@ -8,6 +9,9 @@ data class LiveUiState(
   val audioLevel: Float = 0f,
   val micDenied: Boolean = false,
   val tabVisible: Boolean = true,
+  val captions: List<Caption> = emptyList(),
+  val captionSizeViSp: Int = 20,
+  val captionSizeEnSp: Int = 14,
 ) {
   val keepScreenOn: Boolean
     get() = tabVisible && listen != ListenState.Idle
