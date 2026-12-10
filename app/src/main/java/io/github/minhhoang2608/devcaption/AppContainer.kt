@@ -19,6 +19,9 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.mlkit.AndroidWifiStatus
+import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflinePackManager
+import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateModelStore
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterKeyChecker
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
@@ -129,7 +132,10 @@ class AppContainer(
   val modelCatalog: ModelCatalog by lazy {
     if (isE2E) FakeModelCatalog() else OpenRouterModelCatalog(httpClient)
   }
-  val offlinePackManager: OfflinePackManager by lazy { FakeOfflinePackManager() }
+  val offlinePackManager: OfflinePackManager by lazy {
+    if (isE2E) FakeOfflinePackManager()
+    else MlKitOfflinePackManager(MlKitTranslateModelStore(), AndroidWifiStatus(appContext))
+  }
   /** Fake in both modes; the Deepgram, Soniox and service tickets replace the non-E2E branch. */
   val speechEngine: SpeechEngine by lazy { FakeSpeechEngine() }
 
