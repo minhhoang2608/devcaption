@@ -21,6 +21,8 @@ class FakeTranslateEngine(
     mapOf(
       "The deployment failed on staging." to "Triển khai thất bại trên staging.",
       "We need to rollback the deploy before the merge." to "Cần rollback deploy trước khi merge.",
+      "Can we move the release to Thursday?" to
+        "Chúng ta có thể dời ngày release sang thứ Năm không?",
       "Bản build bị lỗi." to "The build failed.",
     )
 

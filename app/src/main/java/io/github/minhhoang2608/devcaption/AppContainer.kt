@@ -295,11 +295,12 @@ class AppContainer(
     if (isE2E) FakeAudioSource() else @Suppress("MissingPermission") AudioRecordSource()
   }
 
-  /** Real controller in both modes; E2E feeds it a fake tone instead of the microphone. */
+  /** Real controller in both modes; E2E feeds it fake speech and a fake translator, no network. */
   val liveSessionController: LiveSessionController by lazy {
     RealLiveSessionController(
       audioSource,
       speechEngine,
+      translateEngine,
       AndroidLiveServiceLauncher(appContext),
       appScope,
       usageCounter,

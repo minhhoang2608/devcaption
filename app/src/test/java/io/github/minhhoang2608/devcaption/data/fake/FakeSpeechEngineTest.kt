@@ -44,8 +44,26 @@ class FakeSpeechEngineTest {
   @Test
   fun closeStopsEmission() = runTest {
     val e = FakeSpeechEngine()
+    e.events(emptyFlow()).test {
+      assertEquals(SpeechEvent.Interim("Can we move the release"), awaitItem())
+      e.close()
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun scriptReplaysAfterCloseWhenNewEventsStarts() = runTest {
+    val e = FakeSpeechEngine()
     e.close()
-    e.events(emptyFlow()).test { awaitComplete() }
+    e.events(emptyFlow()).test {
+      assertEquals(SpeechEvent.Interim("Can we move the release"), awaitItem())
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun defaultScriptTiming() {
+    assertEquals(listOf(1000L, 3000L, 1000L), FakeSpeechEngine.DEFAULT_SCRIPT.map { it.delayMs })
   }
 
   @Test

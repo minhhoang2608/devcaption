@@ -14,8 +14,11 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -27,6 +30,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppContainerTest {
   private val context: Context = ApplicationProvider.getApplicationContext()
 
@@ -285,5 +289,24 @@ class AppContainerTest {
     assertTrue(
       e2e.modelListManager is io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
     )
+  }
+
+  @Test
+  fun e2eLiveControllerTranslatesWithFakeEngineWithoutNetwork() {
+    val scope = TestScope()
+    val c =
+      AppContainer(
+        context,
+        isE2E = true,
+        appScope = scope,
+        httpClientFactory = { error("network must not be used in E2E") },
+      )
+    val live = c.liveSessionController
+    live.start()
+    scope.advanceTimeBy(4_500)
+    scope.runCurrent()
+    val final = live.captions.value.first { !it.isInterim }
+    assertEquals("Chúng ta có thể dời ngày release sang thứ Năm không?", final.vietnamese)
+    live.stop()
   }
 }

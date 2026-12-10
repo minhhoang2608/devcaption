@@ -10,9 +10,14 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "live_start_stop"
 - extendedWaitUntil:
-    visible: "Chúng ta dời bản phát hành sang thứ Năm được không?"
+    visible: "Can we move the release"
     timeout: 20000
-- assertVisible: "Can we move the release to Thursday?"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- assertVisible:
+    text: "Can we move the release to Thursday?"
+    below: "Chúng ta có thể dời ngày release sang thứ Năm không?"
 - tapOn:
     id: "live_start_stop"
 - assertVisible: "Bắt đầu nghe"
