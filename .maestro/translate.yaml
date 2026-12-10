@@ -12,6 +12,8 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_button"
 - assertVisible: "Triển khai thất bại trên staging."
 - assertVisible: "OpenRouter · free"
+- assertVisible:
+    id: "translate_keep_terms"
 - tapOn:
     id: "translate_swap"
 - tapOn:
