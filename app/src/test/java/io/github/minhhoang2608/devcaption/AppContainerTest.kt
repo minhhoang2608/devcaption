@@ -11,6 +11,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
+import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import kotlinx.coroutines.test.TestScope
@@ -63,6 +64,7 @@ class AppContainerTest {
     val real = AppContainer(context, isE2E = false).translateEngine as ProtectedTranslateEngine
     assertTrue(real.inner is OpenRouterTranslateEngine)
     assertTrue(c.usageCounter is FakeUsageCounter)
+    assertTrue(AppContainer(context, isE2E = false).usageCounter is RoomUsageCounter)
   }
 
   @Test

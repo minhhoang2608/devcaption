@@ -31,6 +31,7 @@ import io.github.minhhoang2608.devcaption.data.secure.AndroidKeystoreCipher
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
 import io.github.minhhoang2608.devcaption.data.settings.secureKeysDataStore
 import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
+import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
@@ -89,7 +90,9 @@ class AppContainer(
       }
     )
   }
-  val usageCounter: UsageCounter by lazy { FakeUsageCounter() }
+  val usageCounter: UsageCounter by lazy {
+    if (isE2E) FakeUsageCounter() else RoomUsageCounter(database.usageDayDao(), settingsRepository)
+  }
   /** One shared limiter (18 calls / 60 s); not consumed until the engine chain ticket. */
   val rateLimiter: RateLimiter by lazy {
     if (isE2E) FakeRateLimiter() else SlidingWindowRateLimiter()
