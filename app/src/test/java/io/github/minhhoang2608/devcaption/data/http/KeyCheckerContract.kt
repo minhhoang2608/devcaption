@@ -24,6 +24,8 @@ abstract class KeyCheckerContract(
   protected val client: OkHttpClient =
     OkHttpClient.Builder().readTimeout(200, TimeUnit.MILLISECONDS).build()
 
+  protected open val passThroughCodes: List<Int> = listOf(500, 429, 402)
+
   abstract fun checker(client: OkHttpClient, server: MockWebServer): ServiceKeyChecker
 
   @BeforeEach
@@ -55,7 +57,7 @@ abstract class KeyCheckerContract(
 
   @Test
   fun otherStatusesKeepTheCode() = runTest {
-    for (code in listOf(500, 429, 402)) {
+    for (code in passThroughCodes) {
       val r = checkWith(MockResponse().setResponseCode(code))
       assertEquals(KeyCheckResult.Other("HTTP $code", code), r)
     }

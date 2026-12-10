@@ -43,6 +43,7 @@ import io.github.minhhoang2608.devcaption.data.settings.DataStoreSeedFlag
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
 import io.github.minhhoang2608.devcaption.data.settings.secureKeysDataStore
 import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
+import io.github.minhhoang2608.devcaption.data.soniox.SonioxKeyChecker
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
@@ -228,6 +229,7 @@ class AppContainer(
         mapOf(
           KeyService.OPENROUTER to OpenRouterKeyChecker(httpClient),
           KeyService.DEEPGRAM to DeepgramKeyChecker(httpClient),
+          KeyService.SONIOX to SonioxKeyChecker(httpClient),
         ),
       )
   }

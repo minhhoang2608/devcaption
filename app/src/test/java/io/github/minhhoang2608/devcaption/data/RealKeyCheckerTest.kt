@@ -25,6 +25,11 @@ class RealKeyCheckerTest {
             seen += "dg:$it"
             KeyCheckResult.Invalid
           },
+        KeyService.SONIOX to
+          ServiceKeyChecker {
+            seen += "sx:$it"
+            KeyCheckResult.Valid
+          },
       ),
     )
 
@@ -44,8 +49,11 @@ class RealKeyCheckerTest {
   }
 
   @Test
-  fun sonioxIsUnsupportedHere() = runTest {
+  fun sonioxDispatchesToItsChecker() = runTest {
+    assertEquals(KeyCheckResult.Invalid, checker.check(KeyService.SONIOX))
+    assertEquals(emptyList<String>(), seen)
     keyStore.save(KeyService.SONIOX, "k3")
-    assertEquals(KeyCheckResult.Other("unsupported"), checker.check(KeyService.SONIOX))
+    assertEquals(KeyCheckResult.Valid, checker.check(KeyService.SONIOX))
+    assertEquals(listOf("sx:k3"), seen)
   }
 }
