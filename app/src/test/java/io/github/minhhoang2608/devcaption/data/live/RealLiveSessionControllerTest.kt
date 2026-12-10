@@ -501,4 +501,74 @@ class RealLiveSessionControllerTest {
     assertEquals("Người 1", SpeakerLabels("Người %d").label(b.speakerIndex))
     c.stop()
   }
+
+  private class FinalsSpeech(private val finals: List<SpeechEvent.Final>) : SpeechEngine {
+    override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> =
+      kotlinx.coroutines.flow.flow {
+        kotlinx.coroutines.delay(1_000)
+        finals.forEach { emit(it) }
+        audio.collect {}
+      }
+
+    override fun close() {}
+  }
+
+  private fun TestScope.speakerRig(
+    dir: io.github.minhhoang2608.devcaption.domain.SpeakerDirectory,
+    finals: List<SpeechEvent.Final> = emptyList(),
+  ) =
+    RealLiveSessionController(
+      FakeAudioSource(),
+      { FinalsSpeech(finals) },
+      FakeLiveTranslator(),
+      FakeRateLimiter(),
+      RecordingLauncher(),
+      this,
+      RecordingUsage(),
+      clockAt(base),
+      FakeSettingsRepository(),
+      { testScheduler.currentTime },
+      speakers = dir,
+    )
+
+  @Test
+  fun startResetsSpeakerDirectory() = runTest {
+    val dir =
+      io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory(
+        io.github.minhhoang2608.devcaption.domain.SpeakerLabels("Người %d")
+      )
+    val c = speakerRig(dir)
+    dir.rename(0, "Sarah")
+    dir.setMe(1, true)
+    c.start()
+    runCurrent()
+    assertTrue(dir.speakers.value.isEmpty())
+    dir.rename(0, "Sarah")
+    c.stop()
+    runCurrent()
+    c.start()
+    runCurrent()
+    assertTrue(dir.speakers.value.isEmpty())
+    assertEquals("Người 1", dir.displayName(0))
+    assertFalse(dir.isMe(1))
+    c.stop()
+  }
+
+  @Test
+  fun allCaptionsIncludesMeCaptionsWhileCaptionsDoesNot() = runTest {
+    val dir =
+      io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory(
+        io.github.minhhoang2608.devcaption.domain.SpeakerLabels("Người %d")
+      )
+    val c = speakerRig(dir, listOf(SpeechEvent.Final("Mine.", 0), SpeechEvent.Final("Theirs.", 1)))
+    c.start()
+    runCurrent()
+    // start() resets the directory, so "Tôi" is set after the session began.
+    dir.setMe(0, true)
+    advanceTimeBy(1_500)
+    runCurrent()
+    assertEquals(2, c.allCaptions.value.size)
+    assertEquals(listOf(1), c.captions.value.map { it.speakerIndex })
+    c.stop()
+  }
 }
