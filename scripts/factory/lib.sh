@@ -326,13 +326,14 @@ queued_for_role() {
           | sort_by([.p, .b, .n]) | .[].n'
 }
 
-# True when a ticket of <role> is being worked on right now (a ticket in review is not: the Dev is free then).
 # shellcheck disable=SC2016
+# A Dev holds one ticket from start until its PR is merged: in progress, in review, sent back or rebasing.
+# It starts its next queued ticket only after the merge (review.sh merge -> dev_next).
 role_has_active_work() {
   local found
   found="$(gh issue list --state open --label "agent:$1" --limit 100 --json number,labels \
     --jq '.[] | select(([.labels[].name] | index("needs-human") | not)
-                       and ([.labels[].name] | any(. == "status:in-progress" or . == "status:changes-requested" or . == "status:needs-rebase")))
+                       and ([.labels[].name] | any(. == "status:in-progress" or . == "status:review" or . == "status:changes-requested" or . == "status:needs-rebase")))
               | .number')"
   [[ -n "$found" ]]
 }
