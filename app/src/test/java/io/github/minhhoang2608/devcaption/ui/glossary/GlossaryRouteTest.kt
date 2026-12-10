@@ -5,9 +5,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +21,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = DevCaptionApp::class)
 class GlossaryRouteTest {
   @get:Rule val rule = createComposeRule()
+
+  /** The app container uses Room outside E2E; this test needs the seeded Fake glossary. */
+  @Before
+  fun useFakeGlossary() {
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    DevCaptionApp::class.java.getDeclaredField("container").apply {
+      isAccessible = true
+      set(app, AppContainer(app, isE2E = true))
+    }
+  }
 
   private fun rowCount() = rule.onAllNodes(hasTestTag("glossary_row_3")).fetchSemanticsNodes().size
 

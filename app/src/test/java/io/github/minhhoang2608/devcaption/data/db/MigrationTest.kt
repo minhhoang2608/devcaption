@@ -78,4 +78,22 @@ class MigrationTest {
     assertEquals(0, count(db, "SELECT offlineCalls FROM usage_day"))
     db.close()
   }
+
+  @Test
+  fun migrates3To4BackfillsTranslationFolded() {
+    val v3 = helper.createDatabase("migration-34", 3)
+    v3.execSQL(
+      "INSERT INTO glossary(term, termFolded, translation) VALUES('deploy','deploy','Triển khai')"
+    )
+    v3.execSQL("INSERT INTO glossary(term, termFolded) VALUES('merge','merge')")
+    v3.close()
+    val db = helper.runMigrationsAndValidate("migration-34", 4, true, MIGRATION_3_4)
+    db.query("SELECT translationFolded FROM glossary ORDER BY term").use {
+      it.moveToFirst()
+      assertEquals("trien khai", it.getString(0))
+      it.moveToNext()
+      assertEquals("", it.getString(0))
+    }
+    db.close()
+  }
 }

@@ -16,6 +16,8 @@ data class GlossaryEntity(
   /** Diacritics-free lower-case form used for search; filled by the glossary feature. */
   val termFolded: String,
   val translation: String? = null,
+  /** Diacritics-free lower-case [translation] for search; "" when there is none. */
+  @ColumnInfo(defaultValue = "") val translationFolded: String = "",
   @ColumnInfo(defaultValue = "0") val keepEnglish: Boolean = false,
   val note: String? = null,
 )
