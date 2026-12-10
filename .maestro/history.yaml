@@ -1,0 +1,46 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Translate once, then find the entry in Lịch sử, search it without diacritics and star it.
+- launchApp:
+    clearState: true
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "translate_input"
+- inputText: "The deployment failed on staging."
+- hideKeyboard
+- tapOn:
+    id: "translate_button"
+- extendedWaitUntil:
+    visible: "Triển khai thất bại trên staging."
+    timeout: 10000
+- tapOn:
+    id: "action_history"
+- extendedWaitUntil:
+    visible:
+      id: "screen_history"
+    timeout: 10000
+- assertVisible:
+    id: "history_item_1"
+- assertVisible: "Triển khai thất bại trên staging."
+- tapOn:
+    id: "history_search"
+- inputText: "trien khai"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "history_item_1"
+    timeout: 10000
+- tapOn:
+    id: "history_star_1"
+- tapOn:
+    id: "history_filter_favorites"
+- extendedWaitUntil:
+    visible:
+      id: "history_item_1"
+    timeout: 10000
+- assertVisible: "Triển khai thất bại trên staging."
