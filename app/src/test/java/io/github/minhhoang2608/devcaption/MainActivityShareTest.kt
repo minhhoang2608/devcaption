@@ -76,4 +76,17 @@ class MainActivityShareTest {
     Robolectric.buildActivity(MainActivity::class.java, intent).create()
     assertNull(bus.pending.value)
   }
+
+  @Test
+  fun prefillKeysExtraIsIgnoredOutsideE2e() =
+    kotlinx.coroutines.test.runTest {
+      val intent =
+        Intent(app, MainActivity::class.java).putExtra(MainActivity.E2E_PREFILL_KEYS, "true")
+      Robolectric.buildActivity(MainActivity::class.java, intent).create()
+      assertFalse(
+        app.container.keyStore.hasKey(
+          io.github.minhhoang2608.devcaption.domain.KeyService.OPENROUTER
+        )
+      )
+    }
 }

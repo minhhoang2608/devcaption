@@ -12,3 +12,5 @@ maestro test .maestro             # all flows, as CI's e2e.yml does
 `subflows/save-keys.yaml` saves dummy OpenRouter and Deepgram keys through Cài đặt. Flows that need the
 Dịch or Trực tiếp screens run it right after `launchApp`, because those screens show the no-key guide
 until the keys exist. It lives in a subfolder so `maestro test .maestro` does not run it on its own.
+
+Flows that don't test key saving can instead launch with `arguments: {e2e_prefill_keys: "true"}`; the E2E build then pre-fills dummy keys (ignored outside E2E). Without it the key store starts empty.
