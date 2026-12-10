@@ -48,6 +48,7 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.PackState
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import kotlin.math.roundToInt
 
 @Composable
@@ -61,6 +62,7 @@ fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
       onCaptionSize = vm::onCaptionSize,
       onDailyCapInput = vm::onDailyCapInput,
       onOfflineOnly = vm::onOfflineOnly,
+      onSpeechSource = vm::onSpeechSource,
       onDownloadPack = vm::onDownloadPack,
       onDeletePack = vm::onDeletePack,
     )
@@ -92,6 +94,7 @@ fun SettingsScreen(
     ModelsSection(state.prefs, prefsActions)
     CaptionSizeSection(state.prefs, prefsActions)
     LimitsSection(state.prefs, prefsActions)
+    SpeechSourceSection(state.prefs, prefsActions)
     PackSection(state.prefs.pack, prefsActions)
     Text(
       stringResource(R.string.stats_title),
@@ -121,10 +124,18 @@ private fun KeySection(
     when (service) {
       KeyService.OPENROUTER -> R.string.settings_openrouter
       KeyService.DEEPGRAM -> R.string.settings_deepgram
-      KeyService.SONIOX -> R.string.settings_key_hint
+      KeyService.SONIOX -> R.string.settings_soniox
     }
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    if (service == KeyService.SONIOX) {
+      Text(
+        stringResource(R.string.settings_soniox_optional),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("key_optional_soniox"),
+      )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
       OutlinedTextField(
         value = section.input,
@@ -360,6 +371,43 @@ private fun PackSection(pack: PackState, actions: PrefsActions) {
         ) {
           Text(stringResource(R.string.pack_download))
         }
+    }
+  }
+}
+
+@Composable
+private fun SpeechSourceSection(prefs: PrefsState, actions: PrefsActions) {
+  val options =
+    listOf(
+      SpeechSource.AUTO to R.string.pref_speech_source_auto,
+      SpeechSource.DEEPGRAM to R.string.pref_speech_source_deepgram,
+      SpeechSource.SONIOX to R.string.pref_speech_source_soniox,
+    )
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(
+      stringResource(R.string.pref_speech_source_title),
+      style = MaterialTheme.typography.titleMedium,
+    )
+    options.forEach { (source, label) ->
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(
+              selected = source == prefs.speechSource,
+              role = Role.RadioButton,
+              onClick = { actions.onSpeechSource(source) },
+            )
+            .testTag("pref_speech_source_${source.name.lowercase()}"),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        RadioButton(selected = source == prefs.speechSource, onClick = null)
+        Text(
+          stringResource(label),
+          modifier = Modifier.padding(start = 8.dp),
+          style = MaterialTheme.typography.bodyLarge,
+        )
+      }
     }
   }
 }

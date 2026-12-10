@@ -3,11 +3,16 @@ package io.github.minhhoang2608.devcaption.ui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.PackState
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -209,5 +215,53 @@ class SettingsScreenTest {
     }
     rule.onNodeWithTag("settings_stats").performScrollTo().performClick()
     assertEquals(1, opened)
+  }
+
+  @Test
+  fun sonioxRow_showsOptionalAndNoKey_thenMaskedOnly() {
+    val key = "sx-secret-1234567890wxyz"
+    show(onSave = { s -> update(s) { it.copy(input = "", masked = maskedOf(key)) } })
+    rule.onNodeWithTag("key_optional_soniox").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithText("Không bắt buộc, chỉ để dự phòng").assertExists()
+    rule.onNodeWithTag("key_masked_soniox").assertTextEquals("Chưa có key")
+    rule.onNodeWithTag("key_input_soniox").performScrollTo().performTextInput(key)
+    rule.onNodeWithTag("key_save_soniox").performClick()
+    rule.onNodeWithTag("key_masked_soniox").assertTextEquals("Đã lưu: ${maskedOf(key)}")
+    rule.onNodeWithText(key).assertDoesNotExist()
+    rule.onAllNodes(hasText(key, substring = true)).assertCountEquals(0)
+  }
+
+  @Test
+  fun sonioxCheck_rendersVietnameseResults() {
+    update(KeyService.SONIOX) { it.copy(masked = "sx-…wxyz", result = CheckUi.Valid) }
+    show()
+    rule.onNodeWithTag("key_result_soniox").assertTextEquals("Hợp lệ")
+    update(KeyService.SONIOX) { it.copy(result = CheckUi.Invalid) }
+    rule.onNodeWithTag("key_result_soniox").assertTextEquals("API key không hợp lệ")
+    update(KeyService.SONIOX) { it.copy(result = CheckUi.NoNetwork) }
+    rule.onNodeWithTag("key_result_soniox").assertTextEquals("Không có mạng")
+    update(KeyService.SONIOX) { it.copy(result = CheckUi.Other(500, "x")) }
+    rule.onNodeWithTag("key_result_soniox").assertTextEquals("Lỗi 500: x")
+  }
+
+  @Test
+  fun speechSource_freshStateAutoSelected_clickCallsAction() {
+    var picked: SpeechSource? = null
+    rule.setContent {
+      DevCaptionTheme {
+        SettingsScreen(
+          SettingsUiState(),
+          { _, _ -> },
+          {},
+          {},
+          prefsActions = PrefsActions(onSpeechSource = { picked = it }),
+        )
+      }
+    }
+    rule.onNodeWithTag("pref_speech_source_auto").performScrollTo().assertIsSelected()
+    rule.onNodeWithTag("pref_speech_source_deepgram").assertIsNotSelected()
+    rule.onNodeWithTag("pref_speech_source_soniox").assertIsNotSelected()
+    rule.onNodeWithText("Chỉ Soniox").performScrollTo().performClick()
+    assertEquals(SpeechSource.SONIOX, picked)
   }
 }

@@ -9,6 +9,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyCheckResult
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.PackState
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -299,5 +300,82 @@ class SettingsViewModelTest {
         )
       advanceUntilIdle()
       assertEquals(listOf(repo.settings.first().defaultModel), vm.state.value.prefs.models)
+    }
+
+  private val sx = KeyService.SONIOX
+  private val sonioxKey = "sx-secret-1234567890wxyz"
+
+  @Test
+  fun sonioxSection_startsWithoutKey_thenShowsMaskedOnlyAfterSave() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertNull(vm.section(sx).masked)
+      vm.onInputChange(sx, sonioxKey)
+      vm.onSave(sx)
+      advanceUntilIdle()
+      assertEquals(
+        io.github.minhhoang2608.devcaption.domain.maskKey(sonioxKey),
+        vm.section(sx).masked,
+      )
+      assertEquals("", vm.section(sx).input)
+      assertFalse(vm.state.value.toString().contains(sonioxKey))
+    }
+
+  @Test
+  fun sonioxCheck_mapsEveryResult() =
+    runTest(dispatcher) {
+      store.save(sx, sonioxKey)
+      val vm = vm()
+      val cases =
+        mapOf<KeyCheckResult, CheckUi>(
+          KeyCheckResult.Valid to CheckUi.Valid,
+          KeyCheckResult.Invalid to CheckUi.Invalid,
+          KeyCheckResult.NoNetwork to CheckUi.NoNetwork,
+          KeyCheckResult.Other("x", 500) to CheckUi.Other(500, "x"),
+        )
+      cases.forEach { (r, ui) ->
+        checker.perService[sx] = r
+        vm.onCheck(sx)
+        advanceUntilIdle()
+        assertEquals(ui, vm.section(sx).result)
+      }
+      assertEquals(List(cases.size) { sx }, checker.checked)
+    }
+
+  @Test
+  fun speechSource_defaultsToAuto_andSelectionUpdatesRepository() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertEquals(SpeechSource.AUTO, vm.state.value.prefs.speechSource)
+      SpeechSource.entries.reversed().forEach {
+        vm.onSpeechSource(it)
+        advanceUntilIdle()
+        assertEquals(it, repo.settings.first().speechSource)
+        assertEquals(it, vm.state.value.prefs.speechSource)
+      }
+    }
+
+  @Test
+  fun soniox_doesNotAffectOtherRows() =
+    runTest(dispatcher) {
+      val vm = vm()
+      val before = vm.section(or) to vm.section(dg)
+      vm.onInputChange(sx, sonioxKey)
+      vm.onSave(sx)
+      advanceUntilIdle()
+      vm.onCheck(sx)
+      advanceUntilIdle()
+      assertEquals(before, vm.section(or) to vm.section(dg))
+    }
+
+  @Test
+  fun uiState_toString_neverContainsSonioxKey() =
+    runTest(dispatcher) {
+      val vm = vm()
+      vm.onInputChange(sx, sonioxKey)
+      assertFalse(vm.state.value.toString().contains(sonioxKey))
+      vm.onSave(sx)
+      advanceUntilIdle()
+      assertFalse(vm.state.value.toString().contains(sonioxKey))
     }
 }

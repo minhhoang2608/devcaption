@@ -59,6 +59,12 @@
     <string name="translate_error_pack_missing">Chưa tải gói dịch offline.</string>
     <string name="settings_openrouter">OpenRouter</string>
     <string name="settings_deepgram">Deepgram</string>
+    <string name="settings_soniox">Soniox</string>
+    <string name="settings_soniox_optional">Không bắt buộc, chỉ để dự phòng</string>
+    <string name="pref_speech_source_title">Nguồn nhận dạng giọng nói</string>
+    <string name="pref_speech_source_auto">Tự động</string>
+    <string name="pref_speech_source_deepgram">Chỉ Deepgram</string>
+    <string name="pref_speech_source_soniox">Chỉ Soniox</string>
     <string name="settings_key_hint">API key</string>
     <string name="settings_save">Lưu</string>
     <string name="settings_check">Kiểm tra</string>
