@@ -6,9 +6,11 @@ import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
+import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.rms
 import io.github.minhhoang2608.devcaption.domain.utcDate
@@ -17,6 +19,7 @@ import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,11 +30,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Microphone-backed session. Captions are produced by a later ticket, so [captions] stays empty.
+ * Microphone-backed session. Speech events go through a [LiveSession] that translates finals with
+ * [translate]. Captions stay visible after [stop] (the transcript stays on screen) and are cleared
+ * on the next [start].
  */
 class RealLiveSessionController(
   private val audio: AudioSource,
   private val speech: SpeechEngine,
+  private val translate: TranslateEngine,
   private val launcher: LiveServiceLauncher,
   private val scope: CoroutineScope,
   private val usage: UsageCounter,
@@ -96,19 +102,23 @@ class RealLiveSessionController(
     _state.value = ListenState.Listening
     _elapsed.value = 0
     _failure.value = null
+    _captions.value = emptyList()
     launcher.startService()
     launchTimer()
     session =
       scope.launch {
         try {
-          speech
-            .events(
+          val events =
+            speech.events(
               audio
                 .frames()
                 .onEach { _level.value = if (isOpen()) rms(it) else 0f }
                 .filter { isOpen() }
             )
-            .collect {}
+          coroutineScope {
+            val live = LiveSession(events, translate, this)
+            live.captions.collect { _captions.value = it }
+          }
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {

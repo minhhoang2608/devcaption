@@ -14,6 +14,7 @@ class FakeSpeechEngine(private val script: List<Step> = DEFAULT_SCRIPT) : Speech
   @Volatile private var closed = false
 
   override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> = flow {
+    closed = false
     for (s in script) {
       if (closed) return@flow
       delay(s.delayMs)
@@ -33,8 +34,8 @@ class FakeSpeechEngine(private val script: List<Step> = DEFAULT_SCRIPT) : Speech
 
     val DEFAULT_SCRIPT =
       listOf(
-        Step(500, SpeechEvent.Interim("Can we move the release")),
-        Step(500, SpeechEvent.Final("Can we move the release to Thursday?", 0)),
+        Step(1000, SpeechEvent.Interim("Can we move the release")),
+        Step(3000, SpeechEvent.Final("Can we move the release to Thursday?", 0)),
         Step(1000, SpeechEvent.Final("Sure, Thursday works for me.", 1)),
       )
   }

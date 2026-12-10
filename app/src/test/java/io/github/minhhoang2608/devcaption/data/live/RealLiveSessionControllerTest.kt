@@ -1,7 +1,10 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
+import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
@@ -92,7 +95,16 @@ class RealLiveSessionControllerTest {
   private class Rig(scope: TestScope, clock: Clock, val usage: UsageCounter = RecordingUsage()) {
     val speech = RecordingSpeech()
     val launcher = RecordingLauncher()
-    val c = RealLiveSessionController(FakeAudioSource(), speech, launcher, scope, usage, clock)
+    val c =
+      RealLiveSessionController(
+        FakeAudioSource(),
+        speech,
+        FakeTranslateEngine(),
+        launcher,
+        scope,
+        usage,
+        clock,
+      )
   }
 
   private fun TestScope.rig(at: Instant = base, usage: UsageCounter = RecordingUsage()) =
@@ -184,7 +196,15 @@ class RealLiveSessionControllerTest {
           kotlinx.coroutines.flow.flow { throw IllegalStateException("mic init failed") }
       }
     val c =
-      RealLiveSessionController(failing, speech, launcher, this, FakeUsageCounter(), clockAt(base))
+      RealLiveSessionController(
+        failing,
+        speech,
+        FakeTranslateEngine(),
+        launcher,
+        this,
+        FakeUsageCounter(),
+        clockAt(base),
+      )
     c.start()
     runCurrent()
     assertEquals(ListenState.Idle, c.state.value)
@@ -366,5 +386,46 @@ class RealLiveSessionControllerTest {
     r.c.stop()
     runCurrent()
     assertEquals(ListenState.Idle, r.c.state.value)
+  }
+
+  private fun TestScope.scripted() =
+    RealLiveSessionController(
+      FakeAudioSource(),
+      FakeSpeechEngine(),
+      FakeTranslateEngine(),
+      RecordingLauncher(),
+      this,
+      FakeUsageCounter(),
+      clockAt(base),
+    )
+
+  @Test
+  fun captionsFollowFakeScript_interimThenTranslatedFinal() = runTest {
+    val c = scripted()
+    c.start()
+    advanceTimeBy(1_100)
+    runCurrent()
+    assertEquals(1, c.captions.value.size)
+    assertEquals("Can we move the release", c.captions.value[0].english)
+    advanceTimeBy(3_000)
+    runCurrent()
+    val first = c.captions.value[0]
+    assertEquals("Can we move the release to Thursday?", first.english)
+    assertEquals("Chúng ta có thể dời ngày release sang thứ Năm không?", first.vietnamese)
+    assertEquals(CaptionSource.Online, first.source)
+    c.stop()
+  }
+
+  @Test
+  fun captionsClearedOnNextStart() = runTest {
+    val c = scripted()
+    c.start()
+    advanceTimeBy(1_100)
+    runCurrent()
+    c.stop()
+    assertEquals(1, c.captions.value.size)
+    c.start()
+    assertTrue(c.captions.value.isEmpty())
+    c.stop()
   }
 }
