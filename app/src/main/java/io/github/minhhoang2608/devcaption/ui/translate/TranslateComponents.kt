@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -228,7 +227,7 @@ internal fun UsageBar(usage: UsageToday, modifier: Modifier = Modifier) {
       .fillMaxWidth()
       .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
       .padding(horizontal = 10.dp, vertical = 6.dp)
-      .semantics(mergeDescendants = true) { contentDescription = "$today · $remaining" }
+      .semantics(mergeDescendants = true) {}
       .testTag("translate_usage"),
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
