@@ -27,10 +27,18 @@ class LiveSession(
   private val translator: LiveTranslator,
   queue: CaptionQueue,
   private val scope: CoroutineScope,
+  private val speakers: SpeakerDirectory = NoSpeakerDirectory,
   private val nowMs: () -> Long,
 ) {
+  private val all = MutableStateFlow<List<Caption>>(emptyList())
+  private val hiddenIds = mutableSetOf<Long>()
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
+
+  /** Captions to show: everything except finals of "Tôi" speakers. */
   val captions: StateFlow<List<Caption>> = _captions.asStateFlow()
+
+  /** The full list, including hidden "Tôi" captions; this is what gets saved. */
+  val allCaptions: StateFlow<List<Caption>> = all.asStateFlow()
 
   private val context = LiveContext()
   private val queueEvents = Channel<CaptionQueueEvent>(Channel.UNLIMITED)
@@ -42,6 +50,20 @@ class LiveSession(
   /** Why the speech events ended abnormally (e.g. microphone failure); null otherwise. */
   var failure: Exception? = null
     private set
+
+  private val meJob: Job =
+    scope.launch {
+      var known = emptySet<Int>()
+      speakers.speakers.collect { map ->
+        val now = map.filterValues { it.isMe }.keys
+        val added = now - known
+        known = now
+        if (added.isNotEmpty()) {
+          hiddenIds += all.value.filter { !it.isInterim && it.speakerIndex in added }.map { it.id }
+          publish()
+        }
+      }
+    }
 
   private val eventsJob: Job =
     scope.launch {
@@ -65,6 +87,16 @@ class LiveSession(
     finish()
   }
 
+  private fun publish() {
+    val hidden = hiddenIds
+    _captions.value = all.value.filter { it.id !in hidden }
+  }
+
+  private fun updateAll(transform: (List<Caption>) -> List<Caption>) {
+    all.update(transform)
+    publish()
+  }
+
   /** Completes when the last batch has been translated (after [stop] or the end of events). */
   suspend fun join() {
     batchJob.join()
@@ -74,6 +106,7 @@ class LiveSession(
   private fun finish() {
     if (stopped) return
     stopped = true
+    meJob.cancel()
     queueEvents.trySend(CaptionQueueEvent.Stop(nowMs()))
     queueEvents.close()
   }
@@ -89,7 +122,7 @@ class LiveSession(
   private fun onInterim(text: String) {
     val id = nextId
     var used = false
-    _captions.update { list ->
+    updateAll { list ->
       val last = list.lastOrNull()
       if (last != null && last.isInterim) {
         list.dropLast(1) + last.copy(english = text)
@@ -106,10 +139,14 @@ class LiveSession(
     val text = event.text
     if (text.isBlank()) return
     val id = nextId++
-    _captions.update { list ->
+    val mine = speakers.isMe(event.speakerIndex)
+    if (mine) hiddenIds += id
+    updateAll { list ->
       list.filterNot { it.isInterim } +
         Caption(id, event.speakerIndex, text, null, null, isInterim = false)
     }
+    // "Tôi" finals stay English and never reach the translator (saves the free-tier budget).
+    if (mine) return
     pending.addLast(id)
     queueEvents.trySend(CaptionQueueEvent.Final(nowMs(), event.speakerIndex, text))
   }
@@ -134,7 +171,7 @@ class LiveSession(
 
   private fun fill(ids: List<Long>, result: LiveTranslation) {
     val source = result.source.toCaptionSource()
-    _captions.update { list ->
+    updateAll { list ->
       list.map { caption ->
         val i = ids.indexOf(caption.id)
         if (i < 0) caption

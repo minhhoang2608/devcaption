@@ -25,6 +25,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeOfflineTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSpeakerDirectory
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -56,6 +57,7 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.GlossarySeeder
 import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
@@ -76,6 +78,8 @@ import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
+import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
@@ -220,7 +224,7 @@ class AppContainer(
     val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
     SessionRecordingObserver(
       liveSessionController.state,
-      liveSessionController.captions,
+      liveSessionController.allCaptions,
       recorderFactory = {
         SessionRecorder(sessionRepository, clock) { startedAt ->
           appContext.getString(
@@ -355,7 +359,14 @@ class AppContainer(
       usageCounter,
       clock,
       settingsRepository,
+      speakers = speakerDirectory,
     )
+  }
+
+  /** Names and the "Tôi" flag of the current live session; reset by each new session. */
+  val speakerDirectory: SpeakerDirectory by lazy {
+    val labels = SpeakerLabels(appContext.getString(R.string.live_speaker_label))
+    if (isE2E) FakeSpeakerDirectory(labels) else InMemorySpeakerDirectory(labels)
   }
 }
 

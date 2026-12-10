@@ -50,6 +50,11 @@ interface LiveSessionController {
   val elapsedSeconds: StateFlow<Int>
   val audioLevel: StateFlow<Float>
   val captions: StateFlow<List<Caption>>
+
+  /** Every caption including those of "Tôi" speakers; what the session recorder saves. */
+  val allCaptions: StateFlow<List<Caption>>
+    get() = captions
+
   val connection: StateFlow<ConnectionState>
 
   /** True while captions come from the offline engine. */

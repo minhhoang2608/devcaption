@@ -369,4 +369,18 @@ class AppContainerTest {
       val items = c.historyRepository.observe("", false).first()
       assertEquals("The deployment failed on staging.", items.single().source)
     }
+
+  @Test
+  fun speakerDirectoryFakeInE2eAndInMemoryOtherwise() {
+    val e2e = AppContainer(context, isE2E = true, appScope = TestScope())
+    assertTrue(
+      e2e.speakerDirectory is io.github.minhhoang2608.devcaption.data.fake.FakeSpeakerDirectory
+    )
+    assertSame(e2e.speakerDirectory, e2e.speakerDirectory)
+    val real = AppContainer(context, isE2E = false, appScope = TestScope())
+    assertTrue(
+      real.speakerDirectory is io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory
+    )
+    assertEquals("Người 1", real.speakerDirectory.displayName(0))
+  }
 }

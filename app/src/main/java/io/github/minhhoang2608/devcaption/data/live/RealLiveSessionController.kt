@@ -13,8 +13,10 @@ import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveTranslator
+import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
 import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
@@ -58,11 +60,13 @@ class RealLiveSessionController(
   private val backoffMs: List<Long> = listOf(1_000, 2_000, 4_000, 8_000),
   private val sonioxFactory: () -> SpeechEngine = { UnavailableSpeechEngine },
   private val hasKey: suspend (KeyService) -> Boolean = { true },
+  private val speakers: SpeakerDirectory = NoSpeakerDirectory,
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
   private val _level = MutableStateFlow(0f)
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
+  private val _allCaptions = MutableStateFlow<List<Caption>>(emptyList())
   private val _failure = MutableStateFlow<Throwable?>(null)
   private val _selfSpeaking = MutableStateFlow(false)
   private var keepAliveJob: Job? = null
@@ -88,6 +92,7 @@ class RealLiveSessionController(
   override val elapsedSeconds: StateFlow<Int> = _elapsed
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
+  override val allCaptions: StateFlow<List<Caption>> = _allCaptions
 
   override val connection: StateFlow<ConnectionState> = _connection
 
@@ -130,7 +135,9 @@ class RealLiveSessionController(
     _failure.value = null
     live = null
     captionsJob?.cancel()
+    speakers.reset()
     _captions.value = emptyList()
+    _allCaptions.value = emptyList()
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
     _lastFallbackOffline.value = false
@@ -173,9 +180,18 @@ class RealLiveSessionController(
                 .onEach { _level.value = if (isOpen()) rms(it) else 0f }
                 .filter { isOpen() }
             )
-          val live = LiveSession(events, liveTranslator, CaptionQueue(rateLimiter), scope, nowMs)
+          val live =
+            LiveSession(events, liveTranslator, CaptionQueue(rateLimiter), scope, speakers, nowMs)
           this@RealLiveSessionController.live = live
-          captionsJob = scope.launch { live.captions.collect { publish(live, it) } }
+          captionsJob =
+            scope.launch {
+              launch {
+                live.allCaptions.collect {
+                  if (this@RealLiveSessionController.live === live) _allCaptions.value = it
+                }
+              }
+              live.captions.collect { publish(live, it) }
+            }
           live.join()
           live.failure?.let { throw it }
         } catch (e: CancellationException) {
