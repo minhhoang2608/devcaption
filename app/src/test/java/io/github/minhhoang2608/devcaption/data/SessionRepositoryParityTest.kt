@@ -1,0 +1,64 @@
+package io.github.minhhoang2608.devcaption.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import io.github.minhhoang2608.devcaption.data.db.AppDatabase
+import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.data.fake.seed
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The Room repository must behave like the Fake the UI tests were written against. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SessionRepositoryParityTest {
+  private suspend fun scenario(repo: SessionRepository): List<Any?> {
+    repo.seed(FakeSessionRepository.FIXTURE)
+    val id = repo.startSession(FakeSessionRepository.FIXTURE_START_MILLIS)
+    val a =
+      repo.appendSegment(
+        id,
+        TranscriptSegment(0, id, 0, 0, "Can we move the release to Thursday?", null, null),
+      )
+    repo.appendSegment(
+      id,
+      TranscriptSegment(0, id, 1, 5_000, "Triển khai xong rồi", "Deployment is done", null),
+    )
+    repo.updateSegmentTranslation(a, "Dời release sang thứ Năm được không?", CaptionSource.Online)
+    repo.finishSession(id, 42)
+    repo.renameSession(id, "Triển khai tuần này")
+    val out = mutableListOf<Any?>()
+    for (q in listOf("", "trien khai", "rollback", "a", "tuan nay", "zzz")) {
+      out.add(repo.sessions(q).first())
+    }
+    out.add(repo.session(id).first())
+    out.add(repo.session(999).first())
+    out.add(repo.searchSegments(id, "thu").first())
+    out.add(repo.searchSegments(id, "").first())
+    repo.deleteSession(1)
+    out.add(repo.sessions("").first())
+    return out
+  }
+
+  @Test
+  fun roomMatchesFake() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = AppDatabase.inMemory(context)
+    try {
+      val room = scenario(RoomSessionRepository(db.sessionDao()))
+      val fake = scenario(FakeSessionRepository.empty())
+      assertEquals(fake, room)
+    } finally {
+      db.close()
+    }
+  }
+}

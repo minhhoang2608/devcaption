@@ -28,6 +28,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.fake.seed
 import io.github.minhhoang2608.devcaption.data.glossary.RoomGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
 import io.github.minhhoang2608.devcaption.data.mlkit.AndroidWifiStatus
@@ -202,7 +203,11 @@ class AppContainer(
   }
 
   val sessionRepository: SessionRepository by lazy {
-    if (isE2E) FakeSessionRepository() else RoomSessionRepository(database.sessionDao())
+    // Check before the database is opened: opening creates the file.
+    val seedE2e = isE2E && !appContext.getDatabasePath(AppDatabase.E2E_FILE_NAME).exists()
+    RoomSessionRepository(database.sessionDao()).also { repo ->
+      if (seedE2e) runBlocking { repo.seed(FakeSessionRepository.FIXTURE) }
+    }
   }
 
   /** Records each live session (and its captions) into [sessionRepository]. */
@@ -224,7 +229,8 @@ class AppContainer(
   }
 
   val database: AppDatabase by lazy {
-    if (isE2E) AppDatabase.inMemory(appContext) else AppDatabase.build(appContext)
+    if (isE2E) AppDatabase.build(appContext, AppDatabase.E2E_FILE_NAME)
+    else AppDatabase.build(appContext)
   }
 
   /** Keystore-encrypted keys and DataStore settings in normal builds; Fakes in E2E. */

@@ -1,0 +1,70 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# A live session is recorded, shows up in Lịch sử > Phiên, can be renamed, and survives a restart.
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_live"
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "Bắt đầu nghe"
+- tapOn:
+    id: "action_history"
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible:
+      id: "session_item_2"
+    timeout: 10000
+- tapOn:
+    id: "session_rename_2"
+- tapOn:
+    id: "session_rename_field"
+- eraseText: 100
+- inputText: "Demo E2E"
+- tapOn:
+    id: "session_rename_save"
+- assertVisible: "Demo E2E"
+- stopApp
+- launchApp:
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "action_history"
+- tapOn:
+    id: "history_tab_sessions"
+- assertVisible: "Demo E2E"
+- tapOn:
+    id: "session_item_2"
+- assertVisible:
+    id: "screen_transcript"
+- assertVisible: "Người 1"
+- assertVisible: "Can we move the release to Thursday?"
+- tapOn:
+    id: "transcript_search"
+- inputText: "thursday"
+- assertVisible: "Can we move the release to Thursday?"
+- tapOn:
+    id: "transcript_export"
+- tapOn:
+    id: "transcript_export_txt"
+- pressKey: back
