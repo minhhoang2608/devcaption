@@ -6,7 +6,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -27,7 +27,7 @@ class DataStoreSettingsRepositoryTest {
   fun emptyFileGivesDefaults() = runBlocking {
     val (repo, scope) = open()
     assertEquals(AppSettings(), repo.settings.first())
-    scope.cancel()
+    scope.shutdown()
   }
 
   @Test
@@ -39,7 +39,7 @@ class DataStoreSettingsRepositoryTest {
     repo.setCaptionSizeEnSp(18)
     repo.setDailyCap(500)
     repo.setOfflineOnly(true)
-    scope.cancel()
+    scope.shutdown()
     val (repo2, scope2) = open()
     assertEquals(
       AppSettings("x/y:free", listOf("b/b", "a/a", "c/c"), 24, 18, 500, true),
@@ -47,7 +47,7 @@ class DataStoreSettingsRepositoryTest {
     )
     repo2.setFallbackModels(emptyList())
     assertEquals(emptyList<String>(), repo2.settings.first().fallbackModels)
-    scope2.cancel()
+    scope2.shutdown()
   }
 
   @Test
@@ -70,6 +70,9 @@ class DataStoreSettingsRepositoryTest {
     assertEquals(7, repo.settings.first().dailyCap)
     repo.setDailyCap(1)
     assertEquals(1, repo.settings.first().dailyCap)
-    scope.cancel()
+    scope.shutdown()
   }
 }
+
+// cancel() alone does not wait: DataStore releases its file only once the Job completes.
+private suspend fun CoroutineScope.shutdown() = coroutineContext[Job]!!.cancelAndJoin()

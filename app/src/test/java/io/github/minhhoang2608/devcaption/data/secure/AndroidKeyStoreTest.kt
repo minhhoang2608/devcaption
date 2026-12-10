@@ -11,7 +11,7 @@ import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -39,21 +39,21 @@ class AndroidKeyStoreTest {
   fun roundTripSurvivesNewInstance() = runBlocking {
     val (ds1, scope1) = open()
     AndroidKeyStore(ds1, cipher).save(KeyService.OPENROUTER, key)
-    scope1.cancel()
+    scope1.shutdown()
     val (ds2, scope2) = open()
     val store = AndroidKeyStore(ds2, cipher)
     assertEquals(key, store.read(KeyService.OPENROUTER))
     assertTrue(store.hasKey(KeyService.OPENROUTER))
     assertNull(store.read(KeyService.DEEPGRAM))
     assertFalse(store.hasKey(KeyService.SONIOX))
-    scope2.cancel()
+    scope2.shutdown()
   }
 
   @Test
   fun fileDoesNotContainPlaintext() = runBlocking {
     val (ds, scope) = open()
     AndroidKeyStore(ds, cipher).save(KeyService.OPENROUTER, key)
-    scope.cancel()
+    scope.shutdown()
     val bytes = File(dir, "k.preferences_pb").readBytes()
     val text = String(bytes, Charsets.ISO_8859_1)
     assertFalse(text.contains(key))
@@ -73,7 +73,7 @@ class AndroidKeyStoreTest {
     store.delete(KeyService.DEEPGRAM)
     assertFalse(store.hasKey(KeyService.DEEPGRAM))
     assertNull(store.read(KeyService.DEEPGRAM))
-    scope.cancel()
+    scope.shutdown()
   }
 
   @Test
@@ -91,7 +91,7 @@ class AndroidKeyStoreTest {
         runBlocking { store.save(KeyService.SONIOX, "  ") }
       }
     assertFalse(e.message.orEmpty().contains(key))
-    scope.cancel()
+    scope.shutdown()
   }
 
   @Test
@@ -107,6 +107,9 @@ class AndroidKeyStoreTest {
     }
     assertNull(store.read(KeyService.OPENROUTER))
     assertFalse(store.hasKey(KeyService.OPENROUTER))
-    scope.cancel()
+    scope.shutdown()
   }
 }
+
+// cancel() alone does not wait: DataStore releases its file only once the Job completes.
+private suspend fun CoroutineScope.shutdown() = coroutineContext[Job]!!.cancelAndJoin()
