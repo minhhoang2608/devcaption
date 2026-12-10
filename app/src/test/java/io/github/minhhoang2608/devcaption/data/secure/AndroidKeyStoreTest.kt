@@ -95,6 +95,43 @@ class AndroidKeyStoreTest {
   }
 
   @Test
+  fun sonioxKeySurvivesNewInstance() = runBlocking {
+    val sx = "sx-0123456789abcdefwxyz"
+    val (ds1, scope1) = open()
+    AndroidKeyStore(ds1, cipher).save(KeyService.SONIOX, sx)
+    scope1.shutdown()
+    val (ds2, scope2) = open()
+    val store = AndroidKeyStore(ds2, cipher)
+    assertEquals(sx, store.read(KeyService.SONIOX))
+    assertTrue(store.hasKey(KeyService.SONIOX))
+    scope2.shutdown()
+  }
+
+  @Test
+  fun sonioxFileHasNoPlaintext() = runBlocking {
+    val sx = "sx-0123456789abcdefwxyz"
+    val (ds, scope) = open()
+    AndroidKeyStore(ds, cipher).save(KeyService.SONIOX, sx)
+    scope.shutdown()
+    val text = String(File(dir, "k.preferences_pb").readBytes(), Charsets.ISO_8859_1)
+    assertFalse(text.contains(sx))
+    assertFalse(text.contains(Base64.getEncoder().encodeToString(sx.toByteArray())))
+  }
+
+  @Test
+  fun sonioxMaskedAndIndependent() = runBlocking {
+    val (ds, scope) = open()
+    val store = AndroidKeyStore(ds, cipher)
+    store.save(KeyService.SONIOX, "abc-0123456789-wxyz")
+    store.save(KeyService.OPENROUTER, key)
+    assertEquals("abc…wxyz", store.masked(KeyService.SONIOX))
+    store.delete(KeyService.OPENROUTER)
+    assertTrue(store.hasKey(KeyService.SONIOX))
+    assertEquals("abc…wxyz", store.masked(KeyService.SONIOX))
+    scope.shutdown()
+  }
+
+  @Test
   fun tamperedCiphertextReadsAsNullAndRemovesEntry() = runBlocking {
     val (ds, scope) = open()
     val store = AndroidKeyStore(ds, cipher)

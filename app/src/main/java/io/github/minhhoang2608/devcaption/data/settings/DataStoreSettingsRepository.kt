@@ -31,6 +31,8 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
           dailyCap = p[DAILY_CAP] ?: d.dailyCap,
           offlineOnly = p[OFFLINE_ONLY] ?: d.offlineOnly,
           keepTerms = p[KEEP_TERMS] ?: d.keepTerms,
+          speechSource =
+            SpeechSource.entries.firstOrNull { it.name == p[SPEECH_SOURCE] } ?: d.speechSource,
         )
       }
 
@@ -59,8 +61,9 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     dataStore.edit { it[KEEP_TERMS] = keepTerms }
   }
 
-  /** Not persisted yet: storage of the speech source belongs to #106. The flow emits AUTO. */
-  override suspend fun setSpeechSource(source: SpeechSource) = Unit
+  override suspend fun setSpeechSource(source: SpeechSource) {
+    dataStore.edit { it[SPEECH_SOURCE] = source.name }
+  }
 
   private fun clamp(sp: Int) =
     sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE.first, AppSettings.CAPTION_SIZE_RANGE.last)
@@ -72,5 +75,6 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val DAILY_CAP = intPreferencesKey("daily_cap")
     val OFFLINE_ONLY = booleanPreferencesKey("offline_only")
     val KEEP_TERMS = booleanPreferencesKey("keep_terms")
+    val SPEECH_SOURCE = stringPreferencesKey("speech_source")
   }
 }

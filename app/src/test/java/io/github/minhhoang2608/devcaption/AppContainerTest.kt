@@ -54,6 +54,15 @@ class AppContainerTest {
     assertTrue(
       real.modelCatalog is io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
     )
+    val services = io.github.minhhoang2608.devcaption.domain.KeyService.entries
+    val checkerMap =
+      io.github.minhhoang2608.devcaption.data.RealKeyChecker::class
+        .java
+        .declaredFields
+        .firstOrNull { Map::class.java.isAssignableFrom(it.type) }
+        ?.also { it.isAccessible = true }
+        ?.get(real.keyChecker) as? Map<*, *>
+    assertTrue(checkerMap != null && checkerMap.keys.containsAll(services))
     val e2e = AppContainer(context, isE2E = true)
     assertTrue(e2e.keyChecker is io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker)
     assertTrue(e2e.modelCatalog is io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog)
