@@ -54,6 +54,7 @@
     <string name="usage_remaining">Còn %1$d</string>
     <string name="translate_error_rate_limited">Đã hết lượt dịch hôm nay, chuyển sang dịch offline.</string>
     <string name="translate_error_no_credit">Hết credit OpenRouter.</string>
+    <string name="translate_error_no_model_available">Không còn model OpenRouter nào dùng được, kiểm tra Cài đặt.</string>
     <string name="translate_error_invalid_key">API key không hợp lệ, kiểm tra trong Cài đặt.</string>
     <string name="translate_error_network">Lỗi mạng, thử lại sau.</string>
     <string name="translate_error_pack_missing">Chưa tải gói dịch offline.</string>

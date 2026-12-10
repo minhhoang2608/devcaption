@@ -72,9 +72,14 @@ internal fun ErrorBar(kind: TranslateErrorKind, onDismiss: () -> Unit, onOpenSet
 /** NoKey has no copy in docs/design yet, so only InvalidKey renders a line. */
 @Composable
 internal fun WarningLine(warning: TranslateWarning) {
-  if (warning != TranslateWarning.InvalidKey) return
+  val text =
+    when (warning) {
+      TranslateWarning.InvalidKey -> R.string.translate_error_invalid_key
+      TranslateWarning.NoModelAvailable -> R.string.translate_error_no_model_available
+      else -> return
+    }
   Text(
-    stringResource(R.string.translate_error_invalid_key),
+    stringResource(text),
     style = MaterialTheme.typography.labelMedium,
     color = MaterialTheme.colorScheme.error,
     modifier = Modifier.testTag("translate_warning"),
