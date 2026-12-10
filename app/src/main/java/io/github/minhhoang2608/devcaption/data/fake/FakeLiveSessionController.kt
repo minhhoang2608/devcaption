@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,8 @@ class FakeLiveSessionController(
   private val _level = MutableStateFlow(0f)
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
   private val _selfSpeaking = MutableStateFlow(false)
+  private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
+  private val _usingOffline = MutableStateFlow(false)
   private var ticker: Job? = null
   private var next = 0
 
@@ -38,12 +41,37 @@ class FakeLiveSessionController(
     _level.value = if (active) 0f else LEVEL
   }
 
+  override val connection: StateFlow<ConnectionState> = _connection
+  override val usingOffline: StateFlow<Boolean> = _usingOffline
+
+  /** Scripted drop: Connected → Reconnecting(1), then the attempt counter increments. */
+  fun simulateDisconnect() {
+    if (_state.value == ListenState.Idle) return
+    val current = _connection.value
+    _connection.value =
+      if (current is ConnectionState.Reconnecting) {
+        ConnectionState.Reconnecting(current.attempt + 1)
+      } else {
+        ConnectionState.Reconnecting(1)
+      }
+  }
+
+  fun simulateReconnected() {
+    _connection.value = ConnectionState.Connected
+  }
+
+  fun setUsingOffline(value: Boolean) {
+    _usingOffline.value = value
+  }
+
   override fun start() {
     if (_state.value != ListenState.Idle) return
     _state.value = ListenState.Listening
     _elapsed.value = 0
     _level.value = LEVEL
     _captions.value = emptyList()
+    _connection.value = ConnectionState.Connected
+    _usingOffline.value = false
     next = 0
     launchTicker()
   }
@@ -69,6 +97,8 @@ class FakeLiveSessionController(
     _state.value = ListenState.Idle
     _elapsed.value = 0
     _level.value = 0f
+    _connection.value = ConnectionState.Connected
+    _usingOffline.value = false
   }
 
   private fun launchTicker() {

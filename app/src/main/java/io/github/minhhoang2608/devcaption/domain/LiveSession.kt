@@ -22,12 +22,24 @@ data class Caption(
   val isInterim: Boolean,
 )
 
+/** Link state of the online speech engine during a session. */
+sealed interface ConnectionState {
+  data object Connected : ConnectionState
+
+  /** [attempt] starts at 1 for the first reconnect try. */
+  data class Reconnecting(val attempt: Int) : ConnectionState
+}
+
 /** Drives a live-caption session. Functions are non-suspend so the UI can call them directly. */
 interface LiveSessionController {
   val state: StateFlow<ListenState>
   val elapsedSeconds: StateFlow<Int>
   val audioLevel: StateFlow<Float>
   val captions: StateFlow<List<Caption>>
+  val connection: StateFlow<ConnectionState>
+
+  /** True while captions come from the offline engine. */
+  val usingOffline: StateFlow<Boolean>
 
   /**
    * True while the user is speaking and audio is withheld from the engine. Distinct from
