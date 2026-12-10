@@ -25,7 +25,7 @@ import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 
 @Composable
-fun TranslateRoute(modifier: Modifier = Modifier) {
+fun TranslateRoute(onOpenSettings: () -> Unit = {}, modifier: Modifier = Modifier) {
   val app = LocalContext.current.applicationContext as DevCaptionApp
   val vm: TranslateViewModel = viewModel(factory = TranslateViewModel.factory(app.container))
   val state by vm.state.collectAsStateWithLifecycle()
@@ -35,6 +35,7 @@ fun TranslateRoute(modifier: Modifier = Modifier) {
     vm.events.collect { event ->
       when (event) {
         TranslateEvent.Copied -> snackbar.showSnackbar(copied)
+        TranslateEvent.OpenSettings -> onOpenSettings()
       }
     }
   }
@@ -45,6 +46,8 @@ fun TranslateRoute(modifier: Modifier = Modifier) {
     onTranslate = vm::onTranslate,
     onSwap = vm::onSwap,
     onCopy = vm::onCopy,
+    onErrorDismiss = vm::onErrorDismiss,
+    onOpenSettings = vm::onOpenSettings,
     modifier = modifier,
   )
 }
@@ -57,6 +60,8 @@ fun TranslateScreen(
   onTranslate: () -> Unit,
   onSwap: () -> Unit,
   onCopy: () -> Unit,
+  onErrorDismiss: () -> Unit,
+  onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -64,7 +69,7 @@ fun TranslateScreen(
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
-      state.error?.let { ErrorBar(it) }
+      state.error?.let { ErrorBar(it, onErrorDismiss, onOpenSettings) }
       Column(
         Modifier.weight(1f)
           .fillMaxWidth()
