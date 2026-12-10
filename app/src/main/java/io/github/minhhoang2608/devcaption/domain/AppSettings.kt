@@ -2,14 +2,18 @@ package io.github.minhhoang2608.devcaption.domain
 
 /** User preferences edited in Cài đặt. */
 data class AppSettings(
-  val defaultModel: String = DEFAULT_MODEL,
-  val fallbackModels: List<String> = emptyList(),
+  /** Ordered chain of OpenRouter model ids: the first is tried first. Never empty. */
+  val models: List<String> = listOf(DEFAULT_MODEL),
   val captionSizeViSp: Int = 20,
   val dailyCap: Int = 1000,
   val offlineOnly: Boolean = false,
   val keepTerms: Boolean = true,
   val speechSource: SpeechSource = SpeechSource.AUTO,
 ) {
+  init {
+    require(models.isNotEmpty()) { "models must not be empty" }
+  }
+
   /** Always derived from the Vietnamese size, so the two can never drift apart. */
   val captionSizeEnSp: Int
     get() = enCaptionSizeFor(captionSizeViSp)

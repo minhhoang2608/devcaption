@@ -41,6 +41,9 @@ class OpenRouterModelCatalog(
       }
     }
 
+  // The full lookup comes with the model-availability ticket; null means "could not load".
+  override suspend fun allModelIds(): Set<String>? = null
+
   private suspend fun fetch(): List<String>? =
     withContext(Dispatchers.IO) {
       val request = Request.Builder().url(baseUrl.resolve("models")!!).get().build()

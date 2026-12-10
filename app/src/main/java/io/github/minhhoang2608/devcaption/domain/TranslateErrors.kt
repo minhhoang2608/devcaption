@@ -17,6 +17,8 @@ class NoCredit : TranslateException("openrouter_402")
 
 class InvalidKey : TranslateException("openrouter_401")
 
+class ModelNotFound : TranslateException("openrouter_model_not_found")
+
 class Timeout : TranslateException("openrouter_timeout")
 
 class ServerError(val code: Int) : TranslateException("openrouter_$code")

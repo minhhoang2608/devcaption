@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.data.fake
 import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -14,10 +15,8 @@ class FakeSettingsRepositoryTest {
     val r = FakeSettingsRepository()
     r.settings.test {
       assertEquals(AppSettings(), awaitItem())
-      r.setDefaultModel("a:free")
-      assertEquals("a:free", awaitItem().defaultModel)
-      r.setFallbackModels(listOf("b:free"))
-      assertEquals(listOf("b:free"), awaitItem().fallbackModels)
+      r.addModel("a:free")
+      assertEquals(listOf(AppSettings.DEFAULT_MODEL, "a:free"), awaitItem().models)
       r.setOfflineOnly(true)
       assertEquals(true, awaitItem().offlineOnly)
       r.setDailyCap(50)
@@ -66,5 +65,22 @@ class FakeSettingsRepositoryTest {
       r.setSpeechSource(SpeechSource.DEEPGRAM)
       assertEquals(SpeechSource.DEEPGRAM, awaitItem().speechSource)
     }
+  }
+
+  @Test
+  fun modelListOperations() = runTest {
+    val r = FakeSettingsRepository(AppSettings(models = listOf("a", "b", "c")))
+    r.addModel("d")
+    r.addModel("a")
+    assertEquals(listOf("a", "b", "c", "d"), r.settings.first().models)
+    assertEquals(true, r.moveModel("c", true))
+    assertEquals(false, r.moveModel("a", true))
+    assertEquals(listOf("a", "c", "b", "d"), r.settings.first().models)
+    assertEquals(true, r.removeModel("a"))
+    assertEquals(false, r.removeModel("zz"))
+    r.setModels(listOf("x"))
+    assertEquals(false, r.removeModel("x"))
+    r.setModels(emptyList())
+    assertEquals(listOf("x"), r.settings.first().models)
   }
 }

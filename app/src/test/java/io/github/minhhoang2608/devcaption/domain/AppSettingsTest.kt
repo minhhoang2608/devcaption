@@ -1,7 +1,6 @@
 package io.github.minhhoang2608.devcaption.domain
 
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AppSettingsTest {
@@ -13,7 +12,7 @@ class AppSettingsTest {
     assertEquals(1000, s.dailyCap)
     assertEquals(false, s.offlineOnly)
     assertEquals(true, s.keepTerms)
-    assertTrue(s.fallbackModels.isEmpty())
+    assertEquals(listOf(AppSettings.DEFAULT_MODEL), s.models)
     assertEquals(16..32, AppSettings.CAPTION_SIZE_RANGE)
   }
 
@@ -28,5 +27,12 @@ class AppSettingsTest {
   @Test
   fun defaultSpeechSourceIsAuto() {
     assertEquals(SpeechSource.AUTO, AppSettings().speechSource)
+  }
+
+  @Test
+  fun emptyModelListIsRejected() {
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+      AppSettings(models = emptyList())
+    }
   }
 }

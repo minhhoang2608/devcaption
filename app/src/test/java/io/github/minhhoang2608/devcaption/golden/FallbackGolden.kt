@@ -78,12 +78,7 @@ fun fallbackCase(input: JsonObject): JsonObject {
   if (flag("dailyCapReached")) runBlocking { repeat(10) { usage.record(clock.instant()) } }
   val keys =
     InMemoryKeyStore(if (flag("hasKey")) mapOf(KeyService.OPENROUTER to "k") else emptyMap())
-  val settings =
-    AppSettings(
-      defaultModel = models.first(),
-      fallbackModels = models.drop(1),
-      offlineOnly = flag("offlineOnly"),
-    )
+  val settings = AppSettings(models = models, offlineOnly = flag("offlineOnly"))
   val engine =
     FallbackTranslateEngine(
       ProtectedModelTranslateEngine(online),

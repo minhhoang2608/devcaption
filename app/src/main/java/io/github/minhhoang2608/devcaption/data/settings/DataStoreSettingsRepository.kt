@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.data.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -8,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.minhhoang2608.devcaption.domain.AppSettings
+import io.github.minhhoang2608.devcaption.domain.ModelList
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import java.io.IOException
@@ -23,10 +25,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
       .map { p ->
         val d = AppSettings()
         AppSettings(
-          defaultModel = p[DEFAULT_MODEL] ?: d.defaultModel,
-          fallbackModels =
-            p[FALLBACK_MODELS]?.let { if (it.isEmpty()) emptyList() else it.split('\n') }
-              ?: d.fallbackModels,
+          models = resolveModels(p),
           captionSizeViSp = p[CAPTION_VI] ?: d.captionSizeViSp,
           dailyCap = p[DAILY_CAP] ?: d.dailyCap,
           offlineOnly = p[OFFLINE_ONLY] ?: d.offlineOnly,
@@ -36,12 +35,54 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
         )
       }
 
-  override suspend fun setDefaultModel(model: String) {
-    dataStore.edit { it[DEFAULT_MODEL] = model }
+  override suspend fun addModel(id: String) {
+    dataStore.edit { it.writeModels(ModelList.add(resolveModels(it), id)) }
   }
 
-  override suspend fun setFallbackModels(models: List<String>) {
-    dataStore.edit { it[FALLBACK_MODELS] = models.joinToString("\n") }
+  override suspend fun removeModel(id: String): Boolean {
+    var ok = false
+    dataStore.edit {
+      val r = ModelList.remove(resolveModels(it), id)
+      ok = r != null
+      it.writeModels(r ?: resolveModels(it))
+    }
+    return ok
+  }
+
+  override suspend fun moveModel(id: String, up: Boolean): Boolean {
+    var ok = false
+    dataStore.edit {
+      val r = ModelList.move(resolveModels(it), id, up)
+      ok = r != null
+      it.writeModels(r ?: resolveModels(it))
+    }
+    return ok
+  }
+
+  override suspend fun setModels(models: List<String>) {
+    val n = ModelList.normalize(models)
+    if (n.isEmpty()) return
+    dataStore.edit { it.writeModels(n) }
+  }
+
+  /** Persists [models] and drops the pre-#173 keys, completing the migration. */
+  private fun MutablePreferences.writeModels(models: List<String>) {
+    this[MODELS] = models.joinToString("\n")
+    remove(DEFAULT_MODEL)
+    remove(FALLBACK_MODELS)
+  }
+
+  /** The stored list, or the old default + fallbacks migrated, or the built-in default. */
+  private fun resolveModels(p: Preferences): List<String> {
+    p[MODELS]?.let { stored ->
+      ModelList.normalize(stored.split('\n'))
+        .takeIf { it.isNotEmpty() }
+        ?.let {
+          return it
+        }
+    }
+    val old = listOfNotNull(p[DEFAULT_MODEL]) + (p[FALLBACK_MODELS]?.split('\n') ?: emptyList())
+    return ModelList.normalize(old).ifEmpty { listOf(AppSettings.DEFAULT_MODEL) }
   }
 
   override suspend fun setCaptionSizeViSp(sp: Int) {
@@ -69,6 +110,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE.first, AppSettings.CAPTION_SIZE_RANGE.last)
 
   private companion object {
+    val MODELS = stringPreferencesKey("models")
     val DEFAULT_MODEL = stringPreferencesKey("default_model")
     val FALLBACK_MODELS = stringPreferencesKey("fallback_models")
     val CAPTION_VI = intPreferencesKey("caption_vi_sp")

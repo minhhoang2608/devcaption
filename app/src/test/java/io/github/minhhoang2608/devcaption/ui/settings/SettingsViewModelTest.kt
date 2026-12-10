@@ -173,10 +173,11 @@ class SettingsViewModelTest {
   @Test
   fun pickDefaultModel_updatesRepoAndState() =
     runTest(dispatcher) {
+      repo.setModels(listOf("a:free"))
       val vm = vm()
       vm.onDefaultModel("b:free")
       advanceUntilIdle()
-      assertEquals("b:free", repo.settings.first().defaultModel)
+      assertEquals(listOf("b:free", "a:free"), repo.settings.first().models)
       assertEquals("b:free", vm.state.value.prefs.defaultModel)
       assertEquals(listOf("a:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
     }
@@ -184,16 +185,16 @@ class SettingsViewModelTest {
   @Test
   fun moveFallback_swapsAndPersists_edgesAreNoOps() =
     runTest(dispatcher) {
-      repo.setDefaultModel("a:free")
+      repo.setModels(listOf("a:free"))
       val vm = vm()
       assertEquals(listOf("b:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
       vm.onMoveFallback(0, true)
       vm.onMoveFallback(2, false)
       advanceUntilIdle()
-      assertEquals(emptyList<String>(), repo.settings.first().fallbackModels)
+      assertEquals(listOf("a:free"), repo.settings.first().models)
       vm.onMoveFallback(0, false)
       advanceUntilIdle()
-      assertEquals(listOf("c:free", "b:free", "d:free"), repo.settings.first().fallbackModels)
+      assertEquals(listOf("c:free", "b:free", "d:free"), repo.settings.first().models.drop(1))
       assertEquals(listOf("c:free", "b:free", "d:free"), vm.state.value.prefs.fallbackModels)
       vm.onMoveFallback(1, true)
       advanceUntilIdle()
@@ -294,12 +295,14 @@ class SettingsViewModelTest {
           repo,
           object : io.github.minhhoang2608.devcaption.domain.ModelCatalog {
             override suspend fun freeModels(): List<String> = error("offline")
+
+            override suspend fun allModelIds(): Set<String>? = null
           },
           pack,
           dispatcher,
         )
       advanceUntilIdle()
-      assertEquals(listOf(repo.settings.first().defaultModel), vm.state.value.prefs.models)
+      assertEquals(listOf(repo.settings.first().models.first()), vm.state.value.prefs.models)
     }
 
   private val sx = KeyService.SONIOX

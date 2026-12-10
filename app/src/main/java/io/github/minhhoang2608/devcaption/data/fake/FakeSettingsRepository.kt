@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.AppSettings
+import io.github.minhhoang2608.devcaption.domain.ModelList
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import kotlinx.coroutines.flow.Flow
@@ -11,11 +12,34 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
   private val state = MutableStateFlow(initial)
   override val settings: Flow<AppSettings> = state
 
-  override suspend fun setDefaultModel(model: String) =
-    state.update { it.copy(defaultModel = model) }
+  override suspend fun addModel(id: String) =
+    state.update { it.copy(models = ModelList.add(it.models, id)) }
 
-  override suspend fun setFallbackModels(models: List<String>) =
-    state.update { it.copy(fallbackModels = models) }
+  override suspend fun removeModel(id: String): Boolean {
+    var ok = false
+    state.update {
+      val r = ModelList.remove(it.models, id)
+      ok = r != null
+      if (r == null) it else it.copy(models = r)
+    }
+    return ok
+  }
+
+  override suspend fun moveModel(id: String, up: Boolean): Boolean {
+    var ok = false
+    state.update {
+      val r = ModelList.move(it.models, id, up)
+      ok = r != null
+      if (r == null) it else it.copy(models = r)
+    }
+    return ok
+  }
+
+  override suspend fun setModels(models: List<String>) =
+    state.update {
+      val n = ModelList.normalize(models)
+      if (n.isEmpty()) it else it.copy(models = n)
+    }
 
   override suspend fun setCaptionSizeViSp(sp: Int) =
     state.update { it.copy(captionSizeViSp = sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE)) }
