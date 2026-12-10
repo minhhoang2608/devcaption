@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
@@ -8,6 +9,8 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
+import io.github.minhhoang2608.devcaption.domain.SessionRecorder
+import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
@@ -15,7 +18,10 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -72,11 +78,23 @@ class RealLiveSessionControllerReconnectTest {
   @Test
   fun captionsTimerAndSessionSurviveReconnect() = runTest {
     val r = rig()
+    val repo = FakeSessionRepository.empty()
     val states = mutableListOf<ListenState>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      r.c.state.collect { states += it }
+    }
+    SessionRecordingObserver(
+        r.c.state,
+        r.c.captions,
+        { SessionRecorder(repo, r.clock) { "Phiên $it" } },
+        backgroundScope,
+      )
+      .start()
     r.c.start()
-    states += r.c.state.value
     advanceTimeBy(700)
     runCurrent()
+    assertEquals(ConnectionState.Reconnecting(1), r.c.connection.value)
+    val idBefore = repo.sessions("").first().single().id
     assertEquals(listOf("Before the drop."), r.c.captions.value.map { it.english })
     advanceTimeBy(300)
     val during = r.c.elapsedSeconds.value
@@ -88,6 +106,13 @@ class RealLiveSessionControllerReconnectTest {
     assertTrue(r.c.captions.value.size > 1)
     assertEquals("Before the drop.", r.c.captions.value.first().english)
     assertTrue(r.c.elapsedSeconds.value >= 3)
+    assertEquals(ConnectionState.Connected, r.c.connection.value)
+    assertEquals(idBefore, repo.sessions("").first().single().id)
+    val idle = states.indexOf(ListenState.Idle)
+    assertFalse(
+      states.drop(idle + 1).contains(ListenState.Idle),
+      "no Idle after the first Listening",
+    )
     r.c.stop()
   }
 
