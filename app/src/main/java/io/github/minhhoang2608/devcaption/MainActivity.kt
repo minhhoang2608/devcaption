@@ -9,13 +9,23 @@ import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.parseIncoming
+import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
+    if (savedInstanceState == null) prefillKeysForE2e()
     if (savedInstanceState == null) handleIncoming(intent)
     setContent { DevCaptionTheme { DevCaptionAppShell() } }
+  }
+
+  /** E2E only: an in-memory write that must finish before the key gate first looks. */
+  private fun prefillKeysForE2e() {
+    val container = (application as DevCaptionApp).container
+    if (container.isE2E && intent.getStringExtra(E2E_PREFILL_KEYS) == "true") {
+      runBlocking { container.prefillE2eKeys() }
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -46,5 +56,6 @@ class MainActivity : ComponentActivity() {
 
   companion object {
     const val E2E_SHARE_TEXT = "e2e_share_text"
+    const val E2E_PREFILL_KEYS = "e2e_prefill_keys"
   }
 }

@@ -147,6 +147,25 @@ class AppContainerTest {
     }
 
   @Test
+  fun e2ePrefillSavesDummyKeys() =
+    kotlinx.coroutines.test.runTest {
+      val c = AppContainer(context, isE2E = true)
+      c.prefillE2eKeys()
+      assertTrue(c.keyStore.hasKey(io.github.minhhoang2608.devcaption.domain.KeyService.OPENROUTER))
+      assertTrue(c.keyStore.hasKey(io.github.minhhoang2608.devcaption.domain.KeyService.DEEPGRAM))
+    }
+
+  @Test
+  fun prefillIsNoOpOutsideE2e() =
+    kotlinx.coroutines.test.runTest {
+      val c = AppContainer(context, isE2E = false)
+      c.prefillE2eKeys()
+      assertTrue(
+        !c.keyStore.hasKey(io.github.minhhoang2608.devcaption.domain.KeyService.OPENROUTER)
+      )
+    }
+
+  @Test
   fun rateLimiterPerModeAndStable() {
     val e = AppContainer(context, isE2E = true)
     assertTrue(e.rateLimiter is io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter)

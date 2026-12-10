@@ -1,10 +1,15 @@
 appId: io.github.minhhoang2608.devcaption
 ---
+# Keys are pre-filled by the E2E build, so this flow never visits Cài đặt.
 - launchApp:
     clearState: true
-- runFlow: subflows/save-keys.yaml
+    arguments:
+      e2e_prefill_keys: "true"
 - assertVisible:
     id: "screen_translate"
+- assertVisible:
+    id: "translate_usage"
+    text: "Hôm nay:.*"
 - tapOn:
     id: "translate_input"
 - inputText: "The deployment failed on staging."
@@ -16,10 +21,16 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible:
     id: "translate_keep_terms"
 - tapOn:
-    id: "translate_swap"
-- tapOn:
     id: "translate_copy"
 - assertVisible: "Đã sao chép"
+- tapOn:
+    id: "translate_swap"
+- assertVisible:
+    id: "translate_input"
+    text: "Triển khai thất bại trên staging."
+- assertVisible:
+    id: "translate_result"
+    text: "The deployment failed on staging."
 - tapOn:
     id: "translate_input"
     point: "95%,90%"

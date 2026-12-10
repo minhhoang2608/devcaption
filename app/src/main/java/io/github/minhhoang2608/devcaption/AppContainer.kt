@@ -150,6 +150,14 @@ class AppContainer(
     if (isE2E) InMemoryKeyStore()
     else AndroidKeyStore(appContext.secureKeysDataStore, AndroidKeystoreCipher())
   }
+
+  /** E2E only: saves dummy keys so a flow can skip Cài đặt. Does nothing in normal builds. */
+  suspend fun prefillE2eKeys() {
+    if (!isE2E) return
+    keyStore.save(KeyService.OPENROUTER, "sk-e2e-dummy")
+    keyStore.save(KeyService.DEEPGRAM, "sk-e2e-dummy")
+  }
+
   val settingsRepository: SettingsRepository by lazy {
     if (isE2E) FakeSettingsRepository()
     else DataStoreSettingsRepository(appContext.settingsDataStore)
