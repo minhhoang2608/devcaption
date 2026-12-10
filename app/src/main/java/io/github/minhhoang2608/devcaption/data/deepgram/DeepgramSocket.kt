@@ -4,6 +4,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.CoroutineContext
@@ -48,16 +49,16 @@ class DeepgramSocket(
       // The key lives only in this local request; no field or log ever holds it.
       val key = keyStore.read(KeyService.DEEPGRAM)
       if (key.isNullOrBlank()) {
-        trySend(SpeechEvent.Failed("Deepgram API key missing"))
+        trySend(SpeechEvent.Failed("Deepgram API key missing", SpeechFailureKind.AuthRejected))
         close()
         return@callbackFlow
       }
       val request =
         Request.Builder().url(buildUrl(keyterms())).header("Authorization", "Token $key").build()
       val done = AtomicBoolean(false)
-      fun finish(failure: String?) {
+      fun finish(failure: String?, kind: SpeechFailureKind = SpeechFailureKind.Network) {
         if (!done.compareAndSet(false, true)) return
-        if (failure != null) trySend(SpeechEvent.Failed(failure))
+        if (failure != null) trySend(SpeechEvent.Failed(failure, kind))
         close()
       }
       val listener =
@@ -68,22 +69,36 @@ class DeepgramSocket(
 
           override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             webSocket.close(code.takeIf { it in 1000..4999 && it != 1005 } ?: 1000, null)
-            finish(closeFailure(code))
+            finish(
+              closeFailure(code),
+              if (code == 1008) SpeechFailureKind.AuthRejected else SpeechFailureKind.Network,
+            )
           }
 
           override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            finish(closeFailure(code))
+            finish(
+              closeFailure(code),
+              if (code == 1008) SpeechFailureKind.AuthRejected else SpeechFailureKind.Network,
+            )
           }
 
           override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            val code = response?.code
+            val kind =
+              when (code) {
+                401,
+                403 -> SpeechFailureKind.AuthRejected
+                402 -> SpeechFailureKind.QuotaExhausted
+                else -> SpeechFailureKind.Network
+              }
             finish(
-              when (response?.code) {
+              when (code) {
                 401,
                 402,
-                403 ->
-                  "Deepgram rejected the API key or the account has no credit (HTTP ${response.code})"
+                403 -> "Deepgram rejected the API key or the account has no credit (HTTP $code)"
                 else -> "Deepgram connection lost"
-              }
+              },
+              kind,
             )
           }
         }
