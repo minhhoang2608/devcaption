@@ -11,7 +11,6 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
-import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
@@ -73,8 +72,10 @@ class AppContainerTest {
     val c = AppContainer(context, isE2E = true)
     val e2eEngine = c.translateEngine as ProtectedTranslateEngine
     assertTrue(e2eEngine.inner is FakeTranslateEngine)
-    val real = AppContainer(context, isE2E = false).translateEngine as ProtectedTranslateEngine
-    assertTrue(real.inner is OpenRouterTranslateEngine)
+    assertTrue(
+      AppContainer(context, isE2E = false).translateEngine
+        is io.github.minhhoang2608.devcaption.domain.FallbackTranslateEngine
+    )
     assertTrue(c.usageCounter is FakeUsageCounter)
     assertTrue(AppContainer(context, isE2E = false).usageCounter is RoomUsageCounter)
   }
@@ -141,9 +142,10 @@ class AppContainerTest {
         io.github.minhhoang2608.devcaption.domain.TranslationSource.MLKIT,
         e2e.translate(offline, d).source,
       )
-      // The real engine has no hooks: without a stored key it fails before any network call.
+      // The real engine has no hooks: without a stored key it goes offline, and the ML Kit pack
+      // is not downloaded, so it fails before any network call.
       org.junit.Assert.assertThrows(
-        io.github.minhhoang2608.devcaption.domain.InvalidKey::class.java
+        io.github.minhhoang2608.devcaption.domain.TranslateError.OfflinePackMissing::class.java
       ) {
         kotlinx.coroutines.runBlocking { real.translate(offline, d) }
       }

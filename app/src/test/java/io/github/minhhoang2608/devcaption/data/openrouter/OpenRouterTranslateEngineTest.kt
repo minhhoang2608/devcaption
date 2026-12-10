@@ -98,6 +98,15 @@ class OpenRouterTranslateEngineTest {
     assertEquals("Deploy failed.", msgs[1]["content"]!!.jsonPrimitive.content)
   }
 
+  @Test
+  fun perCallModelIsSentAndReturned() = runTest {
+    server.enqueue(ok("x"))
+    val r = engine.translate("Deploy failed.", Direction.EN_VI, "other/model:free")
+    assertEquals("other/model:free", r.model)
+    val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertEquals("other/model:free", body["model"]!!.jsonPrimitive.content)
+  }
+
   private fun assertFails(response: MockResponse, check: (TranslateException) -> Unit) = runTest {
     server.enqueue(response)
     val e = assertThrows<TranslateException> { engine.translate("hi", Direction.EN_VI) }

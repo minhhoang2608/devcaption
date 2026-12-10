@@ -20,5 +20,6 @@ object GoldenHandlers {
       "prompt" to ::promptCase,
       "caption-queue" to ::captionQueueCase,
       "usage-day" to ::usageDayCase,
+      "fallback" to ::fallbackCase,
     )
 }

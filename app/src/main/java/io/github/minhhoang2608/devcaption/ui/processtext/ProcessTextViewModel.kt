@@ -51,10 +51,7 @@ class ProcessTextViewModel(
       try {
         val out = engine.translate(text, direction)
         val now = clock.instant()
-        when (out.source) {
-          TranslationSource.OPENROUTER -> usageCounter.record(now)
-          TranslationSource.MLKIT -> usageCounter.recordOffline(now)
-        }
+        if (out.source == TranslationSource.MLKIT) usageCounter.recordOffline(now)
         _state.update { it.copy(result = out, loading = false, error = null) }
       } catch (e: CancellationException) {
         throw e

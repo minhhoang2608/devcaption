@@ -120,10 +120,7 @@ class TranslateViewModel(
         try {
           val out = engine.translate(current.input, direction)
           val now = clock.instant()
-          when (out.source) {
-            TranslationSource.OPENROUTER -> usageCounter.record(now)
-            TranslationSource.MLKIT -> usageCounter.recordOffline(now)
-          }
+          if (out.source == TranslationSource.MLKIT) usageCounter.recordOffline(now)
           _state.update {
             it.copy(
               result = out.text,

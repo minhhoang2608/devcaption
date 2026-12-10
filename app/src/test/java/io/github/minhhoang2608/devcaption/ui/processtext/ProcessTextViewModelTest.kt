@@ -58,10 +58,10 @@ class ProcessTextViewModelTest {
   }
 
   @Test
-  fun recordsOpenRouterUsage() {
+  fun doesNotRecordOpenRouterUsageItself() {
     vm.start("The deployment failed on staging.")
     run()
-    kotlinx.coroutines.test.runTest { assertEquals(1, usage.usage(clock.instant()).calls) }
+    kotlinx.coroutines.test.runTest { assertEquals(0, usage.usage(clock.instant()).calls) }
   }
 
   @Test
@@ -70,7 +70,7 @@ class ProcessTextViewModelTest {
     run()
     vm.start("The deployment failed on staging.")
     run()
-    kotlinx.coroutines.test.runTest { assertEquals(1, usage.usage(clock.instant()).calls) }
+    kotlinx.coroutines.test.runTest { assertEquals(0, usage.usage(clock.instant()).calls) }
   }
 
   @Test

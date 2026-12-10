@@ -8,6 +8,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.TranslateError
+import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import java.time.Clock
@@ -116,7 +117,18 @@ class TranslateViewModelTest {
   @Test
   fun usage_updatesAfterSuccessfulTranslation() {
     repeat(3) { kotlinx.coroutines.runBlocking { usage.record(clock.instant()) } }
-    vm = TranslateViewModel(engine, usage, { copied += it }, clock, settings, glossary)
+    // The engine chain records real calls; the view model only refreshes the bar afterwards.
+    val recording =
+      object : io.github.minhhoang2608.devcaption.domain.TranslateEngine {
+        override suspend fun translate(
+          text: String,
+          direction: io.github.minhhoang2608.devcaption.domain.Direction,
+        ): TranslateResult {
+          usage.record(clock.instant())
+          return engine.translate(text, direction)
+        }
+      }
+    vm = TranslateViewModel(recording, usage, { copied += it }, clock, settings, glossary)
     translate("The deployment failed on staging.")
     assertEquals(4, vm.state.value.usage?.calls)
     assertEquals(996, vm.state.value.usage?.remaining)
