@@ -1,0 +1,101 @@
+package io.github.minhhoang2608.devcaption.data.fake
+
+import io.github.minhhoang2608.devcaption.domain.ListenState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FakeLiveSessionControllerTest {
+  private fun TestScope.ctl() = FakeLiveSessionController(this)
+
+  @Test
+  fun startGoesListeningAndTimerCounts() = runTest {
+    val c = ctl()
+    assertEquals(ListenState.Idle, c.state.value)
+    c.start()
+    assertEquals(ListenState.Listening, c.state.value)
+    assertEquals(0, c.elapsedSeconds.value)
+    advanceTimeBy(1001)
+    assertEquals(1, c.elapsedSeconds.value)
+    advanceTimeBy(1000)
+    assertEquals(2, c.elapsedSeconds.value)
+    c.stop()
+  }
+
+  @Test
+  fun pauseFreezesTimer() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(2001)
+    c.pause()
+    assertEquals(ListenState.Paused, c.state.value)
+    advanceTimeBy(5000)
+    assertEquals(2, c.elapsedSeconds.value)
+  }
+
+  @Test
+  fun resumeContinuesTimer() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(2001)
+    c.pause()
+    c.resume()
+    assertEquals(ListenState.Listening, c.state.value)
+    advanceTimeBy(1001)
+    assertEquals(3, c.elapsedSeconds.value)
+    c.stop()
+  }
+
+  @Test
+  fun stopReturnsIdleAndResetsTimer() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(3001)
+    c.stop()
+    assertEquals(ListenState.Idle, c.state.value)
+    assertEquals(0, c.elapsedSeconds.value)
+    advanceTimeBy(5000)
+    runCurrent()
+    assertEquals(0, c.elapsedSeconds.value)
+  }
+
+  @Test
+  fun invalidTransitionsAreNoOps() = runTest {
+    val c = ctl()
+    c.pause()
+    c.resume()
+    assertEquals(ListenState.Idle, c.state.value)
+    c.start()
+    c.resume()
+    c.start()
+    assertEquals(ListenState.Listening, c.state.value)
+    c.stop()
+  }
+
+  @Test
+  fun audioLevelPositiveWhileListeningZeroWhenIdle() = runTest {
+    val c = ctl()
+    assertEquals(0f, c.audioLevel.value)
+    c.start()
+    assertEquals(0.6f, c.audioLevel.value)
+    c.stop()
+    assertEquals(0f, c.audioLevel.value)
+  }
+
+  @Test
+  fun captionsAppendWhileListeningAndSurviveStop() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(2001)
+    assertEquals(1, c.captions.value.size)
+    advanceTimeBy(2000)
+    assertEquals(2, c.captions.value.size)
+    c.stop()
+    assertEquals(2, c.captions.value.size)
+  }
+}

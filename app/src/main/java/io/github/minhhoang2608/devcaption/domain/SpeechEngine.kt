@@ -1,0 +1,27 @@
+package io.github.minhhoang2608.devcaption.domain
+
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Speech-to-text engine (Deepgram, Soniox or a Fake).
+ *
+ * Audio format: PCM 16-bit little-endian, mono, 16 kHz, delivered in 100 ms frames (3200 bytes).
+ */
+interface SpeechEngine {
+  /** Turns an audio stream into recognition events. Cold: collecting starts the session. */
+  fun events(audio: Flow<ByteArray>): Flow<SpeechEvent>
+
+  /** Releases the connection. After this, [events] emits nothing. */
+  fun close()
+}
+
+sealed interface SpeechEvent {
+  /** Partial text that may still change. */
+  data class Interim(val text: String) : SpeechEvent
+
+  /** Finished utterance attributed to a speaker. */
+  data class Final(val text: String, val speakerIndex: Int) : SpeechEvent
+
+  /** The engine failed; [reason] never contains keys. */
+  data class Failed(val reason: String) : SpeechEvent
+}

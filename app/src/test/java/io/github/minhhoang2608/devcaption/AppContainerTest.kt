@@ -5,11 +5,14 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
+import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
+import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -133,5 +136,16 @@ class AppContainerTest {
     assertTrue(
       e2e.settingsRepository is io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
     )
+  }
+
+  @Test
+  fun liveFakesRegisteredInBothModes() {
+    for (e2e in listOf(true, false)) {
+      val c = AppContainer(context, isE2E = e2e, appScope = TestScope())
+      assertTrue(c.speechEngine is FakeSpeechEngine)
+      assertTrue(c.liveSessionController is FakeLiveSessionController)
+      assertSame(c.speechEngine, c.speechEngine)
+      assertSame(c.liveSessionController, c.liveSessionController)
+    }
   }
 }

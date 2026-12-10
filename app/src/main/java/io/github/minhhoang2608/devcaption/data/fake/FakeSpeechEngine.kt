@@ -1,0 +1,36 @@
+package io.github.minhhoang2608.devcaption.data.fake
+
+import io.github.minhhoang2608.devcaption.domain.SpeechEngine
+import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+
+/** Scripted engine without a microphone. The audio input is ignored. */
+class FakeSpeechEngine(private val script: List<Step> = DEFAULT_SCRIPT) : SpeechEngine {
+  data class Step(val delayMs: Long, val event: SpeechEvent)
+
+  @Volatile private var closed = false
+
+  override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> = flow {
+    for (s in script) {
+      if (closed) return@flow
+      delay(s.delayMs)
+      if (closed) return@flow
+      emit(s.event)
+    }
+  }
+
+  override fun close() {
+    closed = true
+  }
+
+  companion object {
+    val DEFAULT_SCRIPT =
+      listOf(
+        Step(500, SpeechEvent.Interim("Can we move the release")),
+        Step(500, SpeechEvent.Final("Can we move the release to Thursday?", 0)),
+        Step(1000, SpeechEvent.Final("Sure, Thursday works for me.", 1)),
+      )
+  }
+}
