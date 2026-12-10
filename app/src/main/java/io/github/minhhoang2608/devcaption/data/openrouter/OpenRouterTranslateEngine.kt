@@ -50,7 +50,7 @@ class OpenRouterTranslateEngine(
 ) : TranslateEngine, ModelTranslateEngine {
 
   override suspend fun translate(text: String, direction: Direction): TranslateResult =
-    translate(text, direction, settings.settings.first().defaultModel)
+    translate(text, direction, settings.settings.first().models.first())
 
   override suspend fun translate(
     text: String,

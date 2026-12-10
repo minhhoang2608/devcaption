@@ -54,7 +54,7 @@ class OpenRouterTranslateEngineTest {
     OpenRouterTranslateEngine(
       client = client,
       keyStore = keys,
-      settings = FakeSettingsRepository(AppSettings(defaultModel = "x/y:free")),
+      settings = FakeSettingsRepository(AppSettings(models = listOf("x/y:free"))),
       baseUrl = server.url("/"),
     )
 

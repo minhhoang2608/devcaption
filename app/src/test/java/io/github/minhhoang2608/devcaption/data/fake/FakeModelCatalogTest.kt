@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -12,5 +13,11 @@ class FakeModelCatalogTest {
     assertTrue(m.isNotEmpty())
     assertTrue(m.all { it.endsWith(":free") })
     assertTrue(AppSettings.DEFAULT_MODEL in m)
+  }
+
+  @Test
+  fun allModelIds() = runTest {
+    assertEquals(FakeModelCatalog().freeModels().toSet(), FakeModelCatalog().allModelIds())
+    assertEquals(null, FakeModelCatalog(allIds = null).allModelIds())
   }
 }

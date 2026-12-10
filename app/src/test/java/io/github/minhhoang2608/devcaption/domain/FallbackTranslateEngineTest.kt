@@ -20,8 +20,7 @@ class FallbackTranslateEngineTest {
   private val limiter = FakeRateLimiter()
   private val offline = ScriptedOfflineEngine()
   private var keys = InMemoryKeyStore(mapOf(KeyService.OPENROUTER to "k"))
-  private var settings =
-    AppSettings(defaultModel = "a", fallbackModels = listOf("b", "c"), offlineOnly = false)
+  private var settings = AppSettings(models = listOf("a", "b", "c"), offlineOnly = false)
 
   private fun ok(model: String): suspend () -> TranslateResult = {
     TranslateResult("vi:$model", TranslationSource.OPENROUTER, model = model)
@@ -233,7 +232,7 @@ class FallbackTranslateEngineTest {
 
   @Test
   fun duplicateModelsAreCalledOnce() = runTest {
-    settings = settings.copy(fallbackModels = listOf("a"))
+    settings = settings.copy(models = listOf("a", "a"))
     val online = ScriptedModelEngine(mapOf("a" to fail(ServerError(500))))
     engine(online).translate("hi", Direction.EN_VI)
     assertEquals(listOf("a"), online.calls)

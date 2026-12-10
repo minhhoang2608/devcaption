@@ -46,19 +46,18 @@ class DataStoreSettingsRepositoryTest {
   @Test
   fun valuesSurviveNewInstance() = runBlocking {
     val (repo, scope) = open()
-    repo.setDefaultModel("x/y:free")
-    repo.setFallbackModels(listOf("b/b", "a/a", "c/c"))
+    repo.setModels(listOf("x/y:free", "b/b", "a/a", "c/c"))
     repo.setCaptionSizeViSp(24)
     repo.setDailyCap(500)
     repo.setOfflineOnly(true)
     scope.shutdown()
     val (repo2, scope2) = open()
     assertEquals(
-      AppSettings("x/y:free", listOf("b/b", "a/a", "c/c"), 24, 500, true),
+      AppSettings(listOf("x/y:free", "b/b", "a/a", "c/c"), 24, 500, true),
       repo2.settings.first(),
     )
-    repo2.setFallbackModels(emptyList())
-    assertEquals(emptyList<String>(), repo2.settings.first().fallbackModels)
+    repo2.setModels(emptyList())
+    assertEquals(4, repo2.settings.first().models.size)
     scope2.shutdown()
   }
 
@@ -109,6 +108,77 @@ class DataStoreSettingsRepositoryTest {
     }
     assertEquals(SpeechSource.AUTO, DataStoreSettingsRepository(ds).settings.first().speechSource)
     scope.shutdown()
+  }
+
+  private val oldDefault = androidx.datastore.preferences.core.stringPreferencesKey("default_model")
+  private val oldFallbacks =
+    androidx.datastore.preferences.core.stringPreferencesKey("fallback_models")
+
+  private fun seed(default: String?, fallbacks: String?) = runBlocking {
+    val scope = CoroutineScope(Dispatchers.IO + Job())
+    val ds = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "s.preferences_pb") }
+    ds.edit {
+      default?.let { v -> it[oldDefault] = v }
+      fallbacks?.let { v -> it[oldFallbacks] = v }
+    }
+    scope.shutdown()
+  }
+
+  @Test
+  fun migratesOldKeys() = runBlocking {
+    seed("A", "B\nA\nC")
+    val (repo, scope) = open()
+    assertEquals(listOf("A", "B", "C"), repo.settings.first().models)
+    scope.shutdown()
+  }
+
+  @Test
+  fun migratesWithOnlyFallbacksOrOnlyDefault() = runBlocking {
+    seed(null, "B\nC")
+    val (repo, scope) = open()
+    assertEquals(listOf("B", "C"), repo.settings.first().models)
+    scope.shutdown()
+    java.io.File(dir, "s.preferences_pb").delete()
+    seed("A", null)
+    val (repo2, scope2) = open()
+    assertEquals(listOf("A"), repo2.settings.first().models)
+    scope2.shutdown()
+  }
+
+  @Test
+  fun freshInstallGivesDefaultModel() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(listOf(AppSettings.DEFAULT_MODEL), repo.settings.first().models)
+    scope.shutdown()
+  }
+
+  @Test
+  fun migrationPersistedAfterWrite() = runBlocking {
+    seed("A", "B")
+    val (repo, scope) = open()
+    repo.addModel("C")
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(listOf("A", "B", "C"), repo2.settings.first().models)
+    scope2.shutdown()
+  }
+
+  @Test
+  fun addMoveRemovePersist() = runBlocking {
+    val (repo, scope) = open()
+    repo.setModels(listOf("a", "b"))
+    repo.addModel("b")
+    repo.addModel("c")
+    assertEquals(true, repo.moveModel("c", true))
+    assertEquals(false, repo.moveModel("a", true))
+    assertEquals(true, repo.removeModel("a"))
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(listOf("c", "b"), repo2.settings.first().models)
+    assertEquals(true, repo2.removeModel("b"))
+    assertEquals(false, repo2.removeModel("c"))
+    assertEquals(listOf("c"), repo2.settings.first().models)
+    scope2.shutdown()
   }
 }
 

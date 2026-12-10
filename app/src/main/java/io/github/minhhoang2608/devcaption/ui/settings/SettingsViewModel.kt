@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -113,14 +114,14 @@ class SettingsViewModel(
     }
     viewModelScope.launch(dispatcher) {
       settingsRepository.settings.collect { s ->
-        storedFallbacks = s.fallbackModels
+        storedFallbacks = s.models.drop(1)
         _state.update { cur ->
           val p = cur.prefs
           val typed = p.dailyCapInput.filter { it.isDigit() }.toIntOrNull()
           cur.copy(
             prefs =
               p.copy(
-                  defaultModel = s.defaultModel,
+                  defaultModel = s.models.first(),
                   captionViSp = s.captionSizeViSp,
                   captionEnSp = s.captionSizeEnSp,
                   dailyCapInput =
@@ -186,7 +187,11 @@ class SettingsViewModel(
   }
 
   fun onDefaultModel(id: String) {
-    viewModelScope.launch(dispatcher) { settingsRepository.setDefaultModel(id) }
+    viewModelScope.launch(dispatcher) {
+      settingsRepository.setModels(
+        listOf(id) + settingsRepository.settings.first().models.filter { it != id }
+      )
+    }
   }
 
   /** Moves the fallback at [index] one place up or down; out-of-range moves do nothing. */
@@ -195,7 +200,10 @@ class SettingsViewModel(
     val target = if (up) index - 1 else index + 1
     if (index !in list.indices || target !in list.indices) return
     java.util.Collections.swap(list, index, target)
-    viewModelScope.launch(dispatcher) { settingsRepository.setFallbackModels(list) }
+    viewModelScope.launch(dispatcher) {
+      val first = settingsRepository.settings.first().models.first()
+      settingsRepository.setModels(listOf(first) + list)
+    }
   }
 
   fun onCaptionSize(sp: Int) {

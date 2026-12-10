@@ -6,9 +6,17 @@ import kotlinx.coroutines.flow.Flow
 interface SettingsRepository {
   val settings: Flow<AppSettings>
 
-  suspend fun setDefaultModel(model: String)
+  /** Appends [id] to the model list; blank or already present ids are ignored. */
+  suspend fun addModel(id: String)
 
-  suspend fun setFallbackModels(models: List<String>)
+  /** Removes [id]. Returns false (and changes nothing) when unknown or the last model left. */
+  suspend fun removeModel(id: String): Boolean
+
+  /** Moves [id] one place up or down. Returns false when unknown or already at that end. */
+  suspend fun moveModel(id: String, up: Boolean): Boolean
+
+  /** Replaces the whole list (distinct, blanks dropped). An empty result is ignored. */
+  suspend fun setModels(models: List<String>)
 
   /** Clamped to [AppSettings.CAPTION_SIZE_RANGE]. */
   suspend fun setCaptionSizeViSp(sp: Int)

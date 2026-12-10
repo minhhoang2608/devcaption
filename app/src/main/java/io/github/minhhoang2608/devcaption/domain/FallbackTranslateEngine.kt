@@ -31,7 +31,7 @@ class FallbackTranslateEngine(
     if (usageCounter.usage(clock.instant()).remaining <= 0) {
       return offline.translate(text, direction)
     }
-    val models = (listOf(s.defaultModel) + s.fallbackModels).distinct().take(MAX_MODELS)
+    val models = s.models.distinct().take(MAX_MODELS)
     for (model in models) {
       val now = clock.instant()
       if (!rateLimiter.tryAcquire(now)) break
