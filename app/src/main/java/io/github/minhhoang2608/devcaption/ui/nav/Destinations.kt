@@ -5,6 +5,9 @@ import androidx.annotation.StringRes
 import io.github.minhhoang2608.devcaption.R
 
 const val HISTORY_ROUTE = "history"
+const val TRANSCRIPT_ROUTE = "transcript/{sessionId}"
+
+fun transcriptRoute(sessionId: Long) = "transcript/$sessionId"
 
 enum class TopLevelTab(
   val route: String,

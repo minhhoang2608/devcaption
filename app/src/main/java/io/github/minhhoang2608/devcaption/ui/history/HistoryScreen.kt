@@ -18,10 +18,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,11 +44,21 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
 
 @Composable
-fun HistoryRoute(repository: HistoryRepository, onBack: () -> Unit) {
+fun HistoryRoute(
+  repository: HistoryRepository,
+  sessionRepository: SessionRepository,
+  onOpenSession: (Long) -> Unit,
+  onBack: () -> Unit,
+) {
   val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(repository))
   val state by vm.state.collectAsStateWithLifecycle()
+  val sessionsVm: SessionsViewModel =
+    viewModel(factory = SessionsViewModel.factory(sessionRepository))
+  val sessionsState by sessionsVm.state.collectAsStateWithLifecycle()
+  var tab by rememberSaveable { mutableStateOf(HistoryTab.Translations) }
   HistoryScreen(
     state = state,
     onQueryChange = vm::onQueryChange,
@@ -51,6 +66,16 @@ fun HistoryRoute(repository: HistoryRepository, onBack: () -> Unit) {
     onToggleFavorite = vm::onToggleFavorite,
     onDelete = vm::onDelete,
     onBack = onBack,
+    selectedTab = tab,
+    onTabChange = { tab = it },
+    sessionsContent = {
+      SessionList(
+        state = sessionsState,
+        onQueryChange = sessionsVm::onQueryChange,
+        onRename = sessionsVm::onRename,
+        onOpen = onOpenSession,
+      )
+    },
   )
 }
 
@@ -64,6 +89,9 @@ fun HistoryScreen(
   onDelete: (Long) -> Unit,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
+  selectedTab: HistoryTab = HistoryTab.Translations,
+  onTabChange: (HistoryTab) -> Unit = {},
+  sessionsContent: @Composable () -> Unit = {},
 ) {
   Scaffold(
     modifier = modifier.semantics { testTagsAsResourceId = true }.testTag("screen_history"),
@@ -79,6 +107,24 @@ fun HistoryScreen(
     },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
+      TabRow(selectedTabIndex = selectedTab.ordinal) {
+        Tab(
+          selected = selectedTab == HistoryTab.Translations,
+          onClick = { onTabChange(HistoryTab.Translations) },
+          text = { Text(stringResource(R.string.history_tab_translations)) },
+          modifier = Modifier.testTag("history_tab_translations"),
+        )
+        Tab(
+          selected = selectedTab == HistoryTab.Sessions,
+          onClick = { onTabChange(HistoryTab.Sessions) },
+          text = { Text(stringResource(R.string.history_tab_sessions)) },
+          modifier = Modifier.testTag("history_tab_sessions"),
+        )
+      }
+      if (selectedTab == HistoryTab.Sessions) {
+        sessionsContent()
+        return@Column
+      }
       OutlinedTextField(
         value = state.query,
         onValueChange = onQueryChange,

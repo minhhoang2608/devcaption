@@ -1,6 +1,8 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -17,16 +19,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
@@ -38,6 +44,8 @@ fun DevCaptionAppShell(
   onSettingsClick: () -> Unit = {},
   historyRepository: HistoryRepository =
     (LocalContext.current.applicationContext as DevCaptionApp).container.historyRepository,
+  sessionRepository: SessionRepository =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
 ) {
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
@@ -45,7 +53,7 @@ fun DevCaptionAppShell(
   val currentTab =
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
-  val onHistory = currentRoute == HISTORY_ROUTE
+  val onHistory = currentRoute == HISTORY_ROUTE || currentRoute == TRANSCRIPT_ROUTE
   Scaffold(
     modifier = Modifier.semantics { testTagsAsResourceId = true },
     topBar = {
@@ -98,7 +106,23 @@ fun DevCaptionAppShell(
       composable(TopLevelTab.Live.route) { LiveScreen() }
       composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
       composable(HISTORY_ROUTE) {
-        HistoryRoute(historyRepository, onBack = { navController.popBackStack() })
+        HistoryRoute(
+          historyRepository,
+          sessionRepository,
+          onOpenSession = { navController.navigate(transcriptRoute(it)) },
+          onBack = { navController.popBackStack() },
+        )
+      }
+      composable(
+        TRANSCRIPT_ROUTE,
+        arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
+      ) { entry ->
+        val sessionId = entry.arguments?.getLong("sessionId")
+        Box(
+          Modifier.fillMaxSize().testTag("screen_transcript").semantics {
+            contentDescription = "session:$sessionId"
+          }
+        )
       }
     }
   }

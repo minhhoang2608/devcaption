@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Rule
 import org.junit.Test
@@ -22,7 +23,12 @@ class AppShellTest {
 
   private fun show() =
     rule.setContent {
-      DevCaptionTheme { DevCaptionAppShell(historyRepository = FakeHistoryRepository()) }
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+        )
+      }
     }
 
   @Test
@@ -66,5 +72,15 @@ class AppShellTest {
     rule.onNodeWithTag("tab_live").assertDoesNotExist()
     rule.onNodeWithTag("history_back").performClick()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+  }
+
+  @Test
+  fun sessionCard_opensTranscriptPlaceholder() {
+    show()
+    rule.onNodeWithTag("action_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.onNodeWithTag("session_item_1").performClick()
+    rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
+    rule.onNodeWithContentDescription("session:1").assertIsDisplayed()
   }
 }

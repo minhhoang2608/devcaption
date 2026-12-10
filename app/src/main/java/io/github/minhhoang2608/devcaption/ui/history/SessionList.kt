@@ -1,0 +1,136 @@
+package io.github.minhhoang2608.devcaption.ui.history
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import java.time.ZoneId
+
+@Composable
+fun SessionList(
+  state: SessionsUiState,
+  onQueryChange: (String) -> Unit,
+  onRename: (Long, String) -> Unit,
+  onOpen: (Long) -> Unit,
+  modifier: Modifier = Modifier,
+  zone: ZoneId = ZoneId.systemDefault(),
+) {
+  var renaming by remember { mutableStateOf<SessionSummary?>(null) }
+  Column(modifier.fillMaxSize()) {
+    OutlinedTextField(
+      value = state.query,
+      onValueChange = onQueryChange,
+      placeholder = { Text(stringResource(R.string.history_search)) },
+      singleLine = true,
+      shape = RoundedCornerShape(10.dp),
+      modifier =
+        Modifier.fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 8.dp)
+          .testTag("sessions_search"),
+    )
+    LazyColumn(
+      Modifier.fillMaxSize(),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+      contentPadding = PaddingValues(16.dp),
+    ) {
+      items(state.sessions, key = { it.id }) { s ->
+        SessionCard(s, zone, onOpen = { onOpen(s.id) }, onRename = { renaming = s })
+      }
+    }
+  }
+  renaming?.let { s ->
+    RenameDialog(
+      initial = s.title,
+      onDismiss = { renaming = null },
+      onSave = {
+        onRename(s.id, it)
+        renaming = null
+      },
+    )
+  }
+}
+
+@Composable
+private fun SessionCard(s: SessionSummary, zone: ZoneId, onOpen: () -> Unit, onRename: () -> Unit) {
+  val muted = MaterialTheme.colorScheme.onSurfaceVariant
+  Card(Modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("session_item_${s.id}")) {
+    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(
+        Modifier.weight(1f).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text(s.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(
+          "${SessionFormat.startTime(s.startedAtMillis, zone)} · " +
+            stringResource(R.string.session_duration, SessionFormat.durationMinutes(s.durationSec)),
+          fontSize = 12.sp,
+          color = muted,
+        )
+        Text(
+          stringResource(R.string.session_counts, s.llmCalls, s.offlineCalls),
+          fontSize = 12.sp,
+          color = muted,
+        )
+      }
+      IconButton(onClick = onRename, modifier = Modifier.testTag("session_rename_${s.id}")) {
+        Icon(
+          painterResource(R.drawable.ic_edit),
+          stringResource(R.string.session_rename),
+          tint = muted,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun RenameDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+  var text by remember { mutableStateOf(initial) }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.session_rename)) },
+    text = {
+      OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        singleLine = true,
+        modifier = Modifier.testTag("session_rename_field"),
+      )
+    },
+    confirmButton = {
+      TextButton(onClick = { onSave(text) }, modifier = Modifier.testTag("session_rename_save")) {
+        Text(stringResource(R.string.session_save))
+      }
+    },
+  )
+}

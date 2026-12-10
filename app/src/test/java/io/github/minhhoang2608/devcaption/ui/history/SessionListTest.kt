@@ -1,0 +1,68 @@
+package io.github.minhhoang2608.devcaption.ui.history
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SessionListTest {
+  @get:Rule val rule = createComposeRule()
+
+  private val calls = mutableListOf<String>()
+  private val summary =
+    SessionSummary(1, "Sprint planning", FakeSessionRepository.FIXTURE_START_MILLIS, 1500, 1, 1)
+
+  private fun show() =
+    rule.setContent {
+      DevCaptionTheme {
+        SessionList(
+          state = SessionsUiState(sessions = listOf(summary)),
+          onQueryChange = { calls += "q:$it" },
+          onRename = { id, t -> calls += "rename:$id:$t" },
+          onOpen = { calls += "open:$it" },
+          zone = ZoneId.of("Asia/Ho_Chi_Minh"),
+        )
+      }
+    }
+
+  @Test
+  fun rendersFixtureCard() {
+    show()
+    rule.onNodeWithText("Sprint planning").assertIsDisplayed()
+    rule.onNodeWithText("09:00", substring = true).assertIsDisplayed()
+    rule.onNodeWithText("25 phút", substring = true).assertIsDisplayed()
+    rule.onNodeWithText("LLM 1 · offline 1").assertIsDisplayed()
+  }
+
+  @Test
+  fun renameDialogCallsBack() {
+    show()
+    rule.onNodeWithTag("session_rename_1").performClick()
+    rule.onNodeWithTag("session_rename_field").performTextClearance()
+    rule.onNodeWithTag("session_rename_field").performTextInput("Retro")
+    rule.onNodeWithTag("session_rename_save").performClick()
+    assertEquals(listOf("rename:1:Retro"), calls)
+  }
+
+  @Test
+  fun tapCardOpensTranscript() {
+    show()
+    rule.onNodeWithTag("session_item_1").performClick()
+    assertEquals(listOf("open:1"), calls)
+  }
+}
