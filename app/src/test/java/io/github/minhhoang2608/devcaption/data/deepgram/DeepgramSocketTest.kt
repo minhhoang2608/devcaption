@@ -12,6 +12,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
@@ -275,5 +276,102 @@ class DeepgramSocketTest {
     s.close()
     assertEquals(emptyList<SpeechEvent>(), s.events(emptyFlow()).toList())
     assertEquals(0, server.requestCount)
+  }
+
+  private val keepAliveFrame = """{"type":"KeepAlive"}"""
+  private val never = Long.MAX_VALUE / 2
+
+  private fun awaitConnected() {
+    server.takeRequest(5, TimeUnit.SECONDS)
+    serverSocketFuture.get(5, TimeUnit.SECONDS)
+    Thread.sleep(100) // the client stores its socket right after newWebSocket returns
+  }
+
+  @Test
+  fun keepAliveSendsExactTextFrame() = runTest {
+    enqueueUpgrade()
+    val s = socket(interval = never)
+    s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      s.keepAlive()
+      val msg = next()
+      assertTrue(msg is String)
+      assertEquals(keepAliveFrame, msg)
+      assertFalse((msg as String).contains(key))
+      assertEquals(null, received.poll(200, TimeUnit.MILLISECONDS))
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun sixKeepAlivesKeepSocketOpen() = runTest {
+    enqueueUpgrade()
+    val s = socket(interval = never)
+    s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      repeat(6) {
+        s.keepAlive()
+        assertEquals(keepAliveFrame, next())
+      }
+      assertEquals(null, received.poll(200, TimeUnit.MILLISECONDS))
+      expectNoEvents()
+      serverSocketFuture.get(5, TimeUnit.SECONDS).send(results(false, "still here"))
+      assertEquals(SpeechEvent.Interim("still here"), awaitItem())
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun audioAfterKeepAlivesArrivesAsBinaryAndEventsDecode() = runTest {
+    enqueueUpgrade()
+    val s = socket(interval = never)
+    val audio =
+      kotlinx.coroutines.channels.Channel<ByteArray>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+    val frames = List(2) { i -> ByteArray(3200) { (it + i).toByte() } }
+    s.events(audio.consumeAsFlow()).test(timeout = 10.seconds) {
+      awaitConnected()
+      s.keepAlive()
+      s.keepAlive()
+      frames.forEach { audio.send(it) }
+      assertEquals(keepAliveFrame, next())
+      assertEquals(keepAliveFrame, next())
+      frames.forEach { f -> assertEquals(ByteString.of(*f), next()) }
+      serverSocketFuture.get(5, TimeUnit.SECONDS).send(results(true, "Hello team", listOf(0)))
+      assertEquals(SpeechEvent.Final("Hello team", 0), awaitItem())
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun keepAliveBeforeConnectIsNoOp() {
+    val s = socket(interval = never)
+    s.keepAlive()
+    assertEquals(0, server.requestCount)
+  }
+
+  @Test
+  fun keepAliveAfterCloseIsNoOp() = runTest {
+    enqueueUpgrade()
+    val s = socket(interval = never)
+    s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      cancelAndIgnoreRemainingEvents()
+    }
+    s.close()
+    s.keepAlive()
+    s.keepAlive()
+    assertEquals(null, received.poll(300, TimeUnit.MILLISECONDS))
+  }
+
+  @Test
+  fun keepAliveAfterServerClosedIsNoOp() = runTest {
+    enqueueUpgrade()
+    val s = socket(interval = never)
+    s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(1000, null)
+      awaitComplete()
+    }
+    s.keepAlive()
   }
 }

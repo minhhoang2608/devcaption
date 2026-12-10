@@ -26,6 +26,7 @@ import okio.ByteString.Companion.toByteString
 
 const val DEEPGRAM_LISTEN_URL = "https://api.deepgram.com/v1/listen"
 private const val MAX_KEYTERMS = 100
+private const val KEEP_ALIVE_MESSAGE = """{"type":"KeepAlive"}"""
 
 /**
  * Deepgram Nova-3 streaming over a WebSocket. Sends the PCM frames unchanged, reports interim and
@@ -127,7 +128,7 @@ class DeepgramSocket(
           while (true) {
             delay(keepAliveIntervalMs)
             val now = frames.get()
-            if (now == last) ws.send("""{"type":"KeepAlive"}""")
+            if (now == last) ws.send(KEEP_ALIVE_MESSAGE)
             last = now
           }
         }
@@ -138,6 +139,15 @@ class DeepgramSocket(
         active = null
       }
     }
+  }
+
+  /**
+   * Sends a KeepAlive text frame so Deepgram does not close the stream while the controller
+   * withholds audio. A no-op before connect and after close; never throws.
+   */
+  override fun keepAlive() {
+    if (closed) return
+    runCatching { active?.send(KEEP_ALIVE_MESSAGE) }
   }
 
   override fun close() {
