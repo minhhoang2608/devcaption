@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.domain.EmptyResponse
 import io.github.minhhoang2608.devcaption.domain.InvalidKey
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.NoCredit
 import io.github.minhhoang2608.devcaption.domain.PromptBuilder
 import io.github.minhhoang2608.devcaption.domain.RateLimited
@@ -46,12 +47,18 @@ class OpenRouterTranslateEngine(
   private val baseUrl: HttpUrl = "https://openrouter.ai/api/v1/".toHttpUrl(),
   private val keepTerms: suspend () -> Boolean = { true },
   private val glossaryLines: suspend (String) -> List<String> = { emptyList() },
-) : TranslateEngine {
+) : TranslateEngine, ModelTranslateEngine {
 
-  override suspend fun translate(text: String, direction: Direction): TranslateResult {
+  override suspend fun translate(text: String, direction: Direction): TranslateResult =
+    translate(text, direction, settings.settings.first().defaultModel)
+
+  override suspend fun translate(
+    text: String,
+    direction: Direction,
+    model: String,
+  ): TranslateResult {
     val key = keyStore.read(KeyService.OPENROUTER)
     if (key.isNullOrBlank()) throw InvalidKey()
-    val model = settings.settings.first().defaultModel
     val prompt = PromptBuilder.text(direction, keepTerms(), glossaryLines(text), text)
     val body =
       buildJsonObject {
@@ -97,10 +104,10 @@ class OpenRouterTranslateEngine(
       } catch (_: IOException) {
         throw ServerError(0)
       }
-    return response.use { parse(it) }
+    return response.use { parse(it, model) }
   }
 
-  private fun parse(response: Response): TranslateResult {
+  private fun parse(response: Response, model: String): TranslateResult {
     when (val code = response.code) {
       401 -> throw InvalidKey()
       402 -> throw NoCredit()
@@ -118,7 +125,7 @@ class OpenRouterTranslateEngine(
         null
       }
     if (content.isNullOrBlank()) throw EmptyResponse()
-    return TranslateResult(content.trim(), TranslationSource.OPENROUTER)
+    return TranslateResult(content.trim(), TranslationSource.OPENROUTER, model = model)
   }
 
   private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->

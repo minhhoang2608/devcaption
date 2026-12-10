@@ -10,6 +10,8 @@ data class TranslateResult(
   val text: String,
   val source: TranslationSource,
   val warning: TranslateWarning? = null,
+  /** OpenRouter model that produced the text; null for ML Kit. */
+  val model: String? = null,
 )
 
 /**

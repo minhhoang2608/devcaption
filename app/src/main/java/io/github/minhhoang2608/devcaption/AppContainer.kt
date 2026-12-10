@@ -46,6 +46,7 @@ import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxKeyChecker
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
+import io.github.minhhoang2608.devcaption.domain.FallbackTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.GlossarySeeder
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
@@ -56,6 +57,7 @@ import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
+import io.github.minhhoang2608.devcaption.domain.ProtectedModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
@@ -102,19 +104,27 @@ class AppContainer(
    * glossary per call through [TextPromptInputs].
    */
   val translateEngine: TranslateEngine by lazy {
-    ProtectedTranslateEngine(
-      if (isE2E) FakeTranslateEngine(e2eHooks = true)
-      else {
-        val inputs = TextPromptInputs(settingsRepository, glossaryRepository)
-        OpenRouterTranslateEngine(
-          openRouterClientFactory(),
-          keyStore,
-          settingsRepository,
-          keepTerms = inputs::keepTerms,
-          glossaryLines = inputs::glossaryLines,
-        )
-      }
-    )
+    if (isE2E) ProtectedTranslateEngine(FakeTranslateEngine(e2eHooks = true))
+    else {
+      val inputs = TextPromptInputs(settingsRepository, glossaryRepository)
+      FallbackTranslateEngine(
+        ProtectedModelTranslateEngine(
+          OpenRouterTranslateEngine(
+            openRouterClientFactory(),
+            keyStore,
+            settingsRepository,
+            keepTerms = inputs::keepTerms,
+            glossaryLines = inputs::glossaryLines,
+          )
+        ),
+        offlineTranslateEngine,
+        settingsRepository,
+        keyStore,
+        rateLimiter,
+        usageCounter,
+        clock,
+      )
+    }
   }
   val usageCounter: UsageCounter by lazy {
     if (isE2E) seededUsageCounter()
