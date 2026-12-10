@@ -35,10 +35,10 @@ class DataStoreSettingsRepositoryTest {
     val (repo, scope) = open()
     assertEquals(true, repo.settings.first().keepTerms)
     repo.setKeepTerms(false)
-    scope.cancel()
+    scope.shutdown()
     val (repo2, scope2) = open()
     assertEquals(false, repo2.settings.first().keepTerms)
-    scope2.cancel()
+    scope2.shutdown()
   }
 
   @Test
