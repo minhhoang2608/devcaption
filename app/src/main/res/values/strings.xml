@@ -57,4 +57,8 @@
     <string name="key_no_network">Không có mạng</string>
     <string name="key_other_error">Lỗi %1$d: %2$s</string>
     <string name="key_other_error_no_code">Lỗi: %1$s</string>
+    <string name="live_notif_stop">Dừng</string>
+    <string name="live_notif_pause">Tạm dừng</string>
+    <string name="live_notif_resume">Tiếp tục</string>
+    <string name="live_notif_channel">Phiên dịch trực tiếp</string>
 </resources>

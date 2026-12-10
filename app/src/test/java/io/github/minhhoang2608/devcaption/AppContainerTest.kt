@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
-import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
@@ -159,7 +158,10 @@ class AppContainerTest {
         assertTrue(
           c.speechEngine is io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
         )
-      assertTrue(c.liveSessionController is FakeLiveSessionController)
+      assertTrue(
+        c.liveSessionController
+          is io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
+      )
       assertSame(c.speechEngine, c.speechEngine)
       assertSame(c.liveSessionController, c.liveSessionController)
     }
