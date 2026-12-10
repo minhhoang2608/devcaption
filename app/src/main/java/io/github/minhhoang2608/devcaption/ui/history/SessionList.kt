@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.history
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,7 +61,7 @@ fun SessionList(
     LazyColumn(
       Modifier.fillMaxSize(),
       verticalArrangement = Arrangement.spacedBy(8.dp),
-      contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+      contentPadding = PaddingValues(16.dp),
     ) {
       items(state.sessions, key = { it.id }) { s ->
         SessionCard(s, zone, onOpen = { onOpen(s.id) }, onRename = { renaming = s })

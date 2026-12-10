@@ -19,13 +19,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
@@ -110,7 +113,17 @@ fun DevCaptionAppShell(
           onBack = { navController.popBackStack() },
         )
       }
-      composable(TRANSCRIPT_ROUTE) { Box(Modifier.fillMaxSize().testTag("screen_transcript")) }
+      composable(
+        TRANSCRIPT_ROUTE,
+        arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
+      ) { entry ->
+        val sessionId = entry.arguments?.getLong("sessionId")
+        Box(
+          Modifier.fillMaxSize().testTag("screen_transcript").semantics {
+            contentDescription = "session:$sessionId"
+          }
+        )
+      }
     }
   }
 }

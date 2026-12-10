@@ -81,5 +81,6 @@ class AppShellTest {
     rule.onNodeWithTag("history_tab_sessions").performClick()
     rule.onNodeWithTag("session_item_1").performClick()
     rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
+    rule.onNodeWithContentDescription("session:1").assertIsDisplayed()
   }
 }
