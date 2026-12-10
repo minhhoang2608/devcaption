@@ -45,10 +45,10 @@ import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import java.util.concurrent.TimeUnit
-import okhttp3.OkHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
 
 /** Manual DI container. The only place that reads the E2E flag. */
 class AppContainer(
