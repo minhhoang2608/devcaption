@@ -6,12 +6,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.DevCaptionApp
+import io.github.minhhoang2608.devcaption.domain.AddResult
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyCheckResult
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
+import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
@@ -21,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -50,11 +52,20 @@ data class KeySectionState(
       "result=$result)"
 }
 
+enum class ModelAddError {
+  NotFound,
+  Unverified,
+}
+
 /** Preferences and offline-pack sections of Cài đặt. */
 data class PrefsState(
-  val models: List<String> = emptyList(),
-  val defaultModel: String = AppSettings.DEFAULT_MODEL,
-  val fallbackModels: List<String> = emptyList(),
+  /** Saved models in try order; the first one is the main model. */
+  val selectedModels: List<String> = emptyList(),
+  /** `:free` models from OpenRouter that are not selected yet. */
+  val catalogModels: List<String> = emptyList(),
+  val unavailable: Set<String> = emptySet(),
+  val modelIdInput: String = "",
+  val modelAddError: ModelAddError? = null,
   val captionViSp: Int = AppSettings().captionSizeViSp,
   val captionEnSp: Int = AppSettings().captionSizeEnSp,
   val dailyCapInput: String = "",
@@ -66,8 +77,11 @@ data class PrefsState(
 
 /** Callbacks of the preferences sections. */
 class PrefsActions(
-  val onDefaultModel: (String) -> Unit = {},
-  val onMoveFallback: (Int, Boolean) -> Unit = { _, _ -> },
+  val onModelIdInput: (String) -> Unit = {},
+  val onAddTypedModel: () -> Unit = {},
+  val onAddCatalogModel: (String) -> Unit = {},
+  val onMoveModel: (String, Boolean) -> Unit = { _, _ -> },
+  val onRemoveModel: (String) -> Unit = {},
   val onCaptionSize: (Int) -> Unit = {},
   val onDailyCapInput: (String) -> Unit = {},
   val onOfflineOnly: (Boolean) -> Unit = {},
@@ -91,13 +105,14 @@ class SettingsViewModel(
   private val keyChecker: KeyChecker,
   private val settingsRepository: SettingsRepository,
   private val modelCatalog: ModelCatalog,
+  private val modelListManager: ModelListManager,
+  private val modelAvailability: ModelAvailability,
   private val packManager: OfflinePackManager,
   private val dispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) : ViewModel() {
   private val _state = MutableStateFlow(SettingsUiState())
   val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
-  private var storedFallbacks: List<String> = emptyList()
   private var cachedModels: List<String> = emptyList()
 
   init {
@@ -110,18 +125,31 @@ class SettingsViewModel(
         } catch (e: Exception) {
           emptyList()
         }
-      _state.update { it.copy(prefs = it.prefs.withModels()) }
+      _state.update { it.copy(prefs = it.prefs.withCatalog()) }
+    }
+    viewModelScope.launch(dispatcher) {
+      try {
+        modelListManager.refreshAvailability()
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        // Offline or failing lookup: keep the stored availability marks.
+      }
+    }
+    viewModelScope.launch(dispatcher) {
+      modelAvailability.unavailable.collect { set ->
+        _state.update { it.copy(prefs = it.prefs.copy(unavailable = set)) }
+      }
     }
     viewModelScope.launch(dispatcher) {
       settingsRepository.settings.collect { s ->
-        storedFallbacks = s.models.drop(1)
         _state.update { cur ->
           val p = cur.prefs
           val typed = p.dailyCapInput.filter { it.isDigit() }.toIntOrNull()
           cur.copy(
             prefs =
               p.copy(
-                  defaultModel = s.models.first(),
+                  selectedModels = s.models,
                   captionViSp = s.captionSizeViSp,
                   captionEnSp = s.captionSizeEnSp,
                   dailyCapInput =
@@ -130,7 +158,7 @@ class SettingsViewModel(
                   offlineOnly = s.offlineOnly,
                   speechSource = s.speechSource,
                 )
-                .withModels()
+                .withCatalog()
           )
         }
       }
@@ -179,31 +207,52 @@ class SettingsViewModel(
     }
   }
 
-  /** Models shown as default choices (stored default included even if the list is empty). */
-  private fun PrefsState.withModels(): PrefsState {
-    val choices = (cachedModels + defaultModel).distinct()
-    val ordered = (storedFallbacks + cachedModels).distinct().filter { it != defaultModel }
-    return copy(models = choices, fallbackModels = ordered)
+  /** Free catalog models that are not selected yet. */
+  private fun PrefsState.withCatalog(): PrefsState =
+    copy(catalogModels = cachedModels.filter { it !in selectedModels })
+
+  fun onModelIdInput(text: String) {
+    _state.update { it.copy(prefs = it.prefs.copy(modelIdInput = text, modelAddError = null)) }
   }
 
-  fun onDefaultModel(id: String) {
+  fun onAddTypedModel() {
+    val id = _state.value.prefs.modelIdInput.trim()
+    if (id.isEmpty()) return
+    addModel(id, typed = true)
+  }
+
+  fun onAddCatalogModel(id: String) = addModel(id, typed = false)
+
+  private fun addModel(id: String, typed: Boolean) {
     viewModelScope.launch(dispatcher) {
-      settingsRepository.setModels(
-        listOf(id) + settingsRepository.settings.first().models.filter { it != id }
-      )
+      val result =
+        try {
+          modelListManager.add(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          AddResult.Unverified
+        }
+      _state.update { cur ->
+        val p = cur.prefs
+        val next =
+          when (result) {
+            AddResult.Added ->
+              p.copy(modelAddError = null, modelIdInput = if (typed) "" else p.modelIdInput)
+            AddResult.NotFound -> p.copy(modelAddError = ModelAddError.NotFound)
+            AddResult.Unverified -> p.copy(modelAddError = ModelAddError.Unverified)
+          }
+        cur.copy(prefs = next)
+      }
     }
   }
 
-  /** Moves the fallback at [index] one place up or down; out-of-range moves do nothing. */
-  fun onMoveFallback(index: Int, up: Boolean) {
-    val list = _state.value.prefs.fallbackModels.toMutableList()
-    val target = if (up) index - 1 else index + 1
-    if (index !in list.indices || target !in list.indices) return
-    java.util.Collections.swap(list, index, target)
-    viewModelScope.launch(dispatcher) {
-      val first = settingsRepository.settings.first().models.first()
-      settingsRepository.setModels(listOf(first) + list)
-    }
+  fun onMoveModel(id: String, up: Boolean) {
+    viewModelScope.launch(dispatcher) { settingsRepository.moveModel(id, up) }
+  }
+
+  fun onRemoveModel(id: String) {
+    viewModelScope.launch(dispatcher) { settingsRepository.removeModel(id) }
   }
 
   fun onCaptionSize(sp: Int) {
@@ -254,6 +303,8 @@ class SettingsViewModel(
           app.container.keyChecker,
           app.container.settingsRepository,
           app.container.modelCatalog,
+          app.container.modelListManager,
+          app.container.modelAvailability,
           app.container.offlinePackManager,
         )
       }

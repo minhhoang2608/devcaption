@@ -1,7 +1,9 @@
 package io.github.minhhoang2608.devcaption.ui.settings
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
@@ -46,11 +48,23 @@ class SettingsViewModelTest {
   private val repo = FakeSettingsRepository()
   private val pack = FakeOfflinePackManager(stepMs = 100)
   private val models = listOf("a:free", "b:free", "c:free", "d:free")
+  private val availability = FakeModelAvailability()
 
-  private fun TestScope.vm(kc: KeyChecker = checker) =
-    SettingsViewModel(store, kc, repo, FakeModelCatalog(models), pack, dispatcher).also {
-      advanceUntilIdle()
-    }
+  private fun TestScope.vm(
+    kc: KeyChecker = checker,
+    known: Set<String>? = models.toSet() + "openai/gpt-4o-mini",
+  ) =
+    SettingsViewModel(
+        store,
+        kc,
+        repo,
+        FakeModelCatalog(models),
+        FakeModelListManager(repo, availability, known),
+        availability,
+        pack,
+        dispatcher,
+      )
+      .also { advanceUntilIdle() }
 
   private fun SettingsViewModel.section(s: KeyService) = state.value.keys.getValue(s)
 
@@ -171,34 +185,94 @@ class SettingsViewModelTest {
     }
 
   @Test
-  fun pickDefaultModel_updatesRepoAndState() =
+  fun addCatalogModel_appendsAndDropsFromCatalog() =
     runTest(dispatcher) {
       repo.setModels(listOf("a:free"))
       val vm = vm()
-      vm.onDefaultModel("b:free")
+      assertEquals(listOf("b:free", "c:free", "d:free"), vm.state.value.prefs.catalogModels)
+      vm.onAddCatalogModel("c:free")
       advanceUntilIdle()
-      assertEquals(listOf("b:free", "a:free"), repo.settings.first().models)
-      assertEquals("b:free", vm.state.value.prefs.defaultModel)
-      assertEquals(listOf("a:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
+      assertEquals(listOf("a:free", "c:free"), vm.state.value.prefs.selectedModels)
+      assertEquals(listOf("b:free", "d:free"), vm.state.value.prefs.catalogModels)
     }
 
   @Test
-  fun moveFallback_swapsAndPersists_edgesAreNoOps() =
+  fun addTypedKnownModel_appendsAndClearsInput() =
     runTest(dispatcher) {
       repo.setModels(listOf("a:free"))
       val vm = vm()
-      assertEquals(listOf("b:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
-      vm.onMoveFallback(0, true)
-      vm.onMoveFallback(2, false)
+      vm.onModelIdInput("  openai/gpt-4o-mini ")
+      vm.onAddTypedModel()
       advanceUntilIdle()
-      assertEquals(listOf("a:free"), repo.settings.first().models)
-      vm.onMoveFallback(0, false)
+      assertEquals(listOf("a:free", "openai/gpt-4o-mini"), vm.state.value.prefs.selectedModels)
+      assertEquals("", vm.state.value.prefs.modelIdInput)
+      assertNull(vm.state.value.prefs.modelAddError)
+    }
+
+  @Test
+  fun addTypedUnknownModel_showsNotFound_thenTypingClearsError() =
+    runTest(dispatcher) {
+      repo.setModels(listOf("a:free"))
+      val vm = vm()
+      vm.onModelIdInput("foo/unknown")
+      vm.onAddTypedModel()
       advanceUntilIdle()
-      assertEquals(listOf("c:free", "b:free", "d:free"), repo.settings.first().models.drop(1))
-      assertEquals(listOf("c:free", "b:free", "d:free"), vm.state.value.prefs.fallbackModels)
-      vm.onMoveFallback(1, true)
+      assertEquals(ModelAddError.NotFound, vm.state.value.prefs.modelAddError)
+      assertEquals("foo/unknown", vm.state.value.prefs.modelIdInput)
+      assertEquals(listOf("a:free"), vm.state.value.prefs.selectedModels)
+      vm.onModelIdInput("foo/unknow")
+      assertNull(vm.state.value.prefs.modelAddError)
+    }
+
+  @Test
+  fun addTypedModel_listUnreachable_showsUnverified() =
+    runTest(dispatcher) {
+      repo.setModels(listOf("a:free"))
+      val vm = vm(known = null)
+      vm.onModelIdInput("openai/gpt-4o-mini")
+      vm.onAddTypedModel()
       advanceUntilIdle()
-      assertEquals(listOf("b:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
+      assertEquals(ModelAddError.Unverified, vm.state.value.prefs.modelAddError)
+      assertEquals(listOf("a:free"), vm.state.value.prefs.selectedModels)
+    }
+
+  @Test
+  fun moveModel_reordersAndEdgesAreNoOps() =
+    runTest(dispatcher) {
+      repo.setModels(listOf("a:free", "b:free", "c:free"))
+      val vm = vm()
+      vm.onMoveModel("a:free", true)
+      vm.onMoveModel("c:free", false)
+      advanceUntilIdle()
+      assertEquals(listOf("a:free", "b:free", "c:free"), vm.state.value.prefs.selectedModels)
+      vm.onMoveModel("c:free", true)
+      advanceUntilIdle()
+      assertEquals(listOf("a:free", "c:free", "b:free"), vm.state.value.prefs.selectedModels)
+      vm.onMoveModel("c:free", true)
+      advanceUntilIdle()
+      assertEquals(listOf("c:free", "a:free", "b:free"), vm.state.value.prefs.selectedModels)
+    }
+
+  @Test
+  fun removeModel_removes_butKeepsLastOne() =
+    runTest(dispatcher) {
+      repo.setModels(listOf("a:free", "b:free"))
+      val vm = vm()
+      vm.onRemoveModel("a:free")
+      advanceUntilIdle()
+      assertEquals(listOf("b:free"), vm.state.value.prefs.selectedModels)
+      vm.onRemoveModel("b:free")
+      advanceUntilIdle()
+      assertEquals(listOf("b:free"), vm.state.value.prefs.selectedModels)
+    }
+
+  @Test
+  fun openingSettings_marksModelsMissingFromOpenRouter() =
+    runTest(dispatcher) {
+      repo.setModels(listOf("a:free", "gone/model"))
+      availability.markUnavailable("a:free")
+      val vm = vm()
+      assertEquals(setOf("gone/model"), vm.state.value.prefs.unavailable)
     }
 
   @Test
@@ -298,11 +372,17 @@ class SettingsViewModelTest {
 
             override suspend fun allModelIds(): Set<String>? = null
           },
+          FakeModelListManager(repo, availability),
+          availability,
           pack,
           dispatcher,
         )
       advanceUntilIdle()
-      assertEquals(listOf(repo.settings.first().models.first()), vm.state.value.prefs.models)
+      assertEquals(
+        listOf(repo.settings.first().models.first()),
+        vm.state.value.prefs.selectedModels,
+      )
+      assertTrue(vm.state.value.prefs.catalogModels.isEmpty())
     }
 
   private val sx = KeyService.SONIOX

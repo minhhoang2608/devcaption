@@ -57,8 +57,11 @@ fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
   val state by vm.state.collectAsStateWithLifecycle()
   val actions =
     PrefsActions(
-      onDefaultModel = vm::onDefaultModel,
-      onMoveFallback = vm::onMoveFallback,
+      onModelIdInput = vm::onModelIdInput,
+      onAddTypedModel = vm::onAddTypedModel,
+      onAddCatalogModel = vm::onAddCatalogModel,
+      onMoveModel = vm::onMoveModel,
+      onRemoveModel = vm::onRemoveModel,
       onCaptionSize = vm::onCaptionSize,
       onDailyCapInput = vm::onDailyCapInput,
       onOfflineOnly = vm::onOfflineOnly,
@@ -206,49 +209,89 @@ private fun CheckUi.text(): String =
 
 @Composable
 private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
+  val models = prefs.selectedModels
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(R.string.pref_models_title), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(R.string.pref_default_model), style = MaterialTheme.typography.labelLarge)
-    prefs.models.forEachIndexed { i, id ->
-      Row(
-        modifier =
-          Modifier.fillMaxWidth()
-            .selectable(
-              selected = id == prefs.defaultModel,
-              role = Role.RadioButton,
-              onClick = { actions.onDefaultModel(id) },
-            )
-            .testTag("pref_default_model_$i"),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        RadioButton(selected = id == prefs.defaultModel, onClick = null)
-        Text(
-          id,
-          modifier = Modifier.padding(start = 8.dp),
-          style = MaterialTheme.typography.bodyMedium,
-        )
-      }
-    }
-    Text(stringResource(R.string.pref_fallback_models), style = MaterialTheme.typography.labelLarge)
-    prefs.fallbackModels.forEachIndexed { i, id ->
+    models.forEachIndexed { i, id ->
       Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(id, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Column(modifier = Modifier.weight(1f).testTag("pref_model_$i")) {
+          Text(id, style = MaterialTheme.typography.bodyMedium)
+          if (id in prefs.unavailable) {
+            Text(
+              stringResource(R.string.pref_model_unavailable),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.testTag("pref_model_unavailable_$i"),
+            )
+          }
+        }
         IconButton(
-          onClick = { actions.onMoveFallback(i, true) },
+          onClick = { actions.onMoveModel(id, true) },
           enabled = i > 0,
-          modifier = Modifier.testTag("pref_fallback_up_$i"),
+          modifier = Modifier.testTag("pref_model_up_$i"),
         ) {
           Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.pref_move_up))
         }
         IconButton(
-          onClick = { actions.onMoveFallback(i, false) },
-          enabled = i < prefs.fallbackModels.lastIndex,
-          modifier = Modifier.testTag("pref_fallback_down_$i"),
+          onClick = { actions.onMoveModel(id, false) },
+          enabled = i < models.lastIndex,
+          modifier = Modifier.testTag("pref_model_down_$i"),
         ) {
           Icon(painterResource(R.drawable.ic_arrow_down), stringResource(R.string.pref_move_down))
         }
+        IconButton(
+          onClick = { actions.onRemoveModel(id) },
+          enabled = models.size > 1,
+          modifier = Modifier.testTag("pref_model_remove_$i"),
+        ) {
+          Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.pref_model_remove))
+        }
       }
       HorizontalDivider()
+    }
+    val error =
+      when (prefs.modelAddError) {
+        ModelAddError.NotFound -> stringResource(R.string.pref_model_not_found)
+        ModelAddError.Unverified -> stringResource(R.string.pref_model_unverified)
+        null -> null
+      }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+      OutlinedTextField(
+        value = prefs.modelIdInput,
+        onValueChange = actions.onModelIdInput,
+        label = { Text(stringResource(R.string.pref_model_id_label)) },
+        placeholder = { Text(stringResource(R.string.pref_model_id_placeholder)) },
+        singleLine = true,
+        isError = error != null,
+        supportingText =
+          error?.let { { Text(it, modifier = Modifier.testTag("pref_model_error")) } },
+        modifier = Modifier.weight(1f).testTag("pref_model_id_input"),
+      )
+      Button(
+        onClick = actions.onAddTypedModel,
+        enabled = prefs.modelIdInput.isNotBlank(),
+        modifier = Modifier.padding(start = 8.dp, top = 8.dp).testTag("pref_model_add"),
+      ) {
+        Text(stringResource(R.string.pref_model_add))
+      }
+    }
+    if (prefs.catalogModels.isNotEmpty()) {
+      Text(
+        stringResource(R.string.pref_model_catalog_title),
+        style = MaterialTheme.typography.labelLarge,
+      )
+      prefs.catalogModels.forEachIndexed { i, id ->
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Text(id, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+          IconButton(
+            onClick = { actions.onAddCatalogModel(id) },
+            modifier = Modifier.testTag("pref_catalog_add_$i"),
+          ) {
+            Icon(painterResource(R.drawable.ic_add), stringResource(R.string.pref_model_add))
+          }
+        }
+        HorizontalDivider()
+      }
     }
   }
 }

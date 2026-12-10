@@ -1,0 +1,35 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+- scrollUntilVisible:
+    element:
+      id: "pref_model_id_input"
+- tapOn:
+    id: "pref_model_id_input"
+- inputText: "openai/gpt-4o-mini"
+- hideKeyboard
+- tapOn:
+    id: "pref_model_add"
+- assertVisible:
+    id: "pref_model_1"
+- assertVisible: "openai/gpt-4o-mini"
+- tapOn:
+    id: "pref_model_id_input"
+- inputText: "foo/khong-co"
+- hideKeyboard
+- tapOn:
+    id: "pref_model_add"
+- assertVisible: "Không tìm thấy model này trên OpenRouter."
+- tapOn:
+    id: "pref_model_down_0"
+- assertVisible:
+    id: "pref_model_remove_1"
+- tapOn:
+    id: "pref_model_remove_1"
+- assertNotVisible:
+    id: "pref_model_1"

@@ -26,5 +26,6 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "pack_download"
 - extendedWaitUntil:
-    visible: "Xoá"
+    visible:
+      id: "pack_delete"
     timeout: 10000
