@@ -20,4 +20,10 @@
     <string name="glossary_delete">Xoá</string>
     <string name="glossary_error_empty">Thuật ngữ không được để trống</string>
     <string name="glossary_error_duplicate">Thuật ngữ đã có trong bảng</string>
+    <string name="history_title">Lịch sử</string>
+    <string name="history_search">Tìm kiếm</string>
+    <string name="history_favorites_only">Chỉ yêu thích</string>
+    <string name="history_favorite">Yêu thích</string>
+    <string name="history_delete">Xoá</string>
+    <string name="action_back">Quay lại</string>
 </resources>

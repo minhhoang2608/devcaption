@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +20,10 @@ import org.robolectric.annotation.Config
 class AppShellTest {
   @get:Rule val rule = createComposeRule()
 
-  private fun show() = rule.setContent { DevCaptionTheme { DevCaptionAppShell() } }
+  private fun show() =
+    rule.setContent {
+      DevCaptionTheme { DevCaptionAppShell(historyRepository = FakeHistoryRepository()) }
+    }
 
   @Test
   fun bottomBar_showsThreeTabs() {
@@ -50,6 +54,17 @@ class AppShellTest {
     rule.onNodeWithTag("screen_glossary").assertIsDisplayed()
     rule.onNodeWithTag("screen_live").assertDoesNotExist()
     rule.onNodeWithTag("tab_translate").performClick()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+  }
+
+  @Test
+  fun historyIcon_opensHistory_andBackReturns() {
+    show()
+    rule.onNodeWithTag("action_history").performClick()
+    rule.onNodeWithTag("screen_history").assertIsDisplayed()
+    rule.onNodeWithText("Lịch sử").assertIsDisplayed()
+    rule.onNodeWithTag("tab_live").assertDoesNotExist()
+    rule.onNodeWithTag("history_back").performClick()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
   }
 }

@@ -1,0 +1,66 @@
+package io.github.minhhoang2608.devcaption.ui.history
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class HistoryScreenTest {
+  @get:Rule val rule = createComposeRule()
+
+  private val items =
+    listOf(
+      HistoryItem(2, "src two", "kết quả hai", Direction.EN_VI, "OpenRouter", createdAt = 2),
+      HistoryItem(1, "src one", "kết quả một", Direction.VI_EN, "ML Kit", true, createdAt = 1),
+    )
+  private val calls = mutableListOf<String>()
+
+  private fun show() =
+    rule.setContent {
+      DevCaptionTheme {
+        HistoryScreen(
+          state = HistoryUiState(items = items),
+          onQueryChange = { calls += "q:$it" },
+          onToggleFavoritesOnly = { calls += "fav" },
+          onToggleFavorite = { id, f -> calls += "star:$id:$f" },
+          onDelete = { calls += "del:$it" },
+          onBack = { calls += "back" },
+        )
+      }
+    }
+
+  @Test
+  fun rendersItemsAndLabels() {
+    show()
+    rule.onNodeWithTag("history_item_2").assertIsDisplayed()
+    rule.onNodeWithTag("history_item_1").assertIsDisplayed()
+    rule.onNodeWithText("Tìm kiếm").assertIsDisplayed()
+    rule.onNodeWithText("Chỉ yêu thích").assertIsDisplayed()
+    rule.onNodeWithText("kết quả hai").assertIsDisplayed()
+  }
+
+  @Test
+  fun interactionsCallBack() {
+    show()
+    rule.onNodeWithTag("history_search").performTextInput("x")
+    rule.onNodeWithTag("history_filter_favorites").performClick()
+    rule.onNodeWithTag("history_star_2").performClick()
+    rule.onNodeWithTag("history_star_1").performClick()
+    rule.onNodeWithTag("history_delete_2").performClick()
+    rule.onNodeWithTag("history_back").performClick()
+    assertEquals(listOf("q:x", "fav", "star:2:true", "star:1:false", "del:2", "back"), calls)
+  }
+}

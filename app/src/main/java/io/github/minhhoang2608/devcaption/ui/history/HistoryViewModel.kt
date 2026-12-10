@@ -1,0 +1,52 @@
+package io.github.minhhoang2608.devcaption.ui.history
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HistoryViewModel(private val repository: HistoryRepository) : ViewModel() {
+  private val query = MutableStateFlow("")
+  private val favoritesOnly = MutableStateFlow(false)
+
+  val state: StateFlow<HistoryUiState> =
+    combine(query, favoritesOnly) { q, f -> q to f }
+      .flatMapLatest { (q, f) ->
+        repository.observe(q, f).map { HistoryUiState(query = q, favoritesOnly = f, items = it) }
+      }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
+
+  fun onQueryChange(value: String) {
+    query.value = value
+  }
+
+  fun onToggleFavoritesOnly() {
+    favoritesOnly.value = !favoritesOnly.value
+  }
+
+  fun onToggleFavorite(id: Long, favorite: Boolean) {
+    viewModelScope.launch { repository.setFavorite(id, favorite) }
+  }
+
+  fun onDelete(id: Long) {
+    viewModelScope.launch { repository.delete(id) }
+  }
+
+  companion object {
+    fun factory(repository: HistoryRepository): ViewModelProvider.Factory = viewModelFactory {
+      initializer { HistoryViewModel(repository) }
+    }
+  }
+}
