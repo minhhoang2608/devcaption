@@ -118,6 +118,15 @@ val expectedPermissions =
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WAKE_LOCK",
   )
+// ML Kit Translate pulls these four Firebase infrastructure artifacts (JSON encoders, component
+// registry, annotations). They contain no analytics or network code; everything else stays banned.
+val allowedTransitiveDependencies =
+  setOf(
+    "com.google.firebase:firebase-encoders",
+    "com.google.firebase:firebase-encoders-json",
+    "com.google.firebase:firebase-components",
+    "com.google.firebase:firebase-annotations",
+  )
 val bannedDependencies =
   listOf(
     Regex("com\\.google\\.firebase:.*"),
@@ -160,7 +169,9 @@ androidComponents {
             "Merged manifest permissions differ. Missing: ${expectedPermissions - found}, unexpected: ${found - expectedPermissions}"
           }
           val banned =
-            runtimeModules.get().filter { id -> bannedDependencies.any { it.matches(id) } }
+            runtimeModules.get().filter { id ->
+              id !in allowedTransitiveDependencies && bannedDependencies.any { it.matches(id) }
+            }
           check(banned.isEmpty()) { "Banned analytics/Firebase/ads dependencies: $banned" }
         }
       }
