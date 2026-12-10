@@ -18,5 +18,6 @@ object GoldenHandlers {
       "glossary" to ::glossaryCase,
       "rate-limit" to ::rateLimitCase,
       "prompt" to ::promptCase,
+      "caption-queue" to ::captionQueueCase,
     )
 }
