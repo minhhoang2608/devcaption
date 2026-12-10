@@ -18,6 +18,15 @@ collect() {
            | {number, title, body, labels: [.labels[].name]}
            | . + {prio: ([.labels[] | select(startswith("priority:p")) | ltrimstr("priority:p") | tonumber] | min // 9)}]
           | sort_by(.prio, .number) | map(del(.prio))' >"$all"
+  # Skip tickets waiting for a BA/Tech Lead decision: the decision run dispatches triage again.
+  local n waiting=()
+  for n in $(jq -r '.[].number' "$all"); do
+    [[ -n "$(pending_decider "$n")" ]] && waiting+=("$n")
+  done
+  if ((${#waiting[@]} > 0)); then
+    jq --argjson w "$(printf '%s\n' "${waiting[@]}" | jq -s 'map(tonumber)')" 'map(select(.number as $x | $w | index($x) | not))' "$all" >"$all.tmp"
+    mv "$all.tmp" "$all"
+  fi
   jq --argjson n "${MAX_TRIAGE_PER_RUN:-3}" '.[:$n]' "$all" >"$INPUT"
   gh issue list --state open --limit 200 --json number,title,labels \
     --jq '[.[] | {number, title, labels: [.labels[].name]}]' >.factory/context.json
@@ -92,8 +101,8 @@ $reason"
         clear_status "$n"
         gh issue close "$n" --reason "not planned" --comment ":link: Duplicate of #$dup. $reason" >/dev/null
         ;;
-      needs_human)
-        escalate "$n" "Triage: $reason"
+      ask_ba | needs_human)
+        escalate "$n" "Triage: $reason" ba
         ;;
       *)
         log "unknown decision '$decision' for #$n"

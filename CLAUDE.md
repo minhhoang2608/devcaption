@@ -17,7 +17,7 @@ The project is built by an AI software factory. Read the source documents before
 | `docs/factory-setup.md`            | Human setup checklist                                                                   |
 | `docs/design/`                     | Screens, design tokens and the logo (`docs/design/logo/`)                               |
 
-`docs/` is **human-owned input**. Agents read it and never edit it. Never invent branding, colours or copy: if a UI ticket depends on a visual detail that isn't in `docs/design/`, report `blocked`.
+`docs/` is **human-owned input**. Agents read it and never edit it. Never invent branding, colours or copy on your own: if a UI ticket depends on a visual detail that isn't in `docs/design/`, report `blocked` with `"topic": "product"`, and the BA decides it (see Decisions).
 
 ## Repository layout
 
@@ -74,7 +74,7 @@ All sub-tickets closed → the BA verifies the parent feature end to end → clo
 | `status:testing`                              | Merged into `dev`, waiting for Tester                                                                                                             |
 | `status:done`                                 | Verified on `dev`, closed                                                                                                                         |
 | `agent:dev-1` / `agent:dev-2` / `agent:dev-3` | Which Dev holds the ticket. **All three are fullstack and interchangeable**                                                                       |
-| `needs-human`                                 | Stuck: every agent skips it until a human removes the label                                                                                       |
+| `needs-human`                                 | Only on the Real-device checklist (phone-only checks). Never used for stuck tickets: those get a Tech Lead or BA decision                         |
 | `test:real-device`                            | Needs a check on a physical phone (paired with `needs-human`)                                                                                     |
 | `type:feature` / `type:bug` / `type:chore`    | Ticket type                                                                                                                                       |
 | `type:epic`                                   | Parent feature split into sub-tickets by the Tech Lead. Never assigned; verified end to end when all sub-tickets are closed                       |
@@ -88,7 +88,7 @@ All sub-tickets closed → the BA verifies the parent feature end to end → clo
 - **No backend, no secrets in the build.** API keys come from the user at runtime and live only in `KeyStore` (Android Keystore AES-GCM). Never put a key in `BuildConfig`, resources, logs, tests or the repo. Never read, print or commit `.env` files, keystores or tokens.
 - **Free first.** No paid service, analytics, telemetry, Firebase or ads. Usage limits (18 OpenRouter calls per minute, daily cap counted by UTC date) and the offline fallback are product features, not optimisations.
 - **Every change ships with tests.** Unit tests for logic (services faked, `MockWebServer` for HTTP/WebSocket, virtual time), Room migration tests, and a Maestro flow for any new main user flow. See `testing-strategy`.
-- **`tests/golden/` is read-only for agents.** If a golden case looks wrong, stop and report `blocked`. Never change the fixture to make code pass.
+- **`tests/golden/` is read-only for agents.** If a golden case looks wrong, stop and report `blocked` (the Tech Lead decides). Never change the fixture to make code pass.
 - Keep each PR to one ticket. Make no drive-by refactors. Follow the existing style.
 - **Formatting:** Kotlin and Gradle files by Spotless (ktfmt); CI fails on `./gradlew spotlessCheck`, so run `./gradlew spotlessApply` before pushing. Factory files (YAML, JSON, Markdown outside `docs/`, hooks) by Prettier (`npm ci` at the repo root, `npm run format`).
 - Write tickets, PRs, commits, code and comments in English. User-facing UI strings are Vietnamese and live in `res/values/strings.xml`.
@@ -104,12 +104,13 @@ All sub-tickets closed → the BA verifies the parent feature end to end → clo
 5. Tester verified the acceptance criteria on `dev`. Anything that only a physical phone can verify is flagged `test:real-device` for a human.
 6. There are no secrets, no TODOs without a linked issue, and no edits to `docs/` or `tests/golden/`.
 
-## Escalation (`needs-human`)
+## Decisions (no human in the loop)
 
-Escalate by reporting `"outcome": "blocked"` with a clear reason in `.factory/result.json`; the workflow adds `needs-human`. Do this when:
+The factory never waits for the owner. The only thing a human does is the phone-only checks on the **Real-device checklist** (`test:real-device` + `needs-human`): the microphone through a laptop speaker, real Deepgram/OpenRouter quality, the text-selection menu in another app, an hour in the background.
 
-- The spec is ambiguous or contradicts `docs/`, or a golden test seems wrong.
-- The change needs secrets, paid services, a signing keystore, or edits to `.github/workflows/` (agents have no permission for those).
-- Something can only be verified on a real phone (microphone through a laptop speaker, real Deepgram/OpenRouter quality, the text-selection menu in another app, an hour in the background).
+Everything else that blocks a ticket is decided by an agent (`decide.yml`), and the decision is posted on the ticket as `Decision (Tech Lead|BA)`. The owner reads the decisions in the daily report. Report `"outcome": "blocked"` with the exact question, the options and a `topic`:
 
-Workflows also escalate automatically when a limit in `.github/factory.env` is exceeded (review rounds, CI-fix attempts, rebase attempts, repeated agent failures). A Claude **usage-limit** error is not a failure: the run counts as paused and resumes after the limit resets.
+- `"topic": "code"` → the **Tech Lead** decides: architecture, libraries, tests, a golden case that looks wrong, CI, limits, a change that would need secrets, paid services, a signing keystore or `.github/workflows/` edits (it picks a workaround or closes the ticket).
+- `"topic": "product"` → the **BA** decides: flow, scope, docs gaps or conflicts with `docs/`, design, UI/UX, Vietnamese copy.
+
+Workflows also ask the Tech Lead automatically when a limit in `.github/factory.env` is exceeded (review rounds, CI-fix attempts, rebase attempts, repeated agent failures); every decision resets those counters. Follow any `Decision (...)` comment on your ticket: it overrides older instructions, and the decided values (copy, flow) count as if they were in `docs/`. A Claude **usage-limit** error is not a failure: the run counts as paused and resumes after the limit resets.

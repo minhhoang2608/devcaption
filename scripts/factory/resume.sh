@@ -24,11 +24,29 @@ stale_issues() {
               | select((now - (.updatedAt | fromdateiso8601)) > ($stale * 60)) | .number"
 }
 
+# --- Waiting for a decision: tickets with an unanswered decision request are left to decide.yml ---
+# A request whose decision run was paused, failed or lost is dispatched again once the ticket is stale.
+active_decide="$(active_runs decide.yml || true)"
+declare -A deciding=()
+for n in $(gh issue list --state open --limit 200 --json number,labels,updatedAt \
+  --jq ".[] | select([.labels[].name] | index(\"needs-human\") | not) | .number"); do
+  d="$(pending_decider "$n")"
+  [[ -z "$d" ]] && continue
+  deciding[$n]=1
+  mentions "$active_decide" "$n" && continue
+  stale_now="$(gh issue view "$n" --json updatedAt --jq "(now - (.updatedAt | fromdateiso8601)) > ($stale * 60)")"
+  [[ "$stale_now" == true ]] || continue
+  dispatch decide.yml -f issue="$n" -f decider="$d"
+  resumed=$((resumed + 1))
+done
+is_deciding() { [[ -n "${deciding[$1]:-}" ]]; }
+
 # --- Dev work in progress ---
 for pair in "status:in-progress:assigned" "status:changes-requested:changes-requested" "status:needs-rebase:rebase"; do
   label="${pair%:*}"
   reason="${pair##*:}"
   for n in $(stale_issues "$label"); do
+    is_deciding "$n" && continue
     mentions "$active_dev" "$n" && continue
     role="$(role_of_issue "$n")"
     if [[ -z "$role" ]]; then escalate "$n" "Ticket is $label but has no agent:* label."; continue; fi
@@ -74,6 +92,7 @@ done
 
 # --- Waiting for review ---
 for n in $(stale_issues status:review); do
+  is_deciding "$n" && continue
   pr="$(pr_for_issue "$n")"
   role="$(role_of_issue "$n")"
   if [[ -z "$pr" ]]; then

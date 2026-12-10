@@ -91,8 +91,10 @@ jobs:
             each acceptance criterion), risks and open questions. Do not change any other file.
 
             Finally write `.factory/result.json`:
-            `{"outcome":"planned"}`, or `{"outcome":"blocked","reason":"<why a human is needed>"}` when the ticket
-            is ambiguous, contradicts docs/, is too big, or needs secrets or workflow changes. When the ticket is
+            `{"outcome":"planned"}`, or `{"outcome":"blocked","topic":"code"|"product","reason":"<the exact question and the options>"}`
+            when the ticket is ambiguous, contradicts docs/, is too big, or needs secrets or workflow changes. No human is
+            asked: `topic` "product" (flow, docs, design, UI/UX, copy) goes to the BA, "code" to the Tech Lead, and their
+            decision is posted on the ticket before you run again. Follow any `Decision (...)` comment on the ticket. When the ticket is
             fine but tickets it depends on are not merged into dev yet, write
             `{"outcome":"waiting","blockers":[<issue numbers>],"reason":"<what is missing>"}` instead: no human is
             needed, the factory assigns it again once those tickets are on dev.
@@ -142,7 +144,9 @@ jobs:
             or `.github/workflows/`. Never push to dev/main, and never merge.
 
             Finally write `.factory/result.json`:
-            `{"outcome":"pr_opened"|"pushed"|"no_changes"|"waiting"|"blocked","pr":<number or null>,"summary":"<one line>","reason":"<only when blocked or waiting>","blockers":[<issue numbers, only when waiting>]}`
+            `{"outcome":"pr_opened"|"pushed"|"no_changes"|"waiting"|"blocked","pr":<number or null>,"summary":"<one line>","reason":"<only when blocked or waiting>","topic":"code"|"product" (only when blocked),"blockers":[<issue numbers, only when waiting>]}`
+            `blocked` is decided by the Tech Lead ("code") or the BA ("product"), never by a human. Follow any
+            `Decision (...)` comment on the ticket.
 
       - name: Apply result
         if: steps.impl.outcome == 'success'

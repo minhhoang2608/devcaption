@@ -1,0 +1,113 @@
+# Decide. The factory never waits for a human (only phone-only checks go to the Real-device checklist).
+# When a ticket is stuck, scripts/factory/lib.sh `escalate` posts a decision request and dispatches this:
+#   decider tech-lead -> code, architecture, tests, CI, limits, process
+#   decider ba        -> flow, docs, design, UI/UX, copy
+# The agent posts its decision on the ticket and the ticket resumes, closes, or goes to the other decider.
+# The owner reads every decision (<!-- factory:decision ... -->) in the daily report.
+name: Decide
+run-name: "Decide #${{ inputs.issue }} (${{ inputs.decider }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+        type: string
+      decider:
+        description: Who decides
+        required: true
+        type: choice
+        options: [tech-lead, ba]
+
+permissions: {}
+
+concurrency:
+  group: decide-${{ inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Decide
+    if: vars.FACTORY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      actions: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ inputs.issue }}
+      DECIDER: ${{ inputs.decider }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+      - uses: ./.github/actions/factory-setup
+      - name: Collect context
+        id: collect
+        run: '"$FACTORY_BIN/decide.sh" collect'
+      - name: Decide (Tech Lead)
+        id: tech_lead
+        if: inputs.decider == 'tech-lead'
+        uses: ./.github/actions/run-agent
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          model: ${{ env.MODEL_TECH_LEAD }}
+          max_turns: ${{ env.TURNS_TECH_LEAD }}
+          allowed_tools: "Read,Glob,Grep,Write,Skill,Bash(git show:*),Bash(git diff:*),Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh run view:*),Bash(gh run list:*)"
+          prompt: |
+            You are the **Tech Lead** of the DevCaption AI software factory, in DECIDE mode.
+            Read `CLAUDE.md` and `.claude/agents/tech-lead.md` (section "Decide mode").
+
+            Ticket #${{ inputs.issue }} is stuck. Its latest `<!-- factory:decision-request -->` comment says why.
+            - Ticket, plan, earlier requests and decisions: `.factory/issue.md`
+            - Context: `.factory/input.json` (status, PR number, earlier decisions, `final`)
+            - If a PR is open: `.factory/pr-conversation.md` and `.factory/pr.diff`
+            - CI logs: `gh run list` / `gh run view --log-failed`
+
+            Find the root cause, then make the decision yourself. Nobody else will be asked.
+            Write `.factory/result.json`:
+            `{"action":"resume"|"close"|"handoff","decision":"<markdown: root cause, the option you chose and why, and exact instructions for the next agent>"}`
+            - `resume`: the ticket continues where it was, and the next agent follows your instructions.
+            - `close`: the ticket is not worth doing as written (superseded, impossible without a paid service or secret,
+              duplicate). Say what replaces it.
+            - `handoff`: only when the question is about flow, docs, design, UI/UX or copy: the BA decides that.
+            If `final` is true, earlier decisions did not unblock the ticket: choose a clearly different approach or `close`.
+      - name: Decide (BA)
+        id: ba
+        if: inputs.decider == 'ba'
+        uses: ./.github/actions/run-agent
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          model: ${{ env.MODEL_BA }}
+          max_turns: ${{ env.TURNS_BA }}
+          allowed_tools: "Read,Glob,Grep,Write,Skill,Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(gh issue list:*)"
+          prompt: |
+            You are the **BA** of the DevCaption AI software factory, in DECIDE mode.
+            Read `CLAUDE.md` and `.claude/agents/ba.md` (section "Decide mode").
+
+            Ticket #${{ inputs.issue }} is stuck on a product question. Its latest `<!-- factory:decision-request -->`
+            comment says what is missing.
+            - Ticket, plan, earlier requests and decisions: `.factory/issue.md`
+            - Context: `.factory/input.json` (status, PR number, earlier decisions, `final`)
+            - If a PR is open: `.factory/pr-conversation.md` and `.factory/pr.diff`
+            - Product sources: `docs/` (scope, features, screens) and `docs/design/` (tokens, layout, copy)
+
+            Make the decision yourself, the way the owner would, consistent with `docs/`. Nobody else will be asked.
+            Write `.factory/result.json`:
+            `{"action":"resume"|"close"|"handoff","decision":"<markdown: the question, the option you chose and why, and the exact values (Vietnamese copy strings, flow steps, layout) the Dev must use>"}`
+            - `resume`: the ticket continues with your decision.
+            - `close`: the ticket conflicts with the product scope in `docs/`. Say why.
+            - `handoff`: only when the question is really about code or architecture: the Tech Lead decides that.
+            If `final` is true, earlier decisions did not unblock the ticket: choose a clearly different option or `close`.
+      - name: Apply decision
+        if: always() && steps.collect.outcome == 'success'
+        env:
+          OUTCOME: ${{ steps.tech_lead.outputs.outcome || steps.ba.outputs.outcome || 'failed' }}
+        run: '"$FACTORY_BIN/decide.sh" apply'

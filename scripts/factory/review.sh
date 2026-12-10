@@ -176,9 +176,10 @@ $body" >/dev/null
       fi
       send_back changes-requested
       ;;
-    needs_human)
-      set_commit_status "$SHA" failure "Needs human decision"
-      escalate "$ISSUE" "Tech Lead: $body"
+    ask_ba | needs_human)
+      # The Tech Lead decides code questions itself; only product questions go to the BA.
+      set_commit_status "$SHA" failure "Waiting for a BA decision"
+      escalate "$ISSUE" "Tech Lead review of PR #$PR: $body" ba
       ;;
     *)
       set_commit_status "$SHA" error "Invalid review result"

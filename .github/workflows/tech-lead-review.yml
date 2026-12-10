@@ -146,9 +146,11 @@ jobs:
               `git diff origin/dev...pr-head`). The working tree is `dev`.
 
             Do not modify any repository file. Write `.factory/result.json`:
-            `{"verdict":"approve"|"changes_requested"|"needs_human","body":"<markdown review: what is good; numbered required changes with file:line>"}`
+            `{"verdict":"approve"|"changes_requested"|"ask_ba","body":"<markdown review: what is good; numbered required changes with file:line>"}`
             Approve only when every acceptance criterion is implemented and tested and no blocking checklist item fails.
-            Use `needs_human` only for product or spec decisions an agent cannot make.
+            Decide code, architecture and test questions yourself; never wait for a human. Use `ask_ba` only for a
+            product question (flow, docs, design, UI/UX, copy, or a conflict with a rule in `docs/`): state the question
+            and the options, and the BA decides.
       - name: Apply verdict
         env:
           OUTCOME: ${{ steps.agent.outputs.outcome }}

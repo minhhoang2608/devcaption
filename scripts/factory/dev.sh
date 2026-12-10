@@ -12,6 +12,8 @@ cmd="${1:?command required}"
 PLAN_FILE="${PLAN_FILE:-.factory/plan.md}"
 
 # Issue numbers listed in result.json "blockers" (space separated).
+# Who decides a Dev's `blocked` question: the BA for product topics, otherwise the Tech Lead.
+decider_of_result() { [[ "$(result_get .topic)" == product ]] && echo ba || echo tech-lead; }
 result_blockers() { jq -r '(.blockers // []) | map(tostring) | join(" ")' "$RESULT_FILE"; }
 
 route() {
@@ -108,7 +110,7 @@ plan_apply() {
     return 0
   fi
   if [[ "$outcome" == blocked || "$outcome" == waiting ]]; then
-    escalate "$ISSUE" "Dev could not plan: $(result_get .reason)"
+    escalate "$ISSUE" "Dev could not plan: $(result_get .reason)" "$(decider_of_result)"
     set_output proceed false
     return 0
   fi
@@ -142,7 +144,7 @@ apply() {
       return 0
       ;;
     blocked)
-      escalate "$ISSUE" "Dev ($ROLE) is blocked: $(result_get .reason)"
+      escalate "$ISSUE" "Dev ($ROLE) is blocked: $(result_get .reason)" "$(decider_of_result)"
       return 0
       ;;
     pr_opened | pushed | no_changes) ;;

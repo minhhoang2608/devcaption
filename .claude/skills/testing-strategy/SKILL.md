@@ -28,7 +28,7 @@ Every acceptance criterion maps to a test at the lowest level that can prove it.
 - Layout: `tests/golden/<domain>/<case>.json`. Domains: `protected-segments`, `glossary`, `prompt`, `rate-limit`, `usage-day`, `caption-queue`, `fallback`. Humans may add more.
 - Case format: `{ "name": "...", "input": { ... }, "expected": { ... } }`. **`tests/golden/README.md` defines the exact input and expected shape per domain.** Your functions must accept those shapes, or the runner adapts them.
 - The runner is a JUnit 5 `@TestFactory` in `app/src/test/…/golden/GoldenTest.kt`, tagged `golden`, that discovers every JSON file (path passed as the system property `golden.dir`) and calls the matching pure function. The `goldenTest` Gradle task runs only that tag; `testDebugUnitTest` excludes it. The scaffolding ticket creates both.
-- Agents never create, edit or delete files there (hooks block it). If a golden case looks wrong, report `blocked`. Humans add cases (the Tech Lead may ask for them in a `needs-human` ticket).
+- Agents never create, edit or delete files there (hooks block it). If a golden case looks wrong, report `blocked` (`topic` code); the Tech Lead decides. Only humans add or change cases.
 
 ## E2E (Maestro on an Android emulator)
 
