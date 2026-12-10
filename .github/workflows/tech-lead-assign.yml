@@ -1,6 +1,7 @@
 # Runs continuously, not just on a timer. Newly ready tickets, a merge or an escalation dispatch this
-# workflow right away (kick_assign in scripts/factory/lib.sh). The 30-minute cron below is the safety net
-# (GitHub may start scheduled runs a few minutes late):
+# workflow right away (kick_assign in scripts/factory/lib.sh), and after a usage-limit pause resume-timer.yml
+# dispatches it once the limit resets. The 30-minute cron below is only a safety net: GitHub's cron is best
+# effort and can skip runs for hours, so it runs off the busy :00/:30 marks.
 #  1. resume – re-dispatch tickets/PRs that are mid-flow with no agent run queued or running
 #     (for example after a Claude usage-limit pause has reset), and start the next queued ticket of every
 #     Dev that has nothing running. No Claude call.
@@ -13,7 +14,7 @@ run-name: Tech Lead assign + resume
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions: {}
