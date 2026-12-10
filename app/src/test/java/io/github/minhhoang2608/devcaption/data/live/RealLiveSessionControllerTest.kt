@@ -1,9 +1,10 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
-import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ListenState
@@ -101,12 +102,14 @@ class RealLiveSessionControllerTest {
       RealLiveSessionController(
         FakeAudioSource(),
         { speech },
-        FakeTranslateEngine(),
+        FakeLiveTranslator(),
+        FakeRateLimiter(),
         launcher,
         scope,
         usage,
         clock,
         FakeSettingsRepository(),
+        { scope.testScheduler.currentTime },
       )
   }
 
@@ -202,12 +205,14 @@ class RealLiveSessionControllerTest {
       RealLiveSessionController(
         failing,
         { speech },
-        FakeTranslateEngine(),
+        FakeLiveTranslator(),
+        FakeRateLimiter(),
         launcher,
         this,
         FakeUsageCounter(),
         clockAt(base),
         FakeSettingsRepository(),
+        { testScheduler.currentTime },
       )
     c.start()
     runCurrent()
@@ -396,12 +401,19 @@ class RealLiveSessionControllerTest {
     RealLiveSessionController(
       FakeAudioSource(),
       { FakeSpeechEngine() },
-      FakeTranslateEngine(),
+      FakeLiveTranslator(
+        mapOf(
+          "Can we move the release to Thursday?" to
+            "Chúng ta có thể dời ngày release sang thứ Năm không?"
+        )
+      ),
+      FakeRateLimiter(),
       RecordingLauncher(),
       this,
       FakeUsageCounter(),
       clockAt(base),
       FakeSettingsRepository(),
+      { testScheduler.currentTime },
     )
 
   @Test
@@ -412,7 +424,7 @@ class RealLiveSessionControllerTest {
     runCurrent()
     assertEquals(1, c.captions.value.size)
     assertEquals("Can we move the release", c.captions.value[0].english)
-    advanceTimeBy(3_000)
+    advanceTimeBy(6_100)
     runCurrent()
     val first = c.captions.value[0]
     assertEquals("Can we move the release to Thursday?", first.english)
@@ -454,12 +466,14 @@ class RealLiveSessionControllerTest {
       RealLiveSessionController(
         FakeAudioSource(),
         { oneFinalPerSession },
-        FakeTranslateEngine(),
+        FakeLiveTranslator(),
+        FakeRateLimiter(),
         RecordingLauncher(),
         this,
         FakeUsageCounter(),
         clockAt(base),
         FakeSettingsRepository(),
+        { testScheduler.currentTime },
       )
     c.start()
     runCurrent()

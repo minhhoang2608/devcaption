@@ -1,14 +1,16 @@
 package io.github.minhhoang2608.devcaption.domain
 
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine.Step
-import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -19,35 +21,31 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveCaptionAssemblerTest {
-  private class MapEngine(private val vi: String) : TranslateEngine {
-    override suspend fun translate(text: String, direction: Direction) =
-      TranslateResult(vi, TranslationSource.OPENROUTER)
-  }
+  private class GatedTranslator : LiveTranslator {
+    val batches = mutableListOf<CaptionBatch>()
+    val gates = mutableListOf<CompletableDeferred<Unit>>()
 
-  private class GatedEngine : TranslateEngine {
-    val gates = mutableMapOf<String, CompletableDeferred<String>>()
-
-    override suspend fun translate(text: String, direction: Direction): TranslateResult {
-      val g = gates.getOrPut(text) { CompletableDeferred() }
-      return TranslateResult(g.await(), TranslationSource.OPENROUTER)
-    }
-
-    fun gate(text: String) = gates.getOrPut(text) { CompletableDeferred() }
-  }
-
-  private class RecordingEngine : TranslateEngine {
-    val calls = mutableListOf<String>()
-
-    override suspend fun translate(text: String, direction: Direction): TranslateResult {
-      calls += text
-      return TranslateResult("vi:$text", TranslationSource.OPENROUTER)
+    override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
+      batches += batch
+      val g = CompletableDeferred<Unit>()
+      gates += g
+      g.await()
+      return LiveTranslation(batch.sentences.map { LiveSentence(it, "vi:$it") }, LiveSource.Online)
     }
   }
+
+  private fun TestScope.session(
+    events: kotlinx.coroutines.flow.Flow<SpeechEvent>,
+    translator: LiveTranslator,
+  ) =
+    LiveSession(events, translator, CaptionQueue(FakeRateLimiter()), backgroundScope) {
+      currentTime
+    }
 
   @Test
   fun interim_updates_single_trailing_caption() = runTest {
     val flow = MutableSharedFlow<SpeechEvent>()
-    val s = LiveSession(flow, RecordingEngine(), backgroundScope)
+    val s = session(flow, FakeLiveTranslator())
     runCurrent()
     flow.emit(SpeechEvent.Interim("Can we move the release"))
     runCurrent()
@@ -61,133 +59,152 @@ class LiveCaptionAssemblerTest {
   }
 
   @Test
-  fun final_replaces_interim_then_fills_translation() = runTest {
-    val vi = "Chúng ta có thể dời ngày release sang thứ Năm không?"
-    val gated = GatedEngine()
+  fun final_shows_english_at_once_then_fills_translation_after_window() = runTest {
     val en = "Can we move the release to Thursday?"
-    val script =
-      listOf(
-        Step(100, SpeechEvent.Interim("Can we move the release")),
-        Step(100, SpeechEvent.Final(en, 0)),
-      )
-    val s = LiveSession(FakeSpeechEngine(script).events(emptyFlow()), gated, backgroundScope)
-    advanceTimeBy(250)
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
     runCurrent()
+    flow.emit(SpeechEvent.Interim("Can we move the release"))
+    flow.emit(SpeechEvent.Final(en, 0))
+    advanceTimeBy(2_900)
     val before = s.captions.value.single()
     assertEquals(en, before.english)
     assertNull(before.vietnamese)
     assertFalse(before.isInterim)
-    gated.gate(en).complete(vi)
+    advanceTimeBy(200)
     runCurrent()
     val after = s.captions.value.single()
-    assertEquals(vi, after.vietnamese)
+    assertEquals("vi:$en", after.vietnamese)
     assertEquals(CaptionSource.Online, after.source)
-    assertEquals(0, after.speakerIndex)
-    assertFalse(after.isInterim)
+    assertEquals(1, translator.batches.size)
+    assertEquals(CaptionFlushReason.Window, translator.batches.single().reason)
   }
 
   @Test
-  fun out_of_order_translations_keep_speech_order() = runTest {
-    val gated = GatedEngine()
+  fun end_of_events_flushes_pending_batch() = runTest {
+    val translator = FakeLiveTranslator()
+    val script = listOf(Step(100, SpeechEvent.Final("Bye.", 0)))
+    val s = session(FakeSpeechEngine(script).events(emptyFlow()), translator)
+    advanceTimeBy(200)
+    runCurrent()
+    assertEquals(CaptionFlushReason.Stop, translator.batches.single().reason)
+    assertEquals("vi:Bye.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun three_finals_make_one_batch() = runTest {
+    val translator = FakeLiveTranslator()
     val flow = MutableSharedFlow<SpeechEvent>()
-    val s = LiveSession(flow, gated, backgroundScope)
+    val s = session(flow, translator)
+    runCurrent()
+    listOf("a.", "b.", "c.").forEach {
+      flow.emit(SpeechEvent.Final(it, 0))
+      runCurrent()
+    }
+    assertEquals(1, translator.batches.size)
+    assertEquals(CaptionFlushReason.Size, translator.batches.single().reason)
+    assertEquals(listOf("vi:a.", "vi:b.", "vi:c."), s.captions.value.map { it.vietnamese })
+  }
+
+  @Test
+  fun speaker_change_splits_batches() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("one.", 0))
+    flow.emit(SpeechEvent.Final("two.", 1))
+    runCurrent()
+    assertEquals(CaptionFlushReason.Speaker, translator.batches.single().reason)
+    assertEquals("vi:one.", s.captions.value[0].vietnamese)
+    assertNull(s.captions.value[1].vietnamese)
+  }
+
+  @Test
+  fun out_of_order_batches_keep_speech_order() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, gated)
     runCurrent()
     flow.emit(SpeechEvent.Final("first", 0))
     flow.emit(SpeechEvent.Final("second", 1))
+    flow.emit(SpeechEvent.Final("third", 0))
     runCurrent()
-    gated.gate("second").complete("hai")
+    assertEquals(2, gated.batches.size)
+    gated.gates[1].complete(Unit)
     runCurrent()
-    assertEquals(listOf("first", "second"), s.captions.value.map { it.english })
+    assertEquals(listOf("first", "second", "third"), s.captions.value.map { it.english })
     assertNull(s.captions.value[0].vietnamese)
-    assertEquals("hai", s.captions.value[1].vietnamese)
-    gated.gate("first").complete("một")
+    assertEquals("vi:second", s.captions.value[1].vietnamese)
+    gated.gates[0].complete(Unit)
     runCurrent()
-    assertEquals(listOf("một", "hai"), s.captions.value.map { it.vietnamese })
+    assertEquals("vi:first", s.captions.value[0].vietnamese)
   }
 
   @Test
-  fun offline_source_maps_to_Offline() = runTest {
+  fun offline_batch_marks_captions_offline_even_without_text() = runTest {
+    val translator = FakeLiveTranslator()
+    translator.enqueue(LiveTranslation(listOf(LiveSentence("Hello.", null)), LiveSource.Offline))
     val flow = MutableSharedFlow<SpeechEvent>()
-    val s =
-      LiveSession(flow, FakeTranslateEngine(source = TranslationSource.MLKIT), backgroundScope)
+    val s = session(flow, translator)
     runCurrent()
     flow.emit(SpeechEvent.Final("Hello.", 0))
-    runCurrent()
-    assertEquals(CaptionSource.Offline, s.captions.value.single().source)
-  }
-
-  @Test
-  fun engine_error_keeps_english() = runTest {
-    val engine = FakeTranslateEngine().also { it.failWith(TranslateError.Timeout) }
-    val flow = MutableSharedFlow<SpeechEvent>()
-    val s = LiveSession(flow, engine, backgroundScope)
-    runCurrent()
-    flow.emit(SpeechEvent.Final("Hello.", 0))
+    advanceTimeBy(3_000)
     runCurrent()
     val c = s.captions.value.single()
-    assertEquals("Hello.", c.english)
+    assertEquals(CaptionSource.Offline, c.source)
     assertNull(c.vietnamese)
-    assertNull(c.source)
-    assertFalse(c.isInterim)
-    engine.failWith(null)
-    flow.emit(SpeechEvent.Final("Next.", 0))
-    runCurrent()
-    assertEquals("[VI] Next.", s.captions.value.last().vietnamese)
   }
 
   @Test
-  fun interims_never_translated() = runTest {
-    val engine = RecordingEngine()
+  fun stop_flushes_pending_batch() = runTest {
+    val translator = FakeLiveTranslator()
     val flow = MutableSharedFlow<SpeechEvent>()
-    val s = LiveSession(flow, engine, backgroundScope)
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Bye.", 0))
+    runCurrent()
+    assertTrue(translator.batches.isEmpty())
+    s.stop()
+    s.join()
+    assertEquals(CaptionFlushReason.Stop, translator.batches.single().reason)
+    assertEquals("vi:Bye.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun interims_never_translated_and_failed_ignored() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
     runCurrent()
     flow.emit(SpeechEvent.Interim("Hel"))
     flow.emit(SpeechEvent.Final("Hello.", 0))
+    flow.emit(SpeechEvent.Failed("boom"))
     flow.emit(SpeechEvent.Interim("How a"))
+    advanceTimeBy(3_000)
     runCurrent()
-    assertEquals(listOf("Hello."), engine.calls)
+    assertEquals(listOf(listOf("Hello.")), translator.batches.map { it.sentences })
     val list = s.captions.value
     assertEquals(listOf("Hello.", "How a"), list.map { it.english })
     assertTrue(list.last().isInterim)
   }
 
   @Test
-  fun failed_event_does_not_change_list_and_cancel_stops_collection() = runTest {
-    val flow = MutableSharedFlow<SpeechEvent>()
-    val scope = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
-    val s = LiveSession(flow, RecordingEngine(), scope)
-    runCurrent()
-    flow.emit(SpeechEvent.Final("Hi.", 0))
-    runCurrent()
-    flow.emit(SpeechEvent.Failed("boom"))
-    runCurrent()
-    assertEquals(1, s.captions.value.size)
-    scope.cancel()
-    runCurrent()
-    assertEquals(0, flow.subscriptionCount.value)
-  }
-
-  @Test
-  fun new_session_restarts_speaker_numbering() = runTest {
+  fun speaker_numbering_restarts_in_new_session() = runTest {
     val labels = SpeakerLabels("Người %d")
     val flowA = MutableSharedFlow<SpeechEvent>()
-    val scopeA = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
-    val a = LiveSession(flowA, RecordingEngine(), scopeA)
+    val a = session(flowA, FakeLiveTranslator())
     runCurrent()
     flowA.emit(SpeechEvent.Final("From A.", 1))
     runCurrent()
     assertEquals("Người 2", labels.label(a.captions.value.single().speakerIndex))
-    scopeA.cancel()
-    runCurrent()
-
+    a.stop()
     val flowB = MutableSharedFlow<SpeechEvent>()
-    val b = LiveSession(flowB, RecordingEngine(), backgroundScope)
+    val b = session(flowB, FakeLiveTranslator())
     runCurrent()
     flowB.emit(SpeechEvent.Final("From B.", 0))
     runCurrent()
-    val only = b.captions.value.single()
-    assertEquals("From B.", only.english)
-    assertEquals(0, only.speakerIndex)
-    assertEquals("Người 1", labels.label(only.speakerIndex))
+    assertEquals("Người 1", labels.label(b.captions.value.single().speakerIndex))
   }
 }

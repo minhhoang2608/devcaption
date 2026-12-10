@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
 import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -15,6 +16,7 @@ import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
+import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -326,7 +328,7 @@ class AppContainerTest {
       )
     val live = c.liveSessionController
     live.start()
-    scope.advanceTimeBy(4_500)
+    scope.advanceTimeBy(8_000)
     scope.runCurrent()
     val final = live.captions.value.first { !it.isInterim }
     assertEquals("Chúng ta có thể dời ngày release sang thứ Năm không?", final.vietnamese)
@@ -340,7 +342,8 @@ class AppContainerTest {
       val recording = c.translateEngine as HistoryRecordingTranslateEngine
       assertSame(c.textTranslationChain, recording.delegate)
       val live = c.liveSessionController as RealLiveSessionController
-      assertSame(c.textTranslationChain, live.translate)
+      if (e2e) assertTrue(live.liveTranslator is FakeLiveTranslator)
+      else assertTrue(live.liveTranslator is RealLiveTranslator)
     }
   }
 

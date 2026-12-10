@@ -16,6 +16,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryFileIo
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
@@ -60,6 +61,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.LiveTranslator
 import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
@@ -67,6 +69,7 @@ import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
+import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
 import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
@@ -89,6 +92,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.ContinuationInterceptor
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -311,14 +316,42 @@ class AppContainer(
     if (isE2E) FakeAudioSource() else @Suppress("MissingPermission") AudioRecordSource()
   }
 
+  /** One LLM call per caption batch with ML Kit as the fallback; the Fake in E2E. */
+  val liveTranslator: LiveTranslator by lazy {
+    if (isE2E)
+      FakeLiveTranslator(
+        mapOf(
+          "Can we move the release to Thursday?" to
+            "Chúng ta có thể dời ngày release sang thứ Năm không?"
+        )
+      )
+    else
+      RealLiveTranslator(
+        OpenRouterTranslateEngine(openRouterClientFactory(), keyStore, settingsRepository),
+        offlineTranslateEngine,
+        settingsRepository,
+        keyStore,
+        glossaryRepository,
+        usageCounter,
+        modelAvailability,
+        clock,
+      )
+  }
+
   /** Real controller in both modes; E2E feeds it fake speech and a fake translator, no network. */
   val liveSessionController: LiveSessionController by lazy {
     RealLiveSessionController(
       audioSource,
       speechEngineFactory,
-      textTranslationChain,
+      liveTranslator,
+      rateLimiter,
       AndroidLiveServiceLauncher(appContext),
-      appScope,
+      // One thread: LiveContext and CaptionQueue are not thread-safe.
+      CoroutineScope(
+        appScope.coroutineContext +
+          (appScope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
+            .limitedParallelism(1)
+      ),
       usageCounter,
       clock,
       settingsRepository,
