@@ -1,0 +1,1052 @@
+[
+ {
+  "term": "deploy",
+  "translation": "triển khai",
+  "keepEnglish": true,
+  "note": "Giữ nguyên deploy khi nói chuyện"
+ },
+ {
+  "term": "pull request",
+  "translation": "yêu cầu hợp nhất mã",
+  "keepEnglish": true,
+  "note": "Thường gọi tắt là PR"
+ },
+ {
+  "term": "backlog",
+  "translation": "danh sách việc tồn đọng",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "requirement",
+  "translation": "yêu cầu",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "on-call",
+  "translation": "trực sự cố",
+  "keepEnglish": false,
+  "note": "Ca trực xử lý sự cố"
+ },
+ {
+  "term": "commit",
+  "translation": "commit",
+  "keepEnglish": true,
+  "note": "Lưu thay đổi vào git"
+ },
+ {
+  "term": "merge",
+  "translation": "hợp nhất",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "rebase",
+  "translation": "rebase",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "branch",
+  "translation": "nhánh",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "repository",
+  "translation": "kho mã",
+  "keepEnglish": true,
+  "note": "Thường gọi là repo"
+ },
+ {
+  "term": "fork",
+  "translation": "fork",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "clone",
+  "translation": "sao chép kho mã",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "checkout",
+  "translation": "chuyển nhánh",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "cherry-pick",
+  "translation": "cherry-pick",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "code review",
+  "translation": "đánh giá mã",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "review",
+  "translation": "review",
+  "keepEnglish": true,
+  "note": "Xem xét mã của đồng nghiệp"
+ },
+ {
+  "term": "sprint",
+  "translation": "sprint",
+  "keepEnglish": true,
+  "note": "Chu kỳ làm việc Scrum"
+ },
+ {
+  "term": "standup",
+  "translation": "họp đứng hằng ngày",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "retrospective",
+  "translation": "họp nhìn lại",
+  "keepEnglish": true,
+  "note": "Thường gọi là retro"
+ },
+ {
+  "term": "user story",
+  "translation": "câu chuyện người dùng",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "acceptance criteria",
+  "translation": "tiêu chí chấp nhận",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "story point",
+  "translation": "điểm story",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "epic",
+  "translation": "epic",
+  "keepEnglish": true,
+  "note": "Nhóm lớn các ticket"
+ },
+ {
+  "term": "ticket",
+  "translation": "ticket",
+  "keepEnglish": true,
+  "note": "Phiếu công việc"
+ },
+ {
+  "term": "issue",
+  "translation": "issue",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "milestone",
+  "translation": "cột mốc",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "roadmap",
+  "translation": "lộ trình sản phẩm",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "stakeholder",
+  "translation": "bên liên quan",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "deadline",
+  "translation": "hạn chót",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "release",
+  "translation": "phát hành",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "hotfix",
+  "translation": "bản vá nóng",
+  "keepEnglish": true,
+  "note": "Sửa lỗi khẩn cấp trên production"
+ },
+ {
+  "term": "rollback",
+  "translation": "khôi phục phiên bản trước",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "production",
+  "translation": "môi trường production",
+  "keepEnglish": true,
+  "note": "Thường gọi là prod"
+ },
+ {
+  "term": "staging",
+  "translation": "môi trường staging",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "development environment",
+  "translation": "môi trường phát triển",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "CI/CD",
+  "translation": "CI/CD",
+  "keepEnglish": true,
+  "note": "Tích hợp và triển khai liên tục"
+ },
+ {
+  "term": "pipeline",
+  "translation": "pipeline",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "build",
+  "translation": "build",
+  "keepEnglish": true,
+  "note": "Biên dịch và đóng gói"
+ },
+ {
+  "term": "artifact",
+  "translation": "sản phẩm build",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "container",
+  "translation": "container",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "Docker",
+  "translation": "Docker",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "Kubernetes",
+  "translation": "Kubernetes",
+  "keepEnglish": true,
+  "note": "Thường viết tắt K8s"
+ },
+ {
+  "term": "cluster",
+  "translation": "cụm máy chủ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "node",
+  "translation": "node",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "pod",
+  "translation": "pod",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "load balancer",
+  "translation": "bộ cân bằng tải",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "reverse proxy",
+  "translation": "proxy ngược",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "proxy",
+  "translation": "proxy",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "firewall",
+  "translation": "tường lửa",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "latency",
+  "translation": "độ trễ",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "throughput",
+  "translation": "thông lượng",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "bandwidth",
+  "translation": "băng thông",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "scalability",
+  "translation": "khả năng mở rộng",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "high availability",
+  "translation": "tính sẵn sàng cao",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "uptime",
+  "translation": "thời gian hoạt động",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "downtime",
+  "translation": "thời gian ngừng hoạt động",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "outage",
+  "translation": "sự cố ngừng dịch vụ",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "incident",
+  "translation": "sự cố",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "postmortem",
+  "translation": "báo cáo sau sự cố",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "root cause",
+  "translation": "nguyên nhân gốc",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "monitoring",
+  "translation": "giám sát",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "alert",
+  "translation": "cảnh báo",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "dashboard",
+  "translation": "bảng điều khiển",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "log",
+  "translation": "log",
+  "keepEnglish": true,
+  "note": "Nhật ký hệ thống"
+ },
+ {
+  "term": "logging",
+  "translation": "ghi log",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "metric",
+  "translation": "chỉ số",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "tracing",
+  "translation": "truy vết",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "observability",
+  "translation": "khả năng quan sát",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "API",
+  "translation": "API",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "endpoint",
+  "translation": "endpoint",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "REST",
+  "translation": "REST",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "GraphQL",
+  "translation": "GraphQL",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "webhook",
+  "translation": "webhook",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "request",
+  "translation": "request",
+  "keepEnglish": true,
+  "note": "Yêu cầu gửi đến máy chủ"
+ },
+ {
+  "term": "response",
+  "translation": "phản hồi",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "payload",
+  "translation": "payload",
+  "keepEnglish": true,
+  "note": "Dữ liệu trong request"
+ },
+ {
+  "term": "header",
+  "translation": "header",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "token",
+  "translation": "token",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "authentication",
+  "translation": "xác thực",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "authorization",
+  "translation": "phân quyền",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "session",
+  "translation": "phiên",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "cookie",
+  "translation": "cookie",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "OAuth",
+  "translation": "OAuth",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "JWT",
+  "translation": "JWT",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "encryption",
+  "translation": "mã hóa",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "hash",
+  "translation": "băm",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "certificate",
+  "translation": "chứng chỉ",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "rate limit",
+  "translation": "giới hạn tần suất",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "timeout",
+  "translation": "hết thời gian chờ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "retry",
+  "translation": "thử lại",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "backoff",
+  "translation": "giãn cách thử lại",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "cache",
+  "translation": "bộ nhớ đệm",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "queue",
+  "translation": "hàng đợi",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "message broker",
+  "translation": "bộ trung chuyển tin nhắn",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "database",
+  "translation": "cơ sở dữ liệu",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "schema",
+  "translation": "lược đồ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "migration",
+  "translation": "di chuyển lược đồ",
+  "keepEnglish": true,
+  "note": "Migration database"
+ },
+ {
+  "term": "index",
+  "translation": "chỉ mục",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "query",
+  "translation": "truy vấn",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "transaction",
+  "translation": "giao dịch",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "replication",
+  "translation": "sao chép dữ liệu",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "sharding",
+  "translation": "phân mảnh dữ liệu",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "backup",
+  "translation": "sao lưu",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "restore",
+  "translation": "khôi phục",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "deadlock",
+  "translation": "bế tắc",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "race condition",
+  "translation": "tình trạng tranh chấp",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "memory leak",
+  "translation": "rò rỉ bộ nhớ",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "null pointer",
+  "translation": "con trỏ null",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "exception",
+  "translation": "ngoại lệ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "stack trace",
+  "translation": "dấu vết ngăn xếp",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "crash",
+  "translation": "crash",
+  "keepEnglish": true,
+  "note": "Ứng dụng bị sập"
+ },
+ {
+  "term": "bug",
+  "translation": "lỗi",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "defect",
+  "translation": "khiếm khuyết",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "regression",
+  "translation": "hồi quy",
+  "keepEnglish": true,
+  "note": "Lỗi cũ xuất hiện lại"
+ },
+ {
+  "term": "workaround",
+  "translation": "giải pháp tạm thời",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "patch",
+  "translation": "bản vá",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "debug",
+  "translation": "gỡ lỗi",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "breakpoint",
+  "translation": "điểm dừng",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "reproduce",
+  "translation": "tái hiện",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "flaky test",
+  "translation": "test không ổn định",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "unit test",
+  "translation": "kiểm thử đơn vị",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "integration test",
+  "translation": "kiểm thử tích hợp",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "end-to-end test",
+  "translation": "kiểm thử đầu cuối",
+  "keepEnglish": true,
+  "note": "Thường gọi là E2E"
+ },
+ {
+  "term": "test coverage",
+  "translation": "độ phủ kiểm thử",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "mock",
+  "translation": "đối tượng giả",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "stub",
+  "translation": "đối tượng giả lập",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "fixture",
+  "translation": "dữ liệu mẫu kiểm thử",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "QA",
+  "translation": "kiểm thử chất lượng",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "refactor",
+  "translation": "tái cấu trúc",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "technical debt",
+  "translation": "nợ kỹ thuật",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "legacy code",
+  "translation": "mã cũ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "codebase",
+  "translation": "mã nguồn",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "boilerplate",
+  "translation": "mã khuôn mẫu",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "dependency",
+  "translation": "phụ thuộc",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "library",
+  "translation": "thư viện",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "framework",
+  "translation": "framework",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "SDK",
+  "translation": "SDK",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "plugin",
+  "translation": "plugin",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "module",
+  "translation": "module",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "package",
+  "translation": "gói",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "version",
+  "translation": "phiên bản",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "changelog",
+  "translation": "nhật ký thay đổi",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "deprecated",
+  "translation": "đã lỗi thời",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "breaking change",
+  "translation": "thay đổi phá vỡ tương thích",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "backward compatible",
+  "translation": "tương thích ngược",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "open source",
+  "translation": "mã nguồn mở",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "feature flag",
+  "translation": "cờ tính năng",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "environment variable",
+  "translation": "biến môi trường",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "config",
+  "translation": "cấu hình",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "secret",
+  "translation": "bí mật",
+  "keepEnglish": true,
+  "note": "Khóa, mật khẩu trong cấu hình"
+ },
+ {
+  "term": "frontend",
+  "translation": "giao diện người dùng",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "backend",
+  "translation": "phần máy chủ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "full stack",
+  "translation": "full stack",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "UI",
+  "translation": "giao diện",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "UX",
+  "translation": "trải nghiệm người dùng",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "responsive",
+  "translation": "tự co giãn theo màn hình",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "component",
+  "translation": "thành phần",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "state",
+  "translation": "trạng thái",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "render",
+  "translation": "hiển thị",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "thread",
+  "translation": "luồng",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "async",
+  "translation": "bất đồng bộ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "callback",
+  "translation": "hàm gọi lại",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "coroutine",
+  "translation": "coroutine",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "serverless",
+  "translation": "serverless",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "microservice",
+  "translation": "microservice",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "monolith",
+  "translation": "monolith",
+  "keepEnglish": true,
+  "note": "Ứng dụng nguyên khối"
+ },
+ {
+  "term": "technical spec",
+  "translation": "tài liệu đặc tả kỹ thuật",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "documentation",
+  "translation": "tài liệu",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "onboarding",
+  "translation": "hòa nhập nhân sự mới",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "pair programming",
+  "translation": "lập trình cặp",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "proof of concept",
+  "translation": "bản thử nghiệm ý tưởng",
+  "keepEnglish": true,
+  "note": "Thường gọi là POC"
+ },
+ {
+  "term": "MVP",
+  "translation": "sản phẩm khả dụng tối thiểu",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "scope creep",
+  "translation": "phình phạm vi",
+  "keepEnglish": false,
+  "note": null
+ },
+ {
+  "term": "blocker",
+  "translation": "vấn đề chặn tiến độ",
+  "keepEnglish": true,
+  "note": null
+ },
+ {
+  "term": "SLA",
+  "translation": "cam kết mức dịch vụ",
+  "keepEnglish": true,
+  "note": null
+ }
+]

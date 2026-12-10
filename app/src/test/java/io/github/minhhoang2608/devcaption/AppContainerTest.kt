@@ -232,4 +232,14 @@ class AppContainerTest {
       settings.speechSource,
     )
   }
+
+  @Test
+  fun e2eSeedGlossaryLeavesFakeRepositoryUntouched() {
+    val container = AppContainer(context, isE2E = true)
+    val before = kotlinx.coroutines.runBlocking { container.glossaryRepository.all() }
+    container.seedGlossary()
+    val after = kotlinx.coroutines.runBlocking { container.glossaryRepository.all() }
+    assertEquals(before, after)
+    container.database.close()
+  }
 }

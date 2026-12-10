@@ -34,12 +34,14 @@ import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEng
 import io.github.minhhoang2608.devcaption.data.openrouter.openRouterClient
 import io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore
 import io.github.minhhoang2608.devcaption.data.secure.AndroidKeystoreCipher
+import io.github.minhhoang2608.devcaption.data.settings.DataStoreSeedFlag
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
 import io.github.minhhoang2608.devcaption.data.settings.secureKeysDataStore
 import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
+import io.github.minhhoang2608.devcaption.domain.GlossarySeeder
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
@@ -68,6 +70,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
@@ -132,6 +135,22 @@ class AppContainer(
   /** Room in normal builds; the Fake in E2E. */
   val glossaryRepository: GlossaryRepository by lazy {
     if (isE2E) FakeGlossaryRepository() else RoomGlossaryRepository(database)
+  }
+
+  val glossarySeeder: GlossarySeeder by lazy {
+    GlossarySeeder(
+      glossaryRepository,
+      DataStoreSeedFlag(appContext.settingsDataStore),
+      loadSeed = {
+        appContext.assets.open("glossary-seed.json").use { it.readBytes().toString(Charsets.UTF_8) }
+      },
+    )
+  }
+
+  /** Seeds the built-in terms in the background on first run. E2E keeps its fixed Fake entries. */
+  fun seedGlossary() {
+    if (isE2E) return
+    appScope.launch { glossarySeeder.seedIfNeeded() }
   }
 
   /** Room (with FTS4 search) in normal builds; the Fake in E2E. */
