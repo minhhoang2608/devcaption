@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -99,12 +100,13 @@ class RealLiveSessionControllerTest {
     val c =
       RealLiveSessionController(
         FakeAudioSource(),
-        speech,
+        { speech },
         FakeTranslateEngine(),
         launcher,
         scope,
         usage,
         clock,
+        FakeSettingsRepository(),
       )
   }
 
@@ -199,12 +201,13 @@ class RealLiveSessionControllerTest {
     val c =
       RealLiveSessionController(
         failing,
-        speech,
+        { speech },
         FakeTranslateEngine(),
         launcher,
         this,
         FakeUsageCounter(),
         clockAt(base),
+        FakeSettingsRepository(),
       )
     c.start()
     runCurrent()
@@ -392,12 +395,13 @@ class RealLiveSessionControllerTest {
   private fun TestScope.scripted() =
     RealLiveSessionController(
       FakeAudioSource(),
-      FakeSpeechEngine(),
+      { FakeSpeechEngine() },
       FakeTranslateEngine(),
       RecordingLauncher(),
       this,
       FakeUsageCounter(),
       clockAt(base),
+      FakeSettingsRepository(),
     )
 
   @Test
@@ -449,12 +453,13 @@ class RealLiveSessionControllerTest {
     val c =
       RealLiveSessionController(
         FakeAudioSource(),
-        oneFinalPerSession,
+        { oneFinalPerSession },
         FakeTranslateEngine(),
         RecordingLauncher(),
         this,
         FakeUsageCounter(),
         clockAt(base),
+        FakeSettingsRepository(),
       )
     c.start()
     runCurrent()

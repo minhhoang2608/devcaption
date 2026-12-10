@@ -3,11 +3,14 @@ package io.github.minhhoang2608.devcaption.data.live
 import io.github.minhhoang2608.devcaption.data.audio.AudioSource
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.ReconnectingSpeechEngine
+import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
@@ -23,7 +26,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -36,12 +41,14 @@ import kotlinx.coroutines.sync.withLock
  */
 class RealLiveSessionController(
   private val audio: AudioSource,
-  private val speech: SpeechEngine,
+  private val speechFactory: () -> SpeechEngine,
   internal val translate: TranslateEngine,
   private val launcher: LiveServiceLauncher,
   private val scope: CoroutineScope,
   private val usage: UsageCounter,
   private val clock: Clock,
+  private val settings: SettingsRepository,
+  private val backoffMs: List<Long> = listOf(1_000, 2_000, 4_000, 8_000),
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -55,6 +62,11 @@ class RealLiveSessionController(
   private val flushMutex = Mutex()
   private var pendingSeconds = 0
   private var pendingAt: Instant? = null
+  private var current: ReconnectingSpeechEngine? = null
+  private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
+  private val _usingOffline = MutableStateFlow(false)
+  private val _capReached = MutableStateFlow(false)
+  private val _lastFallbackOffline = MutableStateFlow(false)
 
   /** Last session failure (null when none); cleared on the next [start]. */
   val failure: StateFlow<Throwable?> = _failure
@@ -64,9 +76,11 @@ class RealLiveSessionController(
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
 
-  // Reconnect and offline fallback arrive with later tickets; until then the session never drops.
-  override val connection: StateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Connected)
-  override val usingOffline: StateFlow<Boolean> = MutableStateFlow(false)
+  override val connection: StateFlow<ConnectionState> = _connection
+
+  /** Offline-only setting, daily cap reached, or the newest translated caption came offline. */
+  override val usingOffline: StateFlow<Boolean> = _usingOffline
+
   override val activeEngine: StateFlow<ActiveSpeechEngine> =
     MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
   override val speechError: StateFlow<SpeechUnavailable?> = MutableStateFlow(null)
@@ -85,7 +99,7 @@ class RealLiveSessionController(
         scope.launch {
           while (true) {
             delay(KEEP_ALIVE_INTERVAL_MS)
-            speech.keepAlive()
+            current?.keepAlive()
           }
         }
     }
@@ -103,11 +117,29 @@ class RealLiveSessionController(
     _elapsed.value = 0
     _failure.value = null
     _captions.value = emptyList()
+    _connection.value = ConnectionState.Connected
+    _usingOffline.value = false
+    _lastFallbackOffline.value = false
+    _capReached.value = false
     launcher.startService()
     launchTimer()
+    // A fresh wrapper per session: its closed flag never resets.
+    val speech = ReconnectingSpeechEngine(speechFactory, backoffMs)
+    current = speech
     session =
       scope.launch {
         try {
+          launch { speech.connection.collect { _connection.value = it } }
+          launch {
+            combine(settings.settings.map { it.offlineOnly }, _capReached, _lastFallbackOffline) {
+                a,
+                b,
+                c ->
+                a || b || c
+              }
+              .collect { _usingOffline.value = it }
+          }
+          refreshCap()
           val events =
             speech.events(
               audio
@@ -117,7 +149,14 @@ class RealLiveSessionController(
             )
           coroutineScope {
             val live = LiveSession(events, translate, this)
-            live.captions.collect { _captions.value = it }
+            live.captions.collect { list ->
+              _captions.value = list
+              val last = list.lastOrNull { !it.isInterim && it.source != null }
+              if (last != null) {
+                _lastFallbackOffline.value = last.source == CaptionSource.Offline
+                refreshCap()
+              }
+            }
           }
         } catch (e: CancellationException) {
           throw e
@@ -151,7 +190,10 @@ class RealLiveSessionController(
     session?.cancel()
     timer = null
     session = null
-    speech.close()
+    current?.close()
+    current = null
+    _connection.value = ConnectionState.Connected
+    _usingOffline.value = false
     _state.value = ListenState.Idle
     _elapsed.value = 0
     _level.value = 0f
@@ -168,8 +210,19 @@ class RealLiveSessionController(
           delay(1000)
           _elapsed.value += 1
           countSecond()
+          if (_elapsed.value % CAP_POLL_SECONDS == 0) refreshCap()
         }
       }
+  }
+
+  private suspend fun refreshCap() {
+    try {
+      _capReached.value = usage.usage(clock.instant()).remaining <= 0
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      // The cap flag is advisory; keep the last value.
+    }
   }
 
   private suspend fun countSecond() {
@@ -204,5 +257,6 @@ class RealLiveSessionController(
   private companion object {
     const val KEEP_ALIVE_INTERVAL_MS = 5_000L
     const val FLUSH_SECONDS = 60
+    const val CAP_POLL_SECONDS = 5
   }
 }
