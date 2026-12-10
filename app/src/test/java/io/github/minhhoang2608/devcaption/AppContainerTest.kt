@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -80,6 +81,15 @@ class AppContainerTest {
       val c = AppContainer(context, isE2E = e2e)
       assertTrue(c.historyRepository is FakeHistoryRepository)
       assertSame(c.historyRepository, c.historyRepository)
+    }
+  }
+
+  @Test
+  fun sessionRepositoryIsStableInBothModes() {
+    for (e2e in listOf(true, false)) {
+      val c = AppContainer(context, isE2E = e2e)
+      assertTrue(c.sessionRepository is FakeSessionRepository)
+      assertSame(c.sessionRepository, c.sessionRepository)
     }
   }
 

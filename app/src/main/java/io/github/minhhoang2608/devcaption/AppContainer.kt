@@ -13,6 +13,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
@@ -39,6 +40,7 @@ import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
@@ -77,6 +79,9 @@ class AppContainer(
 
   /** Fake in both modes until the Room history ticket replaces the non-E2E branch. */
   val historyRepository: HistoryRepository by lazy { FakeHistoryRepository() }
+
+  /** Fake in both modes; the Room session ticket replaces the non-E2E branch. */
+  val sessionRepository: SessionRepository by lazy { FakeSessionRepository() }
   val database: AppDatabase by lazy {
     if (isE2E) AppDatabase.inMemory(appContext) else AppDatabase.build(appContext)
   }

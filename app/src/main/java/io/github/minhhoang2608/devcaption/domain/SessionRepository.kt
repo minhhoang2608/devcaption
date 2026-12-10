@@ -1,0 +1,41 @@
+package io.github.minhhoang2608.devcaption.domain
+
+import kotlinx.coroutines.flow.Flow
+
+/** Storage of live-caption sessions and their transcripts. */
+interface SessionRepository {
+  /**
+   * Sessions newest first (startedAtMillis descending, ties by id descending). A blank [query]
+   * lists all; otherwise the folded query must be contained in the folded title or in the folded
+   * English or Vietnamese text of any segment. Emits again on every change.
+   *
+   * Note for the Room implementation: FTS4 does not fold diacritics, so store folded columns or
+   * post-filter to match this contract (same as [HistoryRepository]).
+   */
+  fun sessions(query: String): Flow<List<SessionSummary>>
+
+  /** Session with its segments sorted by startMs (ties by id); emits null when missing. */
+  fun session(id: Long): Flow<SessionDetail?>
+
+  /** Segments of session [id] whose folded English or Vietnamese text contains the folded query. */
+  fun searchSegments(id: Long, query: String): Flow<List<TranscriptSegment>>
+
+  /** Creates a session with an empty title and zero duration; the caller renames it. */
+  suspend fun startSession(startedAtMillis: Long): Long
+
+  /**
+   * Adds [segment] to session [sessionId] with a fresh id (id and sessionId on [segment] are
+   * ignored) and returns that id.
+   */
+  suspend fun appendSegment(sessionId: Long, segment: TranscriptSegment): Long
+
+  /** Sets the Vietnamese text and engine of a segment. Does nothing for an unknown id. */
+  suspend fun updateSegmentTranslation(segmentId: Long, textVi: String, engine: CaptionSource)
+
+  suspend fun finishSession(id: Long, durationSec: Int)
+
+  suspend fun renameSession(id: Long, title: String)
+
+  /** Removes the session and all its segments. */
+  suspend fun deleteSession(id: Long)
+}
