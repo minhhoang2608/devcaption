@@ -13,7 +13,7 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "Đã lưu: sk-…abcd"
 - scrollUntilVisible:
     element:
-        id: "key_input_deepgram"
+      id: "key_input_deepgram"
 - tapOn:
     id: "key_input_deepgram"
 - inputText: "sk-test-abcd"
