@@ -44,6 +44,7 @@ data class DevCaptionColors(
   val termFg: Color,
   val resultBg: Color = LightResultBg,
   val resultOutline: Color = LightResultOutline,
+  val speakers: List<Color> = LightSpeakerPalette,
 )
 
 val LocalDevCaptionColors = staticCompositionLocalOf { DevCaptionColors(LightTermBg, LightTermFg) }
@@ -52,7 +53,14 @@ val LocalDevCaptionColors = staticCompositionLocalOf { DevCaptionColors(LightTer
 @Composable
 fun DevCaptionTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
   val extra =
-    if (darkTheme) DevCaptionColors(DarkTermBg, DarkTermFg, DarkPrimaryContainer, DarkOutline)
+    if (darkTheme)
+      DevCaptionColors(
+        DarkTermBg,
+        DarkTermFg,
+        DarkPrimaryContainer,
+        DarkOutline,
+        DarkSpeakerPalette,
+      )
     else DevCaptionColors(LightTermBg, LightTermFg)
   CompositionLocalProvider(LocalDevCaptionColors provides extra) {
     MaterialTheme(

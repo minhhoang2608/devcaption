@@ -1,11 +1,17 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,11 +39,14 @@ import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
+import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import kotlinx.coroutines.launch
 
 @Composable
 fun CaptionList(captions: List<Caption>, viSp: Int, enSp: Int, modifier: Modifier = Modifier) {
   val listState = rememberLazyListState()
+  val speakerLabels = SpeakerLabels(stringResource(R.string.live_speaker_label))
   val scope = rememberCoroutineScope()
   val atBottom by remember {
     derivedStateOf {
@@ -76,7 +85,7 @@ fun CaptionList(captions: List<Caption>, viSp: Int, enSp: Int, modifier: Modifie
       modifier = Modifier.fillMaxSize(),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      items(captions, key = { it.id }) { CaptionItem(it, viSp, enSp) }
+      items(captions, key = { it.id }) { CaptionItem(it, viSp, enSp, speakerLabels) }
     }
     if (!followLatest) {
       FilledTonalButton(
@@ -95,24 +104,38 @@ fun CaptionList(captions: List<Caption>, viSp: Int, enSp: Int, modifier: Modifie
 }
 
 @Composable
-private fun CaptionItem(caption: Caption, viSp: Int, enSp: Int) {
+private fun CaptionItem(caption: Caption, viSp: Int, enSp: Int, speakerLabels: SpeakerLabels) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
-  Column(Modifier.fillMaxWidth().padding(start = 8.dp).testTag("caption_item")) {
-    val vi = caption.vietnamese
-    if (caption.isInterim) {
-      Text(caption.english, fontSize = enSp.sp, fontStyle = FontStyle.Italic, color = muted)
-    } else {
-      if (vi != null) {
-        Text(vi, fontSize = viSp.sp, fontWeight = FontWeight.SemiBold)
-      }
-      Text(caption.english, fontSize = enSp.sp, color = muted)
-      if (vi != null && caption.source == CaptionSource.Offline) {
+  val speakerColor =
+    LocalDevCaptionColors.current.speakers[SpeakerLabels.paletteSlot(caption.speakerIndex)]
+  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("caption_item")) {
+    // The interim line has no known speaker: keep the bar's space so the text does not shift.
+    val barModifier = Modifier.width(4.dp).fillMaxHeight()
+    Box(if (caption.isInterim) barModifier else barModifier.background(speakerColor))
+    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+      val vi = caption.vietnamese
+      if (caption.isInterim) {
+        Text(caption.english, fontSize = enSp.sp, fontStyle = FontStyle.Italic, color = muted)
+      } else {
         Text(
-          stringResource(R.string.live_caption_source_offline),
+          speakerLabels.label(caption.speakerIndex),
           fontSize = 12.sp,
-          color = muted,
-          modifier = Modifier.testTag("caption_source_offline"),
+          fontWeight = FontWeight.Bold,
+          color = speakerColor,
+          modifier = Modifier.testTag("caption_speaker"),
         )
+        if (vi != null) {
+          Text(vi, fontSize = viSp.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(caption.english, fontSize = enSp.sp, color = muted)
+        if (vi != null && caption.source == CaptionSource.Offline) {
+          Text(
+            stringResource(R.string.live_caption_source_offline),
+            fontSize = 12.sp,
+            color = muted,
+            modifier = Modifier.testTag("caption_source_offline"),
+          )
+        }
       }
     }
   }
