@@ -21,10 +21,13 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "Đã sao chép"
 - tapOn:
     id: "translate_input"
+    point: "95%,90%"
 - eraseText: 100
 - inputText: "pack-missing-test"
 - hideKeyboard
 - tapOn:
     id: "translate_button"
-- assertVisible: "Chưa tải gói dịch offline."
+- extendedWaitUntil:
+    visible: "Chưa tải gói dịch offline."
+    timeout: 10000
 - assertVisible: "pack-missing-test"

@@ -12,12 +12,20 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "deploy"
 - tapOn:
     id: "glossary_add"
+- extendedWaitUntil:
+    visible:
+      id: "editor_term"
+    timeout: 10000
 - tapOn:
     id: "editor_term"
 - inputText: "hotfix"
 - tapOn:
     id: "editor_translation"
 - inputText: "bản vá nóng"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "editor_save"
 - tapOn:
     id: "editor_save"
 - tapOn:
