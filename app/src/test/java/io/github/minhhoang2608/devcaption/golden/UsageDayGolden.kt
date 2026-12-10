@@ -40,6 +40,10 @@ class InMemoryUsageDayDao : UsageDayDao {
   override suspend fun incrementDeepgramSeconds(date: String, seconds: Long) {
     rows.computeIfPresent(date) { _, e -> e.copy(deepgramSeconds = e.deepgramSeconds + seconds) }
   }
+
+  override suspend fun incrementSonioxSeconds(date: String, seconds: Long) {
+    rows.computeIfPresent(date) { _, e -> e.copy(sonioxSeconds = e.sonioxSeconds + seconds) }
+  }
 }
 
 private fun parseInstant(s: String): Instant =

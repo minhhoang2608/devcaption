@@ -4,6 +4,7 @@ import io.github.minhhoang2608.devcaption.domain.UsageToday
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -65,6 +66,41 @@ class FakeUsageCounterTest {
     c.recordDeepgramSeconds(noon, 30)
     assertEquals(120, c.lastDays(noon).last().deepgramSeconds)
     assertEquals(2.0, c.lastDays(noon).last().deepgramMinutes)
+  }
+
+  @Test
+  fun sonioxSecondsAddUpAndLeaveOthersUntouched() = runTest {
+    val c = FakeUsageCounter()
+    c.recordSonioxSeconds(noon, 40)
+    c.recordSonioxSeconds(noon, 50)
+    val d = c.lastDays(noon).last()
+    assertEquals(90, d.sonioxSeconds)
+    assertEquals(1.5, d.sonioxMinutes)
+    assertEquals(0, d.llmCalls + d.offlineCalls + d.deepgramSeconds)
+    assertEquals(UsageToday(0, 1000), c.usage(noon))
+    assertThrows(IllegalArgumentException::class.java) {
+      kotlinx.coroutines.runBlocking { c.recordSonioxSeconds(noon, -1) }
+    }
+  }
+
+  @Test
+  fun sonioxSplitsAtUtcMidnight() = runTest {
+    val c = FakeUsageCounter()
+    c.recordSonioxSeconds(Instant.parse("2026-12-09T23:59:59Z"), 10)
+    c.recordSonioxSeconds(Instant.parse("2026-12-10T00:00:01Z"), 20)
+    val days = c.lastDays(Instant.parse("2026-12-10T12:00:00Z"), 2)
+    assertEquals(listOf("2026-12-09", "2026-12-10"), days.map { it.date })
+    assertEquals(listOf(10, 20), days.map { it.sonioxSeconds })
+  }
+
+  @Test
+  fun lastDaysReportsSonioxPerDayZeroFilled() = runTest {
+    val c = FakeUsageCounter()
+    c.recordSonioxSeconds(noon.minusSeconds(6 * 86_400), 60)
+    c.recordSonioxSeconds(noon, 30)
+    val days = c.lastDays(noon)
+    assertEquals(7, days.size)
+    assertEquals(listOf(60, 0, 0, 0, 0, 0, 30), days.map { it.sonioxSeconds })
   }
 
   @Test

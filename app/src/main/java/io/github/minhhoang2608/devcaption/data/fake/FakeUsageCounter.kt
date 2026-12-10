@@ -12,7 +12,12 @@ import kotlinx.coroutines.sync.withLock
 
 /** In-memory counter keyed by UTC date. */
 class FakeUsageCounter(var dailyCap: Int = 1000) : UsageCounter {
-  private data class Counts(val llm: Int = 0, val offline: Int = 0, val deepgramSeconds: Int = 0)
+  private data class Counts(
+    val llm: Int = 0,
+    val offline: Int = 0,
+    val deepgramSeconds: Int = 0,
+    val sonioxSeconds: Int = 0,
+  )
 
   private val mutex = Mutex()
   private val counts = mutableMapOf<LocalDate, Counts>()
@@ -38,6 +43,11 @@ class FakeUsageCounter(var dailyCap: Int = 1000) : UsageCounter {
     update(now) { it.copy(deepgramSeconds = it.deepgramSeconds + seconds) }
   }
 
+  override suspend fun recordSonioxSeconds(now: Instant, seconds: Int) {
+    require(seconds >= 0) { "seconds must be >= 0" }
+    update(now) { it.copy(sonioxSeconds = it.sonioxSeconds + seconds) }
+  }
+
   override suspend fun lastDays(now: Instant, days: Int): List<DailyUsage> {
     require(days >= 1) { "days must be >= 1" }
     return mutex.withLock {
@@ -45,7 +55,7 @@ class FakeUsageCounter(var dailyCap: Int = 1000) : UsageCounter {
       (days - 1 downTo 0).map { back ->
         val d = end.minusDays(back.toLong())
         val c = counts[d] ?: Counts()
-        DailyUsage(d.toString(), c.llm, c.offline, c.deepgramSeconds)
+        DailyUsage(d.toString(), c.llm, c.offline, c.deepgramSeconds, c.sonioxSeconds)
       }
     }
   }

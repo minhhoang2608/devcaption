@@ -147,4 +147,38 @@ class MigrationTest {
     assertEquals(0, count(db, "SELECT COUNT(*) FROM session"))
     db.close()
   }
+
+  @Test
+  fun migrates1To5KeepsSonioxSeconds() {
+    val v1 = helper.createDatabase("migration-15s", 1)
+    v1.execSQL(
+      "INSERT INTO usage_day(date, openRouterCalls, deepgramSeconds, sonioxSeconds) " +
+        "VALUES('2025-03-01', 3, 120, 45)"
+    )
+    v1.close()
+    val db =
+      helper.runMigrationsAndValidate(
+        "migration-15s",
+        5,
+        true,
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+      )
+    assertEquals(3, count(db, "SELECT openRouterCalls FROM usage_day"))
+    assertEquals(120, count(db, "SELECT deepgramSeconds FROM usage_day"))
+    assertEquals(45, count(db, "SELECT sonioxSeconds FROM usage_day"))
+    db.close()
+  }
+
+  @Test
+  fun migrates4To5DefaultsSonioxSecondsToZero() {
+    val v4 = helper.createDatabase("migration-45s", 4)
+    v4.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2025-03-01', 1)")
+    v4.close()
+    val db = helper.runMigrationsAndValidate("migration-45s", 5, true, MIGRATION_4_5)
+    assertEquals(0, count(db, "SELECT sonioxSeconds FROM usage_day"))
+    db.close()
+  }
 }
