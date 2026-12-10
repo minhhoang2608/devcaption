@@ -1,12 +1,14 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.audio.AudioSource
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.rms
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +50,9 @@ class RealLiveSessionController(
   // Reconnect and offline fallback arrive with later tickets; until then the session never drops.
   override val connection: StateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Connected)
   override val usingOffline: StateFlow<Boolean> = MutableStateFlow(false)
+  override val activeEngine: StateFlow<ActiveSpeechEngine> =
+    MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
+  override val speechError: StateFlow<SpeechUnavailable?> = MutableStateFlow(null)
 
   override val selfSpeaking: StateFlow<Boolean> = _selfSpeaking
 
