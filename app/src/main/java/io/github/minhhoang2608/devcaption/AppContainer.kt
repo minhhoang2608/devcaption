@@ -50,6 +50,9 @@ import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.ui.translate.AndroidClipboard
+import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
+import java.time.Clock
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +95,8 @@ class AppContainer(
     if (isE2E) FakeRateLimiter() else SlidingWindowRateLimiter()
   }
   val languageDetector = LanguageDetector
+  val clipboard: Clipboard by lazy { AndroidClipboard(appContext) }
+  val clock: Clock = Clock.systemUTC()
 
   /** Fake in both modes until the Room persistence ticket adds the real repository (#5 sibling). */
   val glossaryRepository: GlossaryRepository by lazy { FakeGlossaryRepository() }

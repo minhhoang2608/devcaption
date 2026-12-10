@@ -26,4 +26,17 @@
     <string name="history_favorite">Yêu thích</string>
     <string name="history_delete">Xoá</string>
     <string name="action_back">Quay lại</string>
+    <string name="translate_button">Dịch</string>
+    <string name="translate_copy">Sao chép</string>
+    <string name="translate_copied">Đã sao chép</string>
+    <string name="lang_en">English</string>
+    <string name="lang_vi">Tiếng Việt</string>
+    <string name="translate_swap_cd">⇄</string>
+    <string name="usage_today">Hôm nay: %1$d lượt</string>
+    <string name="usage_remaining">Còn %1$d</string>
+    <string name="translate_error_rate_limited">Đã hết lượt dịch hôm nay, chuyển sang dịch offline.</string>
+    <string name="translate_error_no_credit">Hết credit OpenRouter.</string>
+    <string name="translate_error_invalid_key">API key không hợp lệ, kiểm tra trong Cài đặt.</string>
+    <string name="translate_error_network">Lỗi mạng, thử lại sau.</string>
+    <string name="translate_error_pack_missing">Chưa tải gói dịch offline.</string>
 </resources>

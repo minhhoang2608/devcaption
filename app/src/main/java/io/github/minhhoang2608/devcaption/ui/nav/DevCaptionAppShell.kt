@@ -30,7 +30,7 @@ import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
-import io.github.minhhoang2608.devcaption.ui.translate.TranslateScreen
+import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,7 +94,7 @@ fun DevCaptionAppShell(
       startDestination = TopLevelTab.Translate.route,
       modifier = Modifier.padding(if (onHistory) PaddingValues() else padding),
     ) {
-      composable(TopLevelTab.Translate.route) { TranslateScreen() }
+      composable(TopLevelTab.Translate.route) { TranslateRoute() }
       composable(TopLevelTab.Live.route) { LiveScreen() }
       composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
       composable(HISTORY_ROUTE) {

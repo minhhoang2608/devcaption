@@ -39,7 +39,12 @@ fun darkDevCaptionScheme(): ColorScheme =
   )
 
 /** Design tokens the Material scheme has no slot for (term highlight). */
-data class DevCaptionColors(val termBg: Color, val termFg: Color)
+data class DevCaptionColors(
+  val termBg: Color,
+  val termFg: Color,
+  val resultBg: Color = LightResultBg,
+  val resultOutline: Color = LightResultOutline,
+)
 
 val LocalDevCaptionColors = staticCompositionLocalOf { DevCaptionColors(LightTermBg, LightTermFg) }
 
@@ -47,7 +52,7 @@ val LocalDevCaptionColors = staticCompositionLocalOf { DevCaptionColors(LightTer
 @Composable
 fun DevCaptionTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
   val extra =
-    if (darkTheme) DevCaptionColors(DarkTermBg, DarkTermFg)
+    if (darkTheme) DevCaptionColors(DarkTermBg, DarkTermFg, DarkPrimaryContainer, DarkOutline)
     else DevCaptionColors(LightTermBg, LightTermFg)
   CompositionLocalProvider(LocalDevCaptionColors provides extra) {
     MaterialTheme(
