@@ -3,9 +3,10 @@ package io.github.minhhoang2608.devcaption.data.fake
 import io.github.minhhoang2608.devcaption.domain.DailyUsage
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.UsageToday
+import io.github.minhhoang2608.devcaption.domain.remainingCalls
+import io.github.minhhoang2608.devcaption.domain.utcDate
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -16,12 +17,12 @@ class FakeUsageCounter(var dailyCap: Int = 1000) : UsageCounter {
   private val mutex = Mutex()
   private val counts = mutableMapOf<LocalDate, Counts>()
 
-  private fun day(now: Instant): LocalDate = now.atOffset(ZoneOffset.UTC).toLocalDate()
+  private fun day(now: Instant): LocalDate = LocalDate.parse(utcDate(now))
 
   override suspend fun usage(now: Instant): UsageToday =
     mutex.withLock {
       val n = counts[day(now)]?.llm ?: 0
-      UsageToday(n, maxOf(0, dailyCap - n))
+      UsageToday(n, remainingCalls(dailyCap, n))
     }
 
   override suspend fun record(now: Instant) {

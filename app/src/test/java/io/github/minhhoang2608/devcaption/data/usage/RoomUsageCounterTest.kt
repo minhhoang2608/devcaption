@@ -1,0 +1,118 @@
+package io.github.minhhoang2608.devcaption.data.usage
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import io.github.minhhoang2608.devcaption.data.db.AppDatabase
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import java.time.Instant
+import java.util.TimeZone
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RoomUsageCounterTest {
+  private val context: Context = ApplicationProvider.getApplicationContext()
+  private lateinit var db: AppDatabase
+  private val settings = FakeSettingsRepository()
+  private lateinit var counter: RoomUsageCounter
+  private val day1 = Instant.parse("2025-03-01T10:00:00Z")
+
+  @Before
+  fun setUp() {
+    db = AppDatabase.inMemory(context)
+    counter = RoomUsageCounter(db.usageDayDao(), settings)
+  }
+
+  @After fun tearDown() = db.close()
+
+  @Test
+  fun countsAndRemaining() = runBlocking {
+    repeat(3) { counter.record(day1) }
+    val u = counter.usage(day1)
+    assertEquals(3, u.calls)
+    assertEquals(997, u.remaining)
+  }
+
+  @Test
+  fun utcMidnightSplitsDaysEvenInVietnamZone() = runBlocking {
+    val old = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    try {
+      counter.record(Instant.parse("2025-03-01T23:59:59Z"))
+      counter.record(Instant.parse("2025-03-02T00:00:00Z"))
+    } finally {
+      TimeZone.setDefault(old)
+    }
+    assertEquals(1, db.usageDayDao().get("2025-03-01")?.openRouterCalls)
+    assertEquals(1, db.usageDayDao().get("2025-03-02")?.openRouterCalls)
+  }
+
+  @Test
+  fun remainingStopsAtZeroAndCapIsReadLive() = runBlocking {
+    settings.setDailyCap(2)
+    repeat(2) { counter.record(day1) }
+    assertEquals(0, counter.usage(day1).remaining)
+    counter.record(day1)
+    assertEquals(0, counter.usage(day1).remaining)
+    settings.setDailyCap(10)
+    assertEquals(7, counter.usage(day1).remaining)
+  }
+
+  @Test
+  fun survivesRestartOnFileDatabase() = runBlocking {
+    val name = "usage-counter-test.db"
+    context.deleteDatabase(name)
+    var file = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+    val c1 = RoomUsageCounter(file.usageDayDao(), settings)
+    c1.record(day1)
+    c1.record(day1)
+    file.close()
+    file = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+    try {
+      assertEquals(2, RoomUsageCounter(file.usageDayDao(), settings).usage(day1).calls)
+    } finally {
+      file.close()
+      context.deleteDatabase(name)
+    }
+  }
+
+  @Test
+  fun deepgramSecondsAddUpAndRejectNegative() = runBlocking {
+    counter.recordDeepgramSeconds(day1, 30)
+    counter.recordDeepgramSeconds(day1, 45)
+    assertEquals(75, counter.lastDays(day1, 1).single().deepgramSeconds)
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { counter.recordDeepgramSeconds(day1, -1) }
+    }
+    Unit
+  }
+
+  @Test
+  fun lastDaysIsZeroFilledAndConsecutive() = runBlocking {
+    counter.record(day1)
+    val days = counter.lastDays(Instant.parse("2025-03-03T00:00:00Z"), 7)
+    assertEquals(
+      listOf(
+        "2025-02-25",
+        "2025-02-26",
+        "2025-02-27",
+        "2025-02-28",
+        "2025-03-01",
+        "2025-03-02",
+        "2025-03-03",
+      ),
+      days.map { it.date },
+    )
+    assertEquals(1, days[4].llmCalls)
+    assertEquals(0, days[0].llmCalls)
+  }
+}
