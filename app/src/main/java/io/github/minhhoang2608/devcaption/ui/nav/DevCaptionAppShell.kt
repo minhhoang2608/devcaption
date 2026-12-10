@@ -156,3 +156,27 @@ fun DevCaptionAppShell(
           LiveScreen()
         }
       }
+      composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
+      composable(HISTORY_ROUTE) {
+        HistoryRoute(
+          historyRepository,
+          sessionRepository,
+          onOpenSession = { navController.navigate(transcriptRoute(it)) },
+          onBack = { navController.popBackStack() },
+        )
+      }
+      composable(
+        TRANSCRIPT_ROUTE,
+        arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
+      ) { entry ->
+        val sessionId = entry.arguments?.getLong("sessionId")
+        Box(
+          Modifier.fillMaxSize().testTag("screen_transcript").semantics {
+            contentDescription = "session:$sessionId"
+          }
+        )
+      }
+      composable(SETTINGS_ROUTE) { settingsContent() }
+    }
+  }
+}
