@@ -31,6 +31,17 @@ class DataStoreSettingsRepositoryTest {
   }
 
   @Test
+  fun keepTermsDefaultsToTrueAndSurvivesNewInstance() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(true, repo.settings.first().keepTerms)
+    repo.setKeepTerms(false)
+    scope.cancel()
+    val (repo2, scope2) = open()
+    assertEquals(false, repo2.settings.first().keepTerms)
+    scope2.cancel()
+  }
+
+  @Test
   fun valuesSurviveNewInstance() = runBlocking {
     val (repo, scope) = open()
     repo.setDefaultModel("x/y:free")

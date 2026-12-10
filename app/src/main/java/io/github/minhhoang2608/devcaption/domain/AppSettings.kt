@@ -8,6 +8,7 @@ data class AppSettings(
   val captionSizeEnSp: Int = 14,
   val dailyCap: Int = 1000,
   val offlineOnly: Boolean = false,
+  val keepTerms: Boolean = true,
 ) {
   companion object {
     const val DEFAULT_MODEL = "meta-llama/llama-3.3-70b-instruct:free"

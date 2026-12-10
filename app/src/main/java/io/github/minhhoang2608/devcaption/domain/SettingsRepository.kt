@@ -20,4 +20,7 @@ interface SettingsRepository {
   suspend fun setDailyCap(cap: Int)
 
   suspend fun setOfflineOnly(offlineOnly: Boolean)
+
+  /** "Giữ thuật ngữ": keep common IT terms in English in translations. */
+  suspend fun setKeepTerms(keepTerms: Boolean)
 }

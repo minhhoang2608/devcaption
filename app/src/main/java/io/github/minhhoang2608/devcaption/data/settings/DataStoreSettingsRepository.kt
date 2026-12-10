@@ -30,6 +30,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
           captionSizeEnSp = p[CAPTION_EN] ?: d.captionSizeEnSp,
           dailyCap = p[DAILY_CAP] ?: d.dailyCap,
           offlineOnly = p[OFFLINE_ONLY] ?: d.offlineOnly,
+          keepTerms = p[KEEP_TERMS] ?: d.keepTerms,
         )
       }
 
@@ -58,6 +59,10 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     dataStore.edit { it[OFFLINE_ONLY] = offlineOnly }
   }
 
+  override suspend fun setKeepTerms(keepTerms: Boolean) {
+    dataStore.edit { it[KEEP_TERMS] = keepTerms }
+  }
+
   private fun clamp(sp: Int) =
     sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE.first, AppSettings.CAPTION_SIZE_RANGE.last)
 
@@ -68,5 +73,6 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val CAPTION_EN = intPreferencesKey("caption_en_sp")
     val DAILY_CAP = intPreferencesKey("daily_cap")
     val OFFLINE_ONLY = booleanPreferencesKey("offline_only")
+    val KEEP_TERMS = booleanPreferencesKey("keep_terms")
   }
 }
