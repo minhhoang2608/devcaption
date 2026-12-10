@@ -40,7 +40,7 @@ class ProcessTextViewModelTest {
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(dispatcher)
-    vm = ProcessTextViewModel(engine, usage, { copied += it }, clock, bus)
+    vm = ProcessTextViewModel(engine, { copied += it }, bus)
   }
 
   @AfterEach
@@ -133,7 +133,7 @@ class ProcessTextViewModelTest {
         }
       }
     val protectedVm =
-      ProcessTextViewModel(ProtectedTranslateEngine(recording), usage, { copied += it }, clock, bus)
+      ProcessTextViewModel(ProtectedTranslateEngine(recording), { copied += it }, bus)
     protectedVm.start("Run `kubectl get pods` to list them.")
     run()
     val text = protectedVm.state.value.result?.text

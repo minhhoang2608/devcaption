@@ -238,6 +238,91 @@ class FallbackTranslateEngineTest {
     }
   }
 
+  private suspend fun today() = usage.lastDays(clock.instant(), 1).single()
+
+  @Test
+  fun offlineOnly_recordsOfflineOnce_noLlm() = runTest {
+    settings = settings.copy(offlineOnly = true)
+    val online = ScriptedModelEngine(mapOf("a" to ok("a")))
+    engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(1, today().offlineCalls)
+    assertEquals(0, today().llmCalls)
+    assertEquals(emptyList<String>(), online.calls)
+  }
+
+  @Test
+  fun onlineSuccess_recordsLlmOnce_noOffline() = runTest {
+    val online = ScriptedModelEngine(mapOf("a" to ok("a")))
+    engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(1, today().llmCalls)
+    assertEquals(0, today().offlineCalls)
+  }
+
+  @Test
+  fun allModels429_thenOffline_recordsEachCallAndOneOffline() = runTest {
+    val online = ScriptedModelEngine(mapOf("a" to fail(RateLimited()), "b" to fail(RateLimited())))
+    engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(online.calls.size, today().llmCalls)
+    assertEquals(2, today().llmCalls)
+    assertEquals(1, today().offlineCalls)
+  }
+
+  @Test
+  fun dailyCapReached_noNetwork_recordsOfflineOnly() = runTest {
+    val capped = FakeUsageCounter(dailyCap = 2)
+    repeat(2) { capped.record(clock.instant()) }
+    val online = ScriptedModelEngine(mapOf("a" to ok("a")))
+    FallbackTranslateEngine(
+        online,
+        offline,
+        FakeSettingsRepository(settings),
+        keys,
+        limiter,
+        capped,
+        clock,
+        availability,
+      )
+      .translate("hi", Direction.EN_VI)
+    val day = capped.lastDays(clock.instant(), 1).single()
+    assertEquals(emptyList<String>(), online.calls)
+    assertEquals(1, day.offlineCalls)
+    assertEquals(2, day.llmCalls)
+  }
+
+  @Test
+  fun noKey_recordsOffline() = runTest {
+    keys = InMemoryKeyStore()
+    engine(ScriptedModelEngine(emptyMap())).translate("hi", Direction.EN_VI)
+    assertEquals(1, today().offlineCalls)
+    assertEquals(0, today().llmCalls)
+  }
+
+  @Test
+  fun rateLimited_recordsOffline() = runTest {
+    limiter.allow = false
+    engine(ScriptedModelEngine(mapOf("a" to ok("a")))).translate("hi", Direction.EN_VI)
+    assertEquals(1, today().offlineCalls)
+    assertEquals(0, today().llmCalls)
+  }
+
+  @Test
+  fun invalidKey401_recordsOneLlmAndOneOffline() = runTest {
+    val online = ScriptedModelEngine(mapOf("a" to fail(InvalidKey()), "b" to ok("b")))
+    engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(1, today().llmCalls)
+    assertEquals(1, today().offlineCalls)
+  }
+
+  @Test
+  fun offlinePackMissing_recordsNothingOffline() = runTest {
+    settings = settings.copy(offlineOnly = true)
+    assertThrows<TranslateError.OfflinePackMissing> {
+      engine(ScriptedModelEngine(emptyMap()), ScriptedOfflineEngine(ready = false))
+        .translate("hi", Direction.EN_VI)
+    }
+    assertEquals(0, usage.lastDays(clock.instant(), 1).sumOf { it.offlineCalls })
+  }
+
   @Test
   fun duplicateModelsAreCalledOnce() = runTest {
     settings = settings.copy(models = listOf("a", "a"))

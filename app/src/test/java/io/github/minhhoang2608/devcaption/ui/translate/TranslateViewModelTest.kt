@@ -135,12 +135,13 @@ class TranslateViewModelTest {
   }
 
   @Test
-  fun offlineResult_recordsOfflineNotLlm() {
+  fun offlineResult_viewModelDoesNotCountItself() {
     engine.source = TranslationSource.MLKIT
     translate("The deployment failed on staging.")
     assertEquals(0, vm.state.value.usage?.calls)
     val today = kotlinx.coroutines.runBlocking { usage.lastDays(clock.instant(), 1) }.single()
-    assertEquals(1, today.offlineCalls)
+    // The fallback engine owns usage counting; the view model must not double count.
+    assertEquals(0, today.offlineCalls)
     assertEquals(0, today.llmCalls)
   }
 

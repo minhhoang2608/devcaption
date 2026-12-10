@@ -9,7 +9,8 @@ import kotlinx.coroutines.withTimeout
 /**
  * OpenRouter models in user order (at most 2), then ML Kit. The rate limit, the daily cap,
  * offline-only mode and a missing key skip the online step without a call. Offline errors such as
- * [TranslateError.OfflinePackMissing] propagate unchanged.
+ * [TranslateError.OfflinePackMissing] propagate unchanged. The engine does all usage counting for
+ * text translation: one LLM call per real OpenRouter request, one offline call per ML Kit result.
  */
 class FallbackTranslateEngine(
   private val online: ModelTranslateEngine,
@@ -25,12 +26,12 @@ class FallbackTranslateEngine(
 
   override suspend fun translate(text: String, direction: Direction): TranslateResult {
     val s = settings.settings.first()
-    if (s.offlineOnly) return offline.translate(text, direction)
+    if (s.offlineOnly) return offlineCounted(text, direction)
     if (!keyStore.hasKey(KeyService.OPENROUTER)) {
       return offlineWith(text, direction, TranslateWarning.NoKey)
     }
     if (usageCounter.usage(clock.instant()).remaining <= 0) {
-      return offline.translate(text, direction)
+      return offlineCounted(text, direction)
     }
     val gone = availability.unavailable.first()
     val candidates = s.models.distinct().filterNot { it in gone }
@@ -60,14 +61,18 @@ class FallbackTranslateEngine(
     if (s.models.all { it in allGone }) {
       return offlineWith(text, direction, TranslateWarning.NoModelAvailable)
     }
-    return offline.translate(text, direction)
+    return offlineCounted(text, direction)
   }
 
   private suspend fun offlineWith(
     text: String,
     direction: Direction,
     warning: TranslateWarning,
-  ): TranslateResult = offline.translate(text, direction).copy(warning = warning)
+  ): TranslateResult = offlineCounted(text, direction).copy(warning = warning)
+
+  /** Records the offline call only after ML Kit returned, so a missing pack counts nothing. */
+  private suspend fun offlineCounted(text: String, direction: Direction): TranslateResult =
+    offline.translate(text, direction).also { usageCounter.recordOffline(clock.instant()) }
 
   private companion object {
     const val MAX_MODELS = 2

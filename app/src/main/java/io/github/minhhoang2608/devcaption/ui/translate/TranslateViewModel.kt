@@ -15,7 +15,6 @@ import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
-import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -119,8 +118,6 @@ class TranslateViewModel(
       viewModelScope.launch {
         try {
           val out = engine.translate(current.input, direction)
-          val now = clock.instant()
-          if (out.source == TranslationSource.MLKIT) usageCounter.recordOffline(now)
           _state.update {
             it.copy(
               result = out.text,
