@@ -22,10 +22,19 @@ class GlossaryScreenTest {
   @get:Rule val rule = createComposeRule()
 
   private val events = mutableListOf<GlossaryEvent>()
+  private val clicks = mutableListOf<String>()
 
   private fun show(state: GlossaryUiState) =
     rule.setContent {
-      DevCaptionTheme { GlossaryScreen(state, SnackbarHostState(), { events += it }) }
+      DevCaptionTheme {
+        GlossaryScreen(
+          state,
+          SnackbarHostState(),
+          { events += it },
+          onImportClick = { clicks += "import" },
+          onExportClick = { clicks += "export" },
+        )
+      }
     }
 
   @Test
@@ -57,5 +66,15 @@ class GlossaryScreenTest {
     rule.onNodeWithText("Thuật ngữ không được để trống").assertIsDisplayed()
     rule.onNodeWithTag("editor_save").performSemanticsAction(SemanticsActions.OnClick)
     assertEquals(GlossaryEvent.Save, events.last())
+  }
+
+  @Test
+  fun csvButtons_showLabelsAndCallBack() {
+    show(GlossaryUiState())
+    rule.onNodeWithText("Nhập CSV").assertIsDisplayed()
+    rule.onNodeWithText("Xuất CSV").assertIsDisplayed()
+    rule.onNodeWithTag("glossary_import").performSemanticsAction(SemanticsActions.OnClick)
+    rule.onNodeWithTag("glossary_export").performSemanticsAction(SemanticsActions.OnClick)
+    assertEquals(listOf("import", "export"), clicks)
   }
 }

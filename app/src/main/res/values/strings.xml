@@ -11,6 +11,14 @@
     <string name="glossary_keep_en">Giữ EN</string>
     <string name="glossary_translate_vi">Dịch VI</string>
     <string name="glossary_empty">Không tìm thấy thuật ngữ</string>
+    <string name="glossary_import">Nhập CSV</string>
+    <string name="glossary_export">Xuất CSV</string>
+    <string name="glossary_import_done">Đã nhập %1$d thuật ngữ (%2$d cập nhật)</string>
+    <string name="glossary_import_skipped_suffix">, bỏ qua %1$d dòng lỗi</string>
+    <string name="glossary_import_failed">Không đọc được file CSV thuật ngữ</string>
+    <string name="glossary_export_done">Đã xuất %1$d thuật ngữ</string>
+    <string name="glossary_export_failed">Không ghi được file CSV</string>
+    <string name="glossary_export_file_name" translatable="false">devcaption-thuat-ngu.csv</string>
     <string name="glossary_undo">Hoàn tác</string>
     <string name="glossary_deleted">Đã xoá %1$s</string>
     <string name="glossary_field_term">Thuật ngữ</string>

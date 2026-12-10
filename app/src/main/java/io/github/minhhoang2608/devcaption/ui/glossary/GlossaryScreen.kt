@@ -1,5 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.glossary
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -40,20 +43,55 @@ fun GlossaryRoute(modifier: Modifier = Modifier) {
   val snackbarHostState = remember { SnackbarHostState() }
   val undoLabel = stringResource(R.string.glossary_undo)
   val deletedFormat = stringResource(R.string.glossary_deleted, "%s")
+  val context = LocalContext.current
+  val importDone = { e: GlossaryEffect.ImportDone ->
+    var msg = context.getString(R.string.glossary_import_done, e.total, e.updated)
+    if (e.skipped > 0) msg += context.getString(R.string.glossary_import_skipped_suffix, e.skipped)
+    msg
+  }
   LaunchedEffect(vm) {
     vm.effects.collect { effect ->
-      if (effect is GlossaryEffect.ShowUndo) {
-        val result =
+      when (effect) {
+        is GlossaryEffect.ShowUndo -> {
+          val result =
+            snackbarHostState.showSnackbar(
+              message = deletedFormat.replace("%s", effect.entry.term),
+              actionLabel = undoLabel,
+              duration = SnackbarDuration.Short,
+            )
+          if (result == SnackbarResult.ActionPerformed) vm.onEvent(GlossaryEvent.Undo(effect.entry))
+        }
+        is GlossaryEffect.ImportDone -> snackbarHostState.showSnackbar(importDone(effect))
+        is GlossaryEffect.ExportDone ->
           snackbarHostState.showSnackbar(
-            message = deletedFormat.replace("%s", effect.entry.term),
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Short,
+            context.getString(R.string.glossary_export_done, effect.count)
           )
-        if (result == SnackbarResult.ActionPerformed) vm.onEvent(GlossaryEvent.Undo(effect.entry))
+        GlossaryEffect.ImportFailed ->
+          snackbarHostState.showSnackbar(context.getString(R.string.glossary_import_failed))
+        GlossaryEffect.ExportFailed ->
+          snackbarHostState.showSnackbar(context.getString(R.string.glossary_export_failed))
       }
     }
   }
-  GlossaryScreen(state, snackbarHostState, vm::onEvent, modifier)
+  val importLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      vm.onEvent(GlossaryEvent.ImportFilePicked(uri?.toString()))
+    }
+  val exportLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+      vm.onEvent(GlossaryEvent.ExportFilePicked(uri?.toString()))
+    }
+  val exportName = stringResource(R.string.glossary_export_file_name)
+  GlossaryScreen(
+    state,
+    snackbarHostState,
+    vm::onEvent,
+    modifier,
+    onImportClick = {
+      importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))
+    },
+    onExportClick = { exportLauncher.launch(exportName) },
+  )
 }
 
 @Composable
@@ -62,6 +100,8 @@ fun GlossaryScreen(
   snackbarHostState: SnackbarHostState,
   onEvent: (GlossaryEvent) -> Unit,
   modifier: Modifier = Modifier,
+  onImportClick: () -> Unit = {},
+  onExportClick: () -> Unit = {},
 ) {
   Box(modifier = modifier.fillMaxSize().testTag("screen_glossary")) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -82,6 +122,18 @@ fun GlossaryScreen(
           modifier = Modifier.heightIn(min = 48.dp).testTag("glossary_add"),
         ) {
           Text(stringResource(R.string.glossary_add))
+        }
+        OutlinedButton(
+          onClick = onImportClick,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("glossary_import"),
+        ) {
+          Text(stringResource(R.string.glossary_import))
+        }
+        OutlinedButton(
+          onClick = onExportClick,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("glossary_export"),
+        ) {
+          Text(stringResource(R.string.glossary_export))
         }
       }
       if (state.entries.isEmpty()) {

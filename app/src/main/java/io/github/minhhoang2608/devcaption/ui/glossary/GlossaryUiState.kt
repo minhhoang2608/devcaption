@@ -44,8 +44,21 @@ sealed interface GlossaryEvent {
   data class Delete(val entry: GlossaryEntry) : GlossaryEvent
 
   data class Undo(val entry: GlossaryEntry) : GlossaryEvent
+
+  /** [uri] is null when the user cancelled the picker. */
+  data class ImportFilePicked(val uri: String?) : GlossaryEvent
+
+  data class ExportFilePicked(val uri: String?) : GlossaryEvent
 }
 
 sealed interface GlossaryEffect {
   data class ShowUndo(val entry: GlossaryEntry) : GlossaryEffect
+
+  data class ImportDone(val total: Int, val updated: Int, val skipped: Int) : GlossaryEffect
+
+  data class ExportDone(val count: Int) : GlossaryEffect
+
+  data object ImportFailed : GlossaryEffect
+
+  data object ExportFailed : GlossaryEffect
 }

@@ -5,9 +5,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
+import io.github.minhhoang2608.devcaption.domain.ExportGlossary
+import io.github.minhhoang2608.devcaption.domain.GlossaryCsv
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
+import io.github.minhhoang2608.devcaption.domain.ImportGlossary
 import io.github.minhhoang2608.devcaption.domain.fold
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -24,8 +28,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class GlossaryViewModel(private val repository: GlossaryRepository, debounceMillis: Long = 300) :
-  ViewModel() {
+class GlossaryViewModel(
+  private val repository: GlossaryRepository,
+  private val fileIo: GlossaryFileIo,
+  debounceMillis: Long = 300,
+) : ViewModel() {
+  private val importGlossary = ImportGlossary(repository)
+  private val exportGlossary = ExportGlossary(repository)
   private val query = MutableStateFlow("")
   private val editor = MutableStateFlow<EditorState?>(null)
   private val effectChannel = Channel<GlossaryEffect>(Channel.BUFFERED)
@@ -66,6 +75,38 @@ class GlossaryViewModel(private val repository: GlossaryRepository, debounceMill
           effectChannel.send(GlossaryEffect.ShowUndo(event.entry))
         }
       is GlossaryEvent.Undo -> viewModelScope.launch { repository.restore(event.entry) }
+      is GlossaryEvent.ImportFilePicked -> event.uri?.let(::import)
+      is GlossaryEvent.ExportFilePicked -> event.uri?.let(::export)
+    }
+  }
+
+  private fun import(uri: String) {
+    viewModelScope.launch {
+      val result =
+        try {
+          importGlossary(fileIo.read(uri))
+        } catch (_: IOException) {
+          effectChannel.send(GlossaryEffect.ImportFailed)
+          return@launch
+        }
+      if (result.errors.any { it.reason == GlossaryCsv.Reason.BAD_HEADER }) {
+        effectChannel.send(GlossaryEffect.ImportFailed)
+      } else {
+        effectChannel.send(
+          GlossaryEffect.ImportDone(result.added + result.updated, result.updated, result.skipped)
+        )
+      }
+    }
+  }
+
+  private fun export(uri: String) {
+    viewModelScope.launch {
+      try {
+        fileIo.write(uri, exportGlossary())
+        effectChannel.send(GlossaryEffect.ExportDone(repository.all().size))
+      } catch (_: IOException) {
+        effectChannel.send(GlossaryEffect.ExportFailed)
+      }
     }
   }
 
@@ -98,7 +139,7 @@ class GlossaryViewModel(private val repository: GlossaryRepository, debounceMill
 
   companion object {
     fun factory(container: AppContainer) = viewModelFactory {
-      initializer { GlossaryViewModel(container.glossaryRepository) }
+      initializer { GlossaryViewModel(container.glossaryRepository, container.glossaryFileIo) }
     }
   }
 }
