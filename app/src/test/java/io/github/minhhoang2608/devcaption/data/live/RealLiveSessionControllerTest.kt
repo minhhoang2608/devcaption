@@ -133,4 +133,23 @@ class RealLiveSessionControllerTest {
     assertEquals(1, r.launcher.started)
     r.c.stop()
   }
+
+  @Test
+  fun audioFailureResetsToIdleWithoutCrashing() = runTest {
+    val speech = RecordingSpeech()
+    val launcher = RecordingLauncher()
+    val failing =
+      object : io.github.minhhoang2608.devcaption.data.audio.AudioSource {
+        override fun frames(): Flow<ByteArray> =
+          kotlinx.coroutines.flow.flow { throw IllegalStateException("mic init failed") }
+      }
+    val c = RealLiveSessionController(failing, speech, launcher, this)
+    c.start()
+    runCurrent()
+    assertEquals(ListenState.Idle, c.state.value)
+    assertEquals(0f, c.audioLevel.value)
+    assertEquals(1, launcher.stopped)
+    assertTrue(speech.closed)
+    assertTrue(c.failure.value is IllegalStateException)
+  }
 }

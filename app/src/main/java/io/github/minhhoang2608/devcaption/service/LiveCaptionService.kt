@@ -47,8 +47,10 @@ class LiveCaptionService : Service() {
         buildLiveNotification(this, controller.state.value),
         ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
       )
-    } catch (e: SecurityException) {
-      // RECORD_AUDIO not granted (Android 14+).
+    } catch (e: RuntimeException) {
+      // SecurityException: RECORD_AUDIO not granted (Android 14+).
+      // ForegroundServiceStartNotAllowedException (IllegalStateException, API 31+): started from
+      // the background.
       controller.stop()
       stopSelf()
       return START_NOT_STICKY
@@ -78,6 +80,7 @@ class LiveCaptionService : Service() {
           stopSelf()
         } else {
           NotificationManagerCompat.from(this@LiveCaptionService).apply {
+            // POST_NOTIFICATIONS denial is the expected failure here; the service keeps running.
             runCatching {
               @Suppress("MissingPermission")
               notify(NOTIFICATION_ID, buildLiveNotification(this@LiveCaptionService, state))

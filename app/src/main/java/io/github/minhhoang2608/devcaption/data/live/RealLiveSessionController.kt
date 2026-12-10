@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.rms
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,8 +30,12 @@ class RealLiveSessionController(
   private val _elapsed = MutableStateFlow(0)
   private val _level = MutableStateFlow(0f)
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
+  private val _failure = MutableStateFlow<Throwable?>(null)
   private var timer: Job? = null
   private var session: Job? = null
+
+  /** Last session failure (null when none); cleared on the next [start]. */
+  val failure: StateFlow<Throwable?> = _failure
 
   override val state: StateFlow<ListenState> = _state
   override val elapsedSeconds: StateFlow<Int> = _elapsed
@@ -41,18 +46,29 @@ class RealLiveSessionController(
     if (_state.value != ListenState.Idle) return
     _state.value = ListenState.Listening
     _elapsed.value = 0
+    _failure.value = null
     launcher.startService()
     launchTimer()
     session =
       scope.launch {
-        speech
-          .events(
-            audio
-              .frames()
-              .onEach { _level.value = if (_state.value == ListenState.Listening) rms(it) else 0f }
-              .filter { _state.value == ListenState.Listening }
-          )
-          .collect {}
+        try {
+          speech
+            .events(
+              audio
+                .frames()
+                .onEach {
+                  _level.value = if (_state.value == ListenState.Listening) rms(it) else 0f
+                }
+                .filter { _state.value == ListenState.Listening }
+            )
+            .collect {}
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // Mic init/read failure or RECORD_AUDIO denied: reset instead of crashing the app.
+          _failure.value = e
+          stop()
+        }
       }
   }
 
