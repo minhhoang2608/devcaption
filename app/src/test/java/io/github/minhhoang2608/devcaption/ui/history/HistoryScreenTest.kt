@@ -1,5 +1,9 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,6 +54,33 @@ class HistoryScreenTest {
     rule.onNodeWithText("Tìm kiếm").assertIsDisplayed()
     rule.onNodeWithText("Chỉ yêu thích").assertIsDisplayed()
     rule.onNodeWithText("kết quả hai").assertIsDisplayed()
+  }
+
+  @Test
+  fun switchingTabsKeepsTranslations() {
+    var tab by mutableStateOf(HistoryTab.Translations)
+    rule.setContent {
+      DevCaptionTheme {
+        HistoryScreen(
+          state = HistoryUiState(items = items),
+          onQueryChange = {},
+          onToggleFavoritesOnly = {},
+          onToggleFavorite = { id, f -> calls += "star:$id:$f" },
+          onDelete = {},
+          onBack = {},
+          selectedTab = tab,
+          onTabChange = { tab = it },
+          sessionsContent = { Text("sessions-here") },
+        )
+      }
+    }
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.onNodeWithText("sessions-here").assertIsDisplayed()
+    rule.onNodeWithTag("history_item_2").assertDoesNotExist()
+    rule.onNodeWithTag("history_tab_translations").performClick()
+    rule.onNodeWithTag("history_item_2").assertIsDisplayed()
+    rule.onNodeWithTag("history_star_2").performClick()
+    assertEquals(listOf("star:2:true"), calls)
   }
 
   @Test

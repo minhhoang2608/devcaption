@@ -25,5 +25,11 @@
     <string name="history_favorites_only">Chỉ yêu thích</string>
     <string name="history_favorite">Yêu thích</string>
     <string name="history_delete">Xoá</string>
+    <string name="history_tab_translations">Bản dịch</string>
+    <string name="history_tab_sessions">Phiên</string>
+    <string name="session_rename">Tiêu đề</string>
+    <string name="session_save">Lưu</string>
+    <string name="session_duration">%1$d phút</string>
+    <string name="session_counts">LLM %1$d · offline %2$d</string>
     <string name="action_back">Quay lại</string>
 </resources>

@@ -1,0 +1,13 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "action_history"
+- tapOn:
+    id: "history_tab_sessions"
+- assertVisible: "Sprint planning"
+- tapOn:
+    id: "session_item_1"
+- assertVisible:
+    id: "screen_transcript"

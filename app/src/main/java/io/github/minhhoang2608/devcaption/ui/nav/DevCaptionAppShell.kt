@@ -1,6 +1,8 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
@@ -38,6 +41,8 @@ fun DevCaptionAppShell(
   onSettingsClick: () -> Unit = {},
   historyRepository: HistoryRepository =
     (LocalContext.current.applicationContext as DevCaptionApp).container.historyRepository,
+  sessionRepository: SessionRepository =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
 ) {
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
@@ -45,7 +50,7 @@ fun DevCaptionAppShell(
   val currentTab =
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
-  val onHistory = currentRoute == HISTORY_ROUTE
+  val onHistory = currentRoute == HISTORY_ROUTE || currentRoute == TRANSCRIPT_ROUTE
   Scaffold(
     modifier = Modifier.semantics { testTagsAsResourceId = true },
     topBar = {
@@ -98,8 +103,14 @@ fun DevCaptionAppShell(
       composable(TopLevelTab.Live.route) { LiveScreen() }
       composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
       composable(HISTORY_ROUTE) {
-        HistoryRoute(historyRepository, onBack = { navController.popBackStack() })
+        HistoryRoute(
+          historyRepository,
+          sessionRepository,
+          onOpenSession = { navController.navigate(transcriptRoute(it)) },
+          onBack = { navController.popBackStack() },
+        )
       }
+      composable(TRANSCRIPT_ROUTE) { Box(Modifier.fillMaxSize().testTag("screen_transcript")) }
     }
   }
 }
