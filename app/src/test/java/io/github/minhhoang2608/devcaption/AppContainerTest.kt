@@ -70,6 +70,15 @@ class AppContainerTest {
   }
 
   @Test
+  fun e2eUsageCounterIsSeeded() {
+    val days =
+      kotlinx.coroutines.runBlocking {
+        AppContainer(context, isE2E = true).usageCounter.lastDays(java.time.Instant.now(), 7)
+      }
+    assertTrue(days.any { it.llmCalls > 0 })
+  }
+
+  @Test
   fun glossaryRepositoryIsStableInBothModes() {
     for (e2e in listOf(true, false)) {
       val c = AppContainer(context, isE2E = e2e)

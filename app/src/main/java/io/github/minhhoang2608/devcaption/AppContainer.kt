@@ -61,10 +61,13 @@ import io.github.minhhoang2608.devcaption.ui.translate.AndroidClipboard
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import java.time.Clock
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
 /** Manual DI container. The only place that reads the E2E flag. */
@@ -98,8 +101,24 @@ class AppContainer(
     )
   }
   val usageCounter: UsageCounter by lazy {
-    if (isE2E) FakeUsageCounter() else RoomUsageCounter(database.usageDayDao(), settingsRepository)
+    if (isE2E) seededUsageCounter()
+    else RoomUsageCounter(database.usageDayDao(), settingsRepository)
   }
+
+  private fun seededUsageCounter() =
+    FakeUsageCounter().apply {
+      val now = Instant.now()
+      runBlocking {
+        repeat(3) { record(now) }
+        repeat(2) { recordOffline(now) }
+        recordDeepgramSeconds(now, 90)
+        val earlier = now.minus(2, ChronoUnit.DAYS)
+        repeat(5) { record(earlier) }
+        recordOffline(earlier)
+        recordDeepgramSeconds(earlier, 600)
+      }
+    }
+
   /** One shared limiter (18 calls / 60 s); not consumed until the engine chain ticket. */
   val rateLimiter: RateLimiter by lazy {
     if (isE2E) FakeRateLimiter() else SlidingWindowRateLimiter()
