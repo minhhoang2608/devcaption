@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
-import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine

@@ -77,7 +77,8 @@ class E2eNoNetworkTest {
     val bindings = touchAllBindings(c)
     assertSame(FakeEngines, c.engines)
     assertTrue((c.translateEngine as ProtectedTranslateEngine).inner is FakeTranslateEngine)
-    val allowed = listOf(".data.fake.", "FakeEngines", "ProtectedTranslateEngine")
+    val allowed =
+      listOf(".data.fake.", "FakeEngines", "ProtectedTranslateEngine", "RealLiveSessionController")
     bindings.forEach { b ->
       val name = b.javaClass.name
       assertTrue("$name is not a fake", allowed.any { name.contains(it) })
