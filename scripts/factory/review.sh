@@ -96,10 +96,26 @@ merge() {
   # bodies, so no trailer (e.g. Co-Authored-By, which the repo forbids) can slip into dev.
   local title
   title="$(gh pr view "$PR" --json title --jq .title)"
-  if ! gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$SHA" \
-    -f commit_title="$title (#$PR)" -f commit_message="Refs #$ISSUE" >/dev/null; then
-    local mergeable
+  local attempt merged=false mergeable head
+  for attempt in 1 2 3; do
+    if gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$SHA" \
+      -f commit_title="$title (#$PR)" -f commit_message="Refs #$ISSUE" >/dev/null; then
+      merged=true
+      break
+    fi
+    # A push after the approval (usually a Dev rebase) moves the head: GitHub answers 409 "Head branch
+    # was modified". That is a race, not a failure: the new head runs CI and comes back to review.
+    head="$(gh pr view "$PR" --json headRefOid --jq .headRefOid)"
+    if [[ "$head" != "$SHA" ]]; then
+      notice "PR #$PR head moved (${SHA:0:7} -> ${head:0:7}) after approval; the new head will be reviewed after CI."
+      return 0
+    fi
     mergeable="$(gh pr view "$PR" --json mergeable --jq .mergeable)"
+    [[ "$mergeable" == CONFLICTING ]] && break
+    # UNKNOWN or MERGEABLE: GitHub is often still computing mergeability right after dev moved. Wait and retry.
+    sleep $((attempt * 15))
+  done
+  if [[ "$merged" != true ]]; then
     if [[ "$mergeable" == CONFLICTING ]]; then
       local n
       n="$(counter_inc "$ISSUE" rebase ":twisted_rightwards_arrows: PR #$PR conflicts with dev; rebase needed.")"
@@ -111,7 +127,7 @@ merge() {
       fi
       return 0
     fi
-    escalate "$ISSUE" "Approved PR #$PR could not be merged (mergeable=$mergeable). Check the dev ruleset / required checks."
+    escalate "$ISSUE" "Approved PR #$PR could not be merged after 3 attempts (mergeable=$mergeable, head unchanged). Check the dev ruleset / required checks."
     return 0
   fi
   gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" >/dev/null 2>&1 || true
