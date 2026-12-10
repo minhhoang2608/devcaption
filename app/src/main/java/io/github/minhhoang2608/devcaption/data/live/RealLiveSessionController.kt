@@ -77,6 +77,7 @@ class RealLiveSessionController(
   private val flushMutex = Mutex()
   private var pendingSeconds = 0
   private var pendingAt: Instant? = null
+  private var pendingEngine: ActiveSpeechEngine? = null
   private var current: FailoverSpeechEngine? = null
   private val _activeEngine = MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
   private val _speechError = MutableStateFlow<SpeechUnavailable?>(null)
@@ -284,10 +285,13 @@ class RealLiveSessionController(
 
   private suspend fun countSecond() {
     val now = clock.instant()
+    val engine = _activeEngine.value
     val last = pendingAt
-    if (last != null && utcDate(last) != utcDate(now)) flush()
+    val otherEngine = pendingEngine != null && pendingEngine != engine
+    if (last != null && (utcDate(last) != utcDate(now) || otherEngine)) flush()
     pendingSeconds++
     pendingAt = now
+    pendingEngine = engine
     if (pendingSeconds >= FLUSH_SECONDS) flush()
   }
 
@@ -298,12 +302,19 @@ class RealLiveSessionController(
   private suspend fun flush() {
     val seconds = pendingSeconds
     val at = pendingAt
+    val engine = pendingEngine ?: ActiveSpeechEngine.DEEPGRAM
     if (seconds <= 0 || at == null) return
     // Reset before the suspend call so a second is never recorded twice.
     pendingSeconds = 0
     pendingAt = null
+    pendingEngine = null
     try {
-      flushMutex.withLock { usage.recordDeepgramSeconds(at, seconds) }
+      flushMutex.withLock {
+        when (engine) {
+          ActiveSpeechEngine.DEEPGRAM -> usage.recordDeepgramSeconds(at, seconds)
+          ActiveSpeechEngine.SONIOX -> usage.recordSonioxSeconds(at, seconds)
+        }
+      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
