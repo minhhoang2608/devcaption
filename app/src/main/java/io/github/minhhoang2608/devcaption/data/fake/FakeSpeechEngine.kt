@@ -28,6 +28,24 @@ class FakeSpeechEngine(private val script: List<Step> = DEFAULT_SCRIPT) : Speech
   }
 
   companion object {
+    /**
+     * A factory whose first engine emits a final and then drops with a retryable failure; later
+     * engines play [then].
+     */
+    fun droppingOnce(then: List<Step> = DEFAULT_SCRIPT): () -> SpeechEngine {
+      var n = 0
+      return {
+        if (n++ == 0)
+          FakeSpeechEngine(
+            listOf(
+              Step(500, SpeechEvent.Final("Before the drop.", 0)),
+              Step(100, SpeechEvent.Failed("network", SpeechFailureKind.Network)),
+            )
+          )
+        else FakeSpeechEngine(then)
+      }
+    }
+
     /** An engine that fails with [kind] after [delayMs]. */
     fun failing(kind: SpeechFailureKind, reason: String = "failed", delayMs: Long = 0) =
       FakeSpeechEngine(listOf(Step(delayMs, SpeechEvent.Failed(reason, kind))))

@@ -297,7 +297,7 @@ class AppContainer(
   }
 
   /** Deepgram outside E2E mode (Soniox backup comes later); the scripted Fake in E2E. */
-  val speechEngine: SpeechEngine by lazy {
+  val speechEngineFactory: () -> SpeechEngine = {
     if (isE2E) FakeSpeechEngine()
     else
       DeepgramSocket(
@@ -315,12 +315,13 @@ class AppContainer(
   val liveSessionController: LiveSessionController by lazy {
     RealLiveSessionController(
       audioSource,
-      speechEngine,
+      speechEngineFactory,
       textTranslationChain,
       AndroidLiveServiceLauncher(appContext),
       appScope,
       usageCounter,
       clock,
+      settingsRepository,
     )
   }
 }

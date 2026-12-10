@@ -57,7 +57,7 @@ class E2eNoNetworkTest {
         c.keyChecker,
         c.modelCatalog,
         c.offlinePackManager,
-        c.speechEngine,
+        c.speechEngineFactory(),
         c.liveSessionController,
       )
     c.database.close()
