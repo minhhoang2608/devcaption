@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -29,4 +30,7 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
   override suspend fun setKeepTerms(keepTerms: Boolean) =
     state.update { it.copy(keepTerms = keepTerms) }
+
+  override suspend fun setSpeechSource(source: SpeechSource) =
+    state.update { it.copy(speechSource = source) }
 }

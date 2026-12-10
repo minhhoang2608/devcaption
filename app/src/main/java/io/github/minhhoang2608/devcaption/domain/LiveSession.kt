@@ -30,6 +30,20 @@ sealed interface ConnectionState {
   data class Reconnecting(val attempt: Int) : ConnectionState
 }
 
+enum class ActiveSpeechEngine {
+  DEEPGRAM,
+  SONIOX,
+}
+
+enum class SpeechUnavailableCause {
+  NoKey,
+  Invalid,
+  OutOfCredit,
+}
+
+/** The speech [engine] cannot be used because of [cause]. */
+data class SpeechUnavailable(val engine: ActiveSpeechEngine, val cause: SpeechUnavailableCause)
+
 /** Drives a live-caption session. Functions are non-suspend so the UI can call them directly. */
 interface LiveSessionController {
   val state: StateFlow<ListenState>
@@ -40,6 +54,8 @@ interface LiveSessionController {
 
   /** True while captions come from the offline engine. */
   val usingOffline: StateFlow<Boolean>
+  val activeEngine: StateFlow<ActiveSpeechEngine>
+  val speechError: StateFlow<SpeechUnavailable?>
 
   /**
    * True while the user is speaking and audio is withheld from the engine. Distinct from

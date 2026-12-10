@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.fake
 
 import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.currentTime
@@ -54,6 +55,16 @@ class FakeSpeechEngineTest {
     e.events(emptyFlow()).test {
       repeat(3) { awaitItem() }
       awaitComplete()
+    }
+  }
+
+  @Test
+  fun emitsEachFailureKindWhenScripted() = runTest {
+    for (kind in SpeechFailureKind.values()) {
+      FakeSpeechEngine.failing(kind, "x", delayMs = 5).events(emptyFlow()).test {
+        assertEquals(SpeechEvent.Failed("x", kind), awaitItem())
+        awaitComplete()
+      }
     }
   }
 }

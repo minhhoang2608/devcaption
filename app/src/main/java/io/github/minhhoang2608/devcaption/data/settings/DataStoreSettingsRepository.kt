@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -57,6 +58,9 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
   override suspend fun setKeepTerms(keepTerms: Boolean) {
     dataStore.edit { it[KEEP_TERMS] = keepTerms }
   }
+
+  /** Not persisted yet: storage of the speech source belongs to #106. The flow emits AUTO. */
+  override suspend fun setSpeechSource(source: SpeechSource) = Unit
 
   private fun clamp(sp: Int) =
     sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE.first, AppSettings.CAPTION_SIZE_RANGE.last)

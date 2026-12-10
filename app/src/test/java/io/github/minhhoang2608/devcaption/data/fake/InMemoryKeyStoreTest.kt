@@ -47,4 +47,20 @@ class InMemoryKeyStoreTest {
     assertEquals("abc…5678", maskKey("abcd5678"))
     assertEquals("0123…".take(3) + "…cdef", maskKey("0123456789abcdef"))
   }
+
+  @Test
+  fun sonioxMaskedShortForm() = runTest {
+    val s = InMemoryKeyStore()
+    s.save(KeyService.SONIOX, "sk-soniox-xyzabcd")
+    assertTrue(s.hasKey(KeyService.SONIOX))
+    assertEquals("sk-…abcd", s.masked(KeyService.SONIOX))
+    assertFalse(s.hasKey(KeyService.DEEPGRAM))
+  }
+
+  @Test
+  fun toStringHidesSonioxKey() = runTest {
+    val s = InMemoryKeyStore()
+    s.save(KeyService.SONIOX, "sk-soniox-xyzabcd")
+    assertFalse(s.toString().contains("xyzabcd"))
+  }
 }

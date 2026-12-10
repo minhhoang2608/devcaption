@@ -8,6 +8,7 @@ data class AppSettings(
   val dailyCap: Int = 1000,
   val offlineOnly: Boolean = false,
   val keepTerms: Boolean = true,
+  val speechSource: SpeechSource = SpeechSource.AUTO,
 ) {
   /** Always derived from the Vietnamese size, so the two can never drift apart. */
   val captionSizeEnSp: Int
