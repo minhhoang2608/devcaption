@@ -1,6 +1,10 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -57,6 +61,26 @@ class SessionListTest {
     rule.onNodeWithTag("session_rename_field").performTextInput("Retro")
     rule.onNodeWithTag("session_rename_save").performClick()
     assertEquals(listOf("rename:1:Retro"), calls)
+  }
+
+  @Test
+  fun renameFieldExportsResourceId() {
+    show()
+    rule.onNodeWithTag("session_rename_1").performClick()
+    rule
+      .onNodeWithTag("session_rename_field", useUnmergedTree = true)
+      .assert(
+        hasAnyAncestor(
+          SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+        ) or SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+      )
+    rule
+      .onNodeWithTag("session_rename_save", useUnmergedTree = true)
+      .assert(
+        hasAnyAncestor(
+          SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+        ) or SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+      )
   }
 
   @Test
