@@ -1,0 +1,243 @@
+package io.github.minhhoang2608.devcaption.data.deepgram
+
+import app.cash.turbine.test
+import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okio.ByteString
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@Timeout(30)
+class DeepgramSocketTest {
+  private val key = "dg-test-secret-key"
+  private lateinit var server: MockWebServer
+  private val received = LinkedBlockingQueue<Any>() // String or ByteString or Int (close code)
+  private val serverSocketFuture = java.util.concurrent.CompletableFuture<WebSocket>()
+
+  private val serverListener =
+    object : WebSocketListener() {
+      override fun onOpen(webSocket: WebSocket, response: Response) {
+        serverSocketFuture.complete(webSocket)
+      }
+
+      override fun onMessage(webSocket: WebSocket, text: String) {
+        received.add(text)
+      }
+
+      override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+        received.add(bytes)
+      }
+
+      override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+        received.add(code)
+        webSocket.close(code, null)
+      }
+    }
+
+  @BeforeEach
+  fun setUp() {
+    server = MockWebServer().also { it.start() }
+  }
+
+  @AfterEach
+  fun tearDown() {
+    server.shutdown()
+  }
+
+  private fun socket(
+    keys: InMemoryKeyStore = InMemoryKeyStore(mapOf(KeyService.DEEPGRAM to key)),
+    keyterms: List<String> = emptyList(),
+    context: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
+    interval: Long = 8_000,
+  ) =
+    DeepgramSocket(
+      OkHttpClient(),
+      keys,
+      server.url("/v1/listen"),
+      keyterms = { keyterms },
+      keepAliveIntervalMs = interval,
+      timerContext = context,
+    )
+
+  private fun enqueueUpgrade() = server.enqueue(MockResponse().withWebSocketUpgrade(serverListener))
+
+  private fun next(): Any = received.poll(5, TimeUnit.SECONDS) ?: error("no server message")
+
+  @Test
+  fun requestHasNova3QueryAndTokenHeader() = runTest {
+    enqueueUpgrade()
+    socket(keyterms = listOf("Kubernetes", "C++ & Co")).events(emptyFlow()).test(
+      timeout = 10.seconds
+    ) {
+      val req = server.takeRequest(5, TimeUnit.SECONDS)!!
+      val url = req.requestUrl!!
+      assertEquals("Token $key", req.getHeader("Authorization"))
+      assertEquals("/v1/listen", url.encodedPath)
+      assertEquals("nova-3", url.queryParameter("model"))
+      assertEquals("en", url.queryParameter("language"))
+      assertEquals("linear16", url.queryParameter("encoding"))
+      assertEquals("16000", url.queryParameter("sample_rate"))
+      assertEquals("1", url.queryParameter("channels"))
+      for (p in listOf("interim_results", "diarize", "smart_format", "punctuate")) assertEquals(
+        "true",
+        url.queryParameter(p),
+        p,
+      )
+      assertEquals("300", url.queryParameter("endpointing"))
+      assertEquals("1000", url.queryParameter("utterance_end_ms"))
+      assertEquals(listOf("Kubernetes", "C++ & Co"), url.queryParameterValues("keyterm"))
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun interimThenFinalWithMajoritySpeaker() = runTest {
+    enqueueUpgrade()
+    socket().events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      server.takeRequest(5, TimeUnit.SECONDS)
+      serverSocketFuture.get(5, TimeUnit.SECONDS).send(results(false, "Can we move"))
+      serverSocketFuture.get(5, TimeUnit.SECONDS).send("""{"type":"Metadata"}""")
+      serverSocketFuture.get(5, TimeUnit.SECONDS).send(results(true, "", listOf(0)))
+      serverSocketFuture
+        .get(5, TimeUnit.SECONDS)
+        .send(results(true, "Can we move the release to Thursday?", listOf(1, 1, 0)))
+      assertEquals(SpeechEvent.Interim("Can we move"), awaitItem())
+      assertEquals(SpeechEvent.Final("Can we move the release to Thursday?", 1), awaitItem())
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun pcmFramesArriveUnchangedThenCloseStream() = runTest {
+    enqueueUpgrade()
+    val frames = List(3) { i -> ByteArray(3200) { (it + i).toByte() } }
+    val job = socket().events(frames.asFlow())
+    job.test(timeout = 10.seconds) {
+      frames.forEach { f -> assertEquals(ByteString.of(*f), next()) }
+      assertEquals("""{"type":"CloseStream"}""", next())
+      assertEquals(1000, next())
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun idleAudioSendsKeepAliveOnVirtualTime() {
+    enqueueUpgrade()
+    val scheduler = TestCoroutineScheduler()
+    // Cancelling the ticker is dispatched on the test dispatcher, so something has to keep
+    // running the scheduler (without moving virtual time) until the flow has been torn down.
+    val pumping = java.util.concurrent.atomic.AtomicBoolean(true)
+    val pump = thread {
+      while (pumping.get()) {
+        scheduler.runCurrent()
+        Thread.sleep(5)
+      }
+    }
+    try {
+      runBlocking {
+        socket(context = StandardTestDispatcher(scheduler), interval = 8_000)
+          .events(flow { awaitCancellation() })
+          .test(timeout = 10.seconds) {
+            server.takeRequest(5, TimeUnit.SECONDS)
+            // The ticker needs one tick to take its first frame count, then one idle interval.
+            repeat(3) {
+              scheduler.advanceTimeBy(8_000)
+              scheduler.runCurrent()
+            }
+            assertEquals("""{"type":"KeepAlive"}""", next())
+            cancelAndIgnoreRemainingEvents()
+          }
+      }
+    } finally {
+      pumping.set(false)
+      pump.join()
+    }
+  }
+
+  @Test
+  fun http401YieldsInvalidKeyFailureWithoutRetry() = runTest {
+    server.enqueue(MockResponse().setResponseCode(401))
+    socket().events(emptyFlow()).test(timeout = 10.seconds) {
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertTrue(failed.reason.contains("API key"))
+      assertFalse(failed.reason.contains(key))
+      awaitComplete()
+    }
+    assertEquals(1, server.requestCount)
+  }
+
+  @Test
+  fun http403YieldsInvalidKeyFailure() = runTest {
+    server.enqueue(MockResponse().setResponseCode(403))
+    socket().events(emptyFlow()).test(timeout = 10.seconds) {
+      assertTrue((awaitItem() as SpeechEvent.Failed).reason.contains("API key"))
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun droppedSocketYieldsOneFailedAndNoReconnect() = runTest {
+    enqueueUpgrade()
+    socket().events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      server.takeRequest(5, TimeUnit.SECONDS)
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(1011, "boom")
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertFalse(failed.reason.contains(key))
+      awaitComplete()
+    }
+    assertEquals(1, server.requestCount)
+  }
+
+  @Test
+  fun missingKeyYieldsFailedWithoutRequest() = runTest {
+    socket(keys = InMemoryKeyStore()).events(emptyFlow()).test(timeout = 10.seconds) {
+      assertEquals(SpeechEvent.Failed("Deepgram API key missing"), awaitItem())
+      awaitComplete()
+    }
+    assertEquals(0, server.requestCount)
+  }
+
+  @Test
+  fun keyNeverInToStringOrFailureReason() = runTest {
+    val s = socket()
+    assertFalse(s.toString().contains(key))
+    server.enqueue(MockResponse().setResponseCode(401))
+    val events = s.events(emptyFlow()).toList()
+    assertTrue(events.none { it.toString().contains(key) })
+  }
+
+  @Test
+  fun closedEngineEmitsNothing() = runTest {
+    val s = socket()
+    s.close()
+    assertEquals(emptyList<SpeechEvent>(), s.events(emptyFlow()).toList())
+    assertEquals(0, server.requestCount)
+  }
+}
