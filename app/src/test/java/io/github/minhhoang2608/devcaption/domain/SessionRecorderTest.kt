@@ -1,0 +1,161 @@
+package io.github.minhhoang2608.devcaption.domain
+
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+private const val BASE = 1_700_000_000_000L
+
+@OptIn(ExperimentalCoroutinesApi::class)
+fun TestScope.virtualClock(): Clock =
+  object : Clock() {
+    override fun getZone() = ZoneOffset.UTC
+
+    override fun withZone(zone: java.time.ZoneId?) = this
+
+    override fun instant(): Instant = Instant.ofEpochMilli(BASE + testScheduler.currentTime)
+  }
+
+private fun cap(
+  id: Long,
+  en: String,
+  vi: String? = null,
+  source: CaptionSource? = null,
+  interim: Boolean = false,
+  speaker: Int = 0,
+) = Caption(id, speaker, en, vi, source, interim)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SessionRecorderTest {
+  private fun TestScope.recorder(repo: FakeSessionRepository) =
+    SessionRecorder(repo, virtualClock()) { "Phiên $it" }
+
+  @Test
+  fun `records finals with translation and duration`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val rec = recorder(repo)
+    val captions = MutableStateFlow<List<Caption>>(emptyList())
+    rec.start()
+    val job = launch { rec.observe(captions) }
+    runCurrent()
+    advanceTimeBy(5_000)
+    captions.value = listOf(cap(1, "hello", speaker = 1))
+    runCurrent()
+    advanceTimeBy(1_500_000)
+    captions.value = listOf(cap(1, "hello", "xin chào", CaptionSource.Online, speaker = 1))
+    runCurrent()
+    job.cancel()
+    rec.stop()
+
+    val sessions = repo.sessions("").first()
+    assertEquals(1, sessions.size)
+    val detail = repo.session(sessions[0].id).first()!!
+    assertEquals(1505, detail.summary.durationSec)
+    assertEquals(BASE, detail.summary.startedAtMillis)
+    assertTrue(detail.summary.title.isNotBlank())
+    val seg = detail.segments.single()
+    assertEquals(5_000L, seg.startMs)
+    assertEquals(1, seg.speakerIndex)
+    assertEquals("hello", seg.textEn)
+    assertEquals("xin chào", seg.textVi)
+    assertEquals(CaptionSource.Online, seg.engine)
+    assertEquals(1, detail.summary.llmCalls)
+  }
+
+  @Test
+  fun `segment exists with pending translation then gets offline text`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val rec = recorder(repo)
+    val captions = MutableStateFlow(listOf(cap(1, "hi")))
+    rec.start()
+    val job = launch { rec.observe(captions) }
+    runCurrent()
+    val id = repo.sessions("").first().single().id
+    val pending = repo.session(id).first()!!.segments.single()
+    assertNull(pending.textVi)
+    assertNull(pending.engine)
+    captions.value = listOf(cap(1, "hi", "chào", CaptionSource.Offline))
+    runCurrent()
+    val done = repo.session(id).first()!!.segments.single()
+    assertEquals("chào", done.textVi)
+    assertEquals(CaptionSource.Offline, done.engine)
+    assertEquals(1, repo.session(id).first()!!.segments.size)
+    job.cancel()
+  }
+
+  @Test
+  fun `interim captions are not stored`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val rec = recorder(repo)
+    val captions = MutableStateFlow(listOf(cap(1, "he", interim = true)))
+    rec.start()
+    val job = launch { rec.observe(captions) }
+    runCurrent()
+    val id = repo.sessions("").first().single().id
+    assertTrue(repo.session(id).first()!!.segments.isEmpty())
+    captions.value = listOf(cap(1, "hello", interim = true))
+    runCurrent()
+    assertTrue(repo.session(id).first()!!.segments.isEmpty())
+    captions.value = listOf(cap(2, "hello there"))
+    runCurrent()
+    assertEquals(listOf("hello there"), repo.session(id).first()!!.segments.map { it.textEn })
+    job.cancel()
+  }
+
+  @Test
+  fun `cancelling without stop keeps captured segments`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val rec = recorder(repo)
+    val captions = MutableStateFlow(listOf(cap(1, "a"), cap(2, "b")))
+    rec.start()
+    val job = launch { rec.observe(captions) }
+    runCurrent()
+    job.cancel()
+    val id = repo.sessions("").first().single().id
+    val detail = repo.session(id).first()!!
+    assertEquals(2, detail.segments.size)
+    assertEquals(0, detail.summary.durationSec)
+  }
+
+  @Test
+  fun `second session does not touch the first`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val rec = recorder(repo)
+    val captions = MutableStateFlow(listOf(cap(1, "one", "một", CaptionSource.Online)))
+    rec.start()
+    var job = launch { rec.observe(captions) }
+    runCurrent()
+    advanceTimeBy(10_000)
+    job.cancel()
+    rec.stop()
+    val firstId = repo.sessions("").first().single().id
+    val snapshot = repo.session(firstId).first()
+
+    advanceTimeBy(1_000)
+    captions.value = listOf(cap(1, "two"))
+    rec.start()
+    job = launch { rec.observe(captions) }
+    runCurrent()
+    job.cancel()
+    rec.stop()
+
+    val ids = repo.sessions("").first().map { it.id }
+    assertEquals(2, ids.distinct().size)
+    assertEquals(snapshot, repo.session(firstId).first())
+    val second = repo.session(ids.first { it != firstId }).first()!!
+    assertEquals(listOf("two"), second.segments.map { it.textEn })
+  }
+}

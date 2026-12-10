@@ -27,6 +27,7 @@
     <string name="history_delete">Xoá</string>
     <string name="history_tab_translations">Bản dịch</string>
     <string name="history_tab_sessions">Phiên</string>
+    <string name="session_default_title">Phiên %1$s</string>
     <string name="session_rename">Tiêu đề</string>
     <string name="session_save">Lưu</string>
     <string name="session_duration">%1$d phút</string>
