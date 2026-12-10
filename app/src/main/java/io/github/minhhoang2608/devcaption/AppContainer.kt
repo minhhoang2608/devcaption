@@ -58,6 +58,7 @@ import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import io.github.minhhoang2608.devcaption.ui.translate.AndroidClipboard
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
+import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import java.time.Clock
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -103,6 +104,7 @@ class AppContainer(
     if (isE2E) FakeRateLimiter() else SlidingWindowRateLimiter()
   }
   val languageDetector = LanguageDetector
+  val incomingTextBus = IncomingTextBus()
   val clipboard: Clipboard by lazy { AndroidClipboard(appContext) }
   val clock: Clock = Clock.systemUTC()
 

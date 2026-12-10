@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -106,5 +108,35 @@ class AppShellTest {
     rule.onNodeWithTag("action_back").performClick()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
     rule.onNodeWithTag("tab_live").assertIsDisplayed()
+  }
+
+  @Test
+  fun incomingText_whileOnLiveTab_switchesToTranslateAndFillsInput() {
+    show()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithTag("screen_live").assertIsDisplayed()
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    rule.runOnUiThread { app.container.incomingTextBus.publish("The build is flaky on CI.", false) }
+    rule.waitForIdle()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithText("The build is flaky on CI.").assertIsDisplayed()
+  }
+
+  @Test
+  fun incomingText_fromSettings_returnsToTranslate() {
+    rule.setContent {
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+          settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
+        )
+      }
+    }
+    rule.onNodeWithTag("action_settings").performClick()
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    rule.runOnUiThread { app.container.incomingTextBus.publish("Hello there", false) }
+    rule.waitForIdle()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
   }
 }

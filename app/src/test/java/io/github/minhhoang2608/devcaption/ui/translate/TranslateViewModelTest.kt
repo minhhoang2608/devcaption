@@ -220,4 +220,88 @@ class TranslateViewModelTest {
         Arguments.of(TranslateError.OfflinePackMissing, TranslateErrorKind.PACK_MISSING),
       )
   }
+
+  @Test
+  fun onIncomingText_autoTranslate_setsInputAndShowsEngineResultAndSource() {
+    vm.onIncomingText("The deployment failed on staging.", autoTranslate = true)
+    dispatcher.scheduler.advanceUntilIdle()
+    val st = vm.state.value
+    assertEquals("The deployment failed on staging.", st.input)
+    assertEquals("Triển khai thất bại trên staging.", st.result)
+    assertEquals(TranslationSource.OPENROUTER, st.source)
+  }
+
+  @Test
+  fun onIncomingText_replacesPreviousInputAndResult() {
+    translate("The deployment failed on staging.")
+    vm.onIncomingText("Bản build bị lỗi.", autoTranslate = false)
+    val st = vm.state.value
+    assertEquals("Bản build bị lỗi.", st.input)
+    assertEquals("", st.result)
+    assertNull(st.source)
+  }
+
+  @Test
+  fun onIncomingText_whileLoading_cancelsOldJob() {
+    vm.onInputChange("The deployment failed on staging.")
+    vm.onTranslate()
+    vm.onIncomingText("Bản build bị lỗi.", autoTranslate = true)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals("The build failed.", vm.state.value.result)
+    assertFalse(vm.state.value.loading)
+  }
+
+  @Test
+  fun onIncomingText_withPreset_showsPresetWithoutCallingEngine() {
+    val calls = mutableListOf<String>()
+    val counting =
+      object : io.github.minhhoang2608.devcaption.domain.TranslateEngine {
+        override suspend fun translate(
+          text: String,
+          direction: Direction,
+        ): io.github.minhhoang2608.devcaption.domain.TranslateResult {
+          calls += text
+          return engine.translate(text, direction)
+        }
+      }
+    vm = TranslateViewModel(counting, usage, { copied += it }, clock)
+    val preset =
+      io.github.minhhoang2608.devcaption.domain.TranslateResult("Xin chào", TranslationSource.MLKIT)
+    vm.onIncomingText("Hello", autoTranslate = true, presetResult = preset)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertTrue(calls.isEmpty())
+    assertEquals("Xin chào", vm.state.value.result)
+    assertEquals(TranslationSource.MLKIT, vm.state.value.source)
+    assertFalse(vm.state.value.loading)
+  }
+
+  @Test
+  fun onIncomingText_noAutoNoPreset_onlyFillsInput() {
+    vm.onIncomingText("Hello", autoTranslate = false)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals("Hello", vm.state.value.input)
+    assertEquals("", vm.state.value.result)
+  }
+
+  @Test
+  fun bus_publishedBeforeViewModelCreated_isDeliveredAndConsumed() {
+    val bus = IncomingTextBus()
+    bus.publish("The deployment failed on staging.", true)
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock, bus)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals("Triển khai thất bại trên staging.", vm.state.value.result)
+    assertNull(bus.pending.value)
+  }
+
+  @Test
+  fun bus_sameTextTwice_deliveredTwice() {
+    val bus = IncomingTextBus()
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock, bus)
+    bus.publish("Hello", false)
+    dispatcher.scheduler.advanceUntilIdle()
+    vm.onInputChange("edited")
+    bus.publish("Hello", false)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals("Hello", vm.state.value.input)
+  }
 }

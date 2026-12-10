@@ -10,13 +10,16 @@ import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.Language
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
+import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -26,6 +29,7 @@ class TranslateViewModel(
   private val usageCounter: UsageCounter,
   private val clipboard: Clipboard,
   private val clock: Clock,
+  private val incoming: IncomingTextBus? = null,
 ) : ViewModel() {
   private val _state = MutableStateFlow(TranslateUiState())
   val state: StateFlow<TranslateUiState> = _state
@@ -35,6 +39,36 @@ class TranslateViewModel(
 
   init {
     viewModelScope.launch { refreshUsage() }
+    incoming?.let { bus ->
+      viewModelScope.launch {
+        bus.pending.filterNotNull().collect {
+          onIncomingText(it.text, it.autoTranslate, it.preset)
+          bus.consume(it.id)
+        }
+      }
+    }
+  }
+
+  private var translateJob: Job? = null
+
+  /** Replaces the screen content with text coming from outside (share, selection, floating). */
+  fun onIncomingText(text: String, autoTranslate: Boolean, presetResult: TranslateResult? = null) {
+    translateJob?.cancel()
+    translateJob = null
+    val direction =
+      if (LanguageDetector.detect(text) == Language.VI) Direction.VI_EN else Direction.EN_VI
+    _state.update {
+      it.copy(
+        input = text,
+        result = presetResult?.text.orEmpty(),
+        source = presetResult?.source,
+        warning = presetResult?.warning,
+        error = null,
+        loading = false,
+        direction = if (presetResult != null) direction else it.direction,
+      )
+    }
+    if (presetResult == null && autoTranslate) onTranslate()
   }
 
   private suspend fun refreshUsage() {
@@ -53,32 +87,33 @@ class TranslateViewModel(
       if (LanguageDetector.detect(current.input) == Language.VI) Direction.VI_EN
       else Direction.EN_VI
     _state.update { it.copy(loading = true, error = null, warning = null, direction = direction) }
-    viewModelScope.launch {
-      try {
-        val out = engine.translate(current.input, direction)
-        val now = clock.instant()
-        when (out.source) {
-          TranslationSource.OPENROUTER -> usageCounter.record(now)
-          TranslationSource.MLKIT -> usageCounter.recordOffline(now)
-        }
-        _state.update {
-          it.copy(
-            result = out.text,
-            source = out.source,
-            loading = false,
-            error = null,
-            warning = out.warning,
-          )
-        }
-        refreshUsage()
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        _state.update {
-          it.copy(loading = false, warning = null, error = TranslateErrorKind.from(e))
+    translateJob =
+      viewModelScope.launch {
+        try {
+          val out = engine.translate(current.input, direction)
+          val now = clock.instant()
+          when (out.source) {
+            TranslationSource.OPENROUTER -> usageCounter.record(now)
+            TranslationSource.MLKIT -> usageCounter.recordOffline(now)
+          }
+          _state.update {
+            it.copy(
+              result = out.text,
+              source = out.source,
+              loading = false,
+              error = null,
+              warning = out.warning,
+            )
+          }
+          refreshUsage()
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          _state.update {
+            it.copy(loading = false, warning = null, error = TranslateErrorKind.from(e))
+          }
         }
       }
-    }
   }
 
   fun onSwap() {
@@ -117,6 +152,7 @@ class TranslateViewModel(
           container.usageCounter,
           container.clipboard,
           container.clock,
+          container.incomingTextBus,
         )
       }
     }
