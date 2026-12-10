@@ -48,6 +48,7 @@ fun TranslateRoute(onOpenSettings: () -> Unit = {}, modifier: Modifier = Modifie
     onCopy = vm::onCopy,
     onErrorDismiss = vm::onErrorDismiss,
     onOpenSettings = vm::onOpenSettings,
+    onKeepTermsChange = vm::onKeepTermsChange,
     modifier = modifier,
   )
 }
@@ -62,6 +63,7 @@ fun TranslateScreen(
   onCopy: () -> Unit,
   onErrorDismiss: () -> Unit,
   onOpenSettings: () -> Unit,
+  onKeepTermsChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -79,7 +81,7 @@ fun TranslateScreen(
       ) {
         LanguageRow(state.direction, onSwap)
         InputField(state, onInputChange, onTranslate)
-        ResultBox(state, onCopy)
+        ResultBox(state, onCopy, onKeepTermsChange)
       }
       state.usage?.let { UsageBar(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
     }

@@ -20,6 +20,7 @@ class FakeTranslateEngine(
   private val fixtures =
     mapOf(
       "The deployment failed on staging." to "Triển khai thất bại trên staging.",
+      "We need to rollback the deploy before the merge." to "Cần rollback deploy trước khi merge.",
       "Bản build bị lỗi." to "The build failed.",
     )
 

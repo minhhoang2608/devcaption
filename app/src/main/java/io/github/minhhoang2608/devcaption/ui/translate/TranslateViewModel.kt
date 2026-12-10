@@ -7,8 +7,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.domain.GlossaryHighlighter
+import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.Language
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
+import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
@@ -19,7 +23,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,6 +35,8 @@ class TranslateViewModel(
   private val usageCounter: UsageCounter,
   private val clipboard: Clipboard,
   private val clock: Clock,
+  private val settings: SettingsRepository,
+  private val glossary: GlossaryRepository,
   private val incoming: IncomingTextBus? = null,
 ) : ViewModel() {
   private val _state = MutableStateFlow(TranslateUiState())
@@ -36,6 +44,8 @@ class TranslateViewModel(
 
   private val _events = Channel<TranslateEvent>(Channel.BUFFERED)
   val events = _events.receiveAsFlow()
+
+  private var entries: List<GlossaryEntry> = emptyList()
 
   init {
     viewModelScope.launch { refreshUsage() }
@@ -45,6 +55,18 @@ class TranslateViewModel(
           onIncomingText(it.text, it.autoTranslate, it.preset)
           bus.consume(it.id)
         }
+      }
+    }
+    viewModelScope.launch {
+      settings.settings
+        .map { it.keepTerms }
+        .distinctUntilChanged()
+        .collect { keep -> _state.update { it.copy(keepTerms = keep) } }
+    }
+    viewModelScope.launch {
+      glossary.observe("").collect { list ->
+        entries = list
+        _state.update { it.copy(highlights = GlossaryHighlighter.spans(it.result, list)) }
       }
     }
   }
@@ -57,10 +79,12 @@ class TranslateViewModel(
     translateJob = null
     val direction =
       if (LanguageDetector.detect(text) == Language.VI) Direction.VI_EN else Direction.EN_VI
+    val presetText = presetResult?.text.orEmpty()
     _state.update {
       it.copy(
         input = text,
-        result = presetResult?.text.orEmpty(),
+        result = presetText,
+        highlights = GlossaryHighlighter.spans(presetText, entries),
         source = presetResult?.source,
         warning = presetResult?.warning,
         error = null,
@@ -69,6 +93,10 @@ class TranslateViewModel(
       )
     }
     if (presetResult == null && autoTranslate) onTranslate()
+  }
+
+  fun onKeepTermsChange(keep: Boolean) {
+    viewModelScope.launch { settings.setKeepTerms(keep) }
   }
 
   private suspend fun refreshUsage() {
@@ -99,6 +127,7 @@ class TranslateViewModel(
           _state.update {
             it.copy(
               result = out.text,
+              highlights = GlossaryHighlighter.spans(out.text, entries),
               source = out.source,
               loading = false,
               error = null,
@@ -122,6 +151,7 @@ class TranslateViewModel(
         direction = if (it.direction == Direction.EN_VI) Direction.VI_EN else Direction.EN_VI,
         input = it.result,
         result = it.input,
+        highlights = GlossaryHighlighter.spans(it.input, entries),
         source = null,
         error = null,
         warning = null,
@@ -152,6 +182,8 @@ class TranslateViewModel(
           container.usageCounter,
           container.clipboard,
           container.clock,
+          container.settingsRepository,
+          container.glossaryRepository,
           container.incomingTextBus,
         )
       }

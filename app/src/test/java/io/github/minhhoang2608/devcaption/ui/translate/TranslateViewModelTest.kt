@@ -1,9 +1,12 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
 import app.cash.turbine.test
+import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
@@ -12,6 +15,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -35,12 +39,14 @@ class TranslateViewModelTest {
   private val usage = FakeUsageCounter(dailyCap = 1000)
   private val copied = mutableListOf<String>()
   private val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
+  private val settings = FakeSettingsRepository()
+  private val glossary = FakeGlossaryRepository()
   private lateinit var vm: TranslateViewModel
 
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(dispatcher)
-    vm = TranslateViewModel(engine, usage, { copied += it }, clock)
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock, settings, glossary)
   }
 
   @AfterEach
@@ -101,7 +107,7 @@ class TranslateViewModelTest {
   @Test
   fun usageBar_showsCountAndRemaining() {
     repeat(3) { kotlinx.coroutines.runBlocking { usage.record(clock.instant()) } }
-    vm = TranslateViewModel(engine, usage, { copied += it }, clock)
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock, settings, glossary)
     dispatcher.scheduler.advanceUntilIdle()
     assertEquals(3, vm.state.value.usage?.calls)
     assertEquals(997, vm.state.value.usage?.remaining)
@@ -110,7 +116,7 @@ class TranslateViewModelTest {
   @Test
   fun usage_updatesAfterSuccessfulTranslation() {
     repeat(3) { kotlinx.coroutines.runBlocking { usage.record(clock.instant()) } }
-    vm = TranslateViewModel(engine, usage, { copied += it }, clock)
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock, settings, glossary)
     translate("The deployment failed on staging.")
     assertEquals(4, vm.state.value.usage?.calls)
     assertEquals(996, vm.state.value.usage?.remaining)
@@ -264,7 +270,7 @@ class TranslateViewModelTest {
           return engine.translate(text, direction)
         }
       }
-    vm = TranslateViewModel(counting, usage, { copied += it }, clock)
+    vm = TranslateViewModel(counting, usage, { copied += it }, clock, settings, glossary)
     val preset =
       io.github.minhhoang2608.devcaption.domain.TranslateResult("Xin chào", TranslationSource.MLKIT)
     vm.onIncomingText("Hello", autoTranslate = true, presetResult = preset)
@@ -287,7 +293,7 @@ class TranslateViewModelTest {
   fun bus_publishedBeforeViewModelCreated_isDeliveredAndConsumed() {
     val bus = IncomingTextBus()
     bus.publish("The deployment failed on staging.", true)
-    vm = TranslateViewModel(engine, usage, { copied += it }, clock, bus)
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock, settings, glossary, bus)
     dispatcher.scheduler.advanceUntilIdle()
     assertEquals("Triển khai thất bại trên staging.", vm.state.value.result)
     assertNull(bus.pending.value)
@@ -296,12 +302,75 @@ class TranslateViewModelTest {
   @Test
   fun bus_sameTextTwice_deliveredTwice() {
     val bus = IncomingTextBus()
-    vm = TranslateViewModel(engine, usage, { copied += it }, clock, bus)
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock, settings, glossary, bus)
     bus.publish("Hello", false)
     dispatcher.scheduler.advanceUntilIdle()
     vm.onInputChange("edited")
     bus.publish("Hello", false)
     dispatcher.scheduler.advanceUntilIdle()
     assertEquals("Hello", vm.state.value.input)
+  }
+
+  private val sentence = "We need to rollback the deploy before the merge."
+
+  private fun highlightedTexts(): List<String> =
+    vm.state.value.highlights.map { vm.state.value.result.substring(it.start, it.end) }
+
+  @Test
+  fun keepTermsOnByDefault() {
+    dispatcher.scheduler.advanceUntilIdle()
+    assertTrue(vm.state.value.keepTerms)
+  }
+
+  @Test
+  fun toggleUpdatesRepository() =
+    runTest(dispatcher) {
+      advanceUntilIdle()
+      vm.onKeepTermsChange(false)
+      advanceUntilIdle()
+      assertFalse(settings.settings.first().keepTerms)
+      assertFalse(vm.state.value.keepTerms)
+      vm.onKeepTermsChange(true)
+      advanceUntilIdle()
+      assertTrue(vm.state.value.keepTerms)
+    }
+
+  @Test
+  fun stateReadBackOnRecreate() {
+    vm.onKeepTermsChange(false)
+    dispatcher.scheduler.advanceUntilIdle()
+    val vm2 = TranslateViewModel(engine, usage, { copied += it }, clock, settings, glossary)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertFalse(vm2.state.value.keepTerms)
+  }
+
+  @Test
+  fun exposesSpansForThreeTerms() =
+    runTest(dispatcher) {
+      glossary.add(GlossaryEntry(0, "rollback", "khôi phục", keepEnglish = true))
+      glossary.add(GlossaryEntry(0, "merge", "hợp nhất", keepEnglish = true))
+      translate(sentence)
+      assertEquals(setOf("rollback", "deploy", "merge"), highlightedTexts().toSet())
+    }
+
+  @Test
+  fun glossaryChangeRecomputesSpans() =
+    runTest(dispatcher) {
+      glossary.add(GlossaryEntry(0, "rollback", "khôi phục", keepEnglish = true))
+      val merge = GlossaryEntry(0, "merge", "hợp nhất", keepEnglish = true)
+      val id = glossary.add(merge)
+      translate(sentence)
+      assertTrue("merge" in highlightedTexts())
+      glossary.delete(merge.copy(id = id))
+      advanceUntilIdle()
+      assertFalse("merge" in highlightedTexts())
+      assertTrue("rollback" in highlightedTexts())
+    }
+
+  @Test
+  fun noMatchNoHighlight() {
+    assertTrue(vm.state.value.highlights.isEmpty())
+    translate("Bản build bị lỗi.")
+    assertTrue(vm.state.value.highlights.isEmpty())
   }
 }

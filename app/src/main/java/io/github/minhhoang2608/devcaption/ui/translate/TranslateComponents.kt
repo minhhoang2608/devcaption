@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,13 +27,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 @Composable
@@ -126,7 +135,11 @@ internal fun InputField(
 }
 
 @Composable
-internal fun ResultBox(state: TranslateUiState, onCopy: () -> Unit) {
+internal fun ResultBox(
+  state: TranslateUiState,
+  onCopy: () -> Unit,
+  onKeepTermsChange: (Boolean) -> Unit,
+) {
   val colors = LocalDevCaptionColors.current
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     state.source?.let {
@@ -145,16 +158,64 @@ internal fun ResultBox(state: TranslateUiState, onCopy: () -> Unit) {
         .border(1.dp, colors.resultOutline, RoundedCornerShape(10.dp))
         .padding(10.dp)
     ) {
-      Text(state.result, modifier = Modifier.testTag("translate_result"))
-    }
-    if (state.result.isNotEmpty()) {
-      AssistChip(
-        onClick = onCopy,
-        label = { Text(stringResource(R.string.translate_copy)) },
-        border = BorderStroke(1.dp, colors.resultOutline),
-        modifier = Modifier.testTag("translate_copy"),
+      Text(
+        highlighted(state.result, state.highlights, colors),
+        modifier = Modifier.testTag("translate_result"),
       )
     }
+    Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      if (state.result.isNotEmpty()) {
+        AssistChip(
+          onClick = onCopy,
+          label = { Text(stringResource(R.string.translate_copy)) },
+          border = BorderStroke(1.dp, colors.resultOutline),
+          modifier = Modifier.testTag("translate_copy"),
+        )
+      }
+      KeepTermsToggle(state.keepTerms, onKeepTermsChange, Modifier.weight(1f))
+    }
+  }
+}
+
+@Composable
+internal fun KeepTermsToggle(
+  keepTerms: Boolean,
+  onChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val label =
+    stringResource(
+      if (keepTerms) R.string.translate_keep_terms_on else R.string.translate_keep_terms_off
+    )
+  Row(
+    modifier
+      .heightIn(min = 48.dp)
+      .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(99.dp))
+      .toggleable(value = keepTerms, role = Role.Switch, onValueChange = onChange)
+      .padding(start = 14.dp, end = 8.dp)
+      .testTag("translate_keep_terms"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Text(label, style = MaterialTheme.typography.labelLarge)
+    Switch(checked = keepTerms, onCheckedChange = null)
+  }
+}
+
+internal fun highlighted(
+  text: String,
+  spans: List<TermSpan>,
+  colors: DevCaptionColors,
+): AnnotatedString = buildAnnotatedString {
+  append(text)
+  val style =
+    SpanStyle(background = colors.termBg, color = colors.termFg, fontWeight = FontWeight.SemiBold)
+  for (s in spans) {
+    if (s.start in 0 until s.end && s.end <= text.length) addStyle(style, s.start, s.end)
   }
 }
 

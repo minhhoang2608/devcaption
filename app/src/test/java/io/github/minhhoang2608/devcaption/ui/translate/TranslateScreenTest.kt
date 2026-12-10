@@ -1,19 +1,27 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,10 +39,12 @@ class TranslateScreenTest {
     snackbar: SnackbarHostState = SnackbarHostState(),
     onErrorDismiss: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    dark: Boolean = false,
+    onKeep: (Boolean) -> Unit = {},
   ) =
     rule.setContent {
-      DevCaptionTheme {
-        TranslateScreen(state, snackbar, {}, {}, {}, {}, onErrorDismiss, onOpenSettings)
+      DevCaptionTheme(darkTheme = dark) {
+        TranslateScreen(state, snackbar, {}, {}, {}, {}, onErrorDismiss, onOpenSettings, onKeep)
       }
     }
 
@@ -105,5 +115,59 @@ class TranslateScreenTest {
   fun invalidKeyWarning_isShown() {
     show(TranslateUiState(input = "x", result = "y", warning = TranslateWarning.InvalidKey))
     rule.onNodeWithTag("translate_warning").assertIsDisplayed()
+  }
+
+  private val text = "Cần rollback deploy trước khi merge."
+
+  private fun spans(vararg words: String) =
+    words.map {
+      val i = text.indexOf(it)
+      TermSpan(i, i + it.length, GlossaryEntry(1, it, it))
+    }
+
+  private fun resultText() =
+    rule
+      .onNodeWithTag("translate_result")
+      .fetchSemanticsNode()
+      .config
+      .getOrNull(SemanticsProperties.Text)!!
+      .first()
+
+  private fun assertColours(dark: Boolean, bg: Color, fg: Color) {
+    val words = arrayOf("rollback", "deploy", "merge")
+    show(TranslateUiState(result = text, highlights = spans(*words)), dark = dark)
+    val styles = resultText().spanStyles
+    assertEquals(3, styles.size)
+    styles.forEach {
+      assertEquals(bg, it.item.background)
+      assertEquals(fg, it.item.color)
+    }
+    assertEquals(words.toList(), styles.map { text.substring(it.start, it.end) })
+  }
+
+  @Test fun lightModeColours() = assertColours(false, Color(0xFFFFE1E8), Color(0xFF8A1C3A))
+
+  @Test fun darkModeColours() = assertColours(true, Color(0xFF3A1A25), Color(0xFFFFB3C6))
+
+  @Test
+  fun noSpansNoStyle() {
+    show(TranslateUiState(result = text))
+    assertTrue(resultText().spanStyles.isEmpty())
+  }
+
+  @Test
+  fun toggleShowsStateAndCallsBack() {
+    val calls = mutableListOf<Boolean>()
+    show(TranslateUiState(keepTerms = true), onKeep = { calls += it })
+    rule.onNodeWithText("Giữ thuật ngữ: bật").assertIsDisplayed()
+    rule.onNodeWithTag("translate_keep_terms").assertIsOn().performClick()
+    assertEquals(listOf(false), calls)
+  }
+
+  @Test
+  fun toggleOffState() {
+    show(TranslateUiState(keepTerms = false))
+    rule.onNodeWithText("Giữ thuật ngữ: tắt").assertIsDisplayed()
+    rule.onNodeWithTag("translate_keep_terms").assertIsOff()
   }
 }
