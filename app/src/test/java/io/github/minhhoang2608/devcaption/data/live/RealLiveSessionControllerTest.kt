@@ -1,10 +1,15 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -63,15 +68,42 @@ class RealLiveSessionControllerTest {
     }
   }
 
-  private class Rig(scope: TestScope) {
+  private class RecordingUsage(private val inner: FakeUsageCounter = FakeUsageCounter()) :
+    UsageCounter by inner {
+    val calls = mutableListOf<Int>()
+
+    override suspend fun recordDeepgramSeconds(now: Instant, seconds: Int) {
+      calls += seconds
+      inner.recordDeepgramSeconds(now, seconds)
+    }
+  }
+
+  private fun TestScope.clockAt(base: Instant): Clock =
+    object : Clock() {
+      override fun getZone() = ZoneOffset.UTC
+
+      override fun withZone(zone: java.time.ZoneId?) = this
+
+      override fun instant(): Instant = base.plusMillis(testScheduler.currentTime)
+    }
+
+  private val base = Instant.parse("2026-01-01T10:00:00Z")
+
+  private class Rig(scope: TestScope, clock: Clock, val usage: UsageCounter = RecordingUsage()) {
     val speech = RecordingSpeech()
     val launcher = RecordingLauncher()
-    val c = RealLiveSessionController(FakeAudioSource(), speech, launcher, scope)
+    val c = RealLiveSessionController(FakeAudioSource(), speech, launcher, scope, usage, clock)
   }
+
+  private fun TestScope.rig(at: Instant = base, usage: UsageCounter = RecordingUsage()) =
+    Rig(this, clockAt(at), usage)
+
+  private suspend fun UsageCounter.total(at: Instant = base) =
+    lastDays(at.plusSeconds(86_400), 3).sumOf { it.deepgramSeconds }
 
   @Test
   fun startListensAndReportsLevel() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     assertEquals(ListenState.Listening, r.c.state.value)
     assertEquals(1, r.launcher.started)
@@ -82,7 +114,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun timerStopsWhilePaused() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     advanceTimeBy(3_001)
     assertEquals(3, r.c.elapsedSeconds.value)
@@ -97,7 +129,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun pauseDropsFramesAndResumeRestoresThem() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     advanceTimeBy(1_001)
     r.c.pause()
@@ -115,7 +147,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun stopResetsEverything() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     advanceTimeBy(2_001)
     r.c.stop()
@@ -132,7 +164,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun invalidTransitionsAreNoOps() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.pause()
     r.c.resume()
     assertEquals(ListenState.Idle, r.c.state.value)
@@ -151,7 +183,8 @@ class RealLiveSessionControllerTest {
         override fun frames(): Flow<ByteArray> =
           kotlinx.coroutines.flow.flow { throw IllegalStateException("mic init failed") }
       }
-    val c = RealLiveSessionController(failing, speech, launcher, this)
+    val c =
+      RealLiveSessionController(failing, speech, launcher, this, FakeUsageCounter(), clockAt(base))
     c.start()
     runCurrent()
     assertEquals(ListenState.Idle, c.state.value)
@@ -163,7 +196,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun selfSpeakingWithholdsFrames() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     advanceTimeBy(500)
     assertTrue(r.speech.frames > 0)
@@ -178,7 +211,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun releaseResumesSameSession() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     advanceTimeBy(1_000)
     r.c.setSelfSpeaking(true)
@@ -196,7 +229,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun holdingThirtySecondsKeepsAlive() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     advanceTimeBy(100)
     r.c.setSelfSpeaking(true)
@@ -214,7 +247,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun selfSpeakingIgnoredWhenIdleOrPaused() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.setSelfSpeaking(true)
     assertFalse(r.c.selfSpeaking.value)
     r.c.start()
@@ -227,7 +260,7 @@ class RealLiveSessionControllerTest {
 
   @Test
   fun stopAndPauseResetSelfSpeaking() = runTest {
-    val r = Rig(this)
+    val r = rig()
     r.c.start()
     r.c.setSelfSpeaking(true)
     r.c.pause()
@@ -239,5 +272,99 @@ class RealLiveSessionControllerTest {
     val n = r.speech.keepAlives
     advanceTimeBy(20_000)
     assertEquals(n, r.speech.keepAlives)
+  }
+
+  @Test
+  fun ninetySecondsThenStopRecordsNinety() = runTest {
+    val u = RecordingUsage()
+    val r = rig(usage = u)
+    r.c.start()
+    advanceTimeBy(90_001)
+    r.c.stop()
+    runCurrent()
+    assertEquals(90, u.total())
+    assertEquals(listOf(60, 30), u.calls)
+  }
+
+  @Test
+  fun flushesEverySixtySecondsWhileListening() = runTest {
+    val u = RecordingUsage()
+    val r = rig(usage = u)
+    r.c.start()
+    advanceTimeBy(60_001)
+    assertEquals(60, u.total())
+    advanceTimeBy(65_000)
+    assertEquals(120, u.total())
+    r.c.stop()
+  }
+
+  @Test
+  fun pausedTimeIsNotCounted() = runTest {
+    val u = RecordingUsage()
+    val r = rig(usage = u)
+    r.c.start()
+    advanceTimeBy(30_001)
+    r.c.pause()
+    advanceTimeBy(20_000)
+    r.c.resume()
+    advanceTimeBy(30_001)
+    r.c.stop()
+    runCurrent()
+    assertEquals(60, u.total())
+  }
+
+  @Test
+  fun pauseThenStopDoesNotDoubleCount() = runTest {
+    val u = RecordingUsage()
+    val r = rig(usage = u)
+    r.c.start()
+    advanceTimeBy(30_001)
+    r.c.pause()
+    runCurrent()
+    r.c.stop()
+    runCurrent()
+    assertEquals(30, u.total())
+    assertEquals(listOf(30), u.calls)
+  }
+
+  @Test
+  fun sessionCrossingMidnightSplitsByUtcDay() = runTest {
+    val start = Instant.parse("2026-01-01T23:59:29Z")
+    val u = RecordingUsage()
+    val r = rig(start, u)
+    r.c.start()
+    advanceTimeBy(90_001)
+    r.c.stop()
+    runCurrent()
+    val days = u.lastDays(start.plusSeconds(86_400), 2)
+    assertEquals(listOf(30, 60), days.map { it.deepgramSeconds })
+  }
+
+  @Test
+  fun stopWithoutListeningRecordsNothing() = runTest {
+    val u = RecordingUsage()
+    val r = rig(usage = u)
+    r.c.stop()
+    r.c.start()
+    r.c.stop()
+    runCurrent()
+    assertTrue(u.calls.isEmpty())
+  }
+
+  @Test
+  fun storageFailureDoesNotCrashSession() = runTest {
+    val failing =
+      object : UsageCounter by FakeUsageCounter() {
+        override suspend fun recordDeepgramSeconds(now: Instant, seconds: Int) {
+          throw IllegalStateException("disk full")
+        }
+      }
+    val r = rig(usage = failing)
+    r.c.start()
+    advanceTimeBy(61_000)
+    assertEquals(ListenState.Listening, r.c.state.value)
+    r.c.stop()
+    runCurrent()
+    assertEquals(ListenState.Idle, r.c.state.value)
   }
 }
