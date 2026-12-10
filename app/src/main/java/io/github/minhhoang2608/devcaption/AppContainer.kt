@@ -3,14 +3,16 @@ package io.github.minhhoang2608.devcaption
 import android.content.Context
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.RealKeyChecker
+import io.github.minhhoang2608.devcaption.data.audio.AudioRecordSource
+import io.github.minhhoang2608.devcaption.data.audio.AudioSource
 import io.github.minhhoang2608.devcaption.data.db.AppDatabase
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
+import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
-import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
@@ -23,6 +25,7 @@ import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.data.mlkit.AndroidWifiStatus
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateModelStore
+import io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterKeyChecker
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
@@ -55,6 +58,7 @@ import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.ui.translate.AndroidClipboard
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import java.time.Clock
+import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -156,8 +160,19 @@ class AppContainer(
       )
   }
 
-  /** Fake in both modes; the live-caption service ticket replaces the non-E2E branch. */
-  val liveSessionController: LiveSessionController by lazy { FakeLiveSessionController(appScope) }
+  val audioSource: AudioSource by lazy {
+    if (isE2E) FakeAudioSource() else @Suppress("MissingPermission") AudioRecordSource()
+  }
+
+  /** Real controller in both modes; E2E feeds it a fake tone instead of the microphone. */
+  val liveSessionController: LiveSessionController by lazy {
+    RealLiveSessionController(
+      audioSource,
+      speechEngine,
+      AndroidLiveServiceLauncher(appContext),
+      appScope,
+    )
+  }
 }
 
 private fun defaultHttpClient(): OkHttpClient =

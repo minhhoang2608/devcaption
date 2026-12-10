@@ -159,7 +159,10 @@ class AppContainerTest {
         assertTrue(
           c.speechEngine is io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
         )
-      assertTrue(c.liveSessionController is FakeLiveSessionController)
+      assertTrue(
+        c.liveSessionController
+          is io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
+      )
       assertSame(c.speechEngine, c.speechEngine)
       assertSame(c.liveSessionController, c.liveSessionController)
     }
