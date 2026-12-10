@@ -6,4 +6,18 @@
     <string name="tab_glossary">Thuật ngữ</string>
     <string name="action_history">Lịch sử</string>
     <string name="action_settings">Cài đặt</string>
+    <string name="glossary_search_hint">Tìm thuật ngữ…</string>
+    <string name="glossary_add">+ Thêm</string>
+    <string name="glossary_keep_en">Giữ EN</string>
+    <string name="glossary_translate_vi">Dịch VI</string>
+    <string name="glossary_empty">Không tìm thấy thuật ngữ</string>
+    <string name="glossary_undo">Hoàn tác</string>
+    <string name="glossary_deleted">Đã xoá %1$s</string>
+    <string name="glossary_field_term">Thuật ngữ</string>
+    <string name="glossary_field_translation">Nghĩa</string>
+    <string name="glossary_field_note">Ghi chú</string>
+    <string name="glossary_save">Lưu</string>
+    <string name="glossary_delete">Xoá</string>
+    <string name="glossary_error_empty">Thuật ngữ không được để trống</string>
+    <string name="glossary_error_duplicate">Thuật ngữ đã có trong bảng</string>
 </resources>

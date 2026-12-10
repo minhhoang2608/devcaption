@@ -1,0 +1,104 @@
+package io.github.minhhoang2608.devcaption.ui.glossary
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.minhhoang2608.devcaption.AppContainer
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
+import io.github.minhhoang2608.devcaption.domain.fold
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+class GlossaryViewModel(private val repository: GlossaryRepository, debounceMillis: Long = 300) :
+  ViewModel() {
+  private val query = MutableStateFlow("")
+  private val editor = MutableStateFlow<EditorState?>(null)
+  private val effectChannel = Channel<GlossaryEffect>(Channel.BUFFERED)
+  val effects = effectChannel.receiveAsFlow()
+
+  private val entries =
+    query
+      .debounce { if (it.isBlank()) 0L else debounceMillis }
+      .distinctUntilChanged()
+      .flatMapLatest { repository.observe(it) }
+
+  val state: StateFlow<GlossaryUiState> =
+    combine(query, entries, editor) { q, list, ed -> GlossaryUiState(q, list, ed) }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GlossaryUiState())
+
+  fun onEvent(event: GlossaryEvent) {
+    when (event) {
+      is GlossaryEvent.QueryChanged -> query.value = event.query
+      GlossaryEvent.AddClicked -> editor.value = EditorState()
+      is GlossaryEvent.EditClicked ->
+        editor.value =
+          EditorState(
+            id = event.entry.id,
+            term = event.entry.term,
+            translation = event.entry.translation,
+            keepEnglish = event.entry.keepEnglish,
+            note = event.entry.note.orEmpty(),
+          )
+      is GlossaryEvent.TermChanged -> editor.update { it?.copy(term = event.value, error = null) }
+      is GlossaryEvent.TranslationChanged -> editor.update { it?.copy(translation = event.value) }
+      is GlossaryEvent.NoteChanged -> editor.update { it?.copy(note = event.value) }
+      is GlossaryEvent.KeepEnglishChanged -> editor.update { it?.copy(keepEnglish = event.value) }
+      GlossaryEvent.Save -> save()
+      GlossaryEvent.DismissEditor -> editor.value = null
+      is GlossaryEvent.Delete ->
+        viewModelScope.launch {
+          repository.delete(event.entry)
+          effectChannel.send(GlossaryEffect.ShowUndo(event.entry))
+        }
+      is GlossaryEvent.Undo -> viewModelScope.launch { repository.restore(event.entry) }
+    }
+  }
+
+  private fun save() {
+    val current = editor.value ?: return
+    val term = current.term.trim()
+    if (term.isEmpty()) {
+      editor.value = current.copy(error = EditorError.EMPTY_TERM)
+      return
+    }
+    viewModelScope.launch {
+      val key = term.fold()
+      val duplicate = repository.all().any { it.id != current.id && it.term.trim().fold() == key }
+      if (duplicate) {
+        editor.update { it?.copy(error = EditorError.DUPLICATE_TERM) }
+        return@launch
+      }
+      val entry =
+        GlossaryEntry(
+          id = current.id,
+          term = term,
+          translation = current.translation.trim(),
+          keepEnglish = current.keepEnglish,
+          note = current.note.trim().ifEmpty { null },
+        )
+      if (current.id == 0L) repository.add(entry) else repository.update(entry)
+      editor.value = null
+    }
+  }
+
+  companion object {
+    fun factory(container: AppContainer) = viewModelFactory {
+      initializer { GlossaryViewModel(container.glossaryRepository) }
+    }
+  }
+}
