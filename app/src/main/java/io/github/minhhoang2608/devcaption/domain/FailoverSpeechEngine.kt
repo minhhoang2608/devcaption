@@ -59,6 +59,14 @@ class FailoverSpeechEngine(
         if (source == SpeechSource.SONIOX) ActiveSpeechEngine.SONIOX
         else ActiveSpeechEngine.DEEPGRAM
       while (!closed && !audioEnded.get()) {
+        if (
+          engine == ActiveSpeechEngine.DEEPGRAM &&
+            source == SpeechSource.AUTO &&
+            !hasKey(KeyService.DEEPGRAM)
+        ) {
+          // A missing Deepgram key counts as unusable: continue on Soniox.
+          engine = ActiveSpeechEngine.SONIOX
+        }
         val service =
           if (engine == ActiveSpeechEngine.SONIOX) KeyService.SONIOX else KeyService.DEEPGRAM
         if (!hasKey(service)) {

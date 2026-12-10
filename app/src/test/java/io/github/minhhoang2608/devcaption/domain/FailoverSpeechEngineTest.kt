@@ -147,6 +147,34 @@ class FailoverSpeechEngineTest {
   }
 
   @Test
+  fun autoWithoutDeepgramKeyStartsOnSoniox() = runTest {
+    val dg = deepgramQuota(SpeechFailureKind.QuotaExhausted)
+    val sx = sonioxOk()
+    val e = engine(SpeechSource.AUTO, dg, sx, setOf(KeyService.SONIOX))
+    val events = e.events(audio).toList()
+    assertTrue(events.all { it is SpeechEvent.Final })
+    assertEquals(0, dg.count)
+    assertEquals(1, sx.count)
+    assertEquals(ActiveSpeechEngine.SONIOX, e.activeEngine.value)
+    assertEquals(null, e.speechError.value)
+  }
+
+  @Test
+  fun autoWithNeitherKeyEndsWithSonioxNoKey() = runTest {
+    val dg = deepgramQuota(SpeechFailureKind.QuotaExhausted)
+    val sx = sonioxOk()
+    val e = engine(SpeechSource.AUTO, dg, sx, emptySet())
+    val events = e.events(audio).toList()
+    assertTrue(events.last() is SpeechEvent.Failed)
+    assertEquals(0, dg.count)
+    assertEquals(0, sx.count)
+    assertEquals(
+      SpeechUnavailable(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.NoKey),
+      e.speechError.value,
+    )
+  }
+
+  @Test
   fun fixedSourcesNeverSwitch() = runTest {
     val dg = deepgramQuota(SpeechFailureKind.QuotaExhausted)
     val sx = sonioxOk()
