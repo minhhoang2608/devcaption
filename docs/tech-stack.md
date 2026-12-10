@@ -42,6 +42,8 @@ Room (glossary, history, session, segment, speaker, usage_day) · DataStore (cà
 
 Không dùng: Hilt, Retrofit, RxJava, Firebase, analytics, quảng cáo, dịch vụ trả phí (trừ Soniox, chỉ dùng làm nguồn nhận dạng dự phòng bằng key của người dùng).
 
+Ngoại lệ: các gói hạ tầng `firebase-encoders`, `firebase-encoders-json`, `firebase-components`, `firebase-annotations` mà ML Kit Translation kéo theo được phép, vì không có analytics hay mã mạng; không thêm gói Firebase nào khác.
+
 ## 3. Cấu trúc code
 
 ```text
@@ -142,7 +144,7 @@ Dịch ngắn gọn, giữ ý, không thêm thông tin.
 
 ## 8. Quyền Android
 
-`RECORD_AUDIO`, `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `WAKE_LOCK`. Không xin quyền nào khác.
+`RECORD_AUDIO`, `INTERNET`, `ACCESS_NETWORK_STATE` (kiểm tra Wi-Fi trước khi tải gói ML Kit), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `WAKE_LOCK`. Không xin quyền nào khác.
 
 ## 9. Chi phí: 0 đ mỗi tháng, chỉ nạp 10,8 $ một lần
 
