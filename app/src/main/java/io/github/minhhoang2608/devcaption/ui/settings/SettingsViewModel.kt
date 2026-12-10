@@ -6,10 +6,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.DevCaptionApp
+import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyCheckResult
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ModelCatalog
+import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
+import io.github.minhhoang2608.devcaption.domain.PackState
+import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,20 +48,93 @@ data class KeySectionState(
       "result=$result)"
 }
 
+/** Preferences and offline-pack sections of Cài đặt. */
+data class PrefsState(
+  val models: List<String> = emptyList(),
+  val defaultModel: String = AppSettings.DEFAULT_MODEL,
+  val fallbackModels: List<String> = emptyList(),
+  val captionViSp: Int = AppSettings().captionSizeViSp,
+  val captionEnSp: Int = AppSettings().captionSizeEnSp,
+  val dailyCapInput: String = "",
+  val dailyCapError: Boolean = false,
+  val offlineOnly: Boolean = false,
+  val pack: PackState = PackState.NotDownloaded,
+)
+
+/** Callbacks of the preferences sections. */
+class PrefsActions(
+  val onDefaultModel: (String) -> Unit = {},
+  val onMoveFallback: (Int, Boolean) -> Unit = { _, _ -> },
+  val onCaptionSize: (Int) -> Unit = {},
+  val onDailyCapInput: (String) -> Unit = {},
+  val onOfflineOnly: (Boolean) -> Unit = {},
+  val onDownloadPack: () -> Unit = {},
+  val onDeletePack: () -> Unit = {},
+)
+
 data class SettingsUiState(
   val keys: Map<KeyService, KeySectionState> =
-    SETTINGS_KEY_SERVICES.associateWith { KeySectionState() }
+    SETTINGS_KEY_SERVICES.associateWith { KeySectionState() },
+  val prefs: PrefsState = PrefsState(),
 )
+
+/** Dot as thousands separator: 1000 → "1.000". */
+fun formatDailyCap(cap: Int): String =
+  cap.toString().reversed().chunked(3).joinToString(".").reversed()
 
 class SettingsViewModel(
   private val keyStore: KeyStore,
   private val keyChecker: KeyChecker,
+  private val settingsRepository: SettingsRepository,
+  private val modelCatalog: ModelCatalog,
+  private val packManager: OfflinePackManager,
   private val dispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) : ViewModel() {
   private val _state = MutableStateFlow(SettingsUiState())
   val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
+  private var storedFallbacks: List<String> = emptyList()
+  private var cachedModels: List<String> = emptyList()
+
   init {
+    viewModelScope.launch(dispatcher) {
+      cachedModels =
+        try {
+          modelCatalog.freeModels()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          emptyList()
+        }
+      _state.update { it.copy(prefs = it.prefs.withModels()) }
+    }
+    viewModelScope.launch(dispatcher) {
+      settingsRepository.settings.collect { s ->
+        storedFallbacks = s.fallbackModels
+        _state.update { cur ->
+          val p = cur.prefs
+          val typed = p.dailyCapInput.filter { it.isDigit() }.toIntOrNull()
+          cur.copy(
+            prefs =
+              p.copy(
+                  defaultModel = s.defaultModel,
+                  captionViSp = s.captionSizeViSp,
+                  captionEnSp = s.captionSizeEnSp,
+                  dailyCapInput =
+                    if (typed == s.dailyCap) p.dailyCapInput else formatDailyCap(s.dailyCap),
+                  dailyCapError = if (typed == s.dailyCap) p.dailyCapError else false,
+                  offlineOnly = s.offlineOnly,
+                )
+                .withModels()
+          )
+        }
+      }
+    }
+    viewModelScope.launch(dispatcher) {
+      packManager.state.collect { pack ->
+        _state.update { it.copy(prefs = it.prefs.copy(pack = pack)) }
+      }
+    }
     viewModelScope.launch(dispatcher) {
       SETTINGS_KEY_SERVICES.forEach { service ->
         val masked = keyStore.masked(service)
@@ -96,6 +174,54 @@ class SettingsViewModel(
     }
   }
 
+  /** Models shown as default choices (stored default included even if the list is empty). */
+  private fun PrefsState.withModels(): PrefsState {
+    val choices = (cachedModels + defaultModel).distinct()
+    val ordered = (storedFallbacks + cachedModels).distinct().filter { it != defaultModel }
+    return copy(models = choices, fallbackModels = ordered)
+  }
+
+  fun onDefaultModel(id: String) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setDefaultModel(id) }
+  }
+
+  /** Moves the fallback at [index] one place up or down; out-of-range moves do nothing. */
+  fun onMoveFallback(index: Int, up: Boolean) {
+    val list = _state.value.prefs.fallbackModels.toMutableList()
+    val target = if (up) index - 1 else index + 1
+    if (index !in list.indices || target !in list.indices) return
+    java.util.Collections.swap(list, index, target)
+    viewModelScope.launch(dispatcher) { settingsRepository.setFallbackModels(list) }
+  }
+
+  fun onCaptionSize(sp: Int) {
+    viewModelScope.launch(dispatcher) {
+      settingsRepository.setCaptionSizeViSp(sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE))
+    }
+  }
+
+  fun onDailyCapInput(text: String) {
+    val digits = text.filter { it.isDigit() }
+    val cap = digits.toIntOrNull() ?: 0
+    val invalid = cap < 1
+    _state.update {
+      it.copy(prefs = it.prefs.copy(dailyCapInput = digits, dailyCapError = invalid))
+    }
+    if (!invalid) viewModelScope.launch(dispatcher) { settingsRepository.setDailyCap(cap) }
+  }
+
+  fun onOfflineOnly(value: Boolean) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setOfflineOnly(value) }
+  }
+
+  fun onDownloadPack() {
+    viewModelScope.launch(dispatcher) { packManager.download() }
+  }
+
+  fun onDeletePack() {
+    viewModelScope.launch(dispatcher) { packManager.delete() }
+  }
+
   private fun update(service: KeyService, block: (KeySectionState) -> KeySectionState) {
     _state.update { s ->
       val current = s.keys[service] ?: return@update s
@@ -107,7 +233,13 @@ class SettingsViewModel(
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as DevCaptionApp
-        SettingsViewModel(app.container.keyStore, app.container.keyChecker)
+        SettingsViewModel(
+          app.container.keyStore,
+          app.container.keyChecker,
+          app.container.settingsRepository,
+          app.container.modelCatalog,
+          app.container.offlinePackManager,
+        )
       }
     }
   }

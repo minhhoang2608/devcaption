@@ -19,9 +19,6 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
   override suspend fun setCaptionSizeViSp(sp: Int) =
     state.update { it.copy(captionSizeViSp = sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE)) }
 
-  override suspend fun setCaptionSizeEnSp(sp: Int) =
-    state.update { it.copy(captionSizeEnSp = sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE)) }
-
   override suspend fun setDailyCap(cap: Int) {
     require(cap >= 1) { "dailyCap must be >= 1" }
     state.update { it.copy(dailyCap = cap) }

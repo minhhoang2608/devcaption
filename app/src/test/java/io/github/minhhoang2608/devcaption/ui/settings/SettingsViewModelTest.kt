@@ -1,15 +1,21 @@
 package io.github.minhhoang2608.devcaption.ui.settings
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
+import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.KeyCheckResult
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.PackState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -36,8 +42,14 @@ class SettingsViewModelTest {
 
   @AfterEach fun tearDown() = Dispatchers.resetMain()
 
+  private val repo = FakeSettingsRepository()
+  private val pack = FakeOfflinePackManager(stepMs = 100)
+  private val models = listOf("a:free", "b:free", "c:free", "d:free")
+
   private fun TestScope.vm(kc: KeyChecker = checker) =
-    SettingsViewModel(store, kc, dispatcher).also { advanceUntilIdle() }
+    SettingsViewModel(store, kc, repo, FakeModelCatalog(models), pack, dispatcher).also {
+      advanceUntilIdle()
+    }
 
   private fun SettingsViewModel.section(s: KeyService) = state.value.keys.getValue(s)
 
@@ -155,5 +167,137 @@ class SettingsViewModelTest {
       advanceUntilIdle()
       assertNull(vm.section(or).result)
       assertEquals("sk-…9999", vm.section(or).masked)
+    }
+
+  @Test
+  fun pickDefaultModel_updatesRepoAndState() =
+    runTest(dispatcher) {
+      val vm = vm()
+      vm.onDefaultModel("b:free")
+      advanceUntilIdle()
+      assertEquals("b:free", repo.settings.first().defaultModel)
+      assertEquals("b:free", vm.state.value.prefs.defaultModel)
+      assertEquals(listOf("a:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
+    }
+
+  @Test
+  fun moveFallback_swapsAndPersists_edgesAreNoOps() =
+    runTest(dispatcher) {
+      repo.setDefaultModel("a:free")
+      val vm = vm()
+      assertEquals(listOf("b:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
+      vm.onMoveFallback(0, true)
+      vm.onMoveFallback(2, false)
+      advanceUntilIdle()
+      assertEquals(emptyList<String>(), repo.settings.first().fallbackModels)
+      vm.onMoveFallback(0, false)
+      advanceUntilIdle()
+      assertEquals(listOf("c:free", "b:free", "d:free"), repo.settings.first().fallbackModels)
+      assertEquals(listOf("c:free", "b:free", "d:free"), vm.state.value.prefs.fallbackModels)
+      vm.onMoveFallback(1, true)
+      advanceUntilIdle()
+      assertEquals(listOf("b:free", "c:free", "d:free"), vm.state.value.prefs.fallbackModels)
+    }
+
+  @Test
+  fun captionSize_isClampedAndEnglishDerived() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertEquals(20, vm.state.value.prefs.captionViSp)
+      assertEquals(14, vm.state.value.prefs.captionEnSp)
+      vm.onCaptionSize(40)
+      advanceUntilIdle()
+      assertEquals(32, vm.state.value.prefs.captionViSp)
+      assertEquals(22, vm.state.value.prefs.captionEnSp)
+      vm.onCaptionSize(5)
+      advanceUntilIdle()
+      assertEquals(16, vm.state.value.prefs.captionViSp)
+      assertEquals(11, vm.state.value.prefs.captionEnSp)
+    }
+
+  @Test
+  fun dailyCap_validSavesInvalidKeepsStoredValue() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertEquals("1.000", vm.state.value.prefs.dailyCapInput)
+      vm.onDailyCapInput("500")
+      advanceUntilIdle()
+      assertEquals(500, repo.settings.first().dailyCap)
+      assertFalse(vm.state.value.prefs.dailyCapError)
+      for (bad in listOf("", "0", "abc")) {
+        vm.onDailyCapInput(bad)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.prefs.dailyCapError, bad)
+        assertEquals(500, repo.settings.first().dailyCap)
+      }
+    }
+
+  @Test
+  fun formatDailyCap_usesDotGrouping() {
+    assertEquals("1.000", formatDailyCap(1000))
+    assertEquals("999", formatDailyCap(999))
+    assertEquals("1.234.567", formatDailyCap(1234567))
+  }
+
+  @Test
+  fun offlineOnly_followsRepo() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertFalse(vm.state.value.prefs.offlineOnly)
+      vm.onOfflineOnly(true)
+      advanceUntilIdle()
+      assertTrue(repo.settings.first().offlineOnly)
+      assertTrue(vm.state.value.prefs.offlineOnly)
+    }
+
+  @Test
+  fun pack_downloadsThenDeletes() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertEquals(PackState.NotDownloaded, vm.state.value.prefs.pack)
+      vm.onDownloadPack()
+      runCurrent()
+      assertEquals(PackState.Downloading(0), vm.state.value.prefs.pack)
+      advanceTimeBy(150)
+      runCurrent()
+      assertEquals(PackState.Downloading(25), vm.state.value.prefs.pack)
+      advanceUntilIdle()
+      assertEquals(PackState.Downloaded, vm.state.value.prefs.pack)
+      vm.onDeletePack()
+      advanceUntilIdle()
+      assertEquals(PackState.NotDownloaded, vm.state.value.prefs.pack)
+    }
+
+  @Test
+  fun pack_wifiRequiredAndFailed() =
+    runTest(dispatcher) {
+      val vm = vm()
+      pack.wifiAvailable = false
+      vm.onDownloadPack()
+      advanceUntilIdle()
+      assertEquals(PackState.WifiRequired, vm.state.value.prefs.pack)
+      pack.wifiAvailable = true
+      pack.failAt = 50
+      vm.onDownloadPack()
+      advanceUntilIdle()
+      assertEquals(PackState.Failed, vm.state.value.prefs.pack)
+    }
+
+  @Test
+  fun catalogFailure_keepsStoredDefault() =
+    runTest(dispatcher) {
+      val vm =
+        SettingsViewModel(
+          store,
+          checker,
+          repo,
+          object : io.github.minhhoang2608.devcaption.domain.ModelCatalog {
+            override suspend fun freeModels(): List<String> = error("offline")
+          },
+          pack,
+          dispatcher,
+        )
+      advanceUntilIdle()
+      assertEquals(listOf(repo.settings.first().defaultModel), vm.state.value.prefs.models)
     }
 }

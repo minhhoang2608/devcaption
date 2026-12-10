@@ -13,9 +13,6 @@ interface SettingsRepository {
   /** Clamped to [AppSettings.CAPTION_SIZE_RANGE]. */
   suspend fun setCaptionSizeViSp(sp: Int)
 
-  /** Clamped to [AppSettings.CAPTION_SIZE_RANGE]. */
-  suspend fun setCaptionSizeEnSp(sp: Int)
-
   /** @throws IllegalArgumentException when [cap] is below 1. */
   suspend fun setDailyCap(cap: Int)
 

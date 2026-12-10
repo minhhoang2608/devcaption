@@ -27,7 +27,6 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
             p[FALLBACK_MODELS]?.let { if (it.isEmpty()) emptyList() else it.split('\n') }
               ?: d.fallbackModels,
           captionSizeViSp = p[CAPTION_VI] ?: d.captionSizeViSp,
-          captionSizeEnSp = p[CAPTION_EN] ?: d.captionSizeEnSp,
           dailyCap = p[DAILY_CAP] ?: d.dailyCap,
           offlineOnly = p[OFFLINE_ONLY] ?: d.offlineOnly,
           keepTerms = p[KEEP_TERMS] ?: d.keepTerms,
@@ -44,10 +43,6 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
 
   override suspend fun setCaptionSizeViSp(sp: Int) {
     dataStore.edit { it[CAPTION_VI] = clamp(sp) }
-  }
-
-  override suspend fun setCaptionSizeEnSp(sp: Int) {
-    dataStore.edit { it[CAPTION_EN] = clamp(sp) }
   }
 
   override suspend fun setDailyCap(cap: Int) {
@@ -70,7 +65,6 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val DEFAULT_MODEL = stringPreferencesKey("default_model")
     val FALLBACK_MODELS = stringPreferencesKey("fallback_models")
     val CAPTION_VI = intPreferencesKey("caption_vi_sp")
-    val CAPTION_EN = intPreferencesKey("caption_en_sp")
     val DAILY_CAP = intPreferencesKey("daily_cap")
     val OFFLINE_ONLY = booleanPreferencesKey("offline_only")
     val KEEP_TERMS = booleanPreferencesKey("keep_terms")
