@@ -24,7 +24,19 @@ android {
     buildConfigField("boolean", "E2E", (findProperty("e2e") == "true").toString())
   }
 
+  // Fixed, public debug key: it signs only debuggable builds, so debug APKs from different CI
+  // runs install over each other. Release signing stays out of the repo.
+  signingConfigs {
+    getByName("debug") {
+      storeFile = file("debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
+  }
+
   buildTypes {
+    debug { signingConfig = signingConfigs.getByName("debug") }
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -110,6 +122,7 @@ tasks.withType<Test>().configureEach {
   systemProperty("robolectric.offline", "true")
   systemProperty("robolectric.dependency.dir", robolectricDepsDir.get().asFile.absolutePath)
   systemProperty("e2e", (findProperty("e2e") == "true").toString())
+  systemProperty("debug.keystore", file("debug.keystore").absolutePath)
 }
 
 // Golden fixtures (tests/golden, read-only). The JUnit 5 runner is GoldenTest (tag `golden`): one
@@ -199,8 +212,21 @@ androidComponents {
           check(banned.isEmpty()) { "Banned analytics/Firebase/ads dependencies: $banned" }
         }
       }
+    val verifySigning =
+      tasks.register("verifyDebugSigning") {
+        group = "verification"
+        description =
+          "Fails if the debug build is not signed with the committed app/debug.keystore."
+        val expected = file("debug.keystore")
+        val configured = android.buildTypes.getByName("debug").signingConfig?.storeFile
+        doLast {
+          check(configured?.canonicalFile == expected.canonicalFile) {
+            "Debug signing must use the committed ${expected.path}, found: $configured"
+          }
+        }
+      }
     tasks
       .matching { it.name == "testDebugUnitTest" || it.name == "lintDebug" }
-      .configureEach { dependsOn(verify) }
+      .configureEach { dependsOn(verify, verifySigning) }
   }
 }
