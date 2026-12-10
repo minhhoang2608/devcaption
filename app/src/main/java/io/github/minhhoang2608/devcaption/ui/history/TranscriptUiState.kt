@@ -1,0 +1,12 @@
+package io.github.minhhoang2608.devcaption.ui.history
+
+import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
+
+data class TranscriptUiState(
+  val loading: Boolean = true,
+  val summary: SessionSummary? = null,
+  val query: String = "",
+  val segments: List<TranscriptSegment> = emptyList(),
+  val missing: Boolean = false,
+)

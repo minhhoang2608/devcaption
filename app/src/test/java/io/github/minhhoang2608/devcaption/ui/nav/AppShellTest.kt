@@ -98,13 +98,16 @@ class AppShellTest {
   }
 
   @Test
-  fun sessionCard_opensTranscriptPlaceholder() {
+  fun sessionCard_opensTranscript_backReturnsToHistory() {
     show()
     rule.onNodeWithTag("action_history").performClick()
     rule.onNodeWithTag("history_tab_sessions").performClick()
     rule.onNodeWithTag("session_item_1").performClick()
     rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
     rule.onNodeWithContentDescription("session:1").assertIsDisplayed()
+    rule.onNodeWithTag("transcript_segment_1").assertIsDisplayed()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("screen_history").assertIsDisplayed()
   }
 
   @Test
