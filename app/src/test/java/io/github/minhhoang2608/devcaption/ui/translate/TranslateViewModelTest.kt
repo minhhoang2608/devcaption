@@ -1,0 +1,170 @@
+package io.github.minhhoang2608.devcaption.ui.translate
+
+import app.cash.turbine.test
+import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
+import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TranslateError
+import io.github.minhhoang2608.devcaption.domain.TranslationSource
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TranslateViewModelTest {
+  private val dispatcher = StandardTestDispatcher()
+  private val engine = FakeTranslateEngine()
+  private val usage = FakeUsageCounter(dailyCap = 1000)
+  private val copied = mutableListOf<String>()
+  private val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
+  private lateinit var vm: TranslateViewModel
+
+  @BeforeEach
+  fun setUp() {
+    Dispatchers.setMain(dispatcher)
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock)
+  }
+
+  @AfterEach
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
+  private fun translate(text: String) {
+    vm.onInputChange(text)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+  }
+
+  @Test
+  fun englishInput_translatesToVietnamese() {
+    translate("The deployment failed on staging.")
+    assertEquals("Triển khai thất bại trên staging.", vm.state.value.result)
+    assertEquals(Direction.EN_VI, vm.state.value.direction)
+  }
+
+  @Test
+  fun vietnameseInput_translatesToEnglish() {
+    translate("Bản build bị lỗi.")
+    assertEquals("The build failed.", vm.state.value.result)
+    assertEquals(Direction.VI_EN, vm.state.value.direction)
+  }
+
+  @Test
+  fun swap_flipsDirectionAndSwapsContents() {
+    translate("The deployment failed on staging.")
+    vm.onSwap()
+    val s = vm.state.value
+    assertEquals(Direction.VI_EN, s.direction)
+    assertEquals("Triển khai thất bại trên staging.", s.input)
+    assertEquals("The deployment failed on staging.", s.result)
+    assertNull(s.source)
+  }
+
+  @Test
+  fun copy_putsResultOnClipboardAndEmitsCopied() = runTest {
+    translate("The deployment failed on staging.")
+    vm.events.test {
+      vm.onCopy()
+      assertEquals(TranslateEvent.Copied, awaitItem())
+    }
+    assertEquals(listOf("Triển khai thất bại trên staging."), copied)
+  }
+
+  @Test
+  fun sourceLabel_followsResult() {
+    translate("The deployment failed on staging.")
+    assertEquals("OpenRouter · free", vm.state.value.source?.label)
+    engine.source = TranslationSource.MLKIT
+    translate("The deployment failed on staging.")
+    assertEquals("ML Kit · offline", vm.state.value.source?.label)
+  }
+
+  @Test
+  fun usageBar_showsCountAndRemaining() {
+    repeat(3) { kotlinx.coroutines.runBlocking { usage.record(clock.instant()) } }
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(3, vm.state.value.usage?.calls)
+    assertEquals(997, vm.state.value.usage?.remaining)
+  }
+
+  @Test
+  fun usage_updatesAfterSuccessfulTranslation() {
+    repeat(3) { kotlinx.coroutines.runBlocking { usage.record(clock.instant()) } }
+    vm = TranslateViewModel(engine, usage, { copied += it }, clock)
+    translate("The deployment failed on staging.")
+    assertEquals(4, vm.state.value.usage?.calls)
+    assertEquals(996, vm.state.value.usage?.remaining)
+  }
+
+  @Test
+  fun offlineResult_recordsOfflineNotLlm() {
+    engine.source = TranslationSource.MLKIT
+    translate("The deployment failed on staging.")
+    assertEquals(0, vm.state.value.usage?.calls)
+    val today = kotlinx.coroutines.runBlocking { usage.lastDays(clock.instant(), 1) }.single()
+    assertEquals(1, today.offlineCalls)
+    assertEquals(0, today.llmCalls)
+  }
+
+  @Test
+  fun emptyInput_disablesTranslate() {
+    assertFalse(vm.state.value.canTranslate)
+    vm.onInputChange("   \n")
+    assertFalse(vm.state.value.canTranslate)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals("", vm.state.value.result)
+  }
+
+  @ParameterizedTest
+  @MethodSource("errors")
+  fun engineError_showsMessageAndKeepsInput(error: TranslateError, kind: TranslateErrorKind) {
+    engine.failWith(error)
+    translate("The deployment failed on staging.")
+    assertEquals(kind, vm.state.value.error)
+    assertEquals("The deployment failed on staging.", vm.state.value.input)
+    assertFalse(vm.state.value.loading)
+  }
+
+  @Test
+  fun loading_trueWhileTranslating() {
+    vm.onInputChange("The deployment failed on staging.")
+    vm.onTranslate()
+    assertTrue(vm.state.value.loading)
+    assertFalse(vm.state.value.canTranslate)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertFalse(vm.state.value.loading)
+  }
+
+  companion object {
+    @JvmStatic
+    fun errors() =
+      listOf(
+        Arguments.of(TranslateError.RateLimited, TranslateErrorKind.RATE_LIMITED),
+        Arguments.of(TranslateError.NoCredit, TranslateErrorKind.NO_CREDIT),
+        Arguments.of(TranslateError.InvalidKey, TranslateErrorKind.INVALID_KEY),
+        Arguments.of(TranslateError.Timeout, TranslateErrorKind.NETWORK),
+        Arguments.of(TranslateError.NetworkUnavailable, TranslateErrorKind.NETWORK),
+        Arguments.of(TranslateError.OfflinePackMissing, TranslateErrorKind.PACK_MISSING),
+      )
+  }
+}

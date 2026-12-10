@@ -1,0 +1,28 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "screen_translate"
+- tapOn:
+    id: "translate_input"
+- inputText: "The deployment failed on staging."
+- hideKeyboard
+- tapOn:
+    id: "translate_button"
+- assertVisible: "Triển khai thất bại trên staging."
+- assertVisible: "OpenRouter · free"
+- tapOn:
+    id: "translate_swap"
+- tapOn:
+    id: "translate_copy"
+- assertVisible: "Đã sao chép"
+- tapOn:
+    id: "translate_input"
+- eraseText: 100
+- inputText: "pack-missing-test"
+- hideKeyboard
+- tapOn:
+    id: "translate_button"
+- assertVisible: "Chưa tải gói dịch offline."
+- assertVisible: "pack-missing-test"
