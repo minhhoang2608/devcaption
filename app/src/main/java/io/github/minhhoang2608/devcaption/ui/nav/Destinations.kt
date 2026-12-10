@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import io.github.minhhoang2608.devcaption.R
 
+const val HISTORY_ROUTE = "history"
+
 enum class TopLevelTab(
   val route: String,
   @StringRes val label: Int,
