@@ -2,7 +2,8 @@
 # Separate from the Tester on purpose: an emulator run takes 15+ minutes, and in one workflow it would block
 # every ticket verification behind it. It is expensive (the repo is on the 2,000 minute Free plan), so it only
 # runs on demand: when the Tester or BA reports it needs E2E evidence (kick_e2e, which skips it when dev has not
-# changed since the last run or a batch is still being merged), nightly, or by hand. A run is never
+# changed since the last run, or while a batch is still being merged unless the last run is older than
+# E2E_MAX_DEFER_MINUTES), nightly, or by hand. A run is never
 # cancelled by newer merges (that starved it before); extra requests collapse into one pending run. When it
 # finishes it starts the Tester again, which reads the result. When it fails it files a bug (e2e-report.sh).
 name: E2E

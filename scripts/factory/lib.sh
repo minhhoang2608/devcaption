@@ -126,6 +126,11 @@ record_failure() {
   n="$(counter_inc "$issue" failure ":warning: $what failed without a valid result ([run]($RUN_URL)).")"
   if ((n > ${MAX_AGENT_FAILURES:-2})); then
     escalate "$issue" "$what failed $n times (limit MAX_AGENT_FAILURES=${MAX_AGENT_FAILURES:-2})."
+  else
+    # Retry through the resume sweep once the ticket counts as stale. GitHub's cron is best effort and
+    # can skip the sweep for hours, so do not wait for it.
+    "$(dirname "${BASH_SOURCE[0]}")/resume-timer.sh" after $((${RESUME_STALE_MINUTES:-20} + 2)) ||
+      log "could not set the resume timer; the next resume sweep will retry #$issue"
   fi
 }
 
@@ -257,10 +262,12 @@ merge_commit_of_issue() {
 #
 # It skips the run when it could not tell anything new:
 #  - the last completed run was on the current dev head (the Tester asked again, but nothing changed), or
-#  - a batch is still being merged (a Dev ticket is in progress, in review or sent back).
+#  - a batch is still being merged (a Dev ticket is in progress, in review or sent back), unless the last
+#    run is older than E2E_MAX_DEFER_MINUTES: with three Devs there is almost always a ticket in flight,
+#    and tickets in status:testing must not wait for E2E evidence forever.
 # Dispatching e2e.yml by hand always runs.
 kick_e2e() {
-  local active head last busy
+  local active head last busy age
   active="$(gh run list --workflow e2e.yml --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')"
   if [[ "$active" != 0 ]]; then
     log "E2E already queued or running"
@@ -276,8 +283,13 @@ kick_e2e() {
     | select([.labels[].name] | index("needs-human") | not)
     | select([.labels[].name] | any(. == "status:in-progress" or . == "status:review" or . == "status:changes-requested"))] | length')"
   if [[ "$busy" != 0 ]]; then
-    log "E2E deferred: $busy ticket(s) still being worked on"
-    return 0
+    age="$(gh run list --workflow e2e.yml --status completed --limit 1 --json updatedAt \
+      --jq '.[0].updatedAt // empty | (now - fromdateiso8601) / 60 | floor')"
+    if [[ -n "$age" ]] && ((age < ${E2E_MAX_DEFER_MINUTES:-180})); then
+      log "E2E deferred: $busy ticket(s) still being worked on (last run ${age} min ago)"
+      return 0
+    fi
+    log "E2E not deferred: $busy ticket(s) in flight, but the last run is ${age:-?} min old"
   fi
   dispatch e2e.yml || log "could not dispatch e2e.yml"
 }
