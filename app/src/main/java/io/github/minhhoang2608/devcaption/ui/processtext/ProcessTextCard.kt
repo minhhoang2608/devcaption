@@ -1,0 +1,119 @@
+package io.github.minhhoang2608.devcaption.ui.processtext
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.translate.WarningLine
+
+@Composable
+fun ProcessTextCard(
+  state: ProcessTextUiState,
+  copied: Boolean,
+  onCopy: () -> Unit,
+  onOpenInApp: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = LocalDevCaptionColors.current
+  Surface(
+    modifier.fillMaxWidth().testTag("processtext_card"),
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.surface,
+    tonalElevation = 3.dp,
+  ) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Box(Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
+        Text(
+          state.source,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 6,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.testTag("processtext_source_text"),
+        )
+      }
+      state.result?.source?.let {
+        Text(
+          it.label,
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag("processtext_source"),
+        )
+      }
+      state.result?.warning?.let { WarningLine(it) }
+      Box(
+        Modifier.fillMaxWidth()
+          .heightIn(min = 64.dp, max = 240.dp)
+          .background(colors.resultBg, RoundedCornerShape(10.dp))
+          .border(1.dp, colors.resultOutline, RoundedCornerShape(10.dp))
+          .padding(10.dp)
+      ) {
+        when {
+          state.loading ->
+            CircularProgressIndicator(
+              Modifier.size(24.dp).testTag("processtext_loading"),
+              strokeWidth = 2.dp,
+            )
+          state.error != null ->
+            Text(
+              stringResource(state.error.message),
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.testTag("processtext_error"),
+            )
+          else ->
+            Text(
+              state.result?.text.orEmpty(),
+              modifier =
+                Modifier.verticalScroll(rememberScrollState()).testTag("processtext_result"),
+            )
+        }
+      }
+      if (copied) {
+        Text(
+          stringResource(R.string.translate_copied),
+          style = MaterialTheme.typography.labelMedium,
+          modifier = Modifier.testTag("processtext_copied"),
+        )
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.result != null) {
+          AssistChip(
+            onClick = onCopy,
+            label = { Text(stringResource(R.string.translate_copy)) },
+            border = BorderStroke(1.dp, colors.resultOutline),
+            modifier = Modifier.testTag("processtext_copy"),
+          )
+        }
+        AssistChip(
+          onClick = onOpenInApp,
+          label = { Text(stringResource(R.string.processtext_open_in_app)) },
+          border = BorderStroke(1.dp, colors.resultOutline),
+          modifier = Modifier.testTag("processtext_open"),
+        )
+      }
+    }
+  }
+}
