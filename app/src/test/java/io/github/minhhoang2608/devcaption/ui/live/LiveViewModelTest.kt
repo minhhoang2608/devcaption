@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +40,7 @@ class LiveViewModelTest {
 
   private fun TestScope.vm(): Pair<LiveViewModel, Spy> {
     val spy = Spy(FakeLiveSessionController(backgroundScope))
-    return LiveViewModel(spy) to spy
+    return LiveViewModel(spy, FakeSettingsRepository()) to spy
   }
 
   @Test
@@ -118,6 +119,22 @@ class LiveViewModelTest {
       assertEquals(v && l != ListenState.Idle, LiveUiState(listen = l, tabVisible = v).keepScreenOn)
     }
   }
+
+  @Test
+  fun state_carriesCaptionsAndSizes() =
+    runTest(dispatcher) {
+      val settings = FakeSettingsRepository()
+      val spy = Spy(FakeLiveSessionController(backgroundScope))
+      val vm = LiveViewModel(spy, settings)
+      runCurrent()
+      assertEquals(20, vm.state.value.captionSizeViSp)
+      assertEquals(14, vm.state.value.captionSizeEnSp)
+      settings.setCaptionSizeViSp(28)
+      runCurrent()
+      assertEquals(28, vm.state.value.captionSizeViSp)
+      assertEquals(20, vm.state.value.captionSizeEnSp)
+      assertTrue(vm.state.value.captions.isEmpty())
+    }
 
   @Test
   fun formatElapsed_cases() {

@@ -105,6 +105,8 @@
     <string name="live_mic_title">Cần quyền micro</string>
     <string name="live_mic_body">DevCaption cần micro để nghe cuộc họp và hiện phụ đề tiếng Việt. Hãy bật quyền Micro cho DevCaption trong Cài đặt hệ thống rồi quay lại.</string>
     <string name="live_open_system_settings">Mở Cài đặt hệ thống</string>
+    <string name="live_latest">Mới nhất</string>
+    <string name="live_caption_source_offline">offline</string>
     <string name="live_notif_stop">Dừng</string>
     <string name="live_notif_pause">Tạm dừng</string>
     <string name="live_notif_resume">Tiếp tục</string>

@@ -6,13 +6,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
+import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -21,21 +24,34 @@ sealed interface LiveEvent {
   data object RequestMicPermission : LiveEvent
 }
 
-class LiveViewModel(private val controller: LiveSessionController) : ViewModel() {
+class LiveViewModel(private val controller: LiveSessionController, settings: SettingsRepository) :
+  ViewModel() {
   private val micDenied = MutableStateFlow(false)
   private val tabVisible = MutableStateFlow(true)
   private val _events = Channel<LiveEvent>(Channel.BUFFERED)
   val events = _events.receiveAsFlow()
 
-  val state: StateFlow<LiveUiState> =
+  private val base =
     combine(
-        controller.state,
-        controller.elapsedSeconds,
-        controller.audioLevel,
-        micDenied,
-        tabVisible,
-      ) { listen, elapsed, level, denied, visible ->
-        LiveUiState(listen, elapsed, level, denied, visible)
+      controller.state,
+      controller.elapsedSeconds,
+      controller.audioLevel,
+      micDenied,
+      tabVisible,
+    ) { listen, elapsed, level, denied, visible ->
+      LiveUiState(listen, elapsed, level, denied, visible)
+    }
+
+  val state: StateFlow<LiveUiState> =
+    combine(base, controller.captions, settings.settings.onStart { emit(AppSettings()) }) {
+        ui,
+        captions,
+        s ->
+        ui.copy(
+          captions = captions,
+          captionSizeViSp = s.captionSizeViSp,
+          captionSizeEnSp = s.captionSizeEnSp,
+        )
       }
       .stateIn(viewModelScope, SharingStarted.Eagerly, LiveUiState())
 
@@ -68,7 +84,7 @@ class LiveViewModel(private val controller: LiveSessionController) : ViewModel()
 
   companion object {
     fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-      initializer { LiveViewModel(container.liveSessionController) }
+      initializer { LiveViewModel(container.liveSessionController, container.settingsRepository) }
     }
   }
 }

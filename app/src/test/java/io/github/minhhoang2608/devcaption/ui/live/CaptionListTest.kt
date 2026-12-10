@@ -1,0 +1,140 @@
+package io.github.minhhoang2608.devcaption.ui.live
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.sp
+import io.github.minhhoang2608.devcaption.domain.Caption
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CaptionListTest {
+  @get:Rule val rule = createComposeRule()
+
+  private var captions by mutableStateOf(emptyList<Caption>())
+  private var viSp by mutableStateOf(20)
+  private var enSp by mutableStateOf(14)
+
+  private fun fin(
+    id: Long,
+    vi: String? = "Phụ đề $id",
+    source: CaptionSource? = CaptionSource.Online,
+  ) = Caption(id, 0, "Caption $id", vi, source, false)
+
+  private fun show() =
+    rule.setContent {
+      DevCaptionTheme { CaptionList(captions, viSp, enSp, androidx.compose.ui.Modifier) }
+    }
+
+  private fun layout(text: String): TextLayoutResult {
+    val out = mutableListOf<TextLayoutResult>()
+    rule
+      .onNodeWithText(text)
+      .fetchSemanticsNode()
+      .config
+      .getOrNull(SemanticsActions.GetTextLayoutResult)
+      ?.action
+      ?.invoke(out)
+    return out.first()
+  }
+
+  @Test
+  fun interim_isItalic_isLast_andUpdatesInPlace() {
+    captions = listOf(fin(1), Caption(2, 0, "Can we move the release", null, null, true))
+    show()
+    rule.waitForIdle()
+    assertEquals(2, rule.onAllNodesWithTag("caption_item").fetchSemanticsNodes().size)
+    assertEquals(FontStyle.Italic, layout("Can we move the release").layoutInput.style.fontStyle)
+    captions = listOf(fin(1), Caption(2, 0, "Can we move the release to", null, null, true))
+    rule.waitForIdle()
+    assertEquals(2, rule.onAllNodesWithTag("caption_item").fetchSemanticsNodes().size)
+    rule.onNodeWithText("Can we move the release to").assertIsDisplayed()
+  }
+
+  @Test
+  fun final_defaultSizes_vi20_en14() {
+    captions = listOf(fin(1))
+    show()
+    rule.waitForIdle()
+    assertEquals(20.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
+    assertEquals(14.sp, layout("Caption 1").layoutInput.style.fontSize)
+  }
+
+  @Test
+  fun customSize_vi28_en20() {
+    captions = listOf(fin(1))
+    viSp = 28
+    enSp = 20
+    show()
+    rule.waitForIdle()
+    assertEquals(28.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
+    assertEquals(20.sp, layout("Caption 1").layoutInput.style.fontSize)
+  }
+
+  @Test
+  fun pending_showsEnglishOnly() {
+    captions = listOf(fin(1, vi = null, source = null))
+    show()
+    rule.onNodeWithText("Caption 1").assertIsDisplayed()
+    rule.onNodeWithText("Phụ đề 1").assertDoesNotExist()
+  }
+
+  @Test
+  fun atBottom_newCaption_scrollsToIt_noLatestButton() {
+    captions = (1L..30L).map { fin(it) }
+    show()
+    rule.waitForIdle()
+    captions = captions + fin(31)
+    rule.waitForIdle()
+    rule.onNodeWithText("Phụ đề 31").assertIsDisplayed()
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+  }
+
+  @Test
+  fun scrolledUp_newCaption_doesNotMove_showsLatest_tapScrollsAndHides() {
+    captions = (1L..30L).map { fin(it) }
+    show()
+    rule.waitForIdle()
+    rule.onAllNodesWithTag("caption_item")[0].performTouchInput { swipeDown() }
+    rule.waitForIdle()
+    captions = captions + fin(31)
+    rule.waitForIdle()
+    rule.onNodeWithText("Phụ đề 31").assertDoesNotExist()
+    rule.onNodeWithTag("live_latest_button").assertIsDisplayed()
+    rule.onNodeWithText("Mới nhất").performClick()
+    rule.waitForIdle()
+    rule.onNodeWithText("Phụ đề 31").assertIsDisplayed()
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+  }
+
+  @Test
+  fun offlineCaption_showsSourceLabel_onlineDoesNot() {
+    captions =
+      listOf(fin(1, source = CaptionSource.Offline), fin(2), Caption(3, 0, "x", null, null, true))
+    show()
+    rule.waitForIdle()
+    assertEquals(1, rule.onAllNodesWithTag("caption_source_offline").fetchSemanticsNodes().size)
+    rule.onNodeWithText("offline").assertIsDisplayed()
+    rule.onNodeWithText("online").assertDoesNotExist()
+  }
+}
