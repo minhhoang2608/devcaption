@@ -66,6 +66,7 @@ dependencies {
   implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.datastore.preferences)
+  implementation(libs.mlkit.translate)
   ksp(libs.androidx.room.compiler)
 
   testImplementation(libs.junit.jupiter)
@@ -111,6 +112,7 @@ val expectedPermissions =
   setOf(
     "android.permission.RECORD_AUDIO",
     "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     "android.permission.POST_NOTIFICATIONS",

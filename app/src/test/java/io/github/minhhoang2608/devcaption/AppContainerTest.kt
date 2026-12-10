@@ -158,4 +158,16 @@ class AppContainerTest {
       assertSame(c.liveSessionController, c.liveSessionController)
     }
   }
+
+  @Test
+  fun offlinePackManagerRealOutsideE2eAndFakeInE2e() {
+    assertTrue(
+      AppContainer(context, isE2E = false).offlinePackManager
+        is io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflinePackManager
+    )
+    assertTrue(
+      AppContainer(context, isE2E = true).offlinePackManager
+        is io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
+    )
+  }
 }
