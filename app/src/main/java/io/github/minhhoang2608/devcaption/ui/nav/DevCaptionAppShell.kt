@@ -36,20 +36,22 @@ import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
+import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevCaptionAppShell(
-  onSettingsClick: () -> Unit = {},
   historyRepository: HistoryRepository =
     (LocalContext.current.applicationContext as DevCaptionApp).container.historyRepository,
   sessionRepository: SessionRepository =
     (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
+  settingsContent: @Composable () -> Unit = { SettingsRoute() },
 ) {
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
+  val onSettings = currentRoute == SETTINGS_ROUTE
   val currentTab =
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
@@ -59,25 +61,48 @@ fun DevCaptionAppShell(
     topBar = {
       if (!onHistory)
         TopAppBar(
-          title = { Text(stringResource(currentTab.label)) },
-          actions = {
-            IconButton(
-              onClick = { navController.navigate(HISTORY_ROUTE) { launchSingleTop = true } },
-              modifier = Modifier.testTag("action_history"),
-            ) {
-              Icon(painterResource(R.drawable.ic_history), stringResource(R.string.action_history))
+          title = {
+            Text(stringResource(if (onSettings) R.string.action_settings else currentTab.label))
+          },
+          navigationIcon = {
+            if (onSettings) {
+              IconButton(
+                onClick = { navController.popBackStack() },
+                modifier = Modifier.testTag("action_back"),
+              ) {
+                Icon(
+                  painterResource(R.drawable.ic_arrow_back),
+                  stringResource(R.string.action_back),
+                )
+              }
             }
-            IconButton(onClick = onSettingsClick, modifier = Modifier.testTag("action_settings")) {
-              Icon(
-                painterResource(R.drawable.ic_settings),
-                stringResource(R.string.action_settings),
-              )
+          },
+          actions = {
+            if (!onSettings) {
+              IconButton(
+                onClick = { navController.navigate(HISTORY_ROUTE) { launchSingleTop = true } },
+                modifier = Modifier.testTag("action_history"),
+              ) {
+                Icon(
+                  painterResource(R.drawable.ic_history),
+                  stringResource(R.string.action_history),
+                )
+              }
+              IconButton(
+                onClick = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
+                modifier = Modifier.testTag("action_settings"),
+              ) {
+                Icon(
+                  painterResource(R.drawable.ic_settings),
+                  stringResource(R.string.action_settings),
+                )
+              }
             }
           },
         )
     },
     bottomBar = {
-      if (!onHistory)
+      if (!onHistory && !onSettings)
         NavigationBar {
           TopLevelTab.entries.forEach { tab ->
             NavigationBarItem(
@@ -124,6 +149,7 @@ fun DevCaptionAppShell(
           }
         )
       }
+      composable(SETTINGS_ROUTE) { settingsContent() }
     }
   }
 }

@@ -45,4 +45,16 @@
     <string name="translate_error_invalid_key">API key không hợp lệ, kiểm tra trong Cài đặt.</string>
     <string name="translate_error_network">Lỗi mạng, thử lại sau.</string>
     <string name="translate_error_pack_missing">Chưa tải gói dịch offline.</string>
+    <string name="settings_openrouter">OpenRouter</string>
+    <string name="settings_deepgram">Deepgram</string>
+    <string name="settings_key_hint">API key</string>
+    <string name="settings_save">Lưu</string>
+    <string name="settings_check">Kiểm tra</string>
+    <string name="settings_no_key">Chưa có key</string>
+    <string name="settings_key_saved">Đã lưu: %1$s</string>
+    <string name="key_valid">Hợp lệ</string>
+    <string name="key_invalid">API key không hợp lệ</string>
+    <string name="key_no_network">Không có mạng</string>
+    <string name="key_other_error">Lỗi %1$d: %2$s</string>
+    <string name="key_other_error_no_code">Lỗi: %1$s</string>
 </resources>

@@ -1,0 +1,22 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+- tapOn:
+    id: "key_input_openrouter"
+- inputText: "sk-test-abcd"
+- tapOn:
+    id: "key_save_openrouter"
+- assertVisible: "Đã lưu: sk-…abcd"
+- assertNotVisible: "sk-test-abcd"
+- tapOn:
+    id: "key_check_openrouter"
+- assertVisible: "Hợp lệ"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "screen_translate"

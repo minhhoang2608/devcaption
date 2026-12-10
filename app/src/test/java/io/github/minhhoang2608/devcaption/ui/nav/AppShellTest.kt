@@ -1,5 +1,9 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -82,5 +86,25 @@ class AppShellTest {
     rule.onNodeWithTag("session_item_1").performClick()
     rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
     rule.onNodeWithContentDescription("session:1").assertIsDisplayed()
+  }
+
+  @Test
+  fun gear_opensSettings_backReturns() {
+    rule.setContent {
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+          settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
+        )
+      }
+    }
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("screen_settings").assertExists()
+    rule.onNodeWithTag("tab_live").assertDoesNotExist()
+    rule.onNodeWithText("Cài đặt").assertIsDisplayed()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_live").assertIsDisplayed()
   }
 }
