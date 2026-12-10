@@ -14,8 +14,10 @@ turbine = "1.2.1"
 room = "2.7.1"
 ksp = "2.1.21-2.0.1"
 robolectric = "4.14.1"
-# Robolectric 4.14 runtime for SDK 34 (PREINSTRUMENTED_VERSION 7). Change together with robolectric.
-robolectricAndroidAll = "14-robolectric-10818077-i7"
+# Robolectric 4.14 runtimes (PREINSTRUMENTED_VERSION 7) for SDK 34 (@Config) and 35 (targetSdk).
+# Change together with robolectric.
+robolectricAndroidAll34 = "14-robolectric-10818077-i7"
+robolectricAndroidAll35 = "15-robolectric-12650502-i7"
 junit4 = "4.13.2"
 androidxTestCore = "1.6.1"
 okhttp = "4.12.0"
@@ -51,7 +53,8 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
-robolectric-android-all = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll" }
+robolectric-android-all34 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll34" }
+robolectric-android-all35 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll35" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
 

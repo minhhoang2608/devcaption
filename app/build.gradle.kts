@@ -85,12 +85,15 @@ dependencies {
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// Robolectric's Android runtime (SDK 34, the @Config sdk of every test) comes through Gradle, which
-// retries and caches it. Robolectric's own download from Maven Central fails often on CI runners,
-// so tests run with robolectric.offline. A test on another SDK needs its jar added here.
+// Robolectric's Android runtimes come through Gradle, which retries and caches them. Robolectric's
+// own download from Maven Central fails often on CI runners, so tests run with robolectric.offline.
+// SDK 34 is the @Config sdk of most tests, 35 the targetSdk default. Another SDK needs its jar here.
 val robolectricRuntime by configurations.creating { isTransitive = false }
 
-dependencies { robolectricRuntime(libs.robolectric.android.all) }
+dependencies {
+  robolectricRuntime(libs.robolectric.android.all34)
+  robolectricRuntime(libs.robolectric.android.all35)
+}
 
 val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
 val copyRobolectricDeps =
