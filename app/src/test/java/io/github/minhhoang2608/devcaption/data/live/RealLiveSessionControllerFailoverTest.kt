@@ -1,8 +1,9 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
-import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.KeyService
@@ -51,7 +52,8 @@ class RealLiveSessionControllerFailoverTest {
     RealLiveSessionController(
       FakeAudioSource(),
       deepgram,
-      FakeTranslateEngine(),
+      FakeLiveTranslator(),
+      FakeRateLimiter(),
       launcher,
       backgroundScope,
       FakeUsageCounter(),
