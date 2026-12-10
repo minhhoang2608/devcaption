@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -30,7 +32,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -263,8 +267,6 @@ private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
         placeholder = { Text(stringResource(R.string.pref_model_id_placeholder)) },
         singleLine = true,
         isError = error != null,
-        supportingText =
-          error?.let { { Text(it, modifier = Modifier.testTag("pref_model_error")) } },
         modifier = Modifier.weight(1f).testTag("pref_model_id_input"),
       )
       Button(
@@ -274,6 +276,16 @@ private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
       ) {
         Text(stringResource(R.string.pref_model_add))
       }
+    }
+    if (error != null) {
+      val bringIntoView = remember { BringIntoViewRequester() }
+      LaunchedEffect(error) { bringIntoView.bringIntoView() }
+      Text(
+        error,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.bringIntoViewRequester(bringIntoView).testTag("pref_model_error"),
+      )
     }
     if (prefs.catalogModels.isNotEmpty()) {
       Text(

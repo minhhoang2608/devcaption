@@ -138,6 +138,19 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun models_notFoundIsSeparateNodeOutsideInputField() {
+    showPrefs(
+      PrefsState(selectedModels = listOf("a:free"), modelAddError = ModelAddError.NotFound),
+      PrefsActions(),
+    )
+    val text = "Không tìm thấy model này trên OpenRouter."
+    rule.onNodeWithTag("pref_model_error", useUnmergedTree = true).assertTextEquals(text)
+    rule.onNodeWithTag("pref_model_error", useUnmergedTree = true).performScrollTo()
+    rule.onNodeWithTag("pref_model_error", useUnmergedTree = true).assertIsDisplayed()
+    rule.onNodeWithTag("pref_model_id_input").assertTextEquals("Thêm model theo ID", "")
+  }
+
+  @Test
   fun models_rowsMoveRemoveAndMarkers() {
     var moved: Pair<String, Boolean>? = null
     var removed: String? = null
