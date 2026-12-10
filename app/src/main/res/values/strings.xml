@@ -28,6 +28,9 @@
     <string name="glossary_delete">Xoá</string>
     <string name="glossary_error_empty">Thuật ngữ không được để trống</string>
     <string name="glossary_error_duplicate">Thuật ngữ đã có trong bảng</string>
+    <string name="transcript_export">Xuất</string>
+    <string name="transcript_export_txt" translatable="false">.txt</string>
+    <string name="transcript_export_md" translatable="false">.md</string>
     <string name="history_title">Lịch sử</string>
     <string name="history_search">Tìm kiếm</string>
     <string name="history_favorites_only">Chỉ yêu thích</string>

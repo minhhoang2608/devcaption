@@ -1,10 +1,8 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +23,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -45,6 +42,7 @@ import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
+import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
@@ -199,12 +197,8 @@ fun DevCaptionAppShell(
         TRANSCRIPT_ROUTE,
         arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
       ) { entry ->
-        val sessionId = entry.arguments?.getLong("sessionId")
-        Box(
-          Modifier.fillMaxSize().testTag("screen_transcript").semantics {
-            contentDescription = "session:$sessionId"
-          }
-        )
+        val sessionId = entry.arguments?.getLong("sessionId") ?: return@composable
+        TranscriptRoute(sessionId, sessionRepository, onBack = { navController.popBackStack() })
       }
       composable(SETTINGS_ROUTE) {
         settingsContent { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
