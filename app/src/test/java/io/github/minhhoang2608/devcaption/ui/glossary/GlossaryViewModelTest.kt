@@ -266,4 +266,18 @@ class GlossaryViewModelTest {
       settle()
       assertEquals(GlossaryEffect.ExportFailed, effects.single())
     }
+
+  @Test
+  fun securityException_isReportedAsFailure_notCrash() =
+    runTest(dispatcher) {
+      val effects = effects()
+      fileIo.failWith = SecurityException("revoked")
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      vm.onEvent(GlossaryEvent.ExportFilePicked("f"))
+      settle()
+      assertEquals(
+        listOf(GlossaryEffect.ImportFailed, GlossaryEffect.ExportFailed),
+        effects.toList(),
+      )
+    }
 }

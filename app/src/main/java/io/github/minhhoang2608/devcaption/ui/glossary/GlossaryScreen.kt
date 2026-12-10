@@ -1,10 +1,12 @@
 package io.github.minhhoang2608.devcaption.ui.glossary
 
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,11 +46,6 @@ fun GlossaryRoute(modifier: Modifier = Modifier) {
   val undoLabel = stringResource(R.string.glossary_undo)
   val deletedFormat = stringResource(R.string.glossary_deleted, "%s")
   val context = LocalContext.current
-  val importDone = { e: GlossaryEffect.ImportDone ->
-    var msg = context.getString(R.string.glossary_import_done, e.total, e.updated)
-    if (e.skipped > 0) msg += context.getString(R.string.glossary_import_skipped_suffix, e.skipped)
-    msg
-  }
   LaunchedEffect(vm) {
     vm.effects.collect { effect ->
       when (effect) {
@@ -61,7 +58,8 @@ fun GlossaryRoute(modifier: Modifier = Modifier) {
             )
           if (result == SnackbarResult.ActionPerformed) vm.onEvent(GlossaryEvent.Undo(effect.entry))
         }
-        is GlossaryEffect.ImportDone -> snackbarHostState.showSnackbar(importDone(effect))
+        is GlossaryEffect.ImportDone ->
+          snackbarHostState.showSnackbar(importMessage(context, effect))
         is GlossaryEffect.ExportDone ->
           snackbarHostState.showSnackbar(
             context.getString(R.string.glossary_export_done, effect.count)
@@ -94,6 +92,12 @@ fun GlossaryRoute(modifier: Modifier = Modifier) {
   )
 }
 
+internal fun importMessage(context: Context, e: GlossaryEffect.ImportDone): String {
+  var msg = context.getString(R.string.glossary_import_done, e.total, e.updated)
+  if (e.skipped > 0) msg += context.getString(R.string.glossary_import_skipped_suffix, e.skipped)
+  return msg
+}
+
 @Composable
 fun GlossaryScreen(
   state: GlossaryUiState,
@@ -105,35 +109,41 @@ fun GlossaryScreen(
 ) {
   Box(modifier = modifier.fillMaxSize().testTag("screen_glossary")) {
     Column(modifier = Modifier.fillMaxSize()) {
+      OutlinedTextField(
+        value = state.query,
+        onValueChange = { onEvent(GlossaryEvent.QueryChanged(it)) },
+        placeholder = { Text(stringResource(R.string.glossary_search_hint)) },
+        singleLine = true,
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("glossary_search"),
+      )
       Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        OutlinedTextField(
-          value = state.query,
-          onValueChange = { onEvent(GlossaryEvent.QueryChanged(it)) },
-          placeholder = { Text(stringResource(R.string.glossary_search_hint)) },
-          singleLine = true,
-          modifier = Modifier.weight(1f).testTag("glossary_search"),
-        )
         Button(
           onClick = { onEvent(GlossaryEvent.AddClicked) },
-          modifier = Modifier.heightIn(min = 48.dp).testTag("glossary_add"),
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("glossary_add"),
+          contentPadding = PaddingValues(horizontal = 8.dp),
         ) {
-          Text(stringResource(R.string.glossary_add))
+          Text(stringResource(R.string.glossary_add), maxLines = 1)
         }
         OutlinedButton(
           onClick = onImportClick,
-          modifier = Modifier.heightIn(min = 48.dp).testTag("glossary_import"),
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("glossary_import"),
+          contentPadding = PaddingValues(horizontal = 8.dp),
         ) {
-          Text(stringResource(R.string.glossary_import))
+          Text(stringResource(R.string.glossary_import), maxLines = 1)
         }
         OutlinedButton(
           onClick = onExportClick,
-          modifier = Modifier.heightIn(min = 48.dp).testTag("glossary_export"),
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("glossary_export"),
+          contentPadding = PaddingValues(horizontal = 8.dp),
         ) {
-          Text(stringResource(R.string.glossary_export))
+          Text(stringResource(R.string.glossary_export), maxLines = 1)
         }
       }
       if (state.entries.isEmpty()) {

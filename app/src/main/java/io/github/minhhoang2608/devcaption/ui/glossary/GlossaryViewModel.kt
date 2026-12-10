@@ -11,7 +11,7 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ImportGlossary
 import io.github.minhhoang2608.devcaption.domain.fold
-import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -85,7 +85,8 @@ class GlossaryViewModel(
       val result =
         try {
           importGlossary(fileIo.read(uri))
-        } catch (_: IOException) {
+        } catch (e: Exception) {
+          if (e is CancellationException) throw e
           effectChannel.send(GlossaryEffect.ImportFailed)
           return@launch
         }
@@ -104,7 +105,8 @@ class GlossaryViewModel(
       try {
         fileIo.write(uri, exportGlossary())
         effectChannel.send(GlossaryEffect.ExportDone(repository.all().size))
-      } catch (_: IOException) {
+      } catch (e: Exception) {
+        if (e is CancellationException) throw e
         effectChannel.send(GlossaryEffect.ExportFailed)
       }
     }
