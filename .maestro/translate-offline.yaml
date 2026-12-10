@@ -1,0 +1,43 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Offline fallback on Dịch. Keys are pre-filled by the E2E build; the fake engine
+# answers the magic inputs "offline-test" and "pack-missing-test". No network.
+- launchApp:
+    clearState: true
+    arguments:
+      e2e_prefill_keys: "true"
+- assertVisible:
+    id: "screen_translate"
+- tapOn:
+    id: "translate_input"
+- inputText: "offline-test"
+- hideKeyboard
+- tapOn:
+    id: "translate_button"
+- extendedWaitUntil:
+    visible: "ML Kit · offline"
+    timeout: 10000
+- assertVisible:
+    id: "translate_source"
+    text: "ML Kit · offline"
+- assertVisible:
+    id: "translate_result"
+    text: "\\[VI\\] offline-test"
+- tapOn:
+    id: "translate_input"
+    point: "95%,90%"
+- eraseText: 100
+- inputText: "pack-missing-test"
+- hideKeyboard
+- tapOn:
+    id: "translate_button"
+- extendedWaitUntil:
+    visible:
+      id: "translate_error"
+    timeout: 10000
+- assertVisible: "Chưa tải gói dịch offline\\."
+- assertVisible: "pack-missing-test"
+- tapOn:
+    id: "translate_error_settings"
+- assertVisible:
+    id: "screen_settings"
