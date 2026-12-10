@@ -324,6 +324,17 @@ class AppContainerTest {
   }
 
   @Test
+  fun historyRepositoryResolvesRoomInNormalAndFakeInE2e() {
+    val normal = AppContainer(context, isE2E = false)
+    assertTrue(normal.historyRepository is RoomHistoryRepository)
+    assertTrue(normal.translateEngine is HistoryRecordingTranslateEngine)
+    normal.database.close()
+    val e2e = AppContainer(context, isE2E = true)
+    assertTrue(e2e.historyRepository is FakeHistoryRepository)
+    assertTrue(e2e.translateEngine is HistoryRecordingTranslateEngine)
+  }
+
+  @Test
   fun e2eTranslationIsSavedToFakeHistory() =
     kotlinx.coroutines.test.runTest {
       val c = AppContainer(context, isE2E = true)
