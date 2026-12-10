@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.data.fake
 
+import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -118,6 +119,26 @@ class FakeLiveSessionControllerTest {
   }
 
   @Test
+  fun defaultsAreConnectedAndOnline() = runTest {
+    val c = ctl()
+    assertEquals(ConnectionState.Connected, c.connection.value)
+    assertEquals(false, c.usingOffline.value)
+  }
+
+  @Test
+  fun disconnectWhileListeningEmitsReconnecting1() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(2001)
+    c.simulateDisconnect()
+    assertEquals(ConnectionState.Reconnecting(1), c.connection.value)
+    assertEquals(ListenState.Listening, c.state.value)
+    advanceTimeBy(1000)
+    assertEquals(3, c.elapsedSeconds.value)
+    c.stop()
+  }
+
+  @Test
   fun selfSpeakingIgnoredWhenIdleOrPausedAndResetByStop() = runTest {
     val c = ctl()
     c.setSelfSpeaking(true)
@@ -130,5 +151,60 @@ class FakeLiveSessionControllerTest {
     c.setSelfSpeaking(true)
     c.stop()
     assertFalse(c.selfSpeaking.value)
+  }
+
+  @Test
+  fun reconnectRestoresConnectedAndLeavesSessionUntouched() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(2001)
+    val state = c.state.value
+    val elapsed = c.elapsedSeconds.value
+    val captions = c.captions.value
+    c.simulateDisconnect()
+    c.simulateReconnected()
+    assertEquals(ConnectionState.Connected, c.connection.value)
+    assertEquals(state, c.state.value)
+    assertEquals(elapsed, c.elapsedSeconds.value)
+    assertEquals(captions, c.captions.value)
+    c.stop()
+  }
+
+  @Test
+  fun repeatedDisconnectIncrementsAttempt() = runTest {
+    val c = ctl()
+    c.start()
+    c.simulateDisconnect()
+    c.simulateDisconnect()
+    assertEquals(ConnectionState.Reconnecting(2), c.connection.value)
+    c.stop()
+  }
+
+  @Test
+  fun disconnectWhileIdleIsNoOp() = runTest {
+    val c = ctl()
+    c.simulateDisconnect()
+    assertEquals(ConnectionState.Connected, c.connection.value)
+  }
+
+  @Test
+  fun setUsingOfflineIsObservable() = runTest {
+    val c = ctl()
+    c.setUsingOffline(true)
+    assertEquals(true, c.usingOffline.value)
+    c.setUsingOffline(false)
+    assertEquals(false, c.usingOffline.value)
+  }
+
+  @Test
+  fun stopWhileReconnectingResetsAll() = runTest {
+    val c = ctl()
+    c.start()
+    c.simulateDisconnect()
+    c.setUsingOffline(true)
+    c.stop()
+    assertEquals(ListenState.Idle, c.state.value)
+    assertEquals(ConnectionState.Connected, c.connection.value)
+    assertEquals(false, c.usingOffline.value)
   }
 }

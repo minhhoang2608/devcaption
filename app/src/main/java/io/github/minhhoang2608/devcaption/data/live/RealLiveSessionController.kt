@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.audio.AudioSource
 import io.github.minhhoang2608.devcaption.domain.Caption
+import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
@@ -43,6 +44,10 @@ class RealLiveSessionController(
   override val elapsedSeconds: StateFlow<Int> = _elapsed
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
+
+  // Reconnect and offline fallback arrive with later tickets; until then the session never drops.
+  override val connection: StateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Connected)
+  override val usingOffline: StateFlow<Boolean> = MutableStateFlow(false)
 
   override val selfSpeaking: StateFlow<Boolean> = _selfSpeaking
 
