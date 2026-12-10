@@ -1,0 +1,195 @@
+package io.github.minhhoang2608.devcaption.data.db
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RoomSessionRepositoryTest {
+  private val context: Context = ApplicationProvider.getApplicationContext()
+  private lateinit var db: AppDatabase
+  private lateinit var repo: RoomSessionRepository
+
+  @Before
+  fun setUp() {
+    db = AppDatabase.inMemory(context)
+    repo = RoomSessionRepository(db.sessionDao())
+  }
+
+  @After fun tearDown() = db.close()
+
+  private fun seg(
+    en: String,
+    vi: String? = null,
+    engine: CaptionSource? = null,
+    startMs: Long = 0,
+    speaker: Int = 0,
+  ) = TranscriptSegment(0, 0, speaker, startMs, en, vi, engine)
+
+  private suspend fun seed(r: SessionRepository, startedAt: Long = 1000): Long {
+    val id = r.startSession(startedAt)
+    r.renameSession(id, "Sprint planning")
+    r.appendSegment(
+      id,
+      seg(
+        "Let's prepare a rollback plan for the release.",
+        "Hãy chuẩn bị kế hoạch rollback cho bản phát hành.",
+        CaptionSource.Online,
+      ),
+    )
+    r.appendSegment(
+      id,
+      seg(
+        "We deploy to staging on Friday.",
+        "Chúng ta triển khai lên staging vào thứ Sáu.",
+        CaptionSource.Offline,
+        startMs = 8_000,
+        speaker = 1,
+      ),
+    )
+    r.finishSession(id, 1500)
+    return id
+  }
+
+  @Test
+  fun startAppendTwoFinish1500() = runBlocking {
+    val id = seed(repo)
+    val list = repo.sessions("").first()
+    assertEquals(1, list.size)
+    val s = list.single()
+    assertEquals(1500, s.durationSec)
+    assertEquals(1, s.llmCalls)
+    assertEquals(1, s.offlineCalls)
+    assertEquals("Sprint planning", s.title)
+    assertEquals(id, s.id)
+  }
+
+  @Test
+  fun updateTranslationChangesCounts() = runBlocking {
+    val id = repo.startSession(1)
+    val seg = repo.appendSegment(id, seg("hello"))
+    assertEquals(0, repo.sessions("").first().single().llmCalls)
+    repo.updateSegmentTranslation(seg, "xin chào", CaptionSource.Online)
+    assertEquals(1, repo.sessions("").first().single().llmCalls)
+    repo.updateSegmentTranslation(seg, "xin chào", CaptionSource.Offline)
+    val s = repo.sessions("").first().single()
+    assertEquals(0, s.llmCalls)
+    assertEquals(1, s.offlineCalls)
+    assertEquals("xin chào", repo.session(id).first()!!.segments.single().textVi)
+    repo.updateSegmentTranslation(9999, "x", CaptionSource.Online)
+  }
+
+  @Test
+  fun renamePersistsAcrossReopen() = runBlocking {
+    val name = "reopen-test.db"
+    context.deleteDatabase(name)
+    fun open() =
+      Room.databaseBuilder(context, AppDatabase::class.java, name)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .allowMainThreadQueries()
+        .build()
+    val first = open()
+    val id =
+      RoomSessionRepository(first.sessionDao()).run {
+        startSession(5).also { renameSession(it, "Sprint planning") }
+      }
+    first.close()
+    val second = open()
+    val title = RoomSessionRepository(second.sessionDao()).sessions("").first().single().title
+    second.close()
+    context.deleteDatabase(name)
+    assertEquals("Sprint planning", title)
+    assertNotNull(id)
+  }
+
+  @Test
+  fun searchRollbackAndTrienKhai() = runBlocking {
+    val id = seed(repo)
+    for (q in listOf("rollback", "trien khai", "Triển khai", "sprint", "r", "kế hoạch")) {
+      assertEquals(q, listOf(id), repo.sessions(q).first().map { it.id })
+    }
+    assertEquals(emptyList<Long>(), repo.sessions("kubernetes").first().map { it.id })
+    val hits = repo.searchSegments(id, "trien khai").first()
+    assertEquals(1, hits.size)
+    assertEquals("We deploy to staging on Friday.", hits.single().textEn)
+    assertEquals(2, repo.searchSegments(id, "").first().size)
+    assertEquals(emptyList<TranscriptSegment>(), repo.searchSegments(id, "zzz").first())
+  }
+
+  @Test
+  fun searchMatchesFake() = runBlocking {
+    seed(repo)
+    val fake = FakeSessionRepository()
+    for (q in listOf("rollback", "trien", "deploy", "roll", "x", "friday on", "zzz", "100%")) {
+      assertEquals(
+        q,
+        fake.sessions(q).first().map { it.title },
+        repo.sessions(q).first().map { it.title },
+      )
+    }
+  }
+
+  @Test
+  fun segmentWithoutFinishIsReadBack() = runBlocking {
+    val id = repo.startSession(1)
+    repo.appendSegment(id, seg("only english"))
+    val d = repo.session(id).first()!!
+    assertEquals(0, d.summary.durationSec)
+    val s = d.segments.single()
+    assertEquals("only english", s.textEn)
+    assertNull(s.textVi)
+    assertNull(s.engine)
+    assertEquals(id, s.sessionId)
+  }
+
+  @Test
+  fun segmentsOrderedByStartMsAndFlowReEmits() = runBlocking {
+    val id = repo.startSession(1)
+    repo.appendSegment(id, seg("late", startMs = 5))
+    repo.appendSegment(id, seg("early", startMs = 1))
+    assertEquals(listOf("early", "late"), repo.session(id).first()!!.segments.map { it.textEn })
+    repo.appendSegment(id, seg("middle", startMs = 3))
+    assertEquals(3, repo.session(id).first()!!.segments.size)
+    assertNull(repo.session(777).first())
+  }
+
+  @Test
+  fun newestSessionFirst() = runBlocking {
+    val a = repo.startSession(1)
+    val b = repo.startSession(2)
+    assertEquals(listOf(b, a), repo.sessions("").first().map { it.id })
+  }
+
+  @Test
+  fun deleteSessionDeletesSegments() = runBlocking {
+    val a = seed(repo)
+    val b = seed(repo, 2000)
+    repo.deleteSession(a)
+    assertNull(repo.session(a).first())
+    assertEquals(0, repo.searchSegments(a, "").first().size)
+    assertEquals(listOf(b), repo.sessions("rollback").first().map { it.id })
+    assertEquals(2, repo.session(b).first()!!.segments.size)
+    val cursor = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM segment")
+    cursor.use {
+      it.moveToFirst()
+      assertEquals(2, it.getInt(0))
+    }
+    repo.deleteSession(12345)
+  }
+}

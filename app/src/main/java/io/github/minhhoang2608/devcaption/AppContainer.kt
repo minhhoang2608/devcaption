@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.data.audio.AudioRecordSource
 import io.github.minhhoang2608.devcaption.data.audio.AudioSource
 import io.github.minhhoang2608.devcaption.data.db.AppDatabase
 import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
+import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
@@ -158,8 +159,9 @@ class AppContainer(
     if (isE2E) FakeHistoryRepository() else RoomHistoryRepository(database.historyDao())
   }
 
-  /** Fake in both modes; the Room session ticket replaces the non-E2E branch. */
-  val sessionRepository: SessionRepository by lazy { FakeSessionRepository() }
+  val sessionRepository: SessionRepository by lazy {
+    if (isE2E) FakeSessionRepository() else RoomSessionRepository(database.sessionDao())
+  }
   val database: AppDatabase by lazy {
     if (isE2E) AppDatabase.inMemory(appContext) else AppDatabase.build(appContext)
   }

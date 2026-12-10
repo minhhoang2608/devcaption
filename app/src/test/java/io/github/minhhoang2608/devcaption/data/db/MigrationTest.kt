@@ -96,4 +96,55 @@ class MigrationTest {
     }
     db.close()
   }
+
+  @Test
+  fun migrates4To5KeepsExistingDataAndAddsSessionTables() {
+    val v3 = helper.createDatabase("migration-45", 4)
+    v3.execSQL("INSERT INTO glossary(term, termFolded, keepEnglish) VALUES('Deploy','deploy',0)")
+    v3.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2026-12-09', 4)")
+    v3.execSQL(
+      "INSERT INTO history(source, result, sourceFolded, resultFolded, direction, engine, " +
+        "favorite, createdAt) VALUES('a','Triển khai','a','trien khai','EN_VI','x',0,1)"
+    )
+    v3.close()
+
+    val db = helper.runMigrationsAndValidate("migration-45", 5, true, MIGRATION_4_5)
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM glossary"))
+    assertEquals(4, count(db, "SELECT openRouterCalls FROM usage_day"))
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM history_fts WHERE history_fts MATCH 'trien*'"))
+    assertEquals(0, count(db, "SELECT COUNT(*) FROM session"))
+    assertEquals(0, count(db, "SELECT COUNT(*) FROM segment"))
+
+    db.execSQL("PRAGMA foreign_keys=ON")
+    db.execSQL("INSERT INTO session(id, title, titleFolded, startedAt) VALUES(1,'Họp','hop',1)")
+    db.execSQL(
+      "INSERT INTO segment(sessionId, speaker, startMs, textEn, textVi, engine, textEnFolded, " +
+        "textViFolded) VALUES(1,0,0,'deploy','Triển khai','Online','deploy','trien khai')"
+    )
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM segment_fts WHERE segment_fts MATCH 'trien*'"))
+    db.execSQL("DELETE FROM session WHERE id = 1")
+    assertEquals(0, count(db, "SELECT COUNT(*) FROM segment"))
+    assertEquals(0, count(db, "SELECT COUNT(*) FROM segment_fts WHERE segment_fts MATCH 'trien*'"))
+    db.close()
+  }
+
+  @Test
+  fun migrates1To5ThroughAllMigrations() {
+    val v1 = helper.createDatabase("migration-15", 1)
+    v1.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2025-03-01', 2)")
+    v1.close()
+    val db =
+      helper.runMigrationsAndValidate(
+        "migration-15",
+        5,
+        true,
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+      )
+    assertEquals(2, count(db, "SELECT openRouterCalls FROM usage_day"))
+    assertEquals(0, count(db, "SELECT COUNT(*) FROM session"))
+    db.close()
+  }
 }

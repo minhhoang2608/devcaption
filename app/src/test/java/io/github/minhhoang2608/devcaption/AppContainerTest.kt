@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
+import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
@@ -102,7 +103,8 @@ class AppContainerTest {
   fun sessionRepositoryIsStableInBothModes() {
     for (e2e in listOf(true, false)) {
       val c = AppContainer(context, isE2E = e2e)
-      assertTrue(c.sessionRepository is FakeSessionRepository)
+      if (e2e) assertTrue(c.sessionRepository is FakeSessionRepository)
+      else assertTrue(c.sessionRepository is RoomSessionRepository)
       assertSame(c.sessionRepository, c.sessionRepository)
     }
   }

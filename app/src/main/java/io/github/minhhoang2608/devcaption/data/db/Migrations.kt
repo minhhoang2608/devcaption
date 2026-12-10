@@ -66,3 +66,47 @@ val MIGRATION_3_4 =
       }
     }
   }
+
+/** Adds the live-caption session and segment tables with the segment FTS4 index. */
+val MIGRATION_4_5 =
+  object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL(
+        "CREATE TABLE IF NOT EXISTS `session` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+          "`title` TEXT NOT NULL, `titleFolded` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, " +
+          "`durationSec` INTEGER NOT NULL DEFAULT 0, `llmCalls` INTEGER NOT NULL DEFAULT 0, " +
+          "`offlineCalls` INTEGER NOT NULL DEFAULT 0)"
+      )
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_session_startedAt` ON `session` (`startedAt`)")
+      db.execSQL(
+        "CREATE TABLE IF NOT EXISTS `segment` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+          "`sessionId` INTEGER NOT NULL, `speaker` INTEGER NOT NULL, `startMs` INTEGER NOT NULL, " +
+          "`textEn` TEXT NOT NULL, `textVi` TEXT, `engine` TEXT, `textEnFolded` TEXT NOT NULL, " +
+          "`textViFolded` TEXT NOT NULL, FOREIGN KEY(`sessionId`) REFERENCES `session`(`id`) " +
+          "ON UPDATE NO ACTION ON DELETE CASCADE )"
+      )
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_segment_sessionId` ON `segment` (`sessionId`)")
+      db.execSQL(
+        "CREATE VIRTUAL TABLE IF NOT EXISTS `segment_fts` USING FTS4(`textEnFolded` TEXT NOT " +
+          "NULL, `textViFolded` TEXT NOT NULL, content=`segment`)"
+      )
+      db.execSQL(
+        "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_segment_fts_BEFORE_UPDATE " +
+          "BEFORE UPDATE ON `segment` BEGIN DELETE FROM `segment_fts` WHERE `docid`=OLD.`rowid`; END"
+      )
+      db.execSQL(
+        "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_segment_fts_BEFORE_DELETE " +
+          "BEFORE DELETE ON `segment` BEGIN DELETE FROM `segment_fts` WHERE `docid`=OLD.`rowid`; END"
+      )
+      db.execSQL(
+        "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_segment_fts_AFTER_UPDATE " +
+          "AFTER UPDATE ON `segment` BEGIN INSERT INTO `segment_fts`(`docid`, `textEnFolded`, " +
+          "`textViFolded`) VALUES (NEW.`rowid`, NEW.`textEnFolded`, NEW.`textViFolded`); END"
+      )
+      db.execSQL(
+        "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_segment_fts_AFTER_INSERT " +
+          "AFTER INSERT ON `segment` BEGIN INSERT INTO `segment_fts`(`docid`, `textEnFolded`, " +
+          "`textViFolded`) VALUES (NEW.`rowid`, NEW.`textEnFolded`, NEW.`textViFolded`); END"
+      )
+    }
+  }
