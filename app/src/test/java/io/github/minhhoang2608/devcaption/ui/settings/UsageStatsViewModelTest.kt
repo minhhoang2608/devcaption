@@ -76,12 +76,35 @@ class UsageStatsViewModelTest {
     }
 
   @Test
+  fun sonioxSecondsAsMinutesLikeDeepgram() =
+    runTest(dispatcher) {
+      counter.recordSonioxSeconds(day2, 90)
+      counter.recordDeepgramSeconds(day2, 90)
+      counter.recordSonioxSeconds(day1, 30)
+      val r = rows()
+      assertEquals("1.5", r[0].sonioxMinutes)
+      assertEquals(r[0].deepgramMinutes, r[0].sonioxMinutes)
+      assertEquals("0.5", r[1].sonioxMinutes)
+    }
+
+  @Test
+  fun daysWithoutSonioxShowZero() =
+    runTest(dispatcher) {
+      counter.recordSonioxSeconds(day2, 60)
+      val r = rows()
+      assertEquals(7, r.size)
+      assertEquals("2025-03-02", r[0].date)
+      assertEquals(listOf("0.0"), r.drop(1).map { it.sonioxMinutes }.distinct())
+    }
+
+  @Test
   fun emptyCounterShowsSevenZeroRows() =
     runTest(dispatcher) {
       val r = rows()
       assertEquals(7, r.size)
       assertEquals("2025-02-24", r.last().date)
       assertEquals(0, r.sumOf { it.llmCalls + it.offlineCalls })
+      assertEquals(listOf("0.0"), r.map { it.sonioxMinutes }.distinct())
     }
 
   @Test
@@ -106,5 +129,6 @@ class UsageStatsViewModelTest {
       assertEquals(7, r.size)
       assertEquals("2025-03-02", r[0].date)
       assertEquals(0, r.sumOf { it.llmCalls })
+      assertEquals(listOf("0.0"), r.map { it.sonioxMinutes }.distinct())
     }
 }

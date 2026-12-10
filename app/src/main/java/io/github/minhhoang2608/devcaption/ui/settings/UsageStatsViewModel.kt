@@ -25,6 +25,7 @@ data class UsageDayRow(
   val llmCalls: Int,
   val offlineCalls: Int,
   val deepgramMinutes: String,
+  val sonioxMinutes: String = "0.0",
 )
 
 data class UsageStatsUiState(
@@ -65,8 +66,11 @@ class UsageStatsViewModel(
       date,
       llmCalls,
       offlineCalls,
-      String.format(Locale.ROOT, "%.1f", deepgramSeconds / 60.0),
+      formatMinutes(deepgramSeconds),
+      formatMinutes(sonioxSeconds),
     )
+
+  private fun formatMinutes(seconds: Int) = String.format(Locale.ROOT, "%.1f", seconds / 60.0)
 
   companion object {
     const val DAYS = 7

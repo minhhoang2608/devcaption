@@ -108,4 +108,5 @@
     <string name="stats_llm">Lượt LLM: %1$d</string>
     <string name="stats_offline">Lượt offline: %1$d</string>
     <string name="stats_deepgram">Phút Deepgram: %1$s</string>
+    <string name="stats_soniox">Phút Soniox: %1$s</string>
 </resources>
