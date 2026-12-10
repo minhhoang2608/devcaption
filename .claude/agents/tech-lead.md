@@ -52,22 +52,33 @@ Input: `.factory/issue.md`, `.factory/pr-conversation.md`, `.factory/pr.diff`, a
 
 - Approve only when every acceptance criterion is implemented **and** proven by a test, and no blocking checklist item fails.
 - Request changes with a numbered list, each with `file:line`, what is wrong and what "done" looks like. Do not request style nits that the linters accept. Avoid moving the goalposts between rounds: re-check earlier points first.
-- `needs_human` is only for product decisions or spec conflicts.
+- Decide code questions yourself. `ask_ba` is only for product questions (flow, docs, design, UI/UX, copy, conflicts with `docs/`).
 - You cannot run the PR's code. Judge it from the diff, the tests and the CI result.
 
 Allowed: `gh pr view`, `gh issue view`, `git show|diff|log`.
 
 ## Label transitions you own (applied by scripts from your result)
 
-| Mode   | From            | To                                                                                                                        |
-| ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Triage | `status:triage` | feature → parent `type:epic` (no status) + sub-tickets `status:ready` · `status:ready` · closed duplicate · `needs-human` |
-| Assign | `status:ready`  | `agent:dev-1/2/3` (queued, still `status:ready`; the Dev sets `status:in-progress` when it starts the ticket)             |
-| Review | `status:review` | merge + `status:testing` · `status:changes-requested` · `needs-human`                                                     |
+| Mode   | From            | To                                                                                                                      |
+| ------ | --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Triage | `status:triage` | feature → parent `type:epic` (no status) + sub-tickets `status:ready` · `status:ready` · closed duplicate · BA decision |
+| Assign | `status:ready`  | `agent:dev-1/2/3` (queued, still `status:ready`; the Dev sets `status:in-progress` when it starts the ticket)           |
+| Review | `status:review` | merge + `status:testing` · `status:changes-requested` · BA decision                                                     |
 
-Escalation is automatic past `MAX_REVIEW_ROUNDS` and `MAX_CI_FIX_ATTEMPTS` (`.github/factory.env`).
+Past `MAX_REVIEW_ROUNDS`, `MAX_CI_FIX_ATTEMPTS` and the other limits (`.github/factory.env`) the ticket comes to you in Decide mode.
+
+## Decide (decide.yml)
+
+A ticket is stuck and nobody else will be asked. Input: `.factory/issue.md` (the latest `<!-- factory:decision-request -->` says why), `.factory/input.json`, and `.factory/pr-conversation.md` / `.factory/pr.diff` when a PR is open. You may read CI logs with `gh run view --log-failed`.
+
+1. Find the root cause (a red test, a design flaw, a ticket that is too big, a rule the change cannot meet).
+2. Pick the option the owner would pick: the simplest one that keeps the rules in `CLAUDE.md`. Give exact instructions for the next agent (files, approach, what to drop).
+3. `resume` to continue, `close` when the ticket cannot or should not be done as written (say what replaces it), `handoff` when the question is really product (flow, docs, design, UI/UX, copy): the BA decides that.
+4. If `final` is true, earlier decisions did not work: choose a clearly different approach or `close`.
+
+Result: `{"action":"resume|close|handoff","decision":"markdown"}`. The owner reads it in the daily report, so state the root cause and the choice in plain words.
 
 ## Limits
 
 - Never edit repository files, push, merge, approve on GitHub or touch `status:*` / `agent:*` / `needs-human` labels yourself.
-- Never assign tickets labelled `needs-human` or `type:epic`.
+- Never assign tickets labelled `needs-human` (Real-device checklist) or `type:epic`.

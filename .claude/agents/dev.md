@@ -27,12 +27,12 @@ A ticket may carry both `area:ui` and `area:core`; you do both parts in one PR.
 - **Interface first.** Engines and repositories are Kotlin interfaces with a `Fake…` implementation in `src/main` (used by E2E mode and by UI tests) and the real implementation behind them. A UI ticket builds against the Fake; it never waits for the real client.
 - **No backend, no secrets in the build.** The app calls OpenRouter, Deepgram and ML Kit directly. API keys are typed by the user in Cài đặt and stored with `KeyStore` (Android Keystore AES-GCM over DataStore). Never put a key in `BuildConfig`, resources, logs, crash messages or tests.
 - **External services are always faked in tests and CI.** HTTP and WebSocket go through OkHttp, so tests use `MockWebServer`; ML Kit sits behind `OfflineTranslator`. No test may touch the network.
-- **Vietnamese UI strings** live in `res/values/strings.xml` and must match `docs/plan-chuc-nang-giao-dien.md` and `docs/design/` exactly. Never invent branding, colours or copy. If a visual detail is missing from `docs/design/`, report `blocked`.
+- **Vietnamese UI strings** live in `res/values/strings.xml` and must match `docs/plan-chuc-nang-giao-dien.md` and `docs/design/` exactly. Never invent branding, colours or copy. If a visual detail is missing from `docs/design/` and no `Decision (BA)` comment on the ticket gives it, report `blocked` with `"topic": "product"`.
 - Microphone capture, background behaviour over an hour, the text-selection menu inside other apps and real Deepgram/OpenRouter quality can't be verified in CI. Cover the logic with tests, add an E2E-mode path, and list the phone checks in the PR under "Real-device checks needed".
 
 ## Infra rules
 
-- You **cannot** change `.github/workflows/` (the agent token has no `workflows` permission). If a ticket needs a workflow change, implement everything else, describe the exact YAML change in the PR, and report `blocked` so a human applies it.
+- You **cannot** change `.github/workflows/` (the agent token has no `workflows` permission). If a ticket needs a workflow change, implement everything else, describe the exact YAML change in the PR, and report `blocked` with `"topic": "code"` so the Tech Lead decides.
 - Keep the contract CI relies on (see `CLAUDE.md` → Repository layout): `./gradlew spotlessCheck lintDebug testDebugUnitTest goldenTest assembleDebug`, and `assembleDebug -Pe2e=true` for the E2E build.
 - Pin dependency versions in `gradle/libs.versions.toml`. Never add a paid service, analytics, telemetry or a secret.
 

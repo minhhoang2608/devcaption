@@ -23,11 +23,12 @@ Always write valid JSON to `.factory/result.json` as the **last** step. A missin
 | Run           | Shape                                                                                                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BA            | `{"created":[N],"commented":[N],"more":true,"notes":"..."}` (`more: true` starts another BA run)                                                                          |
-| Triage        | `{"issues":[{"number":N,"decision":"ready\|split\|epic\|duplicate\|needs_human","reason":"...","children":[N],"duplicate_of":N}]}`                                        |
+| Triage        | `{"issues":[{"number":N,"decision":"ready\|split\|epic\|duplicate\|ask_ba","reason":"...","children":[N],"duplicate_of":N}]}`                                             |
 | Assign        | `{"assignments":[{"issue":N,"role":"dev-1\|dev-2\|dev-3","reason":"..."}]}`                                                                                               |
-| Dev plan      | `{"outcome":"planned"}` or `{"outcome":"blocked","reason":"..."}`, plus `.factory/plan.md`                                                                                |
-| Dev implement | `{"outcome":"pr_opened\|pushed\|no_changes\|blocked","pr":N,"summary":"...","reason":"..."}`                                                                              |
-| Review        | `{"verdict":"approve\|changes_requested\|needs_human","body":"markdown"}`                                                                                                 |
+| Dev plan      | `{"outcome":"planned"}` or `{"outcome":"blocked","topic":"code                                                                                                            | product","reason":"..."}`, plus `.factory/plan.md` |
+| Dev implement | `{"outcome":"pr_opened\|pushed\|no_changes\|blocked","pr":N,"summary":"...","reason":"...","topic":"code\|product"}`                                                      |
+| Review        | `{"verdict":"approve\|changes_requested\|ask_ba","body":"markdown"}`                                                                                                      |
+| Decide        | `{"action":"resume\|close\|handoff","decision":"markdown"}` (Tech Lead or BA)                                                                                             |
 | BA verify     | same shape as Tester (`results`), written for parent features; the BA verifies them end to end                                                                            |
 | Tester        | `{"results":[{"issue":N,"verdict":"pass\|fail\|real_device\|pending","needs_e2e":false,"notes":"...","bug":{...}}]}` (`pending` = evidence missing, not a defect: no bug) |
 
@@ -38,11 +39,11 @@ Always write valid JSON to `.factory/result.json` as the **last** step. A missin
 - BA creates **feature** tickets (user-facing, no `area:*`). Tech Lead triage splits each one into **sub-tickets** by code area (`Parent: #n`) for the three fullstack Devs. The feature becomes a parent (`type:epic`, no status, never assigned), and the triage script records its children in a `<!-- factory:children … -->` comment.
 - When every sub-ticket of a parent is closed, the parent is verified end to end (by the BA unless `BA_VERIFIES_FEATURES=false`).
 - A ticket's PR is found through its branch `feat/<n>-…` / `fix/<n>-…`. PR bodies say `Refs #n`.
-- `needs-human` freezes a ticket: every workflow skips it until a human removes the label.
+- `needs-human` is only for the Real-device checklist. A stuck ticket gets a **decision** instead: `escalate` posts `<!-- factory:decision-request tech-lead|ba -->` and dispatches `decide.yml`; the Tech Lead (code, process, limits) or the BA (flow, docs, design, UI/UX, copy) posts `<!-- factory:decision … -->` and the ticket resumes, closes, or is handed to the other decider once. Workflows leave a ticket with an open request to the decision run. The owner reads decisions in the daily report.
 
 ## Limits (`.github/factory.env`)
 
-Counters are hidden comment markers on the issue (`<!-- factory:counter <name> -->`). Exceeding a limit adds `needs-human`:
+Counters are hidden comment markers on the issue (`<!-- factory:counter <name> -->`), counted since the last decision. Exceeding a limit asks the Tech Lead for a decision:
 
 - `review-round` > `MAX_REVIEW_ROUNDS`
 - `ci-fix` > `MAX_CI_FIX_ATTEMPTS`
@@ -53,7 +54,7 @@ Counters are hidden comment markers on the issue (`<!-- factory:counter <name> -
 
 ## Usage-limit pause
 
-If the Claude Pro usage limit is hit, the run is classified **paused**. No labels change, no counter goes up, and nothing gets `needs-human`. The paused run starts `resume-timer.yml`, which waits until the limit resets and then dispatches the resume sweep in `tech-lead-assign.yml` (also on a 30-minute cron as a safety net); the sweep re-dispatches tickets that are mid-flow and have no active run. Because of that:
+If the Claude Pro usage limit is hit, the run is classified **paused**. No labels change, no counter goes up, and no decision is requested. The paused run starts `resume-timer.yml`, which waits until the limit resets and then dispatches the resume sweep in `tech-lead-assign.yml` (also on a 30-minute cron as a safety net); the sweep re-dispatches tickets that are mid-flow and have no active run. Because of that:
 
 - **Push early (Dev):** commit and push your branch regularly, so a resumed run can continue from `origin`.
 - Make every step idempotent. A resumed run must check what already exists (branch, PR, plan comment, child tickets) before creating it again.

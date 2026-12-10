@@ -79,12 +79,14 @@ comment() { gh issue comment "$1" --body "$2" >/dev/null; }
 
 counter_marker() { printf '<!-- factory:counter %s -->' "$1"; }
 
-# Number of times counter <name> was incremented on issue/PR <n>.
+# Number of times counter <name> was incremented on issue/PR <n> since the last decision
+# (<!-- factory:decision ... -->): a Tech Lead or BA decision starts every limit afresh.
 counter_get() {
   local marker
   marker="$(counter_marker "$2")"
   gh api --paginate "repos/$GH_REPO/issues/$1/comments?per_page=100" \
-    --jq ".[] | select(.body | contains(\"$marker\")) | .id" | wc -l | tr -d ' '
+    --jq ".[] | .body | if contains(\"<!-- factory:decision \") then \"D\" elif contains(\"$marker\") then \"C\" else empty end" |
+    awk '$0=="D"{n=0} $0=="C"{n++} END{print n+0}'
 }
 
 # Increment counter <name> on issue <n> with a visible message; prints the new value.
@@ -94,24 +96,31 @@ $3"
   counter_get "$1" "$2"
 }
 
+# The factory never asks a human (only phone-only checks go to the Real-device checklist).
+# When a ticket is stuck – a limit is exceeded, an agent is blocked, a product question comes up – an agent
+# decides instead: the Tech Lead for code and process, the BA for flow, docs, design, UI/UX and copy.
+# The decision is posted on the ticket (<!-- factory:decision <decider> -->) and the owner reads it in the
+# daily report. Usage: escalate <issue> <reason> [tech-lead|ba]
 escalate() {
-  local issue="$1" reason="$2"
-  gh issue edit "$issue" --add-label needs-human >/dev/null
-  comment "$issue" "<!-- factory:escalation -->
-:raising_hand: **Needs human.** $reason
+  local issue="$1" reason="$2" decider="${3:-tech-lead}" who
+  [[ "$decider" == ba ]] && who="BA" || who="Tech Lead"
+  comment "$issue" "<!-- factory:decision-request $decider -->
+:thinking: **Decision needed ($who).** $reason
 
-The factory skips this ticket until the \`needs-human\` label is removed. ([run]($RUN_URL))"
-  notice "#$issue escalated to needs-human: $reason"
-  # A Dev holding this ticket is free again (busy tickets exclude needs-human): it takes its next queued ticket.
-  local role
-  role="$(role_of_issue "$issue")"
-  if [[ -n "$role" ]]; then
-    dev_next "$role" || log "could not start the next ticket of $role"
-    kick_assign
-  fi
+No human is needed: the $who decides and the factory continues. ([run]($RUN_URL))"
+  notice "#$issue sent to the $who for a decision: $reason"
+  dispatch decide.yml -f issue="$issue" -f decider="$decider" || log "could not dispatch decide.yml for #$issue"
 }
 
-# Called when an agent run failed (not paused). Counts failures and escalates past the limit.
+# Prints the decider (tech-lead|ba) when the ticket's latest decision request has no decision after it.
+pending_decider() {
+  gh api --paginate "repos/$GH_REPO/issues/$1/comments?per_page=100" \
+    --jq '.[] | .body | (capture("<!-- factory:decision-request (?<d>[a-z-]+) -->") | "R " + .d),
+                       (select(contains("<!-- factory:decision ")) | "D")' |
+    awk '$1=="R"{p=$2} $1=="D"{p=""} END{if (p!="") print p}'
+}
+
+# Called when an agent run failed (not paused). Counts failures and asks the Tech Lead past the limit.
 record_failure() {
   local issue="$1" what="$2" n
   n="$(counter_inc "$issue" failure ":warning: $what failed without a valid result ([run]($RUN_URL)).")"

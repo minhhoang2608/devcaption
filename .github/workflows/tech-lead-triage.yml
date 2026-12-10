@@ -1,6 +1,6 @@
 # Tech Lead triage: every open status:triage issue (from BA or Tester bugs) is checked in one batch:
 # clear acceptance criteria, small enough, dependencies, type/priority/area labels. The Tech Lead may
-# rewrite or split tickets; scripts then move them to status:ready (or needs-human / duplicate / epic).
+# rewrite or split tickets; scripts then move them to status:ready (or a BA decision / duplicate / epic).
 name: Tech Lead triage
 run-name: Tech Lead triage
 
@@ -74,8 +74,11 @@ jobs:
             - Before creating sub-tickets, check for existing ones (`gh issue list --search "Parent: #N"`); a resumed run must not duplicate them.
             - Never add or remove `status:*`, `agent:*` or `needs-human` labels yourself.
 
+            Decide technical questions yourself; nobody else is asked. Use `ask_ba` only for a product question
+            (flow, docs, design, UI/UX, copy, scope): put the exact question and the options in `reason`; the BA decides.
+
             Write `.factory/result.json`:
-            `{"issues":[{"number":N,"decision":"ready"|"split"|"epic"|"duplicate"|"needs_human","reason":"...","children":[N,...],"duplicate_of":N}]}`
+            `{"issues":[{"number":N,"decision":"ready"|"split"|"epic"|"duplicate"|"ask_ba","reason":"...","children":[N,...],"duplicate_of":N}]}`
       - name: Apply decisions
         if: steps.agent.outcome == 'success'
         env:

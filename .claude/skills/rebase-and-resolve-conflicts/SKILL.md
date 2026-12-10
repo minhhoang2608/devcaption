@@ -25,7 +25,7 @@ On conflicts, repeat until the rebase finishes:
 5. `res/values/strings.xml`: keep every string from both sides; resolve duplicate names by keeping dev's text.
 6. `git add <files>` and `git rebase --continue`.
 
-If a conflict needs a product decision, or a dev change makes your ticket obsolete, run `git rebase --abort` and report `blocked` with the reason.
+If a conflict needs a product decision, or a dev change makes your ticket obsolete, run `git rebase --abort` and report `blocked` with the reason and a `topic` (`product` or `code`).
 
 ## After the rebase
 

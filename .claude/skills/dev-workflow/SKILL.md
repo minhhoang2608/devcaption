@@ -66,15 +66,15 @@ Run `./gradlew spotlessCheck lintDebug testDebugUnitTest goldenTest` (see `.clau
 
 ## Label transitions (applied by scripts from your result)
 
-| Before                                             | Your outcome                | After                                                                  |
-| -------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------- |
-| `status:in-progress`                               | `pr_opened` / `pushed`      | `status:review` (CI runs, then Tech Lead review)                       |
-| `status:changes-requested` / `status:needs-rebase` | `pushed` / `no_changes`     | `status:review`                                                        |
-| any                                                | `waiting` (with `blockers`) | `status:ready`, Dev freed, assigned again when the blockers are on dev |
-| any                                                | `blocked`                   | `needs-human`                                                          |
+| Before                                             | Your outcome                | After                                                                          |
+| -------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------ |
+| `status:in-progress`                               | `pr_opened` / `pushed`      | `status:review` (CI runs, then Tech Lead review)                               |
+| `status:changes-requested` / `status:needs-rebase` | `pushed` / `no_changes`     | `status:review`                                                                |
+| any                                                | `waiting` (with `blockers`) | `status:ready`, Dev freed, assigned again when the blockers are on dev         |
+| any                                                | `blocked`                   | decision by the Tech Lead (`topic` code) or BA (`topic` product), then resumed |
 
 ## Result
 
-`.factory/result.json`: `{"outcome":"pr_opened|pushed|no_changes|waiting|blocked","pr":N,"summary":"one line","reason":"when blocked or waiting","blockers":[N]}`
+`.factory/result.json`: `{"outcome":"pr_opened|pushed|no_changes|waiting|blocked","pr":N,"summary":"one line","reason":"when blocked or waiting","topic":"code|product (when blocked)","blockers":[N]}`
 
-Report `waiting` (not `blocked`) when the ticket is fine but tickets it depends on are not merged into dev yet: list their issue numbers in `blockers`. No human is needed; the factory assigns the ticket again once they are on dev. Use `blocked` only when a human decision is needed.
+Report `waiting` (not `blocked`) when the ticket is fine but tickets it depends on are not merged into dev yet: list their issue numbers in `blockers`. No human is needed; the factory assigns the ticket again once they are on dev. Use `blocked` only when a decision is needed: give the exact question and options in `reason`, and `topic` `product` (flow, docs, design, UI/UX, copy → BA) or `code` (everything else → Tech Lead). No human is asked; follow the `Decision (...)` comment when you run again.

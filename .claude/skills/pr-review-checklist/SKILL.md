@@ -50,4 +50,4 @@ Work through it in order. **Blocking** items mean `changes_requested`. Advisory 
 
 - `approve`: one short paragraph on what was checked, then any advisory notes.
 - `changes_requested`: a numbered list. Each item has `path:line`, the problem, and what done looks like. Re-check the previous round's items first, and say which are resolved. Don't add new nitpicks in later rounds unless they're bugs.
-- `needs_human`: only for a product or spec question. State the exact question and the options.
+- `ask_ba`: only for a product question (flow, docs, design, UI/UX, copy). State the exact question and the options; the BA decides. Decide every code question yourself.
