@@ -23,7 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryScreen
+import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateScreen
 
@@ -78,7 +78,7 @@ fun DevCaptionAppShell(onHistoryClick: () -> Unit = {}, onSettingsClick: () -> U
     ) {
       composable(TopLevelTab.Translate.route) { TranslateScreen() }
       composable(TopLevelTab.Live.route) { LiveScreen() }
-      composable(TopLevelTab.Glossary.route) { GlossaryScreen() }
+      composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
     }
   }
 }

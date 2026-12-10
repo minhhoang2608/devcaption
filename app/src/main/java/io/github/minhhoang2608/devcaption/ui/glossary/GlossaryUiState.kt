@@ -1,0 +1,51 @@
+package io.github.minhhoang2608.devcaption.ui.glossary
+
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+
+enum class EditorError {
+  EMPTY_TERM,
+  DUPLICATE_TERM,
+}
+
+data class EditorState(
+  val id: Long = 0,
+  val term: String = "",
+  val translation: String = "",
+  val keepEnglish: Boolean = true,
+  val note: String = "",
+  val error: EditorError? = null,
+)
+
+data class GlossaryUiState(
+  val query: String = "",
+  val entries: List<GlossaryEntry> = emptyList(),
+  val editor: EditorState? = null,
+)
+
+sealed interface GlossaryEvent {
+  data class QueryChanged(val query: String) : GlossaryEvent
+
+  data object AddClicked : GlossaryEvent
+
+  data class EditClicked(val entry: GlossaryEntry) : GlossaryEvent
+
+  data class TermChanged(val value: String) : GlossaryEvent
+
+  data class TranslationChanged(val value: String) : GlossaryEvent
+
+  data class NoteChanged(val value: String) : GlossaryEvent
+
+  data class KeepEnglishChanged(val value: Boolean) : GlossaryEvent
+
+  data object Save : GlossaryEvent
+
+  data object DismissEditor : GlossaryEvent
+
+  data class Delete(val entry: GlossaryEntry) : GlossaryEvent
+
+  data class Undo(val entry: GlossaryEntry) : GlossaryEvent
+}
+
+sealed interface GlossaryEffect {
+  data class ShowUndo(val entry: GlossaryEntry) : GlossaryEffect
+}

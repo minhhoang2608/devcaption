@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 fun lightDevCaptionScheme(): ColorScheme =
@@ -36,12 +38,22 @@ fun darkDevCaptionScheme(): ColorScheme =
     outlineVariant = DarkOutline,
   )
 
+/** Design tokens the Material scheme has no slot for (term highlight). */
+data class DevCaptionColors(val termBg: Color, val termFg: Color)
+
+val LocalDevCaptionColors = staticCompositionLocalOf { DevCaptionColors(LightTermBg, LightTermFg) }
+
 /** Follows the system light/dark setting. No dynamic colour: it would override the tokens. */
 @Composable
 fun DevCaptionTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-  MaterialTheme(
-    colorScheme = if (darkTheme) darkDevCaptionScheme() else lightDevCaptionScheme(),
-    typography = DevCaptionTypography,
-    content = content,
-  )
+  val extra =
+    if (darkTheme) DevCaptionColors(DarkTermBg, DarkTermFg)
+    else DevCaptionColors(LightTermBg, LightTermFg)
+  CompositionLocalProvider(LocalDevCaptionColors provides extra) {
+    MaterialTheme(
+      colorScheme = if (darkTheme) darkDevCaptionScheme() else lightDevCaptionScheme(),
+      typography = DevCaptionTypography,
+      content = content,
+    )
+  }
 }

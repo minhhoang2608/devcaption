@@ -19,3 +19,8 @@ internal val DarkOnSurfaceVariant = Color(0xFF9DB3A8)
 internal val DarkOutline = Color(0xFF1E3A2E)
 internal val DarkPrimary = Color(0xFF3FD69B)
 internal val DarkPrimaryContainer = Color(0xFF0B2A1D)
+
+internal val LightTermBg = Color(0xFFFFE1E8)
+internal val LightTermFg = Color(0xFF8A1C3A)
+internal val DarkTermBg = Color(0xFF3A1A25)
+internal val DarkTermFg = Color(0xFFFFB3C6)

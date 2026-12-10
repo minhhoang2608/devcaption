@@ -1,0 +1,32 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "tab_glossary"
+- assertVisible:
+    id: "screen_glossary"
+- tapOn:
+    id: "glossary_search"
+- inputText: "trien khai"
+- assertVisible: "deploy"
+- tapOn:
+    id: "glossary_add"
+- tapOn:
+    id: "editor_term"
+- inputText: "hotfix"
+- tapOn:
+    id: "editor_translation"
+- inputText: "bản vá nóng"
+- tapOn:
+    id: "editor_save"
+- tapOn:
+    id: "glossary_search"
+- eraseText: 20
+- inputText: "hotfix"
+- assertVisible: "hotfix"
+- tapOn:
+    text: "Xoá"
+- assertVisible: "Hoàn tác"
+- tapOn: "Hoàn tác"
+- assertVisible: "hotfix"
