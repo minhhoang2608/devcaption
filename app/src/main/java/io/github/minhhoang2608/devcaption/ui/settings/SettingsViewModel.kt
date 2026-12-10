@@ -15,6 +15,7 @@ import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Services with a key field in Cài đặt. Soniox is added by its own ticket. */
-val SETTINGS_KEY_SERVICES = listOf(KeyService.OPENROUTER, KeyService.DEEPGRAM)
+/** Services with a key field in Cài đặt. */
+val SETTINGS_KEY_SERVICES = listOf(KeyService.OPENROUTER, KeyService.DEEPGRAM, KeyService.SONIOX)
 
 sealed interface CheckUi {
   data object Valid : CheckUi
@@ -58,6 +59,7 @@ data class PrefsState(
   val dailyCapInput: String = "",
   val dailyCapError: Boolean = false,
   val offlineOnly: Boolean = false,
+  val speechSource: SpeechSource = SpeechSource.AUTO,
   val pack: PackState = PackState.NotDownloaded,
 )
 
@@ -68,6 +70,7 @@ class PrefsActions(
   val onCaptionSize: (Int) -> Unit = {},
   val onDailyCapInput: (String) -> Unit = {},
   val onOfflineOnly: (Boolean) -> Unit = {},
+  val onSpeechSource: (SpeechSource) -> Unit = {},
   val onDownloadPack: () -> Unit = {},
   val onDeletePack: () -> Unit = {},
 )
@@ -124,6 +127,7 @@ class SettingsViewModel(
                     if (typed == s.dailyCap) p.dailyCapInput else formatDailyCap(s.dailyCap),
                   dailyCapError = if (typed == s.dailyCap) p.dailyCapError else false,
                   offlineOnly = s.offlineOnly,
+                  speechSource = s.speechSource,
                 )
                 .withModels()
           )
@@ -212,6 +216,10 @@ class SettingsViewModel(
 
   fun onOfflineOnly(value: Boolean) {
     viewModelScope.launch(dispatcher) { settingsRepository.setOfflineOnly(value) }
+  }
+
+  fun onSpeechSource(source: SpeechSource) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setSpeechSource(source) }
   }
 
   fun onDownloadPack() {
