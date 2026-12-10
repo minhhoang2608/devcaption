@@ -146,6 +146,18 @@ class RealLiveSessionControllerTest {
   }
 
   @Test
+  fun elapsedAdvancesWithFakeEnginesUntilStop() = runTest {
+    val r = rig()
+    r.c.start()
+    advanceTimeBy(2_500)
+    assertEquals(2, r.c.elapsedSeconds.value)
+    assertEquals(ListenState.Listening, r.c.state.value)
+    r.c.stop()
+    assertEquals(0, r.c.elapsedSeconds.value)
+    assertEquals(ListenState.Idle, r.c.state.value)
+  }
+
+  @Test
   fun pauseDropsFramesAndResumeRestoresThem() = runTest {
     val r = rig()
     r.c.start()

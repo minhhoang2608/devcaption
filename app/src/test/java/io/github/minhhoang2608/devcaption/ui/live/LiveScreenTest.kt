@@ -76,4 +76,14 @@ class LiveScreenTest {
     rule.onNodeWithTag("live_timer").assertIsDisplayed()
     rule.onNodeWithText("● 1:02:05").assertIsDisplayed()
   }
+
+  @Test
+  fun timerLabel_matchesMaestroContract() {
+    assertEquals("00:00", LiveUiState(ListenState.Idle, 0).timerLabel)
+    assertEquals("● 00:09", LiveUiState(ListenState.Listening, 9).timerLabel)
+    assertEquals("● 00:09", LiveUiState(ListenState.Paused, 9).timerLabel)
+    // Maestro `text` is a full-string regex match: see .maestro/live-start-stop.yaml
+    assertTrue(Regex("● 00:0[2-9]").matches(LiveUiState(ListenState.Listening, 2).timerLabel))
+    assertTrue(!Regex("00:0[2-9]").matches(LiveUiState(ListenState.Listening, 2).timerLabel))
+  }
 }
