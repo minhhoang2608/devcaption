@@ -14,7 +14,7 @@ appId: io.github.minhhoang2608.devcaption
 - extendedWaitUntil:
     visible:
       id: "live_timer"
-      text: "00:0[2-9]"
+      text: "● 00:0[2-9]"
     timeout: 20000
 - assertVisible:
     id: "live_level"
