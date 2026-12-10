@@ -52,6 +52,7 @@ import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.FallbackTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.GlossarySeeder
+import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
@@ -106,10 +107,19 @@ class AppContainer(
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
   /**
-   * Always wrapped by the mask/restore layer. The OpenRouter engine reads "Giữ thuật ngữ" and the
-   * glossary per call through [TextPromptInputs].
+   * Text translation used by the screens: the [textTranslationChain] that also saves every
+   * successful result to history.
    */
   val translateEngine: TranslateEngine by lazy {
+    HistoryRecordingTranslateEngine(textTranslationChain, historyRepository, clock)
+  }
+
+  /**
+   * Always wrapped by the mask/restore layer. The OpenRouter engine reads "Giữ thuật ngữ" and the
+   * glossary per call through [TextPromptInputs]. Live captions use this one, so they are not saved
+   * to history.
+   */
+  val textTranslationChain: TranslateEngine by lazy {
     if (isE2E) ProtectedTranslateEngine(FakeTranslateEngine(e2eHooks = true))
     else {
       val inputs = TextPromptInputs(settingsRepository, glossaryRepository)
@@ -300,7 +310,7 @@ class AppContainer(
     RealLiveSessionController(
       audioSource,
       speechEngine,
-      translateEngine,
+      textTranslationChain,
       AndroidLiveServiceLauncher(appContext),
       appScope,
       usageCounter,

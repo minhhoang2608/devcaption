@@ -11,8 +11,10 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
+import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -74,10 +76,10 @@ class AppContainerTest {
   @Test
   fun e2eExposesTranslationFakes() {
     val c = AppContainer(context, isE2E = true)
-    val e2eEngine = c.translateEngine as ProtectedTranslateEngine
+    val e2eEngine = c.textTranslationChain as ProtectedTranslateEngine
     assertTrue(e2eEngine.inner is FakeTranslateEngine)
     assertTrue(
-      AppContainer(context, isE2E = false).translateEngine
+      AppContainer(context, isE2E = false).textTranslationChain
         is io.github.minhhoang2608.devcaption.domain.FallbackTranslateEngine
     )
     assertTrue(c.usageCounter is FakeUsageCounter)
@@ -309,4 +311,27 @@ class AppContainerTest {
     assertEquals("Chúng ta có thể dời ngày release sang thứ Năm không?", final.vietnamese)
     live.stop()
   }
+
+  @Test
+  fun liveCaptionTranslatorIsNotTheRecordingEngine() {
+    for (e2e in listOf(true, false)) {
+      val c = AppContainer(context, isE2E = e2e)
+      val recording = c.translateEngine as HistoryRecordingTranslateEngine
+      assertSame(c.textTranslationChain, recording.delegate)
+      val live = c.liveSessionController as RealLiveSessionController
+      assertSame(c.textTranslationChain, live.translate)
+    }
+  }
+
+  @Test
+  fun e2eTranslationIsSavedToFakeHistory() =
+    kotlinx.coroutines.test.runTest {
+      val c = AppContainer(context, isE2E = true)
+      c.translateEngine.translate(
+        "The deployment failed on staging.",
+        io.github.minhhoang2608.devcaption.domain.Direction.EN_VI,
+      )
+      val items = c.historyRepository.observe("", false).first()
+      assertEquals("The deployment failed on staging.", items.single().source)
+    }
 }

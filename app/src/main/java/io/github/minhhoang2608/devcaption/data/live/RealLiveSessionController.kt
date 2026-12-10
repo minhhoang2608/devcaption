@@ -37,7 +37,7 @@ import kotlinx.coroutines.sync.withLock
 class RealLiveSessionController(
   private val audio: AudioSource,
   private val speech: SpeechEngine,
-  private val translate: TranslateEngine,
+  internal val translate: TranslateEngine,
   private val launcher: LiveServiceLauncher,
   private val scope: CoroutineScope,
   private val usage: UsageCounter,
