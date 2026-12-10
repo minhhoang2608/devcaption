@@ -306,8 +306,8 @@ kick_assign() {
 # ---------- Dev queues ----------
 # The Tech Lead assigns tickets as soon as they are eligible, without waiting for a Dev to be free, so a Dev
 # can hold many tickets. A ticket that is assigned but not started is QUEUED: status:ready + agent:<role>.
-# Each Dev works one ticket at a time (the dev-N concurrency group) and, when it finishes one (PR opened,
-# waiting or escalated), takes the next queued ticket itself with dev_next. The resume sweep covers lost hand-offs.
+# Each Dev works one ticket at a time, from start until its PR is merged; after the merge (or when the ticket
+# is parked as waiting or closed by a decision) it takes the next queued ticket with dev_next. The resume sweep covers lost hand-offs.
 
 # Dev roles enabled by MAX_PARALLEL_DEVS, in DEV_ROLES_PRIORITY order (space separated).
 enabled_roles() {
