@@ -11,6 +11,12 @@ interface SpeechEngine {
   /** Turns an audio stream into recognition events. Cold: collecting starts the session. */
   fun events(audio: Flow<ByteArray>): Flow<SpeechEvent>
 
+  /**
+   * Called about every 5 s while audio is withheld so a real engine can hold its connection.
+   * Default: no-op.
+   */
+  fun keepAlive() {}
+
   /** Releases the connection. After this, [events] emits nothing. */
   fun close()
 }

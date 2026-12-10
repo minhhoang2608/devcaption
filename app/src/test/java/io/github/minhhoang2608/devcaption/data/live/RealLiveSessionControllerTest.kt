@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -22,9 +23,16 @@ class RealLiveSessionControllerTest {
   private class RecordingSpeech : SpeechEngine {
     var frames = 0
     var closed = false
+    var keepAlives = 0
+    var sessions = 0
+
+    override fun keepAlive() {
+      keepAlives++
+    }
 
     override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> =
       audio
+        .also { sessions++ }
         .onEach { frames++ }
         .let { src ->
           kotlinx.coroutines.flow.flow {
@@ -151,5 +159,85 @@ class RealLiveSessionControllerTest {
     assertEquals(1, launcher.stopped)
     assertTrue(speech.closed)
     assertTrue(c.failure.value is IllegalStateException)
+  }
+
+  @Test
+  fun selfSpeakingWithholdsFrames() = runTest {
+    val r = Rig(this)
+    r.c.start()
+    advanceTimeBy(500)
+    assertTrue(r.speech.frames > 0)
+    r.c.setSelfSpeaking(true)
+    assertTrue(r.c.selfSpeaking.value)
+    val held = r.speech.frames
+    advanceTimeBy(3_000)
+    assertEquals(held, r.speech.frames)
+    assertEquals(0f, r.c.audioLevel.value)
+    r.c.stop()
+  }
+
+  @Test
+  fun releaseResumesSameSession() = runTest {
+    val r = Rig(this)
+    r.c.start()
+    advanceTimeBy(1_000)
+    r.c.setSelfSpeaking(true)
+    advanceTimeBy(3_000)
+    val held = r.speech.frames
+    r.c.setSelfSpeaking(false)
+    advanceTimeBy(1_001)
+    assertTrue(r.speech.frames > held)
+    assertEquals(5, r.c.elapsedSeconds.value)
+    assertEquals(1, r.launcher.started)
+    assertEquals(1, r.speech.sessions)
+    assertFalse(r.speech.closed)
+    r.c.stop()
+  }
+
+  @Test
+  fun holdingThirtySecondsKeepsAlive() = runTest {
+    val r = Rig(this)
+    r.c.start()
+    advanceTimeBy(100)
+    r.c.setSelfSpeaking(true)
+    advanceTimeBy(30_001)
+    assertTrue(r.speech.keepAlives >= 5)
+    assertEquals(0, r.launcher.stopped)
+    assertFalse(r.speech.closed)
+    assertEquals(ListenState.Listening, r.c.state.value)
+    r.c.setSelfSpeaking(false)
+    val n = r.speech.keepAlives
+    advanceTimeBy(20_000)
+    assertEquals(n, r.speech.keepAlives)
+    r.c.stop()
+  }
+
+  @Test
+  fun selfSpeakingIgnoredWhenIdleOrPaused() = runTest {
+    val r = Rig(this)
+    r.c.setSelfSpeaking(true)
+    assertFalse(r.c.selfSpeaking.value)
+    r.c.start()
+    r.c.pause()
+    r.c.setSelfSpeaking(true)
+    assertFalse(r.c.selfSpeaking.value)
+    assertEquals(ListenState.Paused, r.c.state.value)
+    r.c.stop()
+  }
+
+  @Test
+  fun stopAndPauseResetSelfSpeaking() = runTest {
+    val r = Rig(this)
+    r.c.start()
+    r.c.setSelfSpeaking(true)
+    r.c.pause()
+    assertFalse(r.c.selfSpeaking.value)
+    r.c.resume()
+    r.c.setSelfSpeaking(true)
+    r.c.stop()
+    assertFalse(r.c.selfSpeaking.value)
+    val n = r.speech.keepAlives
+    advanceTimeBy(20_000)
+    assertEquals(n, r.speech.keepAlives)
   }
 }

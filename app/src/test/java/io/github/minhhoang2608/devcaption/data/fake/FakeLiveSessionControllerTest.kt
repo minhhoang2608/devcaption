@@ -7,6 +7,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -97,5 +99,36 @@ class FakeLiveSessionControllerTest {
     assertEquals(2, c.captions.value.size)
     c.stop()
     assertEquals(2, c.captions.value.size)
+  }
+
+  @Test
+  fun selfSpeakingMutesLevelButSessionContinues() = runTest {
+    val c = ctl()
+    c.start()
+    c.setSelfSpeaking(true)
+    assertTrue(c.selfSpeaking.value)
+    assertEquals(0f, c.audioLevel.value)
+    advanceTimeBy(2001)
+    assertEquals(2, c.elapsedSeconds.value)
+    assertEquals(1, c.captions.value.size)
+    assertEquals(ListenState.Listening, c.state.value)
+    c.setSelfSpeaking(false)
+    assertEquals(0.6f, c.audioLevel.value)
+    c.stop()
+  }
+
+  @Test
+  fun selfSpeakingIgnoredWhenIdleOrPausedAndResetByStop() = runTest {
+    val c = ctl()
+    c.setSelfSpeaking(true)
+    assertFalse(c.selfSpeaking.value)
+    c.start()
+    c.pause()
+    c.setSelfSpeaking(true)
+    assertFalse(c.selfSpeaking.value)
+    c.resume()
+    c.setSelfSpeaking(true)
+    c.stop()
+    assertFalse(c.selfSpeaking.value)
   }
 }

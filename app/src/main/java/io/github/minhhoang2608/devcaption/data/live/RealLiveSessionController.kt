@@ -31,6 +31,8 @@ class RealLiveSessionController(
   private val _level = MutableStateFlow(0f)
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
   private val _failure = MutableStateFlow<Throwable?>(null)
+  private val _selfSpeaking = MutableStateFlow(false)
+  private var keepAliveJob: Job? = null
   private var timer: Job? = null
   private var session: Job? = null
 
@@ -41,6 +43,32 @@ class RealLiveSessionController(
   override val elapsedSeconds: StateFlow<Int> = _elapsed
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
+
+  override val selfSpeaking: StateFlow<Boolean> = _selfSpeaking
+
+  override fun setSelfSpeaking(active: Boolean) {
+    if (_state.value != ListenState.Listening) return
+    if (active == _selfSpeaking.value) return
+    _selfSpeaking.value = active
+    keepAliveJob?.cancel()
+    keepAliveJob = null
+    if (active) {
+      _level.value = 0f
+      keepAliveJob =
+        scope.launch {
+          while (true) {
+            delay(KEEP_ALIVE_INTERVAL_MS)
+            speech.keepAlive()
+          }
+        }
+    }
+  }
+
+  private fun clearSelfSpeaking() {
+    _selfSpeaking.value = false
+    keepAliveJob?.cancel()
+    keepAliveJob = null
+  }
 
   override fun start() {
     if (_state.value != ListenState.Idle) return
@@ -56,10 +84,8 @@ class RealLiveSessionController(
             .events(
               audio
                 .frames()
-                .onEach {
-                  _level.value = if (_state.value == ListenState.Listening) rms(it) else 0f
-                }
-                .filter { _state.value == ListenState.Listening }
+                .onEach { _level.value = if (isOpen()) rms(it) else 0f }
+                .filter { isOpen() }
             )
             .collect {}
         } catch (e: CancellationException) {
@@ -74,6 +100,7 @@ class RealLiveSessionController(
 
   override fun pause() {
     if (_state.value != ListenState.Listening) return
+    clearSelfSpeaking()
     timer?.cancel()
     _state.value = ListenState.Paused
     _level.value = 0f
@@ -86,6 +113,7 @@ class RealLiveSessionController(
   }
 
   override fun stop() {
+    clearSelfSpeaking()
     timer?.cancel()
     session?.cancel()
     timer = null
@@ -97,6 +125,8 @@ class RealLiveSessionController(
     launcher.stopService()
   }
 
+  private fun isOpen() = _state.value == ListenState.Listening && !_selfSpeaking.value
+
   private fun launchTimer() {
     timer?.cancel()
     timer =
@@ -106,5 +136,9 @@ class RealLiveSessionController(
           _elapsed.value += 1
         }
       }
+  }
+
+  private companion object {
+    const val KEEP_ALIVE_INTERVAL_MS = 5_000L
   }
 }
