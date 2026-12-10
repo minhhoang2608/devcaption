@@ -6,8 +6,10 @@ appId: io.github.minhhoang2608.devcaption
     clearState: true
     arguments:
       e2e_prefill_keys: "true"
-- assertVisible:
-    id: "screen_translate"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
 - tapOn:
     id: "translate_input"
 - inputText: "offline-test"

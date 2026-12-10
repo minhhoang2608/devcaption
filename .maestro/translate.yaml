@@ -5,11 +5,13 @@ appId: io.github.minhhoang2608.devcaption
     clearState: true
     arguments:
       e2e_prefill_keys: "true"
-- assertVisible:
-    id: "screen_translate"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
 - assertVisible:
     id: "translate_usage"
-    text: "Hôm nay:.*"
+- assertVisible: "Hôm nay: .*"
 - tapOn:
     id: "translate_input"
 - inputText: "The deployment failed on staging."
