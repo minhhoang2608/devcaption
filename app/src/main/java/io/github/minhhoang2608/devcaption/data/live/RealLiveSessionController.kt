@@ -9,7 +9,11 @@ import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.rms
+import io.github.minhhoang2608.devcaption.domain.utcDate
+import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Microphone-backed session. Captions are produced by a later ticket, so [captions] stays empty.
@@ -28,6 +34,8 @@ class RealLiveSessionController(
   private val speech: SpeechEngine,
   private val launcher: LiveServiceLauncher,
   private val scope: CoroutineScope,
+  private val usage: UsageCounter,
+  private val clock: Clock,
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -38,6 +46,9 @@ class RealLiveSessionController(
   private var keepAliveJob: Job? = null
   private var timer: Job? = null
   private var session: Job? = null
+  private val flushMutex = Mutex()
+  private var pendingSeconds = 0
+  private var pendingAt: Instant? = null
 
   /** Last session failure (null when none); cleared on the next [start]. */
   val failure: StateFlow<Throwable?> = _failure
@@ -112,6 +123,7 @@ class RealLiveSessionController(
     if (_state.value != ListenState.Listening) return
     clearSelfSpeaking()
     timer?.cancel()
+    flushAsync()
     _state.value = ListenState.Paused
     _level.value = 0f
   }
@@ -125,6 +137,7 @@ class RealLiveSessionController(
   override fun stop() {
     clearSelfSpeaking()
     timer?.cancel()
+    flushAsync()
     session?.cancel()
     timer = null
     session = null
@@ -144,11 +157,42 @@ class RealLiveSessionController(
         while (true) {
           delay(1000)
           _elapsed.value += 1
+          countSecond()
         }
       }
   }
 
+  private suspend fun countSecond() {
+    val now = clock.instant()
+    val last = pendingAt
+    if (last != null && utcDate(last) != utcDate(now)) flush()
+    pendingSeconds++
+    pendingAt = now
+    if (pendingSeconds >= FLUSH_SECONDS) flush()
+  }
+
+  private fun flushAsync() {
+    if (pendingSeconds > 0) scope.launch { flush() }
+  }
+
+  private suspend fun flush() {
+    val seconds = pendingSeconds
+    val at = pendingAt
+    if (seconds <= 0 || at == null) return
+    // Reset before the suspend call so a second is never recorded twice.
+    pendingSeconds = 0
+    pendingAt = null
+    try {
+      flushMutex.withLock { usage.recordDeepgramSeconds(at, seconds) }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      // Usage is an estimate; a storage failure must not end the session.
+    }
+  }
+
   private companion object {
     const val KEEP_ALIVE_INTERVAL_MS = 5_000L
+    const val FLUSH_SECONDS = 60
   }
 }

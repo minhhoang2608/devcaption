@@ -176,6 +176,8 @@ class AppContainer(
       speechEngine,
       AndroidLiveServiceLauncher(appContext),
       appScope,
+      usageCounter,
+      clock,
     )
   }
 }
