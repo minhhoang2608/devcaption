@@ -204,6 +204,13 @@ class TranslateViewModelTest {
   }
 
   @Test
+  fun noModelAvailableWarning_isExposed() {
+    engine.warning = TranslateWarning.NoModelAvailable
+    translate("The deployment failed on staging.")
+    assertEquals(TranslateWarning.NoModelAvailable, vm.state.value.warning)
+  }
+
+  @Test
   fun warning_isExposedAndClearedOnNextSuccess() {
     engine.warning = TranslateWarning.InvalidKey
     translate("The deployment failed on staging.")

@@ -150,7 +150,7 @@ class OpenRouterTranslateEngine(
 }
 
 private val MODEL_GONE_PHRASES =
-  listOf("not found", "not a valid", "invalid", "does not exist", "no endpoints")
+  listOf("not found", "not a valid", "invalid model", "does not exist", "no endpoints")
 
 /** Classifies a 400 body only; the body is never stored, logged or put in an exception. */
 internal fun isModelNotFound(body: String): Boolean {

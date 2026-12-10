@@ -185,15 +185,30 @@ class OpenRouterTranslateEngineTest {
   }
 
   @Test
+  fun status400ModelVariantsAreModelNotFound() {
+    for (msg in
+      listOf(
+        "No endpoints found for model x/y:free",
+        "Invalid model: x/y",
+        "Model x/y does not exist",
+        "x/y is not a valid model ID",
+      )) {
+      assertTrue(failWith(400, """{"error":{"message":"$msg"}}""") is ModelNotFound, msg)
+    }
+  }
+
+  @Test
   fun otherStatus400IsServerError() {
     for (body in
       listOf(
         """{"error":{"message":"Invalid JSON in request"}}""",
         """{"error":{"message":"max_tokens too large"}}""",
+        """{"error":{"message":"Invalid value for model parameter temperature"}}""",
         "plain text",
       )) {
       val e = failWith(400, body)
-      assertTrue(e is ServerError && e.toString().isNotEmpty())
+      assertTrue(e is ServerError)
+      assertEquals(400, (e as ServerError).code)
     }
   }
 }
