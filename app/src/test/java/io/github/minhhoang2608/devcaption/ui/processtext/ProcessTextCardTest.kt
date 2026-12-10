@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.processtext
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -48,6 +49,18 @@ class ProcessTextCardTest {
   fun mlKitLabel() {
     show(done.copy(result = TranslateResult("x", TranslationSource.MLKIT)))
     rule.onNodeWithText("ML Kit · offline").assertIsDisplayed()
+  }
+
+  @Test
+  fun showsCodeInResultUnchanged() {
+    val text = "[VI] Run `kubectl get pods` to list them."
+    show(
+      done.copy(
+        source = "Run `kubectl get pods` to list them.",
+        result = TranslateResult(text, TranslationSource.OPENROUTER),
+      )
+    )
+    rule.onNodeWithTag("processtext_result").assertTextEquals(text)
   }
 
   @Test

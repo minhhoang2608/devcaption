@@ -2,7 +2,11 @@ package io.github.minhhoang2608.devcaption.ui.processtext
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
+import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateError
+import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
@@ -115,5 +119,28 @@ class ProcessTextViewModelTest {
     vm.start("hello there")
     run()
     assertEquals(TranslationSource.MLKIT, vm.state.value.result?.source)
+  }
+
+  @Test
+  fun keepsBacktickedCommandByteForByte() {
+    val seen = mutableListOf<String>()
+    val fake = FakeTranslateEngine()
+    val recording =
+      object : TranslateEngine {
+        override suspend fun translate(text: String, direction: Direction): TranslateResult {
+          seen += text
+          return fake.translate(text, direction)
+        }
+      }
+    val protectedVm =
+      ProcessTextViewModel(ProtectedTranslateEngine(recording), usage, { copied += it }, clock, bus)
+    protectedVm.start("Run `kubectl get pods` to list them.")
+    run()
+    val text = protectedVm.state.value.result?.text
+    assertEquals("[VI] Run `kubectl get pods` to list them.", text)
+    assertTrue(text!!.contains("`kubectl get pods`"))
+    assertFalse(text.contains("\u27E6"))
+    assertEquals(1, seen.size)
+    assertFalse(seen.single().contains("kubectl get pods"))
   }
 }
