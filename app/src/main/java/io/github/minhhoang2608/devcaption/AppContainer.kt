@@ -69,7 +69,7 @@ import okhttp3.OkHttpClient
 /** Manual DI container. The only place that reads the E2E flag. */
 class AppContainer(
   private val appContext: Context,
-  private val isE2E: Boolean,
+  val isE2E: Boolean,
   private val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
   /** Test seams: let tests prove the E2E container never builds an HTTP client. */
   private val httpClientFactory: () -> OkHttpClient = ::defaultHttpClient,
