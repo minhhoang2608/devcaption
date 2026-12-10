@@ -2,6 +2,7 @@ appId: io.github.minhhoang2608.devcaption
 ---
 - launchApp:
     clearState: true
+- runFlow: subflows/save-keys.yaml
 - assertVisible:
     id: "screen_translate"
 - tapOn:
