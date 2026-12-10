@@ -31,4 +31,12 @@ class FakeKeyCheckerTest {
     assertEquals(KeyCheckResult.Valid, c.check(KeyService.OPENROUTER))
     assertEquals(listOf(KeyService.DEEPGRAM, KeyService.OPENROUTER), c.checked)
   }
+
+  @Test
+  fun sonioxPerServiceResult() = runTest {
+    val c = FakeKeyChecker()
+    c.perService[KeyService.SONIOX] = KeyCheckResult.Invalid
+    assertEquals(KeyCheckResult.Invalid, c.check(KeyService.SONIOX))
+    assertEquals(KeyCheckResult.Valid, c.check(KeyService.DEEPGRAM))
+  }
 }

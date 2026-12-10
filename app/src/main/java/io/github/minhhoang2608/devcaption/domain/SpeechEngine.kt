@@ -29,5 +29,17 @@ sealed interface SpeechEvent {
   data class Final(val text: String, val speakerIndex: Int) : SpeechEvent
 
   /** The engine failed; [reason] never contains keys. */
-  data class Failed(val reason: String) : SpeechEvent
+  data class Failed(val reason: String, val kind: SpeechFailureKind = SpeechFailureKind.Network) :
+    SpeechEvent {
+    /** Only network failures are worth a reconnect; auth and quota errors are not. */
+    val retryable: Boolean
+      get() = kind == SpeechFailureKind.Network
+  }
+}
+
+/** Why a speech engine failed. */
+enum class SpeechFailureKind {
+  Network,
+  AuthRejected,
+  QuotaExhausted,
 }

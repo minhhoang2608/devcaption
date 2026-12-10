@@ -13,6 +13,7 @@ import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEng
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -184,6 +185,20 @@ class AppContainerTest {
     assertTrue(
       AppContainer(context, isE2E = true).offlinePackManager
         is io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
+    )
+  }
+
+  @Test
+  fun e2eStartsOnDeepgramWithAutoSpeechSource() {
+    val c = AppContainer(context, isE2E = true)
+    org.junit.Assert.assertEquals(
+      io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine.DEEPGRAM,
+      c.liveSessionController.activeEngine.value,
+    )
+    val settings = kotlinx.coroutines.runBlocking { c.settingsRepository.settings.first() }
+    org.junit.Assert.assertEquals(
+      io.github.minhhoang2608.devcaption.domain.SpeechSource.AUTO,
+      settings.speechSource,
     )
   }
 }

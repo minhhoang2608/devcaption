@@ -24,4 +24,9 @@ class AppSettingsTest {
     assertEquals(22, enCaptionSizeFor(32))
     assertEquals(18, AppSettings(captionSizeViSp = 25).captionSizeEnSp)
   }
+
+  @Test
+  fun defaultSpeechSourceIsAuto() {
+    assertEquals(SpeechSource.AUTO, AppSettings().speechSource)
+  }
 }

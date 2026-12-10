@@ -1,7 +1,10 @@
 package io.github.minhhoang2608.devcaption.data.fake
 
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -9,6 +12,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -139,6 +143,29 @@ class FakeLiveSessionControllerTest {
   }
 
   @Test
+  fun startsOnDeepgramWithNoError() = runTest {
+    val c = ctl()
+    assertEquals(ActiveSpeechEngine.DEEPGRAM, c.activeEngine.value)
+    assertNull(c.speechError.value)
+  }
+
+  @Test
+  fun switchToSonioxKeepsCaptions() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(2001)
+    val before = c.captions.value
+    assertEquals(1, before.size)
+    c.switchTo(ActiveSpeechEngine.SONIOX)
+    assertEquals(ActiveSpeechEngine.SONIOX, c.activeEngine.value)
+    assertEquals(before, c.captions.value)
+    advanceTimeBy(2000)
+    assertEquals(2, c.captions.value.size)
+    assertEquals(before, c.captions.value.take(1))
+    c.stop()
+  }
+
+  @Test
   fun selfSpeakingIgnoredWhenIdleOrPausedAndResetByStop() = runTest {
     val c = ctl()
     c.setSelfSpeaking(true)
@@ -151,6 +178,32 @@ class FakeLiveSessionControllerTest {
     c.setSelfSpeaking(true)
     c.stop()
     assertFalse(c.selfSpeaking.value)
+    c.stop()
+  }
+
+  @Test
+  fun exposesEachUnavailableCause() = runTest {
+    val c = ctl()
+    for (cause in SpeechUnavailableCause.values()) {
+      val e = SpeechUnavailable(ActiveSpeechEngine.DEEPGRAM, cause)
+      c.failSpeech(e)
+      assertEquals(e, c.speechError.value)
+    }
+    c.failSpeech(null)
+    assertNull(c.speechError.value)
+  }
+
+  @Test
+  fun restartResetsToDeepgram() = runTest {
+    val c = ctl()
+    c.start()
+    c.switchTo(ActiveSpeechEngine.SONIOX)
+    c.failSpeech(SpeechUnavailable(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.NoKey))
+    c.stop()
+    c.start()
+    assertEquals(ActiveSpeechEngine.DEEPGRAM, c.activeEngine.value)
+    assertNull(c.speechError.value)
+    c.stop()
   }
 
   @Test

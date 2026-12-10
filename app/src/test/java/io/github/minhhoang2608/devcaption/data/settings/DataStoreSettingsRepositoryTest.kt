@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import io.github.minhhoang2608.devcaption.domain.AppSettings
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,13 @@ class DataStoreSettingsRepositoryTest {
     assertEquals(7, repo.settings.first().dailyCap)
     repo.setDailyCap(1)
     assertEquals(1, repo.settings.first().dailyCap)
+    scope.shutdown()
+  }
+
+  @Test
+  fun speechSourceDefaultsToAuto() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(SpeechSource.AUTO, repo.settings.first().speechSource)
     scope.shutdown()
   }
 }

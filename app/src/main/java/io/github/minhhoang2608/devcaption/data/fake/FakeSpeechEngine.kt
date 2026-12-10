@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -26,6 +27,10 @@ class FakeSpeechEngine(private val script: List<Step> = DEFAULT_SCRIPT) : Speech
   }
 
   companion object {
+    /** An engine that fails with [kind] after [delayMs]. */
+    fun failing(kind: SpeechFailureKind, reason: String = "failed", delayMs: Long = 0) =
+      FakeSpeechEngine(listOf(Step(delayMs, SpeechEvent.Failed(reason, kind))))
+
     val DEFAULT_SCRIPT =
       listOf(
         Step(500, SpeechEvent.Interim("Can we move the release")),

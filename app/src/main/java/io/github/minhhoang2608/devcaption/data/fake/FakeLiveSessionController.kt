@@ -1,10 +1,12 @@
 package io.github.minhhoang2608.devcaption.data.fake
 
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +27,8 @@ class FakeLiveSessionController(
   private val _selfSpeaking = MutableStateFlow(false)
   private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
   private val _usingOffline = MutableStateFlow(false)
+  private val _engine = MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
+  private val _speechError = MutableStateFlow<SpeechUnavailable?>(null)
   private var ticker: Job? = null
   private var next = 0
 
@@ -64,6 +68,19 @@ class FakeLiveSessionController(
     _usingOffline.value = value
   }
 
+  override val activeEngine: StateFlow<ActiveSpeechEngine> = _engine
+  override val speechError: StateFlow<SpeechUnavailable?> = _speechError
+
+  /** Scripting hook: the session moves to [engine]; captions stay as they are. */
+  fun switchTo(engine: ActiveSpeechEngine) {
+    _engine.value = engine
+  }
+
+  /** Scripting hook: show (or clear with null) a speech-engine error. */
+  fun failSpeech(error: SpeechUnavailable?) {
+    _speechError.value = error
+  }
+
   override fun start() {
     if (_state.value != ListenState.Idle) return
     _state.value = ListenState.Listening
@@ -72,6 +89,8 @@ class FakeLiveSessionController(
     _captions.value = emptyList()
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
+    _engine.value = ActiveSpeechEngine.DEEPGRAM
+    _speechError.value = null
     next = 0
     launchTicker()
   }
