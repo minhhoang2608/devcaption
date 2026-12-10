@@ -56,4 +56,26 @@ class MigrationTest {
     assertEquals(1, count(db, "SELECT COUNT(*) FROM history_fts WHERE history_fts MATCH 'trien*'"))
     db.close()
   }
+
+  @Test
+  fun migrates2To3KeepsUsageAndDefaultsOffline() {
+    val v2 = helper.createDatabase("migration-23", 2)
+    v2.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2025-03-01', 5)")
+    v2.close()
+    val db = helper.runMigrationsAndValidate("migration-23", 3, true, MIGRATION_2_3)
+    assertEquals(5, count(db, "SELECT openRouterCalls FROM usage_day WHERE date='2025-03-01'"))
+    assertEquals(0, count(db, "SELECT offlineCalls FROM usage_day WHERE date='2025-03-01'"))
+    db.close()
+  }
+
+  @Test
+  fun migrates1To3ThroughBothMigrations() {
+    val v1 = helper.createDatabase("migration-13", 1)
+    v1.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2025-03-01', 2)")
+    v1.close()
+    val db = helper.runMigrationsAndValidate("migration-13", 3, true, MIGRATION_1_2, MIGRATION_2_3)
+    assertEquals(2, count(db, "SELECT openRouterCalls FROM usage_day"))
+    assertEquals(0, count(db, "SELECT offlineCalls FROM usage_day"))
+    db.close()
+  }
 }

@@ -115,4 +115,66 @@ class RoomUsageCounterTest {
     assertEquals(1, days[4].llmCalls)
     assertEquals(0, days[0].llmCalls)
   }
+
+  @Test
+  fun llmCallsSplitAtUtcMidnight() = runBlocking {
+    val old = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    try {
+      repeat(3) { counter.record(Instant.parse("2025-03-01T23:30:00Z")) }
+      repeat(2) { counter.record(Instant.parse("2025-03-02T00:30:00Z")) }
+    } finally {
+      TimeZone.setDefault(old)
+    }
+    val days = counter.lastDays(Instant.parse("2025-03-02T00:30:00Z"), 2)
+    assertEquals(listOf("2025-03-01", "2025-03-02"), days.map { it.date })
+    assertEquals(listOf(3, 2), days.map { it.llmCalls })
+  }
+
+  @Test
+  fun recordOfflineIncrementsOfflineOnly() = runBlocking {
+    counter.recordOffline(day1)
+    counter.recordOffline(day1)
+    val d = counter.lastDays(day1, 1).single()
+    assertEquals(2, d.offlineCalls)
+    assertEquals(0, d.llmCalls)
+    assertEquals(0, d.deepgramSeconds)
+    assertEquals(0, counter.usage(day1).calls)
+  }
+
+  @Test
+  fun lastDaysEmptyIsSevenZeroEntriesAcrossYearBoundary() = runBlocking {
+    val days = counter.lastDays(Instant.parse("2026-01-01T00:30:00Z"), 7)
+    assertEquals(
+      listOf(
+        "2025-12-26",
+        "2025-12-27",
+        "2025-12-28",
+        "2025-12-29",
+        "2025-12-30",
+        "2025-12-31",
+        "2026-01-01",
+      ),
+      days.map { it.date },
+    )
+    assertEquals(0, days.sumOf { it.llmCalls + it.offlineCalls + it.deepgramSeconds })
+  }
+
+  @Test
+  fun lastDaysReportsOfflineInWindow() = runBlocking {
+    counter.recordOffline(Instant.parse("2025-12-31T12:00:00Z"))
+    counter.recordOffline(Instant.parse("2026-01-01T00:10:00Z"))
+    val days = counter.lastDays(Instant.parse("2026-01-01T00:30:00Z"), 7)
+    assertEquals(1, days[5].offlineCalls)
+    assertEquals(1, days[6].offlineCalls)
+    assertEquals(0, days[0].offlineCalls)
+  }
+
+  @Test
+  fun deepgramMinutesAddUp() = runBlocking {
+    counter.recordDeepgramSeconds(day1, 90)
+    assertEquals(1.5, counter.lastDays(day1, 1).single().deepgramMinutes, 0.0001)
+    counter.recordDeepgramSeconds(day1, 90)
+    assertEquals(3.0, counter.lastDays(day1, 1).single().deepgramMinutes, 0.0001)
+  }
 }

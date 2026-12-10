@@ -39,3 +39,11 @@ val MIGRATION_1_2 =
       db.execSQL("INSERT INTO `history_fts`(`history_fts`) VALUES('rebuild')")
     }
   }
+
+/** Adds the per-day count of offline (ML Kit) translations to `usage_day`. */
+val MIGRATION_2_3 =
+  object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE `usage_day` ADD COLUMN `offlineCalls` INTEGER NOT NULL DEFAULT 0")
+    }
+  }

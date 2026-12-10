@@ -11,4 +11,5 @@ data class UsageDayEntity(
   @ColumnInfo(defaultValue = "0") val openRouterCalls: Int = 0,
   @ColumnInfo(defaultValue = "0") val deepgramSeconds: Long = 0,
   @ColumnInfo(defaultValue = "0") val sonioxSeconds: Long = 0,
+  @ColumnInfo(defaultValue = "0") val offlineCalls: Int = 0,
 )
