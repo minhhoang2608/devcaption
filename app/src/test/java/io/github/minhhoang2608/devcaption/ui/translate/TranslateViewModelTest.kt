@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TranslateError
+import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import java.time.Clock
 import java.time.Instant
@@ -146,6 +147,56 @@ class TranslateViewModelTest {
   }
 
   @Test
+  fun packMissing_offersSettingsAndEmitsEvent() = runTest {
+    engine.failWith(TranslateError.OfflinePackMissing)
+    translate("The deployment failed on staging.")
+    assertTrue(vm.state.value.showSettingsAction)
+    vm.events.test {
+      vm.onOpenSettings()
+      assertEquals(TranslateEvent.OpenSettings, awaitItem())
+    }
+  }
+
+  @Test
+  fun networkError_keepsTranslateUsableAndRecovers() {
+    engine.failWith(TranslateError.NetworkUnavailable)
+    translate("The deployment failed on staging.")
+    assertEquals(TranslateErrorKind.NETWORK, vm.state.value.error)
+    assertFalse(vm.state.value.showSettingsAction)
+    assertTrue(vm.state.value.canTranslate)
+    vm.onErrorDismiss()
+    assertNull(vm.state.value.error)
+    engine.failWith(TranslateError.NetworkUnavailable)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    engine.failWith(null)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertNull(vm.state.value.error)
+    assertEquals("Triển khai thất bại trên staging.", vm.state.value.result)
+  }
+
+  @Test
+  fun error_keepsPreviousResult() {
+    translate("The deployment failed on staging.")
+    engine.failWith(TranslateError.Timeout)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals("Triển khai thất bại trên staging.", vm.state.value.result)
+  }
+
+  @Test
+  fun warning_isExposedAndClearedOnNextSuccess() {
+    engine.warning = TranslateWarning.InvalidKey
+    translate("The deployment failed on staging.")
+    assertEquals(TranslateWarning.InvalidKey, vm.state.value.warning)
+    engine.warning = null
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertNull(vm.state.value.warning)
+  }
+
+  @Test
   fun loading_trueWhileTranslating() {
     vm.onInputChange("The deployment failed on staging.")
     vm.onTranslate()
@@ -164,6 +215,8 @@ class TranslateViewModelTest {
         Arguments.of(TranslateError.InvalidKey, TranslateErrorKind.INVALID_KEY),
         Arguments.of(TranslateError.Timeout, TranslateErrorKind.NETWORK),
         Arguments.of(TranslateError.NetworkUnavailable, TranslateErrorKind.NETWORK),
+        Arguments.of(TranslateError.EmptyResponse, TranslateErrorKind.NETWORK),
+        Arguments.of(TranslateError.ServerError(503), TranslateErrorKind.NETWORK),
         Arguments.of(TranslateError.OfflinePackMissing, TranslateErrorKind.PACK_MISSING),
       )
   }

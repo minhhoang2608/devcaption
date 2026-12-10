@@ -127,7 +127,7 @@ fun DevCaptionAppShell(
       startDestination = TopLevelTab.Translate.route,
       modifier = Modifier.padding(if (onHistory) PaddingValues() else padding),
     ) {
-      composable(TopLevelTab.Translate.route) { TranslateRoute() }
+      composable(TopLevelTab.Translate.route) { TranslateRoute(onOpenSettings = onSettingsClick) }
       composable(TopLevelTab.Live.route) { LiveScreen() }
       composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
       composable(HISTORY_ROUTE) {

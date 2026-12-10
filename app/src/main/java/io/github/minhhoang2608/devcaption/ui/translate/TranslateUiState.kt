@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 
@@ -12,11 +13,17 @@ data class TranslateUiState(
   val loading: Boolean = false,
   val usage: UsageToday? = null,
   val error: TranslateErrorKind? = null,
+  val warning: TranslateWarning? = null,
 ) {
+  val showSettingsAction: Boolean
+    get() = error == TranslateErrorKind.PACK_MISSING
+
   val canTranslate: Boolean
     get() = input.isNotBlank() && !loading
 }
 
 sealed interface TranslateEvent {
   data object Copied : TranslateEvent
+
+  data object OpenSettings : TranslateEvent
 }

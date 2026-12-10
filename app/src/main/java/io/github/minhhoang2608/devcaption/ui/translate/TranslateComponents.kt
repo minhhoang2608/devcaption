@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.translate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,20 +30,46 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 @Composable
-internal fun ErrorBar(kind: TranslateErrorKind) {
+internal fun ErrorBar(kind: TranslateErrorKind, onDismiss: () -> Unit, onOpenSettings: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth()
+      .background(MaterialTheme.colorScheme.errorContainer)
+      .clickable(onClick = onDismiss)
+      .padding(horizontal = 16.dp, vertical = 6.dp)
+      .testTag("translate_error"),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = stringResource(kind.message),
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onErrorContainer,
+      modifier = Modifier.weight(1f),
+    )
+    if (kind == TranslateErrorKind.PACK_MISSING) {
+      TextButton(
+        onClick = onOpenSettings,
+        modifier = Modifier.testTag("translate_error_settings"),
+      ) {
+        Text(stringResource(R.string.action_settings))
+      }
+    }
+  }
+}
+
+/** NoKey has no copy in docs/design yet, so only InvalidKey renders a line. */
+@Composable
+internal fun WarningLine(warning: TranslateWarning) {
+  if (warning != TranslateWarning.InvalidKey) return
   Text(
-    text = stringResource(kind.message),
-    style = MaterialTheme.typography.labelLarge,
-    color = MaterialTheme.colorScheme.onErrorContainer,
-    modifier =
-      Modifier.fillMaxWidth()
-        .background(MaterialTheme.colorScheme.errorContainer)
-        .padding(horizontal = 16.dp, vertical = 6.dp)
-        .testTag("translate_error"),
+    stringResource(R.string.translate_error_invalid_key),
+    style = MaterialTheme.typography.labelMedium,
+    color = MaterialTheme.colorScheme.error,
+    modifier = Modifier.testTag("translate_warning"),
   )
 }
 
@@ -110,6 +137,7 @@ internal fun ResultBox(state: TranslateUiState, onCopy: () -> Unit) {
         modifier = Modifier.testTag("translate_source"),
       )
     }
+    state.warning?.let { WarningLine(it) }
     Box(
       Modifier.fillMaxWidth()
         .heightIn(min = 96.dp)

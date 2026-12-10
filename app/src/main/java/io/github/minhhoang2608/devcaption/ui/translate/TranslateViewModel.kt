@@ -52,7 +52,7 @@ class TranslateViewModel(
     val direction =
       if (LanguageDetector.detect(current.input) == Language.VI) Direction.VI_EN
       else Direction.EN_VI
-    _state.update { it.copy(loading = true, error = null, direction = direction) }
+    _state.update { it.copy(loading = true, error = null, warning = null, direction = direction) }
     viewModelScope.launch {
       try {
         val out = engine.translate(current.input, direction)
@@ -62,13 +62,21 @@ class TranslateViewModel(
           TranslationSource.MLKIT -> usageCounter.recordOffline(now)
         }
         _state.update {
-          it.copy(result = out.text, source = out.source, loading = false, error = null)
+          it.copy(
+            result = out.text,
+            source = out.source,
+            loading = false,
+            error = null,
+            warning = out.warning,
+          )
         }
         refreshUsage()
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        _state.update { it.copy(loading = false, error = TranslateErrorKind.from(e)) }
+        _state.update {
+          it.copy(loading = false, warning = null, error = TranslateErrorKind.from(e))
+        }
       }
     }
   }
@@ -81,6 +89,7 @@ class TranslateViewModel(
         result = it.input,
         source = null,
         error = null,
+        warning = null,
       )
     }
   }
@@ -90,6 +99,10 @@ class TranslateViewModel(
     if (result.isEmpty()) return
     clipboard.setText(result)
     _events.trySend(TranslateEvent.Copied)
+  }
+
+  fun onOpenSettings() {
+    _events.trySend(TranslateEvent.OpenSettings)
   }
 
   fun onErrorDismiss() {
