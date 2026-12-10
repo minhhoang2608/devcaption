@@ -97,6 +97,46 @@ class RoomUsageCounterTest {
   }
 
   @Test
+  fun sonioxSecondsAddUpAndRejectNegative() = runBlocking {
+    counter.record(day1)
+    counter.recordDeepgramSeconds(day1, 20)
+    counter.recordSonioxSeconds(day1, 40)
+    counter.recordSonioxSeconds(day1, 50)
+    val d = counter.lastDays(day1, 1).single()
+    assertEquals(90, d.sonioxSeconds)
+    assertEquals(1.5, d.sonioxMinutes, 0.0)
+    assertEquals(20, d.deepgramSeconds)
+    assertEquals(1, d.llmCalls)
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { counter.recordSonioxSeconds(day1, -1) }
+    }
+    Unit
+  }
+
+  @Test
+  fun sonioxSplitsAtUtcMidnight() = runBlocking {
+    val old = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    try {
+      counter.recordSonioxSeconds(Instant.parse("2026-12-09T23:59:59Z"), 10)
+      counter.recordSonioxSeconds(Instant.parse("2026-12-10T00:00:01Z"), 20)
+    } finally {
+      TimeZone.setDefault(old)
+    }
+    assertEquals(10L, db.usageDayDao().get("2026-12-09")?.sonioxSeconds)
+    assertEquals(20L, db.usageDayDao().get("2026-12-10")?.sonioxSeconds)
+  }
+
+  @Test
+  fun lastDaysReportsSonioxPerDayZeroFilled() = runBlocking {
+    counter.recordSonioxSeconds(day1.minusSeconds(6 * 86_400), 60)
+    counter.recordSonioxSeconds(day1, 30)
+    val days = counter.lastDays(day1)
+    assertEquals(7, days.size)
+    assertEquals(listOf(60, 0, 0, 0, 0, 0, 30), days.map { it.sonioxSeconds })
+  }
+
+  @Test
   fun lastDaysIsZeroFilledAndConsecutive() = runBlocking {
     counter.record(day1)
     val days = counter.lastDays(Instant.parse("2025-03-03T00:00:00Z"), 7)

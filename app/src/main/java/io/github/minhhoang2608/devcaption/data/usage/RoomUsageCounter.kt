@@ -29,6 +29,11 @@ class RoomUsageCounter(private val dao: UsageDayDao, private val settings: Setti
     dao.addDeepgramSeconds(utcDate(now), seconds.toLong())
   }
 
+  override suspend fun recordSonioxSeconds(now: Instant, seconds: Int) {
+    require(seconds >= 0) { "seconds must be >= 0" }
+    dao.addSonioxSeconds(utcDate(now), seconds.toLong())
+  }
+
   override suspend fun lastDays(now: Instant, days: Int): List<DailyUsage> {
     require(days >= 1) { "days must be >= 1" }
     val end = now.atOffset(ZoneOffset.UTC).toLocalDate()
@@ -42,6 +47,7 @@ class RoomUsageCounter(private val dao: UsageDayDao, private val settings: Setti
         e?.openRouterCalls ?: 0,
         e?.offlineCalls ?: 0,
         (e?.deepgramSeconds ?: 0L).toInt(),
+        (e?.sonioxSeconds ?: 0L).toInt(),
       )
     }
   }

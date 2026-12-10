@@ -97,6 +97,8 @@ class UsageStatsViewModelTest {
 
           override suspend fun recordDeepgramSeconds(now: Instant, seconds: Int) {}
 
+          override suspend fun recordSonioxSeconds(now: Instant, seconds: Int) {}
+
           override suspend fun lastDays(now: Instant, days: Int): List<DailyUsage> =
             throw IllegalStateException("db")
         }

@@ -22,6 +22,9 @@ interface UsageDayDao {
   @Query("UPDATE usage_day SET deepgramSeconds = deepgramSeconds + :seconds WHERE date = :date")
   suspend fun incrementDeepgramSeconds(date: String, seconds: Long)
 
+  @Query("UPDATE usage_day SET sonioxSeconds = sonioxSeconds + :seconds WHERE date = :date")
+  suspend fun incrementSonioxSeconds(date: String, seconds: Long)
+
   @Query("UPDATE usage_day SET offlineCalls = offlineCalls + 1 WHERE date = :date")
   suspend fun incrementOfflineCalls(date: String)
 
@@ -41,5 +44,11 @@ interface UsageDayDao {
   suspend fun addDeepgramSeconds(date: String, seconds: Long) {
     insertIfAbsent(UsageDayEntity(date))
     incrementDeepgramSeconds(date, seconds)
+  }
+
+  @Transaction
+  suspend fun addSonioxSeconds(date: String, seconds: Long) {
+    insertIfAbsent(UsageDayEntity(date))
+    incrementSonioxSeconds(date, seconds)
   }
 }
