@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.data.RealKeyChecker
 import io.github.minhhoang2608.devcaption.data.audio.AudioRecordSource
 import io.github.minhhoang2608.devcaption.data.audio.AudioSource
 import io.github.minhhoang2608.devcaption.data.db.AppDatabase
+import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
@@ -111,8 +112,10 @@ class AppContainer(
   /** Fake in both modes until the Room persistence ticket adds the real repository (#5 sibling). */
   val glossaryRepository: GlossaryRepository by lazy { FakeGlossaryRepository() }
 
-  /** Fake in both modes until the Room history ticket replaces the non-E2E branch. */
-  val historyRepository: HistoryRepository by lazy { FakeHistoryRepository() }
+  /** Room (with FTS4 search) in normal builds; the Fake in E2E. */
+  val historyRepository: HistoryRepository by lazy {
+    if (isE2E) FakeHistoryRepository() else RoomHistoryRepository(database.historyDao())
+  }
 
   /** Fake in both modes; the Room session ticket replaces the non-E2E branch. */
   val sessionRepository: SessionRepository by lazy { FakeSessionRepository() }
