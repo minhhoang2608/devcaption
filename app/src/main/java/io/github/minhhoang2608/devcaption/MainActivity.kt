@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
+import io.github.minhhoang2608.devcaption.ui.translate.parseIncoming
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,9 +25,26 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun handleIncoming(intent: Intent?) {
-    val text = intent?.getStringExtra(IncomingTextBus.EXTRA_INCOMING_TEXT) ?: return
-    if (text.isBlank()) return
-    val auto = intent.getBooleanExtra(IncomingTextBus.EXTRA_AUTO_TRANSLATE, false)
-    (application as DevCaptionApp).container.incomingTextBus.publish(text, auto)
+    if (intent == null) return
+    val container = (application as DevCaptionApp).container
+    // E2E only: Maestro cannot fire ACTION_SEND, so a launch argument stands in for one.
+    val e2eShare = if (container.isE2E) intent.getStringExtra(E2E_SHARE_TEXT) else null
+    val request =
+      if (e2eShare != null) {
+        parseIncoming(Intent.ACTION_SEND, "text/plain", e2eShare, null, false)
+      } else {
+        parseIncoming(
+          action = intent.action,
+          type = intent.type,
+          extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT),
+          internalText = intent.getStringExtra(IncomingTextBus.EXTRA_INCOMING_TEXT),
+          internalAuto = intent.getBooleanExtra(IncomingTextBus.EXTRA_AUTO_TRANSLATE, false),
+        )
+      }
+    request?.let { container.incomingTextBus.publish(it.text, it.autoTranslate) }
+  }
+
+  companion object {
+    const val E2E_SHARE_TEXT = "e2e_share_text"
   }
 }
