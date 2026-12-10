@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.db
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import io.github.minhhoang2608.devcaption.domain.fold
 
 /** Adds the history table, its createdAt index and the FTS4 index with content-sync triggers. */
 val MIGRATION_1_2 =
@@ -45,5 +46,23 @@ val MIGRATION_2_3 =
   object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
       db.execSQL("ALTER TABLE `usage_day` ADD COLUMN `offlineCalls` INTEGER NOT NULL DEFAULT 0")
+    }
+  }
+
+/** Adds the folded translation column to `glossary` and backfills it with the Kotlin fold. */
+val MIGRATION_3_4 =
+  object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE `glossary` ADD COLUMN `translationFolded` TEXT NOT NULL DEFAULT ''")
+      val rows = mutableListOf<Pair<Long, String>>()
+      db.query("SELECT id, translation FROM glossary WHERE translation IS NOT NULL").use {
+        while (it.moveToNext()) rows += it.getLong(0) to it.getString(1)
+      }
+      for ((id, translation) in rows) {
+        db.execSQL(
+          "UPDATE glossary SET translationFolded = ? WHERE id = ?",
+          arrayOf(translation.fold(), id),
+        )
+      }
     }
   }

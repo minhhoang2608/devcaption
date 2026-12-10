@@ -23,6 +23,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.glossary.RoomGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
 import io.github.minhhoang2608.devcaption.data.mlkit.AndroidWifiStatus
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflinePackManager
@@ -128,8 +129,10 @@ class AppContainer(
   val clipboard: Clipboard by lazy { AndroidClipboard(appContext) }
   val clock: Clock = Clock.systemUTC()
 
-  /** Fake in both modes until the Room persistence ticket adds the real repository (#5 sibling). */
-  val glossaryRepository: GlossaryRepository by lazy { FakeGlossaryRepository() }
+  /** Room in normal builds; the Fake in E2E. */
+  val glossaryRepository: GlossaryRepository by lazy {
+    if (isE2E) FakeGlossaryRepository() else RoomGlossaryRepository(database)
+  }
 
   /** Room (with FTS4 search) in normal builds; the Fake in E2E. */
   val historyRepository: HistoryRepository by lazy {
