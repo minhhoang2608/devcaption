@@ -198,4 +198,16 @@ class SettingsScreenTest {
     rule.onNodeWithText("Tải gói thất bại, thử lại sau.").performScrollTo().assertIsDisplayed()
     rule.onNodeWithTag("pack_download").assertExists()
   }
+
+  @Test
+  fun statsRowInvokesCallback() {
+    var opened = 0
+    rule.setContent {
+      DevCaptionTheme {
+        SettingsScreen(SettingsUiState(), { _, _ -> }, {}, {}, onOpenStats = { opened++ })
+      }
+    }
+    rule.onNodeWithTag("settings_stats").performScrollTo().performClick()
+    assertEquals(1, opened)
+  }
 }

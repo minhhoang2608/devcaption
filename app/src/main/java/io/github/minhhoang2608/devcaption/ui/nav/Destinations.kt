@@ -21,3 +21,4 @@ enum class TopLevelTab(
 }
 
 const val SETTINGS_ROUTE = "settings"
+const val STATS_ROUTE = "settings/stats"

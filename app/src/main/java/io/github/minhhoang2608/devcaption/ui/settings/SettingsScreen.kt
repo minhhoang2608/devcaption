@@ -1,12 +1,15 @@
 package io.github.minhhoang2608.devcaption.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -48,7 +51,7 @@ import io.github.minhhoang2608.devcaption.domain.PackState
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsRoute(modifier: Modifier = Modifier) {
+fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
   val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)
   val state by vm.state.collectAsStateWithLifecycle()
   val actions =
@@ -61,7 +64,7 @@ fun SettingsRoute(modifier: Modifier = Modifier) {
       onDownloadPack = vm::onDownloadPack,
       onDeletePack = vm::onDeletePack,
     )
-  SettingsScreen(state, vm::onInputChange, vm::onSave, vm::onCheck, modifier, actions)
+  SettingsScreen(state, vm::onInputChange, vm::onSave, vm::onCheck, modifier, actions, onOpenStats)
 }
 
 @Composable
@@ -72,6 +75,7 @@ fun SettingsScreen(
   onCheck: (KeyService) -> Unit,
   modifier: Modifier = Modifier,
   prefsActions: PrefsActions = PrefsActions(),
+  onOpenStats: () -> Unit = {},
 ) {
   Column(
     modifier =
@@ -89,6 +93,16 @@ fun SettingsScreen(
     CaptionSizeSection(state.prefs, prefsActions)
     LimitsSection(state.prefs, prefsActions)
     PackSection(state.prefs.pack, prefsActions)
+    Text(
+      stringResource(R.string.stats_title),
+      style = MaterialTheme.typography.titleMedium,
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = 48.dp)
+          .clickable(role = Role.Button, onClick = onOpenStats)
+          .wrapContentHeight(Alignment.CenterVertically)
+          .testTag("settings_stats"),
+    )
   }
 }
 

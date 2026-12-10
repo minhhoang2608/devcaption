@@ -95,4 +95,8 @@
     <string name="no_key_service_openrouter">OpenRouter</string>
     <string name="no_key_service_deepgram">Deepgram</string>
     <string name="no_key_open_settings">Mở Cài đặt</string>
+    <string name="stats_title">Thống kê</string>
+    <string name="stats_llm">Lượt LLM: %1$d</string>
+    <string name="stats_offline">Lượt offline: %1$d</string>
+    <string name="stats_deepgram">Phút Deepgram: %1$s</string>
 </resources>

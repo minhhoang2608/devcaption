@@ -1,0 +1,24 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "action_settings"
+- scrollUntilVisible:
+    element:
+      id: "settings_stats"
+- tapOn:
+    id: "settings_stats"
+- assertVisible:
+    id: "screen_usage_stats"
+- assertVisible:
+    id: "usage_day_0"
+- scrollUntilVisible:
+    element:
+      id: "usage_day_6"
+- assertVisible:
+    id: "usage_day_6"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "screen_settings"

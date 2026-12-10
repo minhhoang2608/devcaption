@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -104,7 +105,7 @@ class AppShellTest {
           keyStore = InMemoryKeyStore(bothKeys),
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
-          settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
+          settingsContent = { _ -> Box(Modifier.fillMaxSize().testTag("screen_settings")) },
         )
       }
     }
@@ -115,6 +116,30 @@ class AppShellTest {
     rule.onNodeWithTag("action_back").performClick()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
     rule.onNodeWithTag("tab_live").assertIsDisplayed()
+  }
+
+  @Test
+  fun settingsOpensStatsAndBackReturns() {
+    rule.setContent {
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(bothKeys),
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+          settingsContent = { open ->
+            Box(Modifier.fillMaxSize().testTag("screen_settings").clickable { open() })
+          },
+          statsContent = { Box(Modifier.fillMaxSize().testTag("screen_usage_stats")) },
+        )
+      }
+    }
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("screen_settings").performClick()
+    rule.onNodeWithTag("screen_usage_stats").assertExists()
+    rule.onNodeWithTag("tab_live").assertDoesNotExist()
+    rule.onNodeWithText("Thống kê").assertIsDisplayed()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("screen_settings").assertExists()
   }
 
   @Test
@@ -137,7 +162,7 @@ class AppShellTest {
           keyStore = InMemoryKeyStore(bothKeys),
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
-          settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
+          settingsContent = { _ -> Box(Modifier.fillMaxSize().testTag("screen_settings")) },
         )
       }
     }
@@ -156,7 +181,7 @@ class AppShellTest {
           keyStore = InMemoryKeyStore(),
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
-          settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
+          settingsContent = { _ -> Box(Modifier.fillMaxSize().testTag("screen_settings")) },
         )
       }
     }

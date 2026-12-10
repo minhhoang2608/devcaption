@@ -41,6 +41,7 @@ import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
+import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 import kotlinx.coroutines.flow.filterNotNull
@@ -54,7 +55,8 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
   keyStore: KeyStore =
     (LocalContext.current.applicationContext as DevCaptionApp).container.keyStore,
-  settingsContent: @Composable () -> Unit = { SettingsRoute() },
+  settingsContent: @Composable (onOpenStats: () -> Unit) -> Unit = { SettingsRoute(it) },
+  statsContent: @Composable () -> Unit = { UsageStatsRoute() },
   incomingTextBus: IncomingTextBus =
     (LocalContext.current.applicationContext as DevCaptionApp).container.incomingTextBus,
 ) {
@@ -69,7 +71,8 @@ fun DevCaptionAppShell(
   }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
-  val onSettings = currentRoute == SETTINGS_ROUTE
+  val onStats = currentRoute == STATS_ROUTE
+  val onSettings = currentRoute == SETTINGS_ROUTE || onStats
   val currentTab =
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
@@ -81,7 +84,15 @@ fun DevCaptionAppShell(
       if (!onHistory)
         TopAppBar(
           title = {
-            Text(stringResource(if (onSettings) R.string.action_settings else currentTab.label))
+            Text(
+              stringResource(
+                when {
+                  onStats -> R.string.stats_title
+                  onSettings -> R.string.action_settings
+                  else -> currentTab.label
+                }
+              )
+            )
           },
           navigationIcon = {
             if (onSettings) {
@@ -176,7 +187,10 @@ fun DevCaptionAppShell(
           }
         )
       }
-      composable(SETTINGS_ROUTE) { settingsContent() }
+      composable(SETTINGS_ROUTE) {
+        settingsContent { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
+      }
+      composable(STATS_ROUTE) { statsContent() }
     }
   }
 }
