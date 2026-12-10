@@ -53,6 +53,8 @@ import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
+import io.github.minhhoang2608.devcaption.domain.SessionRecorder
+import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
@@ -66,6 +68,8 @@ import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -162,6 +166,25 @@ class AppContainer(
   val sessionRepository: SessionRepository by lazy {
     if (isE2E) FakeSessionRepository() else RoomSessionRepository(database.sessionDao())
   }
+
+  /** Records each live session (and its captions) into [sessionRepository]. */
+  val sessionRecordingObserver: SessionRecordingObserver by lazy {
+    val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
+    SessionRecordingObserver(
+      liveSessionController.state,
+      liveSessionController.captions,
+      recorderFactory = {
+        SessionRecorder(sessionRepository, clock) { startedAt ->
+          appContext.getString(
+            R.string.session_default_title,
+            formatter.format(Instant.ofEpochMilli(startedAt)),
+          )
+        }
+      },
+      scope = appScope,
+    )
+  }
+
   val database: AppDatabase by lazy {
     if (isE2E) AppDatabase.inMemory(appContext) else AppDatabase.build(appContext)
   }

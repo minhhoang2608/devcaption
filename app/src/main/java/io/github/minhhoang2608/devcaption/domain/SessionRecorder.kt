@@ -1,0 +1,65 @@
+package io.github.minhhoang2608.devcaption.domain
+
+import java.time.Clock
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Records one live session into a [SessionRepository]: final captions become segments, and their
+ * translations are written when they arrive. Every write is durable when it returns, so a killed
+ * process keeps what was captured so far. Call [observe] from one coroutine at a time.
+ */
+class SessionRecorder(
+  private val repository: SessionRepository,
+  private val clock: Clock,
+  private val titleFor: (Long) -> String,
+) {
+  private var sessionId: Long = 0
+  private var startedAt: Long = 0
+  private val segmentIds = mutableMapOf<Long, Long>()
+  private val storedVietnamese = mutableMapOf<Long, String>()
+
+  /** Creates a new session; resets all state of any previous one. */
+  suspend fun start() {
+    segmentIds.clear()
+    storedVietnamese.clear()
+    startedAt = clock.millis()
+    sessionId = repository.startSession(startedAt)
+    repository.renameSession(sessionId, titleFor(startedAt))
+  }
+
+  /** Collects [captions] until cancelled. Interim captions are never stored. */
+  suspend fun observe(captions: Flow<List<Caption>>) {
+    captions.collect { list -> list.filterNot { it.isInterim }.forEach { record(it) } }
+  }
+
+  private suspend fun record(caption: Caption) {
+    var segmentId = segmentIds[caption.id]
+    if (segmentId == null) {
+      segmentId =
+        repository.appendSegment(
+          sessionId,
+          TranscriptSegment(
+            id = 0,
+            sessionId = sessionId,
+            speakerIndex = caption.speakerIndex,
+            startMs = clock.millis() - startedAt,
+            textEn = caption.english,
+            textVi = null,
+            engine = null,
+          ),
+        )
+      segmentIds[caption.id] = segmentId
+    }
+    val vi = caption.vietnamese
+    val source = caption.source
+    if (vi != null && source != null && storedVietnamese[caption.id] != vi) {
+      repository.updateSegmentTranslation(segmentId, vi, source)
+      storedVietnamese[caption.id] = vi
+    }
+  }
+
+  /** Stores the wall-clock duration since [start]. */
+  suspend fun stop() {
+    repository.finishSession(sessionId, ((clock.millis() - startedAt) / 1000).toInt())
+  }
+}
