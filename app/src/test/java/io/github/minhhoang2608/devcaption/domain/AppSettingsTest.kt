@@ -16,4 +16,12 @@ class AppSettingsTest {
     assertTrue(s.fallbackModels.isEmpty())
     assertEquals(16..32, AppSettings.CAPTION_SIZE_RANGE)
   }
+
+  @Test
+  fun englishSizeIsSeventyPercentOfVietnameseRoundedHalfUp() {
+    assertEquals(11, enCaptionSizeFor(16))
+    assertEquals(14, enCaptionSizeFor(20))
+    assertEquals(22, enCaptionSizeFor(32))
+    assertEquals(18, AppSettings(captionSizeViSp = 25).captionSizeEnSp)
+  }
 }

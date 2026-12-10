@@ -47,13 +47,12 @@ class DataStoreSettingsRepositoryTest {
     repo.setDefaultModel("x/y:free")
     repo.setFallbackModels(listOf("b/b", "a/a", "c/c"))
     repo.setCaptionSizeViSp(24)
-    repo.setCaptionSizeEnSp(18)
     repo.setDailyCap(500)
     repo.setOfflineOnly(true)
     scope.shutdown()
     val (repo2, scope2) = open()
     assertEquals(
-      AppSettings("x/y:free", listOf("b/b", "a/a", "c/c"), 24, 18, 500, true),
+      AppSettings("x/y:free", listOf("b/b", "a/a", "c/c"), 24, 500, true),
       repo2.settings.first(),
     )
     repo2.setFallbackModels(emptyList())
@@ -65,14 +64,10 @@ class DataStoreSettingsRepositoryTest {
   fun sizesAreClampedAndCapRejected() = runBlocking {
     val (repo, scope) = open()
     repo.setCaptionSizeViSp(10)
-    repo.setCaptionSizeEnSp(40)
     assertEquals(16, repo.settings.first().captionSizeViSp)
-    assertEquals(32, repo.settings.first().captionSizeEnSp)
     repo.setCaptionSizeViSp(24)
     assertEquals(24, repo.settings.first().captionSizeViSp)
-    repo.setCaptionSizeEnSp(10)
     repo.setCaptionSizeViSp(40)
-    assertEquals(16, repo.settings.first().captionSizeEnSp)
     assertEquals(32, repo.settings.first().captionSizeViSp)
     repo.setDailyCap(7)
     for (bad in listOf(0, -5)) {

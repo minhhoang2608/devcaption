@@ -1,0 +1,30 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+- scrollUntilVisible:
+    element:
+      id: "pref_offline_only"
+- tapOn:
+    id: "pref_offline_only"
+- scrollUntilVisible:
+    element:
+      id: "pref_daily_cap"
+- tapOn:
+    id: "pref_daily_cap"
+- eraseText: 10
+- inputText: "500"
+- hideKeyboard
+- assertVisible: "500"
+- scrollUntilVisible:
+    element:
+      id: "pack_download"
+- tapOn:
+    id: "pack_download"
+- extendedWaitUntil:
+    visible: "Xoá"
+    timeout: 10000

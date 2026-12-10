@@ -6,13 +6,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,5 +85,117 @@ class SettingsScreenTest {
     rule.onNodeWithTag("key_check_progress_openrouter").assertIsDisplayed()
     rule.onNodeWithTag("key_check_openrouter").assertIsNotEnabled()
     rule.onNodeWithTag("key_check_progress_deepgram").assertDoesNotExist()
+  }
+
+  private fun showPrefs(prefs: PrefsState, actions: PrefsActions = PrefsActions()) =
+    rule.setContent {
+      DevCaptionTheme {
+        SettingsScreen(SettingsUiState(prefs = prefs), { _, _ -> }, {}, {}, prefsActions = actions)
+      }
+    }
+
+  @Test
+  fun captionSection_showsValueLabelAndSlider() {
+    showPrefs(PrefsState())
+    rule.onNodeWithTag("pref_caption_slider").performScrollTo().assertIsDisplayed()
+    rule
+      .onNodeWithText("Tiếng Việt: 20 sp · Tiếng Anh: 14 sp")
+      .performScrollTo()
+      .assertIsDisplayed()
+    rule.onNodeWithText("Cỡ chữ phụ đề").assertExists()
+  }
+
+  @Test
+  fun dailyCap_errorAndHelper() {
+    showPrefs(PrefsState(dailyCapInput = "", dailyCapError = true))
+    rule
+      .onNodeWithTag("pref_daily_cap_error", useUnmergedTree = true)
+      .performScrollTo()
+      .assertIsDisplayed()
+    rule.onNodeWithText("Nhập một số từ 1 trở lên.").assertExists()
+  }
+
+  @Test
+  fun dailyCap_showsGroupedValueAndHelper() {
+    showPrefs(PrefsState(dailyCapInput = "1.000"))
+    rule.onNodeWithText("1.000").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithText("Tính theo ngày UTC. Hết lượt sẽ chuyển sang dịch offline.").assertExists()
+  }
+
+  @Test
+  fun offlineSwitch_reflectsStoredValueAndToggles() {
+    var toggled: Boolean? = null
+    showPrefs(PrefsState(offlineOnly = true), PrefsActions(onOfflineOnly = { toggled = it }))
+    rule.onNodeWithTag("pref_offline_only").performScrollTo().assertIsOn()
+    rule.onNodeWithTag("pref_offline_only").performClick()
+    assertEquals(false, toggled)
+  }
+
+  @Test
+  fun models_radioAndMoveButtons() {
+    var moved: Pair<Int, Boolean>? = null
+    var picked: String? = null
+    showPrefs(
+      PrefsState(
+        models = listOf("a:free", "b:free"),
+        defaultModel = "a:free",
+        fallbackModels = listOf("b:free", "c:free"),
+      ),
+      PrefsActions(onDefaultModel = { picked = it }, onMoveFallback = { i, up -> moved = i to up }),
+    )
+    rule.onNodeWithTag("pref_default_model_1").performScrollTo().performClick()
+    assertEquals("b:free", picked)
+    rule.onNodeWithTag("pref_fallback_up_0").performScrollTo().assertIsNotEnabled()
+    rule.onNodeWithTag("pref_fallback_down_1").assertIsNotEnabled()
+    rule.onNodeWithTag("pref_fallback_down_0").performClick()
+    assertEquals(0 to false, moved)
+  }
+
+  @Test
+  fun pack_notDownloaded_showsDownloadButton() {
+    var downloads = 0
+    showPrefs(
+      PrefsState(pack = PackState.NotDownloaded),
+      PrefsActions(onDownloadPack = { downloads++ }),
+    )
+    rule.onNodeWithText("Chưa tải gói dịch offline.").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithTag("pack_download").performScrollTo().performClick()
+    assertEquals(1, downloads)
+    rule.onNodeWithText("Tải về (~30 MB, chỉ Wi‑Fi)").assertExists()
+  }
+
+  @Test
+  fun pack_downloading_showsPercentAndProgressOnly() {
+    showPrefs(PrefsState(pack = PackState.Downloading(40)))
+    rule.onNodeWithText("Đang tải… 40%").performScrollTo().assertIsDisplayed()
+    rule
+      .onNodeWithTag("pack_progress")
+      .assertIsDisplayed()
+      .assertRangeInfoEquals(androidx.compose.ui.semantics.ProgressBarRangeInfo(0.4f, 0f..1f))
+    rule.onNodeWithTag("pack_download").assertDoesNotExist()
+    rule.onNodeWithTag("pack_delete").assertDoesNotExist()
+  }
+
+  @Test
+  fun pack_downloaded_showsDelete() {
+    var deletes = 0
+    showPrefs(PrefsState(pack = PackState.Downloaded), PrefsActions(onDeletePack = { deletes++ }))
+    rule.onNodeWithText("Đã tải, dịch offline sẵn sàng.").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithText("Xoá").performScrollTo().performClick()
+    assertEquals(1, deletes)
+  }
+
+  @Test
+  fun pack_wifiRequiredAndFailed_offerRetry() {
+    showPrefs(PrefsState(pack = PackState.WifiRequired))
+    rule.onNodeWithText("Cần kết nối Wi‑Fi để tải gói dịch.").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithTag("pack_download").assertExists()
+  }
+
+  @Test
+  fun pack_failed_showsMessage() {
+    showPrefs(PrefsState(pack = PackState.Failed))
+    rule.onNodeWithText("Tải gói thất bại, thử lại sau.").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithTag("pack_download").assertExists()
   }
 }

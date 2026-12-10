@@ -23,8 +23,6 @@ class FakeSettingsRepositoryTest {
       assertEquals(50, awaitItem().dailyCap)
       r.setCaptionSizeViSp(24)
       assertEquals(24, awaitItem().captionSizeViSp)
-      r.setCaptionSizeEnSp(18)
-      assertEquals(18, awaitItem().captionSizeEnSp)
     }
   }
 
@@ -42,11 +40,10 @@ class FakeSettingsRepositoryTest {
   fun captionSizeClamped() = runTest {
     val r = FakeSettingsRepository()
     r.setCaptionSizeViSp(100)
-    r.setCaptionSizeEnSp(1)
     r.settings.test {
       val s = awaitItem()
       assertEquals(32, s.captionSizeViSp)
-      assertEquals(16, s.captionSizeEnSp)
+      assertEquals(22, s.captionSizeEnSp)
     }
   }
 

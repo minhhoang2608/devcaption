@@ -8,34 +8,60 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.PackState
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsRoute(modifier: Modifier = Modifier) {
   val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)
   val state by vm.state.collectAsStateWithLifecycle()
-  SettingsScreen(state, vm::onInputChange, vm::onSave, vm::onCheck, modifier)
+  val actions =
+    PrefsActions(
+      onDefaultModel = vm::onDefaultModel,
+      onMoveFallback = vm::onMoveFallback,
+      onCaptionSize = vm::onCaptionSize,
+      onDailyCapInput = vm::onDailyCapInput,
+      onOfflineOnly = vm::onOfflineOnly,
+      onDownloadPack = vm::onDownloadPack,
+      onDeletePack = vm::onDeletePack,
+    )
+  SettingsScreen(state, vm::onInputChange, vm::onSave, vm::onCheck, modifier, actions)
 }
 
 @Composable
@@ -45,6 +71,7 @@ fun SettingsScreen(
   onSave: (KeyService) -> Unit,
   onCheck: (KeyService) -> Unit,
   modifier: Modifier = Modifier,
+  prefsActions: PrefsActions = PrefsActions(),
 ) {
   Column(
     modifier =
@@ -58,6 +85,10 @@ fun SettingsScreen(
     state.keys.forEach { (service, section) ->
       KeySection(service, section, onInputChange, onSave, onCheck)
     }
+    ModelsSection(state.prefs, prefsActions)
+    CaptionSizeSection(state.prefs, prefsActions)
+    LimitsSection(state.prefs, prefsActions)
+    PackSection(state.prefs.pack, prefsActions)
   }
 }
 
@@ -147,3 +178,174 @@ private fun CheckUi.text(): String =
       if (code != null) stringResource(R.string.key_other_error, code, message)
       else stringResource(R.string.key_other_error_no_code, message)
   }
+
+@Composable
+private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(stringResource(R.string.pref_models_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.pref_default_model), style = MaterialTheme.typography.labelLarge)
+    prefs.models.forEachIndexed { i, id ->
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .selectable(
+              selected = id == prefs.defaultModel,
+              role = Role.RadioButton,
+              onClick = { actions.onDefaultModel(id) },
+            )
+            .testTag("pref_default_model_$i"),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        RadioButton(selected = id == prefs.defaultModel, onClick = null)
+        Text(
+          id,
+          modifier = Modifier.padding(start = 8.dp),
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      }
+    }
+    Text(stringResource(R.string.pref_fallback_models), style = MaterialTheme.typography.labelLarge)
+    prefs.fallbackModels.forEachIndexed { i, id ->
+      Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(id, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        IconButton(
+          onClick = { actions.onMoveFallback(i, true) },
+          enabled = i > 0,
+          modifier = Modifier.testTag("pref_fallback_up_$i"),
+        ) {
+          Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.pref_move_up))
+        }
+        IconButton(
+          onClick = { actions.onMoveFallback(i, false) },
+          enabled = i < prefs.fallbackModels.lastIndex,
+          modifier = Modifier.testTag("pref_fallback_down_$i"),
+        ) {
+          Icon(painterResource(R.drawable.ic_arrow_down), stringResource(R.string.pref_move_down))
+        }
+      }
+      HorizontalDivider()
+    }
+  }
+}
+
+@Composable
+private fun CaptionSizeSection(prefs: PrefsState, actions: PrefsActions) {
+  val range = AppSettings.CAPTION_SIZE_RANGE
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(stringResource(R.string.pref_caption_title), style = MaterialTheme.typography.titleMedium)
+    Slider(
+      value = prefs.captionViSp.toFloat(),
+      onValueChange = { actions.onCaptionSize(it.roundToInt()) },
+      valueRange = range.first.toFloat()..range.last.toFloat(),
+      steps = range.last - range.first - 1,
+      modifier = Modifier.testTag("pref_caption_slider"),
+    )
+    Text(
+      stringResource(R.string.pref_caption_value, prefs.captionViSp, prefs.captionEnSp),
+      style = MaterialTheme.typography.bodyMedium,
+      modifier = Modifier.testTag("pref_caption_value"),
+    )
+    Text(
+      stringResource(R.string.pref_caption_preview_vi),
+      fontSize = prefs.captionViSp.sp,
+      fontWeight = FontWeight.Medium,
+    )
+    Text(
+      stringResource(R.string.pref_caption_preview_en),
+      fontSize = prefs.captionEnSp.sp,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+@Composable
+private fun LimitsSection(prefs: PrefsState, actions: PrefsActions) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(stringResource(R.string.pref_limits_title), style = MaterialTheme.typography.titleMedium)
+    OutlinedTextField(
+      value = prefs.dailyCapInput,
+      onValueChange = actions.onDailyCapInput,
+      label = { Text(stringResource(R.string.pref_daily_cap)) },
+      singleLine = true,
+      isError = prefs.dailyCapError,
+      supportingText = {
+        if (prefs.dailyCapError) {
+          Text(
+            stringResource(R.string.pref_daily_cap_error),
+            modifier = Modifier.testTag("pref_daily_cap_error"),
+          )
+        } else {
+          Text(stringResource(R.string.pref_daily_cap_helper))
+        }
+      },
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+      modifier = Modifier.fillMaxWidth().testTag("pref_daily_cap"),
+    )
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .toggleable(
+            value = prefs.offlineOnly,
+            role = Role.Switch,
+            onValueChange = actions.onOfflineOnly,
+          )
+          .testTag("pref_offline_only"),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(stringResource(R.string.pref_offline_only), style = MaterialTheme.typography.bodyLarge)
+        Text(
+          stringResource(R.string.pref_offline_only_subtitle),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Switch(checked = prefs.offlineOnly, onCheckedChange = null)
+    }
+  }
+}
+
+@Composable
+private fun PackSection(pack: PackState, actions: PrefsActions) {
+  val stateText =
+    when (pack) {
+      PackState.NotDownloaded -> stringResource(R.string.pack_not_downloaded)
+      is PackState.Downloading -> stringResource(R.string.pack_downloading, pack.percent)
+      PackState.Downloaded -> stringResource(R.string.pack_downloaded)
+      PackState.WifiRequired -> stringResource(R.string.pack_wifi_required)
+      PackState.Failed -> stringResource(R.string.pack_failed)
+    }
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(stringResource(R.string.pack_section_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.pack_title), style = MaterialTheme.typography.bodyLarge)
+    Text(
+      stateText,
+      style = MaterialTheme.typography.bodyMedium,
+      modifier = Modifier.testTag("pack_state"),
+    )
+    when (pack) {
+      is PackState.Downloading ->
+        LinearProgressIndicator(
+          progress = { pack.percent / 100f },
+          modifier = Modifier.fillMaxWidth().testTag("pack_progress"),
+        )
+      PackState.Downloaded ->
+        OutlinedButton(
+          onClick = actions.onDeletePack,
+          shape = CircleShape,
+          modifier = Modifier.testTag("pack_delete"),
+        ) {
+          Text(stringResource(R.string.pack_delete))
+        }
+      else ->
+        Button(
+          onClick = actions.onDownloadPack,
+          shape = CircleShape,
+          modifier = Modifier.testTag("pack_download"),
+        ) {
+          Text(stringResource(R.string.pack_download))
+        }
+    }
+  }
+}
