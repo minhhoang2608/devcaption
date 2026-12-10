@@ -24,10 +24,4 @@ class SpeakerPaletteTest {
       DarkSpeakerPalette,
     )
   }
-
-  @Test
-  fun speakerColor_wraps() {
-    assertEquals(LightSpeakerPalette[1], speakerColor(7, dark = false))
-    assertEquals(DarkSpeakerPalette[2], speakerColor(2, dark = true))
-  }
 }

@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
@@ -426,6 +427,47 @@ class RealLiveSessionControllerTest {
     assertEquals(1, c.captions.value.size)
     c.start()
     assertTrue(c.captions.value.isEmpty())
+    c.stop()
+  }
+
+  @Test
+  fun speakerNumberingRestartsOnNextStart() = runTest {
+    val rounds =
+      ArrayDeque(listOf(SpeechEvent.Final("From A.", 1), SpeechEvent.Final("From B.", 0)))
+    val oneFinalPerSession =
+      object : SpeechEngine {
+        override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> =
+          kotlinx.coroutines.flow.flow {
+            emit(rounds.removeFirst())
+            audio.collect {}
+          }
+
+        override fun keepAlive() = Unit
+
+        override fun close() = Unit
+      }
+    val c =
+      RealLiveSessionController(
+        FakeAudioSource(),
+        oneFinalPerSession,
+        FakeTranslateEngine(),
+        RecordingLauncher(),
+        this,
+        FakeUsageCounter(),
+        clockAt(base),
+      )
+    c.start()
+    runCurrent()
+    assertEquals(listOf("From A."), c.captions.value.map { it.english })
+    assertEquals(1, c.captions.value.single().speakerIndex)
+    c.stop()
+    c.start()
+    assertTrue(c.captions.value.isEmpty())
+    runCurrent()
+    val b = c.captions.value.single()
+    assertEquals("From B.", b.english)
+    assertEquals(0, b.speakerIndex)
+    assertEquals("Người 1", SpeakerLabels("Người %d").label(b.speakerIndex))
     c.stop()
   }
 }

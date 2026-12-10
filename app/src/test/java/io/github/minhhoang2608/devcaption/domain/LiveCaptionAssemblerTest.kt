@@ -166,4 +166,28 @@ class LiveCaptionAssemblerTest {
     runCurrent()
     assertEquals(0, flow.subscriptionCount.value)
   }
+
+  @Test
+  fun new_session_restarts_speaker_numbering() = runTest {
+    val labels = SpeakerLabels("Người %d")
+    val flowA = MutableSharedFlow<SpeechEvent>()
+    val scopeA = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+    val a = LiveSession(flowA, RecordingEngine(), scopeA)
+    runCurrent()
+    flowA.emit(SpeechEvent.Final("From A.", 1))
+    runCurrent()
+    assertEquals("Người 2", labels.label(a.captions.value.single().speakerIndex))
+    scopeA.cancel()
+    runCurrent()
+
+    val flowB = MutableSharedFlow<SpeechEvent>()
+    val b = LiveSession(flowB, RecordingEngine(), backgroundScope)
+    runCurrent()
+    flowB.emit(SpeechEvent.Final("From B.", 0))
+    runCurrent()
+    val only = b.captions.value.single()
+    assertEquals("From B.", only.english)
+    assertEquals(0, only.speakerIndex)
+    assertEquals("Người 1", labels.label(only.speakerIndex))
+  }
 }

@@ -1,7 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 
 val LightSpeakerPalette: List<Color> =
   listOf(
@@ -22,6 +21,3 @@ val DarkSpeakerPalette: List<Color> =
     Color(0xFFFFB74D),
     Color(0xFF4DD0E1),
   )
-
-fun speakerColor(index: Int, dark: Boolean): Color =
-  (if (dark) DarkSpeakerPalette else LightSpeakerPalette)[SpeakerLabels.paletteSlot(index)]
