@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DevCaption</string>
+    <string name="tab_translate">Dịch</string>
+    <string name="tab_live">Trực tiếp</string>
+    <string name="tab_glossary">Thuật ngữ</string>
+    <string name="action_history">Lịch sử</string>
+    <string name="action_settings">Cài đặt</string>
 </resources>

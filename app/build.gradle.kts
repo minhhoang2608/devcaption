@@ -36,6 +36,8 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
 
+  testOptions { unitTests.isIncludeAndroidResources = true }
+
   buildFeatures {
     compose = true
     buildConfig = true
@@ -56,6 +58,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.material3)
+  implementation(libs.androidx.navigation.compose)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.okhttp)
@@ -67,6 +70,8 @@ dependencies {
 
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.okhttp.mockwebserver)
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.turbine)
   testImplementation(libs.junit4)
