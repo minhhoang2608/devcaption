@@ -18,6 +18,12 @@ Các màn chưa có mockup (Lịch sử, Transcript, Cài đặt, Thống kê, c
 - **Điều hướng dưới đáy:** ba tab **Dịch · Trực tiếp · Thuật ngữ** (Material 3 `NavigationBar`, chỉ báo tab đang chọn màu `primary-container`).
 - **Thanh trạng thái phụ** (`stat`) ở cuối nội dung: lượt đã dùng / còn lại, hoặc nguồn nhận dạng và số lượt LLM còn.
 - Lỗi mạng: thanh mỏng ngay dưới thanh trên, không dùng hộp thoại.
+- Câu trên thanh lỗi khi dịch thất bại (màn Dịch), mỗi loại lỗi một câu; ô nhập giữ nguyên:
+  - Hết lượt (vượt 18 lượt/phút hoặc hạn mức ngày): "Đã hết lượt dịch hôm nay, chuyển sang dịch offline."
+  - Hết credit OpenRouter: "Hết credit OpenRouter."
+  - Sai API key: "API key không hợp lệ, kiểm tra trong Cài đặt."
+  - Quá giờ hoặc lỗi mạng: "Lỗi mạng, thử lại sau."
+  - Chưa tải gói ML Kit: "Chưa tải gói dịch offline."
 
 ## Token
 
