@@ -21,6 +21,7 @@ class FakeLiveSessionController(
   private val _elapsed = MutableStateFlow(0)
   private val _level = MutableStateFlow(0f)
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
+  private val _selfSpeaking = MutableStateFlow(false)
   private var ticker: Job? = null
   private var next = 0
 
@@ -28,6 +29,14 @@ class FakeLiveSessionController(
   override val elapsedSeconds: StateFlow<Int> = _elapsed
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
+
+  override val selfSpeaking: StateFlow<Boolean> = _selfSpeaking
+
+  override fun setSelfSpeaking(active: Boolean) {
+    if (_state.value != ListenState.Listening) return
+    _selfSpeaking.value = active
+    _level.value = if (active) 0f else LEVEL
+  }
 
   override fun start() {
     if (_state.value != ListenState.Idle) return
@@ -42,6 +51,7 @@ class FakeLiveSessionController(
   override fun pause() {
     if (_state.value != ListenState.Listening) return
     ticker?.cancel()
+    _selfSpeaking.value = false
     _state.value = ListenState.Paused
     _level.value = 0f
   }
@@ -55,6 +65,7 @@ class FakeLiveSessionController(
 
   override fun stop() {
     ticker?.cancel()
+    _selfSpeaking.value = false
     _state.value = ListenState.Idle
     _elapsed.value = 0
     _level.value = 0f

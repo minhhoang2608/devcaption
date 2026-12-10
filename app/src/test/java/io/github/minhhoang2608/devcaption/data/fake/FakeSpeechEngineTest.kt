@@ -46,4 +46,14 @@ class FakeSpeechEngineTest {
     e.close()
     e.events(emptyFlow()).test { awaitComplete() }
   }
+
+  @Test
+  fun keepAliveIsHarmlessNoOp() = runTest {
+    val e = FakeSpeechEngine()
+    e.keepAlive()
+    e.events(emptyFlow()).test {
+      repeat(3) { awaitItem() }
+      awaitComplete()
+    }
+  }
 }

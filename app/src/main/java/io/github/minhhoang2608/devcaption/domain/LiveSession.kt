@@ -29,6 +29,12 @@ interface LiveSessionController {
   val audioLevel: StateFlow<Float>
   val captions: StateFlow<List<Caption>>
 
+  /**
+   * True while the user is speaking and audio is withheld from the engine. Distinct from
+   * [ListenState.Paused]: the session, timer and connection stay alive.
+   */
+  val selfSpeaking: StateFlow<Boolean>
+
   fun start()
 
   fun stop()
@@ -36,4 +42,10 @@ interface LiveSessionController {
   fun pause()
 
   fun resume()
+
+  /**
+   * Withholds ([active] = true) or resumes audio. No-op unless the state is
+   * [ListenState.Listening].
+   */
+  fun setSelfSpeaking(active: Boolean)
 }
