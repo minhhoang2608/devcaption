@@ -78,7 +78,7 @@ apply() {
     fi
     used_issues="$used_issues $issue"
     is_in_list "$role" "$touched" || touched="$touched $role"
-    ahead="$(jq -r --arg r "$role" '.roles[] | select(.role == $r) | (.working | length) + (.queued | length)' "$INPUT")"
+    ahead="$(jq -r --arg r "$role" '.roles[] | select(.role == $r) | (.working | length) + (.in_review | length) + (.queued | length)' "$INPUT")"
     ahead=$((ahead + ${added[$role]:-0}))
     added[$role]=$((${added[$role]:-0} + 1))
     gh issue edit "$issue" --add-label "agent:$role" >/dev/null
@@ -89,7 +89,7 @@ $role starts it as soon as it finishes the tickets before it."
     summary "Assigned #$issue -> $role"
   done < <(jq -c '.assignments[]?' "$RESULT_FILE")
 
-  # Every Dev with nothing running starts its next queued ticket now. A busy Dev takes it when it finishes.
+  # Every Dev with nothing running starts its next queued ticket now. A busy Dev (ticket not merged yet) takes it after its PR is merged.
   for role in $touched; do dev_next "$role"; done
 }
 

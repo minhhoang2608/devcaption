@@ -1,5 +1,5 @@
 # Dev agents dev-1, dev-2, dev-3 (all fullstack: UI and core/data). One job per role, each with its own concurrency group, so each Dev
-# works on one ticket at a time and at most three run in parallel.
+# works on one ticket at a time (from start until its PR is merged) and at most three run in parallel.
 # Triggers:
 #   - workflow_dispatch from factory scripts (assignment, changes requested, CI failed, rebase, resume)
 #   - issues:labeled when a HUMAN adds agent:dev-*, status:changes-requested or status:needs-rebase

@@ -41,7 +41,7 @@ Input: `.factory/input.json` with `eligible` (status:ready, no Dev yet, dependen
 
 - **Assign every eligible ticket now.** Do not wait for a Dev to be free. A Dev can hold many tickets: they wait in its queue (`status:ready` + `agent:dev-N`), and the Dev starts the next one itself when it finishes its current ticket. This runs whenever tickets become ready or a merge unblocks one, and every 30 minutes as a safety net.
 - `dev-1`, `dev-2` and `dev-3` are all fullstack: any Dev may take any ticket (ui, core, infra or both).
-- **Balance the queues:** give each ticket to the Dev with the least work (working + queued).
+- **Balance the queues:** give each ticket to the Dev with the least work (working + in review + queued). A Dev starts its next ticket only after its current PR is merged.
 - **Same module, same Dev:** tickets that touch the same module (the same Room tables or migration, the same screen, the same package, the same engine or client) go to one Dev so they run one after another. This outranks balancing.
 - You do not order a queue: the Dev takes its queue by priority, bugs before features, then the oldest ticket.
 - No tool calls are needed. Read the file and write the result.

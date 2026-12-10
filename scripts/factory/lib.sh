@@ -306,8 +306,8 @@ kick_assign() {
 # ---------- Dev queues ----------
 # The Tech Lead assigns tickets as soon as they are eligible, without waiting for a Dev to be free, so a Dev
 # can hold many tickets. A ticket that is assigned but not started is QUEUED: status:ready + agent:<role>.
-# Each Dev works one ticket at a time (the dev-N concurrency group) and, when it finishes one (PR opened,
-# waiting or escalated), takes the next queued ticket itself with dev_next. The resume sweep covers lost hand-offs.
+# Each Dev works one ticket at a time, from start until its PR is merged; after the merge (or when the ticket
+# is parked as waiting or closed by a decision) it takes the next queued ticket with dev_next. The resume sweep covers lost hand-offs.
 
 # Dev roles enabled by MAX_PARALLEL_DEVS, in DEV_ROLES_PRIORITY order (space separated).
 enabled_roles() {
@@ -326,13 +326,14 @@ queued_for_role() {
           | sort_by([.p, .b, .n]) | .[].n'
 }
 
-# True when a ticket of <role> is being worked on right now (a ticket in review is not: the Dev is free then).
 # shellcheck disable=SC2016
+# A Dev holds one ticket from start until its PR is merged: in progress, in review, sent back or rebasing.
+# It starts its next queued ticket only after the merge (review.sh merge -> dev_next).
 role_has_active_work() {
   local found
   found="$(gh issue list --state open --label "agent:$1" --limit 100 --json number,labels \
     --jq '.[] | select(([.labels[].name] | index("needs-human") | not)
-                       and ([.labels[].name] | any(. == "status:in-progress" or . == "status:changes-requested" or . == "status:needs-rebase")))
+                       and ([.labels[].name] | any(. == "status:in-progress" or . == "status:review" or . == "status:changes-requested" or . == "status:needs-rebase")))
               | .number')"
   [[ -n "$found" ]]
 }

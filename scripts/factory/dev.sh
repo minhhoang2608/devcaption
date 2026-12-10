@@ -169,8 +169,7 @@ apply() {
   if [[ "$outcome" == no_changes ]]; then
     dispatch tech-lead-review.yml -f pr="$pr"
   fi
-  # The ticket is in review, so this Dev is free: start the next ticket queued for it.
-  dev_next "$ROLE"
+  # The Dev stays on this ticket until its PR is merged (review.sh merge starts the next queued ticket).
 }
 
 # Save PR context for the agent: latest review feedback and, after a CI failure, the failed log.

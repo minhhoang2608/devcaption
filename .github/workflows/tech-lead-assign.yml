@@ -80,9 +80,10 @@ jobs:
             `.factory/input.json` contains `eligible` tickets (dependencies already merged, no Dev yet) and `roles`:
             for each Dev, the tickets it is `working` on, the PRs `in_review`, and its `queued` tickets.
             Goal: assign EVERY eligible ticket to a Dev now. Do not wait for a Dev to be free: a Dev can hold many
-            tickets, works through its queue one ticket at a time and starts the next one by itself.
+            tickets, works through its queue one ticket at a time (it starts the next one only after the PR of the
+            current one is merged) and starts the next one by itself.
             - dev-1, dev-2 and dev-3 are all fullstack: any of them may take any area (area:ui, area:core, area:infra).
-            - Keep the queues balanced: give each ticket to the Dev with the least work (working + queued).
+            - Keep the queues balanced: give each ticket to the Dev with the least work (working + in review + queued).
             - Tickets that touch the same module (the same DB tables or schema, the same screen, the same package,
               the same engine or client) go to the SAME Dev, so they run one after another instead of in parallel
               and do not conflict. This outranks balancing.

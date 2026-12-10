@@ -16,7 +16,7 @@ description: The shared workflow of the three fullstack Dev agents (dev-1, dev-2
 
 ## Your queue
 
-You may hold several tickets at once. Tickets you have not started are queued (`status:ready` + your `agent:dev-N`). You work on **one ticket at a time**; when you finish one (PR opened, `status:review`) the workflow starts the next queued ticket for you by itself. Do nothing about the queue: work only on the ticket of this run.
+You may hold several tickets at once. Tickets you have not started are queued (`status:ready` + your `agent:dev-N`). You work on **one ticket at a time, until its PR is merged into `dev`**: while the PR is in CI, review, changes requested or rebase, you start nothing else. Once the Tech Lead merges it, the workflow starts your next queued ticket by itself. Do nothing about the queue: work only on the ticket of this run.
 
 ## Planning run (Opus, only for newly assigned tickets)
 
