@@ -138,23 +138,51 @@ class SettingsScreenTest {
   }
 
   @Test
-  fun models_radioAndMoveButtons() {
-    var moved: Pair<Int, Boolean>? = null
-    var picked: String? = null
+  fun models_rowsMoveRemoveAndMarkers() {
+    var moved: Pair<String, Boolean>? = null
+    var removed: String? = null
+    var added: String? = null
     showPrefs(
       PrefsState(
-        models = listOf("a:free", "b:free"),
-        defaultModel = "a:free",
-        fallbackModels = listOf("b:free", "c:free"),
+        selectedModels = listOf("a:free", "b:free"),
+        catalogModels = listOf("c:free"),
+        unavailable = setOf("b:free"),
+        modelAddError = ModelAddError.NotFound,
       ),
-      PrefsActions(onDefaultModel = { picked = it }, onMoveFallback = { i, up -> moved = i to up }),
+      PrefsActions(
+        onMoveModel = { id, up -> moved = id to up },
+        onRemoveModel = { removed = it },
+        onAddCatalogModel = { added = it },
+      ),
     )
-    rule.onNodeWithTag("pref_default_model_1").performScrollTo().performClick()
-    assertEquals("b:free", picked)
-    rule.onNodeWithTag("pref_fallback_up_0").performScrollTo().assertIsNotEnabled()
-    rule.onNodeWithTag("pref_fallback_down_1").assertIsNotEnabled()
-    rule.onNodeWithTag("pref_fallback_down_0").performClick()
-    assertEquals(0 to false, moved)
+    rule.onNodeWithTag("pref_model_up_0").performScrollTo().assertIsNotEnabled()
+    rule.onNodeWithTag("pref_model_down_1").assertIsNotEnabled()
+    rule.onNodeWithTag("pref_model_unavailable_1").performScrollTo().assertIsDisplayed()
+    rule
+      .onNodeWithText("Không tìm thấy model này trên OpenRouter.")
+      .performScrollTo()
+      .assertIsDisplayed()
+    rule.onNodeWithTag("pref_model_down_0").performScrollTo().performClick()
+    assertEquals("a:free" to false, moved)
+    rule.onNodeWithTag("pref_model_remove_1").performClick()
+    assertEquals("b:free", removed)
+    rule.onNodeWithTag("pref_catalog_add_0").performScrollTo().performClick()
+    assertEquals("c:free", added)
+  }
+
+  @Test
+  fun models_removeDisabledWhenOneLeft_addButtonSendsTypedId() {
+    var adds = 0
+    var typed: String? = null
+    showPrefs(
+      PrefsState(selectedModels = listOf("a:free"), modelIdInput = "x/y"),
+      PrefsActions(onAddTypedModel = { adds++ }, onModelIdInput = { typed = it }),
+    )
+    rule.onNodeWithTag("pref_model_remove_0").performScrollTo().assertIsNotEnabled()
+    rule.onNodeWithTag("pref_model_add").performScrollTo().performClick()
+    assertEquals(1, adds)
+    rule.onNodeWithTag("pref_model_id_input").performScrollTo().performTextInput("z")
+    assertEquals(true, typed?.contains("z"))
   }
 
   @Test
