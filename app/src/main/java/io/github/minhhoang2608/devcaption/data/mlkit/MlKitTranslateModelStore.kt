@@ -1,12 +1,8 @@
 package io.github.minhhoang2608.devcaption.data.mlkit
 
-import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.translate.TranslateRemoteModel
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Real [TranslateModelStore]. The manager is obtained lazily, so constructing this is free. */
 class MlKitTranslateModelStore : TranslateModelStore {
@@ -25,10 +21,4 @@ class MlKitTranslateModelStore : TranslateModelStore {
   override suspend fun delete(lang: String) {
     manager.deleteDownloadedModel(model(lang)).await()
   }
-}
-
-private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
-  addOnSuccessListener { cont.resume(it) }
-  addOnFailureListener { cont.resumeWithException(it) }
-  addOnCanceledListener { cont.cancel() }
 }
