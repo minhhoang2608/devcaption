@@ -17,7 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** Free (`:free`) OpenRouter models from `GET /models`, cached in memory for 24 hours. */
+/** OpenRouter model ids from `GET /models` (no key needed), cached in memory for 24 hours. */
 class OpenRouterModelCatalog(
   private val client: OkHttpClient,
   private val baseUrl: HttpUrl = OPENROUTER_BASE_URL.toHttpUrl(),
@@ -30,19 +30,29 @@ class OpenRouterModelCatalog(
   override suspend fun freeModels(): List<String> =
     mutex.withLock {
       val current = cached
-      if (current != null && clock.millis() - fetchedAt < TTL_MS) return current
+      if (current != null && clock.millis() - fetchedAt < TTL_MS) return current.filterFree()
       val fetched = fetch()
       if (fetched != null) {
         cached = fetched
         fetchedAt = clock.millis()
-        fetched
+        fetched.filterFree()
       } else {
-        current ?: emptyList()
+        current?.filterFree() ?: emptyList()
       }
     }
 
-  // The full lookup comes with the model-availability ticket; null means "could not load".
-  override suspend fun allModelIds(): Set<String>? = null
+  /** Every listed id (free or paid); null when the list could not be loaded. */
+  override suspend fun allModelIds(): Set<String>? =
+    mutex.withLock {
+      val current = cached
+      if (current != null && clock.millis() - fetchedAt < TTL_MS) return current.toSet()
+      val fetched = fetch() ?: return null
+      cached = fetched
+      fetchedAt = clock.millis()
+      fetched.toSet()
+    }
+
+  private fun List<String>.filterFree() = filter { it.endsWith(":free") }
 
   private suspend fun fetch(): List<String>? =
     withContext(Dispatchers.IO) {
@@ -51,9 +61,9 @@ class OpenRouterModelCatalog(
         client.newCall(request).execute().use { response ->
           if (!response.isSuccessful) return@use null
           val data = Json.parseToJsonElement(response.body!!.string()).jsonObject["data"]
-          (data as? JsonArray)
-            ?.mapNotNull { (it as? JsonObject)?.get("id")?.jsonPrimitive?.content }
-            ?.filter { it.endsWith(":free") }
+          (data as? JsonArray)?.mapNotNull {
+            (it as? JsonObject)?.get("id")?.jsonPrimitive?.content
+          }
         }
       } catch (e: IOException) {
         null

@@ -96,4 +96,31 @@ class OpenRouterModelCatalogTest {
     server.enqueue(ok())
     assertEquals(expected, catalog.freeModels())
   }
+
+  @Test
+  fun allModelIdsReturnsEveryIdIncludingPaid() = runTest {
+    server.enqueue(ok())
+    assertEquals(setOf("a/one:free", "b/paid", "c/two:free", "d/three:free"), catalog.allModelIds())
+    assertEquals("/api/v1/models", server.takeRequest().path)
+  }
+
+  @Test
+  fun allModelIdsIsNullOnFailures() = runTest {
+    server.enqueue(MockResponse().setResponseCode(500))
+    assertEquals(null, catalog.allModelIds())
+    server.enqueue(MockResponse().setBody("not json"))
+    assertEquals(null, catalog.allModelIds())
+    server.enqueue(MockResponse().setBody("""{"data":"x"}"""))
+    assertEquals(null, catalog.allModelIds())
+    server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+    assertEquals(null, catalog.allModelIds())
+  }
+
+  @Test
+  fun freeModelsAndAllIdsShareOneFetch() = runTest {
+    server.enqueue(ok())
+    catalog.freeModels()
+    catalog.allModelIds()
+    assertEquals(1, server.requestCount)
+  }
 }
