@@ -36,8 +36,11 @@ class AppDatabaseTest {
   fun buildsInMemory() {
     assertNotNull(db.glossaryDao())
     assertNotNull(db.usageDayDao())
+    assertNotNull(db.historyDao())
     val t = tables()
-    assert("glossary" in t && "usage_day" in t) { "tables: $t" }
+    assert("glossary" in t && "usage_day" in t && "history" in t && "history_fts" in t) {
+      "tables: $t"
+    }
   }
 
   private fun insertTerm(term: String) =

@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.RealEngines
+import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
@@ -15,6 +16,7 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -81,7 +83,8 @@ class AppContainerTest {
   fun historyRepositoryIsStableInBothModes() {
     for (e2e in listOf(true, false)) {
       val c = AppContainer(context, isE2E = e2e)
-      assertTrue(c.historyRepository is FakeHistoryRepository)
+      assertEquals(e2e, c.historyRepository is FakeHistoryRepository)
+      if (!e2e) assertTrue(c.historyRepository is RoomHistoryRepository)
       assertSame(c.historyRepository, c.historyRepository)
     }
   }
