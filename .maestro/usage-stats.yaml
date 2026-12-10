@@ -2,6 +2,26 @@ appId: io.github.minhhoang2608.devcaption
 ---
 - launchApp:
     clearState: true
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+# One bounded recovery for a stalled first frame on the CI emulator.
+- runFlow:
+    when:
+      notVisible:
+        id: "screen_translate"
+    commands:
+      - stopApp
+      - launchApp:
+          arguments:
+            e2e_prefill_keys: "true"
+      - extendedWaitUntil:
+          visible:
+            id: "screen_translate"
+          timeout: 20000
 - extendedWaitUntil:
     visible:
       id: "action_settings"

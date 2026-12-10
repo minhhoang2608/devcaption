@@ -16,3 +16,5 @@ until the keys exist. It lives in a subfolder so `maestro test .maestro` does no
 Flows that don't test key saving can instead launch with `arguments: {e2e_prefill_keys: "true"}`; the E2E build then pre-fills dummy keys (ignored outside E2E). Without it the key store starts empty.
 
 Flows that open Dịch must launch with keys (`e2e_prefill_keys` or `save-keys`), and should wait for the first screen with `extendedWaitUntil` because a cold start after `clearState` can be slow on the CI emulator.
+
+Flows that open a top-bar action first (for example `action_settings`) should also launch with keys and wait for `screen_translate` before tapping.

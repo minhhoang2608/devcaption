@@ -212,4 +212,11 @@ class AppShellTest {
     rule.onNodeWithText("Cần API key Deepgram", substring = true).assertIsDisplayed()
     rule.onNodeWithTag("screen_live").assertDoesNotExist()
   }
+
+  @Test
+  fun topBarActions_showWithEmptyKeyStore() {
+    show(keys = emptyMap())
+    rule.onNodeWithTag("action_settings").assertIsDisplayed()
+    rule.onNodeWithTag("action_history").assertIsDisplayed()
+  }
 }
