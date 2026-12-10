@@ -87,7 +87,7 @@ dependencies {
 
 // Robolectric's Android runtimes come through Gradle, which retries and caches them. Robolectric's
 // own download from Maven Central fails often on CI runners, so tests run with robolectric.offline.
-// SDK 34 is the @Config sdk of most tests, 35 the targetSdk default. Another SDK needs its jar here.
+// SDK 34 is the @Config sdk of most tests, 35 the targetSdk default. Add a jar for another SDK.
 val robolectricRuntime by configurations.creating { isTransitive = false }
 
 dependencies {
