@@ -6,10 +6,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -18,7 +20,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.ui.theme.DarkSpeakerPalette
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.LightSpeakerPalette
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -115,7 +119,8 @@ class CaptionListTest {
     captions = (1L..30L).map { fin(it) }
     show()
     rule.waitForIdle()
-    rule.onAllNodesWithTag("caption_item")[0].performTouchInput { swipeDown() }
+    rule.onRoot().performTouchInput { swipeDown() }
+    rule.waitForIdle()
     rule.waitForIdle()
     captions = captions + fin(31)
     rule.waitForIdle()
@@ -136,5 +141,63 @@ class CaptionListTest {
     assertEquals(1, rule.onAllNodesWithTag("caption_source_offline").fetchSemanticsNodes().size)
     rule.onNodeWithText("offline").assertIsDisplayed()
     rule.onNodeWithText("online").assertDoesNotExist()
+  }
+
+  @Test
+  fun speakerLabel_isStable_acrossManyCaptions() {
+    val list =
+      mutableListOf(Caption(1, 0, "Caption first", "Vi first", CaptionSource.Online, false))
+    for (i in 2L..51L) {
+      list += Caption(i, (i % 5).toInt() + 1, "Caption $i", "Vi $i", CaptionSource.Online, false)
+    }
+    list += Caption(52, 0, "Caption last", "Vi last", CaptionSource.Online, false)
+    captions = list
+    show()
+    rule.waitForIdle()
+    val tags = rule.onAllNodesWithTag("caption_speaker")
+    val last = tags[tags.fetchSemanticsNodes().lastIndex]
+    last.assertTextEquals("Người 1")
+    val out = mutableListOf<TextLayoutResult>()
+    last
+      .fetchSemanticsNode()
+      .config
+      .getOrNull(SemanticsActions.GetTextLayoutResult)
+      ?.action
+      ?.invoke(out)
+    assertEquals(LightSpeakerPalette[0], out.first().layoutInput.style.color)
+  }
+
+  @Test
+  fun interim_hasNoSpeakerLabel() {
+    captions = listOf(Caption(1, 0, "Typing", null, null, true))
+    show()
+    rule.waitForIdle()
+    assertEquals(0, rule.onAllNodesWithTag("caption_speaker").fetchSemanticsNodes().size)
+  }
+
+  @Test
+  fun darkTheme_usesDarkSpeakerPalette() {
+    captions = listOf(Caption(1, 2, "Hello", "Xin chào", CaptionSource.Online, false))
+    rule.setContent { DevCaptionTheme(darkTheme = true) { CaptionList(captions, 20, 14) } }
+    rule.waitForIdle()
+    val out = mutableListOf<TextLayoutResult>()
+    rule
+      .onNodeWithTag("caption_speaker")
+      .fetchSemanticsNode()
+      .config
+      .getOrNull(SemanticsActions.GetTextLayoutResult)
+      ?.action
+      ?.invoke(out)
+    assertEquals(DarkSpeakerPalette[2], out.first().layoutInput.style.color)
+  }
+
+  @Test
+  fun speakerLabelResource_isVietnamese() {
+    val ctx =
+      androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    assertEquals(
+      "Người %d",
+      ctx.getString(io.github.minhhoang2608.devcaption.R.string.live_speaker_label),
+    )
   }
 }
