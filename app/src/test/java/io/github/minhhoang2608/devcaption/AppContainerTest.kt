@@ -244,4 +244,14 @@ class AppContainerTest {
     assertEquals(before, after)
     container.database.close()
   }
+
+  @Test
+  fun offlineTranslateEngineWiring() {
+    val real = AppContainer(context, isE2E = false)
+    assertTrue(real.offlineTranslateEngine is ProtectedTranslateEngine)
+    assertSame(real.offlineTranslateEngine, real.offlineTranslateEngine)
+    val e2e = AppContainer(context, isE2E = true)
+    assertTrue(e2e.offlineTranslateEngine is ProtectedTranslateEngine)
+    e2e.database.close()
+  }
 }

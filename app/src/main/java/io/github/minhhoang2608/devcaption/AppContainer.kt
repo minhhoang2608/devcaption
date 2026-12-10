@@ -18,6 +18,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
+import io.github.minhhoang2608.devcaption.data.fake.FakeOfflineTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
@@ -29,6 +30,8 @@ import io.github.minhhoang2608.devcaption.data.glossary.RoomGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
 import io.github.minhhoang2608.devcaption.data.mlkit.AndroidWifiStatus
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflinePackManager
+import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflineTranslator
+import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateEngine
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateModelStore
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterKeyChecker
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
@@ -235,6 +238,18 @@ class AppContainer(
     if (isE2E) FakeOfflinePackManager()
     else MlKitOfflinePackManager(MlKitTranslateModelStore(), AndroidWifiStatus(appContext))
   }
+
+  /** Offline ML Kit engine with glossary and protected segments; not yet wired into a chain. */
+  val offlineTranslateEngine: TranslateEngine by lazy {
+    ProtectedTranslateEngine(
+      MlKitTranslateEngine(
+        if (isE2E) FakeOfflineTranslator() else MlKitOfflineTranslator(),
+        offlinePackManager,
+        glossaryRepository::all,
+      )
+    )
+  }
+
   /** Deepgram outside E2E mode (Soniox backup comes later); the scripted Fake in E2E. */
   val speechEngine: SpeechEngine by lazy {
     if (isE2E) FakeSpeechEngine()
