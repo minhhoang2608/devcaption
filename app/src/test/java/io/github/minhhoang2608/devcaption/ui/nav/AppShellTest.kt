@@ -63,6 +63,16 @@ class AppShellTest {
   }
 
   @Test
+  fun timerChip_showsOnLiveTabOnly() {
+    show()
+    rule.onNodeWithTag("live_timer").assertDoesNotExist()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithTag("live_timer").assertIsDisplayed()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    rule.onNodeWithTag("live_timer").assertDoesNotExist()
+  }
+
+  @Test
   fun tappingEachTab_showsItsScreen() {
     show()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
