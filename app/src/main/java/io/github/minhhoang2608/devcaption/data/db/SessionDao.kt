@@ -1,0 +1,111 @@
+package io.github.minhhoang2608.devcaption.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class SessionDao {
+  @Insert abstract suspend fun insertSession(entity: SessionEntity): Long
+
+  @Insert abstract suspend fun insertSegmentRow(entity: SegmentEntity): Long
+
+  @Query("SELECT * FROM session ORDER BY startedAt DESC, id DESC")
+  abstract fun observeAllSessions(): Flow<List<SessionEntity>>
+
+  /** [match] is a ready FTS4 expression over the folded segment columns. */
+  @Query(
+    "SELECT s.* FROM segment s JOIN segment_fts ON s.rowid = segment_fts.rowid " +
+      "WHERE segment_fts MATCH :match"
+  )
+  abstract fun observeCandidatesMatch(match: String): Flow<List<SegmentEntity>>
+
+  /** [pattern] is a LIKE pattern with `\` as the escape character. */
+  @Query(
+    "SELECT * FROM segment WHERE textEnFolded LIKE :pattern ESCAPE '\\' " +
+      "OR textViFolded LIKE :pattern ESCAPE '\\'"
+  )
+  abstract fun observeCandidatesLike(pattern: String): Flow<List<SegmentEntity>>
+
+  @Query("SELECT * FROM session WHERE id = :id")
+  abstract fun observeSession(id: Long): Flow<SessionEntity?>
+
+  @Query("SELECT * FROM segment WHERE sessionId = :id ORDER BY startMs, id")
+  abstract fun observeSegments(id: Long): Flow<List<SegmentEntity>>
+
+  @Query(
+    "SELECT s.* FROM segment s JOIN segment_fts ON s.rowid = segment_fts.rowid " +
+      "WHERE segment_fts MATCH :match AND s.sessionId = :id ORDER BY s.startMs, s.id"
+  )
+  abstract fun observeSegmentsMatch(id: Long, match: String): Flow<List<SegmentEntity>>
+
+  @Query(
+    "SELECT * FROM segment WHERE sessionId = :id AND (textEnFolded LIKE :pattern ESCAPE '\\' " +
+      "OR textViFolded LIKE :pattern ESCAPE '\\') ORDER BY startMs, id"
+  )
+  abstract fun observeSegmentsLike(id: Long, pattern: String): Flow<List<SegmentEntity>>
+
+  @Query(
+    "UPDATE segment SET textVi = :textVi, textViFolded = :textViFolded, engine = :engine " +
+      "WHERE id = :segmentId"
+  )
+  abstract suspend fun updateTranslationRow(
+    segmentId: Long,
+    textVi: String,
+    textViFolded: String,
+    engine: String,
+  )
+
+  @Query("SELECT sessionId FROM segment WHERE id = :segmentId")
+  abstract suspend fun sessionIdOfSegment(segmentId: Long): Long?
+
+  @Query(
+    "UPDATE session SET " +
+      "llmCalls = (SELECT COUNT(*) FROM segment WHERE sessionId = :id AND engine = 'Online'), " +
+      "offlineCalls = (SELECT COUNT(*) FROM segment WHERE sessionId = :id AND engine = 'Offline') " +
+      "WHERE id = :id"
+  )
+  abstract suspend fun recomputeCalls(id: Long)
+
+  @Query("UPDATE session SET durationSec = :durationSec WHERE id = :id")
+  abstract suspend fun setDuration(id: Long, durationSec: Int)
+
+  @Query("UPDATE session SET title = :title, titleFolded = :titleFolded WHERE id = :id")
+  abstract suspend fun setTitle(id: Long, title: String, titleFolded: String)
+
+  @Query("DELETE FROM segment WHERE sessionId = :id") abstract suspend fun deleteSegments(id: Long)
+
+  @Query("DELETE FROM session WHERE id = :id") abstract suspend fun deleteSessionRow(id: Long)
+
+  @Transaction
+  open suspend fun appendSegment(entity: SegmentEntity): Long {
+    val exists = sessionExists(entity.sessionId)
+    if (!exists) return -1
+    val id = insertSegmentRow(entity)
+    recomputeCalls(entity.sessionId)
+    return id
+  }
+
+  @Query("SELECT COUNT(*) > 0 FROM session WHERE id = :id")
+  abstract suspend fun sessionExists(id: Long): Boolean
+
+  @Transaction
+  open suspend fun updateTranslation(
+    segmentId: Long,
+    textVi: String,
+    textViFolded: String,
+    engine: String,
+  ) {
+    val sessionId = sessionIdOfSegment(segmentId) ?: return
+    updateTranslationRow(segmentId, textVi, textViFolded, engine)
+    recomputeCalls(sessionId)
+  }
+
+  @Transaction
+  open suspend fun deleteSession(id: Long) {
+    deleteSegments(id)
+    deleteSessionRow(id)
+  }
+}

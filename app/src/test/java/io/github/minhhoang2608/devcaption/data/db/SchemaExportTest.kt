@@ -25,11 +25,11 @@ class SchemaExportTest {
   }
 
   @Test
-  fun version4SchemaIsCommitted() {
-    val file = File("schemas/io.github.minhhoang2608.devcaption.data.db.AppDatabase/4.json")
-    assertTrue(file.exists(), "missing ${file.path}")
+  fun version5SchemaIsCommitted() {
+    val file = File("schemas/io.github.minhhoang2608.devcaption.data.db.AppDatabase/5.json")
+    assertTrue(file.exists())
     val text = file.readText()
-    assertTrue(Regex("\"version\":\\s*4").containsMatchIn(text))
-    assertTrue("\"columnName\": \"translationFolded\"" in text)
+    assertTrue(Regex("\"version\":\\s*5").containsMatchIn(text))
+    assertTrue(text.contains("segment_fts"))
   }
 }

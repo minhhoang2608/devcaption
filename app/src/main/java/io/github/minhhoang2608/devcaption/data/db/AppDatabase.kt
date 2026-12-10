@@ -6,13 +6,21 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 /**
- * Version 4 (history + FTS4, usage_day.offlineCalls, glossary.translationFolded). Version bumps
- * need real Migrations, never destructive fallback.
+ * Version 5 (sessions, segments + FTS4; v4 glossary.translationFolded; v3 history + FTS4). Version
+ * bumps need real Migrations, never destructive fallback.
  */
 @Database(
   entities =
-    [GlossaryEntity::class, UsageDayEntity::class, HistoryEntity::class, HistoryFtsEntity::class],
-  version = 4,
+    [
+      GlossaryEntity::class,
+      UsageDayEntity::class,
+      HistoryEntity::class,
+      HistoryFtsEntity::class,
+      SessionEntity::class,
+      SegmentEntity::class,
+      SegmentFtsEntity::class,
+    ],
+  version = 5,
   exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,12 +30,14 @@ abstract class AppDatabase : RoomDatabase() {
 
   abstract fun historyDao(): HistoryDao
 
+  abstract fun sessionDao(): SessionDao
+
   companion object {
     const val FILE_NAME = "devcaption.db"
 
     fun build(context: Context): AppDatabase =
       Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, FILE_NAME)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
         .build()
 
     fun inMemory(context: Context): AppDatabase =
