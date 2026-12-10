@@ -12,6 +12,7 @@ import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
+import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryFileIo
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
@@ -63,6 +64,8 @@ import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
+import io.github.minhhoang2608.devcaption.ui.glossary.ContentResolverGlossaryFileIo
+import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryFileIo
 import io.github.minhhoang2608.devcaption.ui.translate.AndroidClipboard
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
@@ -140,6 +143,10 @@ class AppContainer(
   /** Room in normal builds; the Fake in E2E. */
   val glossaryRepository: GlossaryRepository by lazy {
     if (isE2E) FakeGlossaryRepository() else RoomGlossaryRepository(database)
+  }
+
+  val glossaryFileIo: GlossaryFileIo by lazy {
+    if (isE2E) FakeGlossaryFileIo() else ContentResolverGlossaryFileIo(appContext)
   }
 
   val glossarySeeder: GlossarySeeder by lazy {

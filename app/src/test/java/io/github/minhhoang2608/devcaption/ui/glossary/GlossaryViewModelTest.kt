@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.glossary
 
+import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryFileIo
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import kotlinx.coroutines.Dispatchers
@@ -27,12 +28,13 @@ class GlossaryViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private lateinit var repo: FakeGlossaryRepository
   private lateinit var vm: GlossaryViewModel
+  private val fileIo = FakeGlossaryFileIo()
 
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(dispatcher)
     repo = FakeGlossaryRepository()
-    vm = GlossaryViewModel(repo, debounceMillis = 300)
+    vm = GlossaryViewModel(repo, fileIo, debounceMillis = 300)
   }
 
   @AfterEach fun tearDown() = Dispatchers.resetMain()
@@ -168,5 +170,114 @@ class GlossaryViewModelTest {
       vm.onEvent(GlossaryEvent.Delete(entry))
       advanceUntilIdle()
       assertEquals(5, repo.all().size)
+    }
+
+  private fun TestScope.settle() {
+    advanceUntilIdle()
+    runCurrent()
+    advanceUntilIdle()
+  }
+
+  private fun TestScope.effects(): MutableList<GlossaryEffect> {
+    val list = mutableListOf<GlossaryEffect>()
+    vm.effects.onEach { list += it }.launchIn(backgroundScope)
+    runCurrent()
+    return list
+  }
+
+  @Test
+  fun export_thenImport_roundTripsWithoutDuplicates() =
+    runTest(dispatcher) {
+      val effects = effects()
+      val n = repo.all().size
+      vm.onEvent(GlossaryEvent.ExportFilePicked("f"))
+      settle()
+      val text = fileIo.files.getValue("f")
+      assertTrue(text.lines().first().startsWith("term,translation,keep_english,note"))
+      repo.all().forEach { assertTrue(text.contains(it.term)) }
+      assertEquals(GlossaryEffect.ExportDone(n), effects.single())
+      effects.clear()
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      settle()
+      assertEquals(GlossaryEffect.ImportDone(n, n, 0), effects.single())
+      assertEquals(n, repo.all().size)
+    }
+
+  @Test
+  fun import_mixOfNewAndExisting_countsAddedAndUpdated() =
+    runTest(dispatcher) {
+      val effects = effects()
+      val n = repo.all().size
+      val existing = repo.all().first().term
+      fileIo.files["f"] =
+        "term,translation,keep_english,note\r\n$existing,mới,false,\r\nbrand new,mới,false,\r\n"
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      settle()
+      assertEquals(GlossaryEffect.ImportDone(2, 1, 0), effects.single())
+      assertEquals(n + 1, repo.all().size)
+    }
+
+  @Test
+  fun import_badRows_areSkipped() =
+    runTest(dispatcher) {
+      val effects = effects()
+      fileIo.files["f"] = "term,translation,keep_english,note\r\nok,tốt,false,\r\n,thiếu,false,\r\n"
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      settle()
+      val done = effects.single() as GlossaryEffect.ImportDone
+      assertEquals(1, done.skipped)
+    }
+
+  @Test
+  fun import_headerOnly_isEmptySuccess() =
+    runTest(dispatcher) {
+      val effects = effects()
+      fileIo.files["f"] = "term,translation,keep_english,note\r\n"
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      settle()
+      assertEquals(GlossaryEffect.ImportDone(0, 0, 0), effects.single())
+    }
+
+  @Test
+  fun import_badHeaderOrUnreadable_failsAndKeepsGlossary() =
+    runTest(dispatcher) {
+      val effects = effects()
+      val before = repo.all()
+      fileIo.files["f"] = "foo,bar\r\nx,y\r\n"
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      settle()
+      fileIo.failReads = true
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      settle()
+      assertEquals(listOf(GlossaryEffect.ImportFailed, GlossaryEffect.ImportFailed), effects)
+      assertEquals(before, repo.all())
+    }
+
+  @Test
+  fun export_writeFails_andCancelEmitsNothing() =
+    runTest(dispatcher) {
+      val effects = effects()
+      vm.onEvent(GlossaryEvent.ImportFilePicked(null))
+      vm.onEvent(GlossaryEvent.ExportFilePicked(null))
+      settle()
+      assertTrue(effects.isEmpty())
+      fileIo.failWrites = true
+      vm.onEvent(GlossaryEvent.ExportFilePicked("f"))
+      settle()
+      assertEquals(GlossaryEffect.ExportFailed, effects.single())
+    }
+
+  @Test
+  fun securityException_isReportedAsFailure_notCrash() =
+    runTest(dispatcher) {
+      val effects = effects()
+      fileIo.failWith = SecurityException("revoked")
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      vm.onEvent(GlossaryEvent.ExportFilePicked("f"))
+      settle()
+      assertEquals(
+        listOf(GlossaryEffect.ImportFailed, GlossaryEffect.ExportFailed),
+        effects.toList(),
+      )
     }
 }
