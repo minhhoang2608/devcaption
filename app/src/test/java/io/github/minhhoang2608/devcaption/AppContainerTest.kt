@@ -154,7 +154,11 @@ class AppContainerTest {
   fun liveFakesRegisteredInBothModes() {
     for (e2e in listOf(true, false)) {
       val c = AppContainer(context, isE2E = e2e, appScope = TestScope())
-      assertTrue(c.speechEngine is FakeSpeechEngine)
+      if (e2e) assertTrue(c.speechEngine is FakeSpeechEngine)
+      else
+        assertTrue(
+          c.speechEngine is io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
+        )
       assertTrue(c.liveSessionController is FakeLiveSessionController)
       assertSame(c.speechEngine, c.speechEngine)
       assertSame(c.liveSessionController, c.liveSessionController)

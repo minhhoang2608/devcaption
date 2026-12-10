@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.RealKeyChecker
 import io.github.minhhoang2608.devcaption.data.db.AppDatabase
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
+import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
@@ -144,8 +145,16 @@ class AppContainer(
     if (isE2E) FakeOfflinePackManager()
     else MlKitOfflinePackManager(MlKitTranslateModelStore(), AndroidWifiStatus(appContext))
   }
-  /** Fake in both modes; the Deepgram, Soniox and service tickets replace the non-E2E branch. */
-  val speechEngine: SpeechEngine by lazy { FakeSpeechEngine() }
+  /** Deepgram outside E2E mode (Soniox backup comes later); the scripted Fake in E2E. */
+  val speechEngine: SpeechEngine by lazy {
+    if (isE2E) FakeSpeechEngine()
+    else
+      DeepgramSocket(
+        httpClient,
+        keyStore,
+        keyterms = { glossaryRepository.all().map { it.term }.take(100) },
+      )
+  }
 
   /** Fake in both modes; the live-caption service ticket replaces the non-E2E branch. */
   val liveSessionController: LiveSessionController by lazy { FakeLiveSessionController(appScope) }
