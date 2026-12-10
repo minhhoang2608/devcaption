@@ -25,5 +25,13 @@ class UsageStatsScreenTest {
     rule.onNodeWithTag("usage_llm_0").assertTextEquals("Lượt LLM: 0")
     rule.onNodeWithTag("usage_offline_0").assertTextEquals("Lượt offline: 0")
     rule.onNodeWithTag("usage_deepgram_0").assertTextEquals("Phút Deepgram: 0.0")
+    rule.onNodeWithTag("usage_soniox_0").assertTextEquals("Phút Soniox: 0.0")
+  }
+
+  @Test
+  fun rendersSonioxMinutes() {
+    val rows = listOf(UsageDayRow("2025-03-07", 0, 0, "0.0", "1.5"))
+    rule.setContent { DevCaptionTheme { UsageStatsScreen(UsageStatsUiState(rows, false)) } }
+    rule.onNodeWithTag("usage_soniox_0").assertTextEquals("Phút Soniox: 1.5")
   }
 }

@@ -55,6 +55,11 @@ fun UsageStatsScreen(state: UsageStatsUiState, modifier: Modifier = Modifier) {
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.testTag("usage_deepgram_$i"),
         )
+        Text(
+          stringResource(R.string.stats_soniox, row.sonioxMinutes),
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.testTag("usage_soniox_$i"),
+        )
       }
       HorizontalDivider()
     }
