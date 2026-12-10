@@ -1,0 +1,20 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow: subflows/save-keys.yaml
+- tapOn:
+    id: "tab_live"
+- assertVisible: "Bắt đầu nghe"
+- assertVisible:
+    id: "live_timer"
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "■ Dừng nghe"
+- assertVisible:
+    id: "live_level"
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "Bắt đầu nghe"

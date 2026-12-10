@@ -1,0 +1,79 @@
+package io.github.minhhoang2608.devcaption.ui.live
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class LiveScreenTest {
+  @get:Rule val rule = createComposeRule()
+
+  private var taps = 0
+  private var settings = 0
+
+  private fun show(state: LiveUiState) =
+    rule.setContent { DevCaptionTheme { LiveScreen(state, { taps++ }, { settings++ }) } }
+
+  @Test
+  fun idle_showsStart_noLevel_andClicks() {
+    show(LiveUiState())
+    rule.onNodeWithText("Bắt đầu nghe").assertIsDisplayed().performClick()
+    rule.onNodeWithTag("live_level").assertDoesNotExist()
+    rule.onNodeWithTag("live_captions_slot").assertExists()
+    assertEquals(1, taps)
+  }
+
+  @Test
+  fun listening_showsStopAndLevel() {
+    show(LiveUiState(listen = ListenState.Listening, audioLevel = 0.6f))
+    rule.onNodeWithText("■ Dừng nghe").assertIsDisplayed()
+    val info =
+      rule
+        .onNodeWithTag("live_level")
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ProgressBarRangeInfo]
+    assertEquals(0.6f, info.current, 0.001f)
+  }
+
+  @Test
+  fun level_isClamped() {
+    show(LiveUiState(listen = ListenState.Listening, audioLevel = 3f))
+    val info =
+      rule
+        .onNodeWithTag("live_level")
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ProgressBarRangeInfo]
+    assertEquals(1f, info.current, 0.001f)
+  }
+
+  @Test
+  fun micDenied_showsExplanation_andOpensSettings() {
+    show(LiveUiState(micDenied = true))
+    rule.onNodeWithText("Cần quyền micro").assertIsDisplayed()
+    rule.onNodeWithTag("live_start_stop").assertDoesNotExist()
+    rule.onNodeWithText("Mở Cài đặt hệ thống").performClick()
+    assertTrue(settings == 1)
+  }
+
+  @Test
+  fun timerChip_showsLabel() {
+    rule.setContent {
+      DevCaptionTheme { LiveTimerChip(LiveUiState(ListenState.Listening, 3725).timerLabel) }
+    }
+    rule.onNodeWithTag("live_timer").assertIsDisplayed()
+    rule.onNodeWithText("● 1:02:05").assertIsDisplayed()
+  }
+}

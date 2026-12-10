@@ -2,8 +2,11 @@ package io.github.minhhoang2608.devcaption.ui.nav
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -14,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -23,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -35,11 +41,14 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
-import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
+import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
+import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
+import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
 import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
@@ -55,6 +64,8 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
   keyStore: KeyStore =
     (LocalContext.current.applicationContext as DevCaptionApp).container.keyStore,
+  liveSessionController: LiveSessionController =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.liveSessionController,
   settingsContent: @Composable (onOpenStats: () -> Unit) -> Unit = { SettingsRoute(it) },
   statsContent: @Composable () -> Unit = { UsageStatsRoute() },
   incomingTextBus: IncomingTextBus =
@@ -84,15 +95,23 @@ fun DevCaptionAppShell(
       if (!onHistory)
         TopAppBar(
           title = {
-            Text(
-              stringResource(
-                when {
-                  onStats -> R.string.stats_title
-                  onSettings -> R.string.action_settings
-                  else -> currentTab.label
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                stringResource(
+                  when {
+                    onStats -> R.string.stats_title
+                    onSettings -> R.string.action_settings
+                    else -> currentTab.label
+                  }
+                )
               )
-            )
+              if (currentRoute == TopLevelTab.Live.route) {
+                val listen by liveSessionController.state.collectAsState()
+                val elapsed by liveSessionController.elapsedSeconds.collectAsState()
+                Spacer(Modifier.width(8.dp))
+                LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
+              }
+            }
           },
           navigationIcon = {
             if (onSettings) {
@@ -164,7 +183,7 @@ fun DevCaptionAppShell(
       }
       composable(TopLevelTab.Live.route) {
         KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
-          LiveScreen()
+          LiveRoute()
         }
       }
       composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
