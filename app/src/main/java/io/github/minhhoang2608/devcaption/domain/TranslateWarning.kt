@@ -4,4 +4,5 @@ package io.github.minhhoang2608.devcaption.domain
 enum class TranslateWarning(val code: String) {
   NoKey("openrouter_key_missing"),
   InvalidKey("openrouter_key_invalid"),
+  NoModelAvailable("openrouter_no_model_available"),
 }

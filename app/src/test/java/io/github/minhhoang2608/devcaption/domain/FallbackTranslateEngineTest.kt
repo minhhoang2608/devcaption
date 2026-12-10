@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.domain
 
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -8,6 +9,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -18,6 +20,7 @@ class FallbackTranslateEngineTest {
   private val clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC)
   private val usage = FakeUsageCounter(dailyCap = 1000)
   private val limiter = FakeRateLimiter()
+  private val availability = FakeModelAvailability()
   private val offline = ScriptedOfflineEngine()
   private var keys = InMemoryKeyStore(mapOf(KeyService.OPENROUTER to "k"))
   private var settings = AppSettings(models = listOf("a", "b", "c"), offlineOnly = false)
@@ -37,6 +40,7 @@ class FallbackTranslateEngineTest {
       limiter,
       usage,
       clock,
+      availability,
     )
 
   private suspend fun calls() = usage.usage(clock.instant()).calls
@@ -114,6 +118,7 @@ class FallbackTranslateEngineTest {
         real,
         usage,
         clock,
+        availability,
       )
     assertEquals(TranslationSource.MLKIT, e.translate("hi", Direction.EN_VI).source)
     assertEquals(emptyList<String>(), online.calls)
@@ -133,6 +138,7 @@ class FallbackTranslateEngineTest {
         limiter,
         capped,
         clock,
+        availability,
       )
     assertEquals(TranslationSource.MLKIT, e.translate("hi", Direction.EN_VI).source)
     assertEquals(emptyList<String>(), online.calls)
@@ -167,6 +173,7 @@ class FallbackTranslateEngineTest {
         limiter,
         usage,
         clock,
+        availability,
       )
     val r = protected.translate("run $code now", Direction.EN_VI)
     assertEquals("chạy $code nhé", r.text)
@@ -189,6 +196,7 @@ class FallbackTranslateEngineTest {
         limiter,
         usage,
         clock,
+        availability,
       )
     assertEquals(TranslationSource.MLKIT, e.translate("run `ls` now", Direction.EN_VI).source)
   }
@@ -236,5 +244,74 @@ class FallbackTranslateEngineTest {
     val online = ScriptedModelEngine(mapOf("a" to fail(ServerError(500))))
     engine(online).translate("hi", Direction.EN_VI)
     assertEquals(listOf("a"), online.calls)
+  }
+
+  private suspend fun gone() = availability.unavailable.first()
+
+  @Test
+  fun modelNotFoundIsMarkedAndNextModelUsed() = runTest {
+    val online = ScriptedModelEngine(mapOf("a" to fail(ModelNotFound()), "b" to ok("b")))
+    val r = engine(online).translate("hi", Direction.EN_VI)
+    assertEquals("vi:b", r.text)
+    assertEquals(setOf("a"), gone())
+  }
+
+  @Test
+  fun unavailableModelIsSkippedWithoutCallOrSlot() = runTest {
+    availability.markUnavailable("a")
+    val online = ScriptedModelEngine(mapOf("a" to ok("a"), "b" to ok("b")))
+    assertEquals("vi:b", engine(online).translate("hi", Direction.EN_VI).text)
+    assertEquals(listOf("b"), online.calls)
+    assertEquals(1, calls())
+  }
+
+  @Test
+  fun transientErrorsDoNotMarkUnavailable() = runTest {
+    val slow: suspend () -> TranslateResult = {
+      delay(7_000)
+      TranslateResult("late", TranslationSource.OPENROUTER)
+    }
+    for (first in
+      listOf(fail(RateLimited()), slow, fail(ServerError(503)), fail(ServerError(400)))) {
+      val online = ScriptedModelEngine(mapOf("a" to first, "b" to ok("b")))
+      assertEquals("vi:b", engine(online).translate("hi", Direction.EN_VI).text)
+      assertEquals(emptySet<String>(), gone())
+    }
+  }
+
+  @Test
+  fun everyModelUnavailableGoesOfflineWithWarningAndNoCall() = runTest {
+    listOf("a", "b", "c").forEach { availability.markUnavailable(it) }
+    val online = ScriptedModelEngine(mapOf("a" to ok("a")))
+    val r = engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(TranslationSource.MLKIT, r.source)
+    assertEquals(TranslateWarning.NoModelAvailable, r.warning)
+    assertEquals(emptyList<String>(), online.calls)
+    assertEquals(0, calls())
+  }
+
+  @Test
+  fun lastModelRemovedGetsMarkedThenOfflineWithWarning() = runTest {
+    settings = settings.copy(models = listOf("a"))
+    val online = ScriptedModelEngine(mapOf("a" to fail(ModelNotFound())))
+    val r = engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(TranslateWarning.NoModelAvailable, r.warning)
+    assertEquals(setOf("a"), gone())
+  }
+
+  @Test
+  fun skippedModelsDoNotUseUpAttemptBudget() = runTest {
+    availability.markUnavailable("a")
+    val online = ScriptedModelEngine(mapOf("b" to fail(ServerError(500)), "c" to ok("c")))
+    assertEquals("vi:c", engine(online).translate("hi", Direction.EN_VI).text)
+    assertEquals(listOf("b", "c"), online.calls)
+  }
+
+  @Test
+  fun savedOrderIsKept() = runTest {
+    settings = settings.copy(models = listOf("c", "a", "b"))
+    val online = ScriptedModelEngine(mapOf("c" to ok("c"), "a" to ok("a")))
+    engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(listOf("c"), online.calls)
   }
 }

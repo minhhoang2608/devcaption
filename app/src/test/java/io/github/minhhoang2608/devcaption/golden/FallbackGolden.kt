@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.golden
 
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -88,6 +89,7 @@ fun fallbackCase(input: JsonObject): JsonObject {
       FakeRateLimiter(allow = !flag("rateLimited")),
       usage,
       clock,
+      FakeModelAvailability(),
     )
   var result: TranslateResult? = null
   var error: TranslateError? = null

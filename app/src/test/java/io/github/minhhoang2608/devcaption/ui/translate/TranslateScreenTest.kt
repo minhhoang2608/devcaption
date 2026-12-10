@@ -131,6 +131,15 @@ class TranslateScreenTest {
     rule.onNodeWithTag("translate_warning").assertIsDisplayed()
   }
 
+  @Test
+  fun noModelAvailableWarning_showsExactText() {
+    show(TranslateUiState(input = "x", result = "y", warning = TranslateWarning.NoModelAvailable))
+    rule.onNodeWithTag("translate_warning").assertIsDisplayed()
+    rule
+      .onNodeWithText("Không còn model OpenRouter nào dùng được, kiểm tra Cài đặt.")
+      .assertIsDisplayed()
+  }
+
   private val text = "Cần rollback deploy trước khi merge."
 
   private fun spans(vararg words: String) =

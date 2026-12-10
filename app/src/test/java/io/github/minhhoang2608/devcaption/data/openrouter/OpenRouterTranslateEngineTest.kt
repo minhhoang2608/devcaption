@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.EmptyResponse
 import io.github.minhhoang2608.devcaption.domain.InvalidKey
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.ModelNotFound
 import io.github.minhhoang2608.devcaption.domain.NoCredit
 import io.github.minhhoang2608.devcaption.domain.PromptBuilder
 import io.github.minhhoang2608.devcaption.domain.RateLimited
@@ -162,5 +163,52 @@ class OpenRouterTranslateEngineTest {
       assertThrows<InvalidKey> { engineWith(keys).translate("hi", Direction.EN_VI) }
     }
     assertEquals(0, server.requestCount)
+  }
+
+  private fun failWith(code: Int, body: String): Throwable {
+    server.enqueue(MockResponse().setResponseCode(code).setBody(body))
+    return assertThrows<TranslateException> {
+      kotlinx.coroutines.runBlocking { engine.translate("hi", Direction.EN_VI) }
+    }
+  }
+
+  @Test
+  fun status404IsModelNotFound() {
+    assertTrue(failWith(404, "{}") is ModelNotFound)
+  }
+
+  @Test
+  fun status400InvalidModelIsModelNotFound() {
+    val e = failWith(400, """{"error":{"message":"x/y is not a valid model ID"}}""")
+    assertTrue(e is ModelNotFound)
+    assertFalse(e.toString().contains("valid model"))
+  }
+
+  @Test
+  fun status400ModelVariantsAreModelNotFound() {
+    for (msg in
+      listOf(
+        "No endpoints found for model x/y:free",
+        "Invalid model: x/y",
+        "Model x/y does not exist",
+        "x/y is not a valid model ID",
+      )) {
+      assertTrue(failWith(400, """{"error":{"message":"$msg"}}""") is ModelNotFound, msg)
+    }
+  }
+
+  @Test
+  fun otherStatus400IsServerError() {
+    for (body in
+      listOf(
+        """{"error":{"message":"Invalid JSON in request"}}""",
+        """{"error":{"message":"max_tokens too large"}}""",
+        """{"error":{"message":"Invalid value for model parameter temperature"}}""",
+        "plain text",
+      )) {
+      val e = failWith(400, body)
+      assertTrue(e is ServerError)
+      assertEquals(400, (e as ServerError).code)
+    }
   }
 }

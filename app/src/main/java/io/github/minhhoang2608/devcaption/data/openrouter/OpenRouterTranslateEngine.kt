@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.domain.EmptyResponse
 import io.github.minhhoang2608.devcaption.domain.InvalidKey
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ModelNotFound
 import io.github.minhhoang2608.devcaption.domain.ModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.NoCredit
 import io.github.minhhoang2608.devcaption.domain.PromptBuilder
@@ -110,6 +111,10 @@ class OpenRouterTranslateEngine(
   private fun parse(response: Response, model: String): TranslateResult {
     when (val code = response.code) {
       401 -> throw InvalidKey()
+      404 -> throw ModelNotFound()
+      400 ->
+        throw if (isModelNotFound(response.body?.string().orEmpty())) ModelNotFound()
+        else ServerError(code)
       402 -> throw NoCredit()
       429 -> throw RateLimited()
       408 -> throw ServerError(code)
@@ -142,4 +147,21 @@ class OpenRouterTranslateEngine(
       }
     )
   }
+}
+
+private val MODEL_GONE_PHRASES =
+  listOf("not found", "not a valid", "invalid model", "does not exist", "no endpoints")
+
+/** Classifies a 400 body only; the body is never stored, logged or put in an exception. */
+internal fun isModelNotFound(body: String): Boolean {
+  val message =
+    try {
+      (Json.parseToJsonElement(body).jsonObject["error"]?.jsonObject?.get("message")
+          as? JsonPrimitive)
+        ?.contentOrNull
+    } catch (_: Exception) {
+      null
+    } ?: body
+  val text = message.lowercase()
+  return "model" in text && MODEL_GONE_PHRASES.any { it in text }
 }

@@ -19,6 +19,7 @@ class FallbackTranslateEngine(
   private val rateLimiter: RateLimiter,
   private val usageCounter: UsageCounter,
   private val clock: Clock,
+  private val availability: ModelAvailability,
   private val timeoutMillis: Long = 6_000,
 ) : TranslateEngine {
 
@@ -31,8 +32,12 @@ class FallbackTranslateEngine(
     if (usageCounter.usage(clock.instant()).remaining <= 0) {
       return offline.translate(text, direction)
     }
-    val models = s.models.distinct().take(MAX_MODELS)
-    for (model in models) {
+    val gone = availability.unavailable.first()
+    val candidates = s.models.distinct().filterNot { it in gone }
+    if (candidates.isEmpty()) {
+      return offlineWith(text, direction, TranslateWarning.NoModelAvailable)
+    }
+    for (model in candidates.take(MAX_MODELS)) {
       val now = clock.instant()
       if (!rateLimiter.tryAcquire(now)) break
       usageCounter.record(now)
@@ -44,11 +49,16 @@ class FallbackTranslateEngine(
         throw e
       } catch (e: TranslateException) {
         when (e) {
+          is ModelNotFound -> availability.markUnavailable(model)
           is NoCredit -> break
           is InvalidKey -> return offlineWith(text, direction, TranslateWarning.InvalidKey)
           else -> continue
         }
       }
+    }
+    val allGone = availability.unavailable.first()
+    if (s.models.all { it in allGone }) {
+      return offlineWith(text, direction, TranslateWarning.NoModelAvailable)
     }
     return offline.translate(text, direction)
   }
