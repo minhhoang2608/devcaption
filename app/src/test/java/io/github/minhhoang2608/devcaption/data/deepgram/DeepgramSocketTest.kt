@@ -166,12 +166,17 @@ class DeepgramSocketTest {
           .events(flow { awaitCancellation() })
           .test(timeout = 10.seconds) {
             server.takeRequest(5, TimeUnit.SECONDS)
-            // The ticker needs one tick to take its first frame count, then one idle interval.
-            repeat(3) {
+            serverSocketFuture.get(5, TimeUnit.SECONDS)
+            // The ticker needs one tick to take its first frame count, then one idle interval. It
+            // starts on another thread, maybe after the first advance, so step until it speaks.
+            var message: Any? = null
+            var steps = 0
+            while (message == null && steps++ < 40) {
               scheduler.advanceTimeBy(8_000)
               scheduler.runCurrent()
+              message = received.poll(100, TimeUnit.MILLISECONDS)
             }
-            assertEquals("""{"type":"KeepAlive"}""", next())
+            assertEquals("""{"type":"KeepAlive"}""", message)
             cancelAndIgnoreRemainingEvents()
           }
       }
