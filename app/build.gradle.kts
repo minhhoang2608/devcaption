@@ -85,8 +85,25 @@ dependencies {
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// Robolectric's Android runtime (SDK 34, the @Config sdk of every test) comes through Gradle, which
+// retries and caches it. Robolectric's own download from Maven Central fails often on CI runners,
+// so tests run with robolectric.offline. A test on another SDK needs its jar added here.
+val robolectricRuntime by configurations.creating { isTransitive = false }
+
+dependencies { robolectricRuntime(libs.robolectric.android.all) }
+
+val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
+val copyRobolectricDeps =
+  tasks.register<Sync>("copyRobolectricDeps") {
+    from(robolectricRuntime)
+    into(robolectricDepsDir)
+  }
+
 tasks.withType<Test>().configureEach {
   useJUnitPlatform { excludeTags("golden") }
+  dependsOn(copyRobolectricDeps)
+  systemProperty("robolectric.offline", "true")
+  systemProperty("robolectric.dependency.dir", robolectricDepsDir.get().asFile.absolutePath)
   systemProperty("e2e", (findProperty("e2e") == "true").toString())
 }
 
