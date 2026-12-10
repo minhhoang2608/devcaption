@@ -3,17 +3,19 @@ package io.github.minhhoang2608.devcaption.data.live
 import io.github.minhhoang2608.devcaption.data.audio.AudioSource
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
+import io.github.minhhoang2608.devcaption.domain.CaptionQueue
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.LiveTranslator
+import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.ReconnectingSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
-import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.rms
 import io.github.minhhoang2608.devcaption.domain.utcDate
@@ -22,7 +24,6 @@ import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,18 +37,20 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Microphone-backed session. Speech events go through a [LiveSession] that translates finals with
- * [translate]. Captions stay visible after [stop] (the transcript stays on screen) and are cleared
- * on the next [start].
+ * [liveTranslator]. Captions stay visible after [stop] (the transcript stays on screen) and are
+ * cleared on the next [start].
  */
 class RealLiveSessionController(
   private val audio: AudioSource,
   private val speechFactory: () -> SpeechEngine,
-  internal val translate: TranslateEngine,
+  internal val liveTranslator: LiveTranslator,
+  private val rateLimiter: RateLimiter,
   private val launcher: LiveServiceLauncher,
   private val scope: CoroutineScope,
   private val usage: UsageCounter,
   private val clock: Clock,
   private val settings: SettingsRepository,
+  private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
   private val backoffMs: List<Long> = listOf(1_000, 2_000, 4_000, 8_000),
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
@@ -59,6 +62,8 @@ class RealLiveSessionController(
   private var keepAliveJob: Job? = null
   private var timer: Job? = null
   private var session: Job? = null
+  private var live: LiveSession? = null
+  private var captionsJob: Job? = null
   private val flushMutex = Mutex()
   private var pendingSeconds = 0
   private var pendingAt: Instant? = null
@@ -116,6 +121,8 @@ class RealLiveSessionController(
     _state.value = ListenState.Listening
     _elapsed.value = 0
     _failure.value = null
+    live = null
+    captionsJob?.cancel()
     _captions.value = emptyList()
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
@@ -147,17 +154,11 @@ class RealLiveSessionController(
                 .onEach { _level.value = if (isOpen()) rms(it) else 0f }
                 .filter { isOpen() }
             )
-          coroutineScope {
-            val live = LiveSession(events, translate, this)
-            live.captions.collect { list ->
-              _captions.value = list
-              val last = list.lastOrNull { !it.isInterim && it.source != null }
-              if (last != null) {
-                _lastFallbackOffline.value = last.source == CaptionSource.Offline
-                refreshCap()
-              }
-            }
-          }
+          val live = LiveSession(events, liveTranslator, CaptionQueue(rateLimiter), scope, nowMs)
+          this@RealLiveSessionController.live = live
+          captionsJob = scope.launch { live.captions.collect { publish(live, it) } }
+          live.join()
+          live.failure?.let { throw it }
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
@@ -166,6 +167,16 @@ class RealLiveSessionController(
           stop()
         }
       }
+  }
+
+  private fun publish(from: LiveSession, list: List<Caption>) {
+    if (live !== from) return
+    _captions.value = list
+    val last = list.lastOrNull { !it.isInterim && it.source != null }
+    if (last != null) {
+      _lastFallbackOffline.value = last.source == CaptionSource.Offline
+      scope.launch { refreshCap() }
+    }
   }
 
   override fun pause() {
@@ -187,6 +198,17 @@ class RealLiveSessionController(
     clearSelfSpeaking()
     timer?.cancel()
     flushAsync()
+    val finishing = live
+    finishing?.stop()
+    // The last batch still gets translated; the collector ends when it is done.
+    val collector = captionsJob
+    if (finishing != null && collector != null) {
+      scope.launch {
+        finishing.join()
+        collector.cancel()
+      }
+    }
+    captionsJob = null
     session?.cancel()
     timer = null
     session = null

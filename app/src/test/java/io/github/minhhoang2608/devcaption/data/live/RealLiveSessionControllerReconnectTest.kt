@@ -1,19 +1,22 @@
 package io.github.minhhoang2608.devcaption.data.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
-import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveSentence
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
+import io.github.minhhoang2608.devcaption.domain.LiveSource
+import io.github.minhhoang2608.devcaption.domain.LiveTranslation
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
-import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -46,7 +49,7 @@ class RealLiveSessionControllerReconnectTest {
     base: Instant,
     val usage: FakeUsageCounter = FakeUsageCounter(),
     val settings: FakeSettingsRepository = FakeSettingsRepository(),
-    val translate: FakeTranslateEngine = FakeTranslateEngine(),
+    val translate: FakeLiveTranslator = FakeLiveTranslator(),
   ) {
     val clock =
       object : Clock() {
@@ -61,18 +64,20 @@ class RealLiveSessionControllerReconnectTest {
         FakeAudioSource(),
         factory,
         translate,
+        FakeRateLimiter(),
         NoopLauncher(),
         scope,
         usage,
         clock,
         settings,
+        { scope.testScheduler.currentTime },
       )
   }
 
   private fun TestScope.rig(
     factory: () -> SpeechEngine = FakeSpeechEngine.droppingOnce(),
     usage: FakeUsageCounter = FakeUsageCounter(),
-    translate: FakeTranslateEngine = FakeTranslateEngine(),
+    translate: FakeLiveTranslator = FakeLiveTranslator(),
   ) = Rig(this, factory, base, usage, translate = translate)
 
   @Test
@@ -178,19 +183,20 @@ class RealLiveSessionControllerReconnectTest {
 
   @Test
   fun offlineFinalSetsUsingOfflineUntilOnlineAgain() = runTest {
-    val translate = FakeTranslateEngine(source = TranslationSource.MLKIT)
+    val translate = FakeLiveTranslator()
+    translate.enqueue(LiveTranslation(listOf(LiveSentence("First one.", null)), LiveSource.Offline))
     val script =
       listOf(
         FakeSpeechEngine.Step(100, SpeechEvent.Final("First one.", 0)),
-        FakeSpeechEngine.Step(100, SpeechEvent.Final("Second one.", 0)),
+        FakeSpeechEngine.Step(100, SpeechEvent.Final("Second one.", 1)),
+        FakeSpeechEngine.Step(10_000, SpeechEvent.Interim("Still talking")),
       )
     val r = rig(factory = { FakeSpeechEngine(script) }, translate = translate)
     r.c.start()
-    advanceTimeBy(150)
+    advanceTimeBy(250)
     runCurrent()
     assertTrue(r.c.usingOffline.value)
-    translate.source = TranslationSource.OPENROUTER
-    advanceTimeBy(150)
+    advanceTimeBy(3_100)
     runCurrent()
     assertFalse(r.c.usingOffline.value)
     r.c.stop()

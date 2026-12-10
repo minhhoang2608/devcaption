@@ -2,31 +2,80 @@ package io.github.minhhoang2608.devcaption.domain
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * Turns speech events into the caption list: one trailing interim line that is replaced as text
- * grows, and one caption per final sentence that is translated on its own. Interim text is never
- * translated. Captions stay in the order the speech arrived, whatever order translations finish.
+ * grows, and one caption per final sentence. Finals show in English at once; the [CaptionQueue]
+ * groups them into batches that [translator] translates, and the Vietnamese text is filled in by
+ * caption id, so captions stay in speech order whatever order batches finish. Interim text is never
+ * translated.
+ *
+ * [LiveContext] and [CaptionQueue] are not thread-safe: run everything on a scope with a
+ * single-threaded dispatcher.
  */
 class LiveSession(
   events: Flow<SpeechEvent>,
-  private val engine: TranslateEngine,
+  private val translator: LiveTranslator,
+  queue: CaptionQueue,
   private val scope: CoroutineScope,
-  private val direction: Direction = Direction.EN_VI,
+  private val nowMs: () -> Long,
 ) {
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
   val captions: StateFlow<List<Caption>> = _captions.asStateFlow()
 
+  private val context = LiveContext()
+  private val queueEvents = Channel<CaptionQueueEvent>(Channel.UNLIMITED)
+  private val pending = ArrayDeque<Long>()
+  private val translations = mutableListOf<Job>()
   private var nextId = 1L
+  private var stopped = false
 
-  init {
-    scope.launch { events.collect(::onEvent) }
+  /** Why the speech events ended abnormally (e.g. microphone failure); null otherwise. */
+  var failure: Exception? = null
+    private set
+
+  private val eventsJob: Job =
+    scope.launch {
+      try {
+        events.collect(::onEvent)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        failure = e
+      } finally {
+        finish()
+      }
+    }
+
+  private val batchJob: Job =
+    scope.launch { queueEvents.receiveAsFlow().captionBatches(queue, nowMs).collect(::onBatch) }
+
+  /** Stops listening and flushes the pending batch; running translations still finish. */
+  fun stop() {
+    eventsJob.cancel()
+    finish()
+  }
+
+  /** Completes when the last batch has been translated (after [stop] or the end of events). */
+  suspend fun join() {
+    batchJob.join()
+    translations.toList().forEach { it.join() }
+  }
+
+  private fun finish() {
+    if (stopped) return
+    stopped = true
+    queueEvents.trySend(CaptionQueueEvent.Stop(nowMs()))
+    queueEvents.close()
   }
 
   private fun onEvent(event: SpeechEvent) {
@@ -50,6 +99,7 @@ class LiveSession(
       }
     }
     if (used) nextId++
+    queueEvents.trySend(CaptionQueueEvent.Interim(nowMs()))
   }
 
   private fun onFinal(event: SpeechEvent.Final) {
@@ -60,30 +110,42 @@ class LiveSession(
       list.filterNot { it.isInterim } +
         Caption(id, event.speakerIndex, text, null, null, isInterim = false)
     }
-    scope.launch {
-      val result =
-        try {
-          engine.translate(text, direction)
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          null
-        }
-      if (result != null) {
-        _captions.update { list ->
-          list.map {
-            if (it.id == id)
-              it.copy(vietnamese = result.text, source = result.source.toCaptionSource())
-            else it
+    pending.addLast(id)
+    queueEvents.trySend(CaptionQueueEvent.Final(nowMs(), event.speakerIndex, text))
+  }
+
+  private fun onBatch(batch: CaptionBatch) {
+    // Batches leave the queue in speech order, so they own the oldest pending ids.
+    val ids = List(minOf(batch.sentences.size, pending.size)) { pending.removeFirst() }
+    translations.removeAll { it.isCompleted }
+    translations +=
+      scope.launch {
+        val result =
+          try {
+            translator.translate(batch, context)
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            null
           }
-        }
+        if (result != null) fill(ids, result)
+      }
+  }
+
+  private fun fill(ids: List<Long>, result: LiveTranslation) {
+    val source = result.source.toCaptionSource()
+    _captions.update { list ->
+      list.map { caption ->
+        val i = ids.indexOf(caption.id)
+        if (i < 0) caption
+        else caption.copy(vietnamese = result.sentences.getOrNull(i)?.vietnamese, source = source)
       }
     }
   }
 }
 
-private fun TranslationSource.toCaptionSource(): CaptionSource =
+private fun LiveSource.toCaptionSource(): CaptionSource =
   when (this) {
-    TranslationSource.OPENROUTER -> CaptionSource.Online
-    TranslationSource.MLKIT -> CaptionSource.Offline
+    LiveSource.Online -> CaptionSource.Online
+    LiveSource.Offline -> CaptionSource.Offline
   }
