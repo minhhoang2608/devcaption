@@ -7,7 +7,6 @@ import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
 import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
-import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -22,7 +21,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,10 +35,10 @@ class AppContainerTest {
   private val context: Context = ApplicationProvider.getApplicationContext()
 
   @Test
-  fun e2eUsesFakeEnginesAndInMemoryDatabase() {
+  fun e2eUsesFakeEnginesAndOnDiskE2eDatabase() {
     val container = AppContainer(context, isE2E = true)
     assertSame(FakeEngines, container.engines)
-    assertNull(container.database.openHelper.databaseName)
+    assertEquals("devcaption-e2e.db", container.database.openHelper.databaseName)
     container.database.close()
   }
 
@@ -119,11 +117,35 @@ class AppContainerTest {
   fun sessionRepositoryIsStableInBothModes() {
     for (e2e in listOf(true, false)) {
       val c = AppContainer(context, isE2E = e2e)
-      if (e2e) assertTrue(c.sessionRepository is FakeSessionRepository)
-      else assertTrue(c.sessionRepository is RoomSessionRepository)
+      assertTrue(c.sessionRepository is RoomSessionRepository)
       assertSame(c.sessionRepository, c.sessionRepository)
     }
   }
+
+  @Test
+  fun e2eSessionDatabaseIsSeededOnceAndSurvivesANewContainer() =
+    kotlinx.coroutines.test.runTest {
+      context.deleteDatabase(io.github.minhhoang2608.devcaption.data.db.AppDatabase.E2E_FILE_NAME)
+      val first = AppContainer(context, isE2E = true)
+      val seeded = first.sessionRepository.sessions("").first()
+      assertEquals(listOf("Sprint planning"), seeded.map { it.title })
+      first.sessionRepository.renameSession(1, "Demo E2E")
+      first.database.close()
+
+      val second = AppContainer(context, isE2E = true)
+      val again = second.sessionRepository.sessions("").first()
+      assertEquals(listOf("Demo E2E"), again.map { it.title })
+      second.database.close()
+      context.deleteDatabase(io.github.minhhoang2608.devcaption.data.db.AppDatabase.E2E_FILE_NAME)
+    }
+
+  @Test
+  fun releaseSessionDatabaseIsNotSeeded() =
+    kotlinx.coroutines.test.runTest {
+      val c = AppContainer(context, isE2E = false)
+      assertTrue(c.sessionRepository.sessions("").first().isEmpty())
+      c.database.close()
+    }
 
   @Test
   fun settingsSingletonsAreStable() {

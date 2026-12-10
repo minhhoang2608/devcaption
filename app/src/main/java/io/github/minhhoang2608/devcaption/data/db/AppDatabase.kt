@@ -35,8 +35,11 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     const val FILE_NAME = "devcaption.db"
 
-    fun build(context: Context): AppDatabase =
-      Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, FILE_NAME)
+    /** On-disk database of the E2E build, so data survives a process restart inside a flow. */
+    const val E2E_FILE_NAME = "devcaption-e2e.db"
+
+    fun build(context: Context, fileName: String = FILE_NAME): AppDatabase =
+      Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, fileName)
         .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
         .build()
 
