@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +38,9 @@ import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
+import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
+import kotlinx.coroutines.flow.filterNotNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,8 +50,18 @@ fun DevCaptionAppShell(
   sessionRepository: SessionRepository =
     (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
   settingsContent: @Composable () -> Unit = { SettingsRoute() },
+  incomingTextBus: IncomingTextBus =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.incomingTextBus,
 ) {
   val navController = rememberNavController()
+  LaunchedEffect(incomingTextBus, navController) {
+    incomingTextBus.pending.filterNotNull().collect {
+      // Translate is the start destination: pop everything above it (other tab, History, Settings).
+      if (!navController.popBackStack(TopLevelTab.Translate.route, inclusive = false)) {
+        navController.navigate(TopLevelTab.Translate.route) { launchSingleTop = true }
+      }
+    }
+  }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
   val onSettings = currentRoute == SETTINGS_ROUTE
