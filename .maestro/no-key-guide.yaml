@@ -1,0 +1,33 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "screen_no_key"
+- assertVisible: "Mở Cài đặt"
+- assertNotVisible:
+    id: "screen_translate"
+- tapOn:
+    id: "no_key_open_settings"
+- assertVisible:
+    id: "screen_settings"
+- tapOn:
+    id: "key_input_openrouter"
+- inputText: "sk-test-abcd"
+- tapOn:
+    id: "key_save_openrouter"
+- assertVisible: "Đã lưu: sk-…abcd"
+- tapOn:
+    id: "key_check_openrouter"
+- assertVisible: "Hợp lệ"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "screen_translate"
+- assertNotVisible:
+    id: "screen_no_key"
+- tapOn:
+    id: "tab_live"
+- assertVisible:
+    id: "screen_no_key"
+- assertVisible: "Cần API key Deepgram"

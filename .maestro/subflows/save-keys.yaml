@@ -1,0 +1,24 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Saves dummy OpenRouter + Deepgram keys through Cài đặt, then returns to the start tab.
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+- tapOn:
+    id: "key_input_openrouter"
+- inputText: "sk-test-abcd"
+- tapOn:
+    id: "key_save_openrouter"
+- assertVisible: "Đã lưu: sk-…abcd"
+- scrollUntilVisible:
+    element:
+        id: "key_input_deepgram"
+- tapOn:
+    id: "key_input_deepgram"
+- inputText: "sk-test-abcd"
+- tapOn:
+    id: "key_save_deepgram"
+- assertVisible: "Đã lưu: sk-…abcd"
+- tapOn:
+    id: "action_back"

@@ -8,3 +8,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 maestro test .maestro/tabs.yaml   # one flow
 maestro test .maestro             # all flows, as CI's e2e.yml does
 ```
+
+`subflows/save-keys.yaml` saves dummy OpenRouter and Deepgram keys through Cài đặt. Flows that need the
+Dịch or Trực tiếp screens run it right after `launchApp`, because those screens show the no-key guide
+until the keys exist. It lives in a subfolder so `maestro test .maestro` does not run it on its own.

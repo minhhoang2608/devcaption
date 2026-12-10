@@ -33,9 +33,12 @@ import androidx.navigation.navArgument
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
+import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
@@ -49,6 +52,8 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.historyRepository,
   sessionRepository: SessionRepository =
     (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
+  keyStore: KeyStore =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.keyStore,
   settingsContent: @Composable () -> Unit = { SettingsRoute() },
   incomingTextBus: IncomingTextBus =
     (LocalContext.current.applicationContext as DevCaptionApp).container.incomingTextBus,
@@ -69,6 +74,7 @@ fun DevCaptionAppShell(
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
   val onHistory = currentRoute == HISTORY_ROUTE || currentRoute == TRANSCRIPT_ROUTE
+  val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
     modifier = Modifier.semantics { testTagsAsResourceId = true },
     topBar = {
@@ -141,32 +147,12 @@ fun DevCaptionAppShell(
       modifier = Modifier.padding(if (onHistory) PaddingValues() else padding),
     ) {
       composable(TopLevelTab.Translate.route) {
-        TranslateRoute(
-          onOpenSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
-        )
+        KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
+          TranslateRoute(onOpenSettings = openSettings)
+        }
       }
-      composable(TopLevelTab.Live.route) { LiveScreen() }
-      composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
-      composable(HISTORY_ROUTE) {
-        HistoryRoute(
-          historyRepository,
-          sessionRepository,
-          onOpenSession = { navController.navigate(transcriptRoute(it)) },
-          onBack = { navController.popBackStack() },
-        )
+      composable(TopLevelTab.Live.route) {
+        KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
+          LiveScreen()
+        }
       }
-      composable(
-        TRANSCRIPT_ROUTE,
-        arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
-      ) { entry ->
-        val sessionId = entry.arguments?.getLong("sessionId")
-        Box(
-          Modifier.fillMaxSize().testTag("screen_transcript").semantics {
-            contentDescription = "session:$sessionId"
-          }
-        )
-      }
-      composable(SETTINGS_ROUTE) { settingsContent() }
-    }
-  }
-}

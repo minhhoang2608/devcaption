@@ -15,6 +15,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Rule
 import org.junit.Test
@@ -27,10 +29,14 @@ import org.robolectric.annotation.Config
 class AppShellTest {
   @get:Rule val rule = createComposeRule()
 
-  private fun show() =
+  private val bothKeys =
+    mapOf(KeyService.OPENROUTER to "sk-or-1234", KeyService.DEEPGRAM to "dg-key-1234")
+
+  private fun show(keys: Map<KeyService, String> = bothKeys) =
     rule.setContent {
       DevCaptionTheme {
         DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(keys),
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
         )
@@ -95,6 +101,7 @@ class AppShellTest {
     rule.setContent {
       DevCaptionTheme {
         DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(bothKeys),
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
           settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
@@ -127,6 +134,7 @@ class AppShellTest {
     rule.setContent {
       DevCaptionTheme {
         DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(bothKeys),
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
           settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
@@ -138,5 +146,35 @@ class AppShellTest {
     rule.runOnUiThread { app.container.incomingTextBus.publish("Hello there", false) }
     rule.waitForIdle()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+  }
+
+  @Test
+  fun noKeys_translateShowsGuide_andButtonOpensSettings() {
+    rule.setContent {
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(),
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+          settingsContent = { Box(Modifier.fillMaxSize().testTag("screen_settings")) },
+        )
+      }
+    }
+    rule.onNodeWithTag("screen_no_key").assertIsDisplayed()
+    rule.onNodeWithText("Mở Cài đặt").assertIsDisplayed()
+    rule.onNodeWithTag("screen_translate").assertDoesNotExist()
+    rule.onNodeWithTag("no_key_open_settings").performClick()
+    rule.onNodeWithTag("screen_settings").assertExists()
+  }
+
+  @Test
+  fun openRouterOnly_translateReady_liveAsksForDeepgramOnly() {
+    show(mapOf(KeyService.OPENROUTER to "sk-or-1234"))
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("screen_no_key").assertDoesNotExist()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithTag("screen_no_key").assertIsDisplayed()
+    rule.onNodeWithText("Cần API key Deepgram", substring = true).assertIsDisplayed()
+    rule.onNodeWithTag("screen_live").assertDoesNotExist()
   }
 }

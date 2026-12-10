@@ -126,6 +126,14 @@ class AppContainerTest {
     }
 
   @Test
+  fun e2eKeyStoreStartsEmpty() =
+    kotlinx.coroutines.test.runTest {
+      val store = AppContainer(context, isE2E = true).keyStore
+      assertTrue(!store.hasKey(io.github.minhhoang2608.devcaption.domain.KeyService.OPENROUTER))
+      assertTrue(!store.hasKey(io.github.minhhoang2608.devcaption.domain.KeyService.DEEPGRAM))
+    }
+
+  @Test
   fun rateLimiterPerModeAndStable() {
     val e = AppContainer(context, isE2E = true)
     assertTrue(e.rateLimiter is io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter)
