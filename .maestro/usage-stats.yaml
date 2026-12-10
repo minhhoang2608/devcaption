@@ -2,6 +2,10 @@ appId: io.github.minhhoang2608.devcaption
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "action_settings"
+    timeout: 20000
 - tapOn:
     id: "action_settings"
 - scrollUntilVisible:
@@ -13,6 +17,9 @@ appId: io.github.minhhoang2608.devcaption
     id: "screen_usage_stats"
 - assertVisible:
     id: "usage_day_0"
+- scrollUntilVisible:
+    element:
+      id: "usage_soniox_0"
 - assertVisible:
     id: "usage_soniox_0"
 - scrollUntilVisible:

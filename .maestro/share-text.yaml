@@ -5,8 +5,11 @@ appId: io.github.minhhoang2608.devcaption
     clearState: true
     arguments:
       e2e_share_text: "The build is flaky on CI."
-- assertVisible:
-    id: "screen_translate"
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
 - assertVisible: "The build is flaky on CI."
 - assertVisible: "[VI] The build is flaky on CI."
 - assertVisible: "OpenRouter · free"

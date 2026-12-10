@@ -31,9 +31,12 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "glossary_search"
 - inputText: "bat bien"
+- hideKeyboard
 - assertVisible: "idempotent"
 - tapOn:
-    text: "Xoá"
-- assertVisible: "Hoàn tác"
+    id: "glossary_delete_.*"
+- extendedWaitUntil:
+    visible: "Hoàn tác"
+    timeout: 5000
 - tapOn: "Hoàn tác"
 - assertVisible: "idempotent"
