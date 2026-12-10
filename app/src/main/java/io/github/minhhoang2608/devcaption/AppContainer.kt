@@ -16,7 +16,9 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryFileIo
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflineTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
@@ -39,6 +41,7 @@ import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEng
 import io.github.minhhoang2608.devcaption.data.openrouter.openRouterClient
 import io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore
 import io.github.minhhoang2608.devcaption.data.secure.AndroidKeystoreCipher
+import io.github.minhhoang2608.devcaption.data.settings.DataStoreModelAvailability
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSeedFlag
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
 import io.github.minhhoang2608.devcaption.data.settings.secureKeysDataStore
@@ -55,11 +58,14 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
+import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
+import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
@@ -245,6 +251,17 @@ class AppContainer(
   }
   val modelCatalog: ModelCatalog by lazy {
     if (isE2E) FakeModelCatalog() else OpenRouterModelCatalog(httpClient)
+  }
+
+  /** Unavailable model ids: DataStore in normal builds, in memory in E2E. */
+  val modelAvailability: ModelAvailability by lazy {
+    if (isE2E) FakeModelAvailability() else DataStoreModelAvailability(appContext.settingsDataStore)
+  }
+
+  /** Validates typed model ids and refreshes availability; no network in E2E. */
+  val modelListManager: ModelListManager by lazy {
+    if (isE2E) FakeModelListManager(settingsRepository, modelAvailability)
+    else RealModelListManager(settingsRepository, modelCatalog, modelAvailability)
   }
   val offlinePackManager: OfflinePackManager by lazy {
     if (isE2E) FakeOfflinePackManager()

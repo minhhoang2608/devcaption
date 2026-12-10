@@ -127,6 +127,8 @@ class AppContainerTest {
       assertSame(c.settingsRepository, c.settingsRepository)
       assertSame(c.keyChecker, c.keyChecker)
       assertSame(c.modelCatalog, c.modelCatalog)
+      assertSame(c.modelAvailability, c.modelAvailability)
+      assertSame(c.modelListManager, c.modelListManager)
       assertSame(c.offlinePackManager, c.offlinePackManager)
     }
   }
@@ -264,5 +266,24 @@ class AppContainerTest {
     val e2e = AppContainer(context, isE2E = true)
     assertTrue(e2e.offlineTranslateEngine is ProtectedTranslateEngine)
     e2e.database.close()
+  }
+
+  @Test
+  fun modelAvailabilityAndListManagerRealOutsideE2eAndFakeInE2e() {
+    val real = AppContainer(context, isE2E = false)
+    assertTrue(
+      real.modelAvailability
+        is io.github.minhhoang2608.devcaption.data.settings.DataStoreModelAvailability
+    )
+    assertTrue(
+      real.modelListManager is io.github.minhhoang2608.devcaption.domain.RealModelListManager
+    )
+    val e2e = AppContainer(context, isE2E = true)
+    assertTrue(
+      e2e.modelAvailability is io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
+    )
+    assertTrue(
+      e2e.modelListManager is io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
+    )
   }
 }
