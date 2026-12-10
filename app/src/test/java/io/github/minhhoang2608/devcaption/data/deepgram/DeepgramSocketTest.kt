@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -193,16 +194,41 @@ class DeepgramSocketTest {
       val failed = awaitItem() as SpeechEvent.Failed
       assertTrue(failed.reason.contains("API key"))
       assertFalse(failed.reason.contains(key))
+      assertEquals(SpeechFailureKind.AuthRejected, failed.kind)
       awaitComplete()
     }
     assertEquals(1, server.requestCount)
   }
 
   @Test
+  fun http402YieldsQuotaExhausted() = runTest {
+    server.enqueue(MockResponse().setResponseCode(402))
+    socket().events(emptyFlow()).test(timeout = 10.seconds) {
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertEquals(SpeechFailureKind.QuotaExhausted, failed.kind)
+      assertFalse(failed.retryable)
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun close1008YieldsAuthRejected() = runTest {
+    enqueueUpgrade()
+    socket().events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      server.takeRequest(5, TimeUnit.SECONDS)
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(1008, "policy")
+      assertEquals(SpeechFailureKind.AuthRejected, (awaitItem() as SpeechEvent.Failed).kind)
+      awaitComplete()
+    }
+  }
+
+  @Test
   fun http403YieldsInvalidKeyFailure() = runTest {
     server.enqueue(MockResponse().setResponseCode(403))
     socket().events(emptyFlow()).test(timeout = 10.seconds) {
-      assertTrue((awaitItem() as SpeechEvent.Failed).reason.contains("API key"))
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertTrue(failed.reason.contains("API key"))
+      assertEquals(SpeechFailureKind.AuthRejected, failed.kind)
       awaitComplete()
     }
   }
@@ -215,6 +241,8 @@ class DeepgramSocketTest {
       serverSocketFuture.get(5, TimeUnit.SECONDS).close(1011, "boom")
       val failed = awaitItem() as SpeechEvent.Failed
       assertFalse(failed.reason.contains(key))
+      assertEquals(SpeechFailureKind.Network, failed.kind)
+      assertTrue(failed.retryable)
       awaitComplete()
     }
     assertEquals(1, server.requestCount)
@@ -223,7 +251,10 @@ class DeepgramSocketTest {
   @Test
   fun missingKeyYieldsFailedWithoutRequest() = runTest {
     socket(keys = InMemoryKeyStore()).events(emptyFlow()).test(timeout = 10.seconds) {
-      assertEquals(SpeechEvent.Failed("Deepgram API key missing"), awaitItem())
+      assertEquals(
+        SpeechEvent.Failed("Deepgram API key missing", SpeechFailureKind.AuthRejected),
+        awaitItem(),
+      )
       awaitComplete()
     }
     assertEquals(0, server.requestCount)
