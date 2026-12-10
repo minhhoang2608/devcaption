@@ -10,12 +10,9 @@ import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.Language
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
-import io.github.minhhoang2608.devcaption.domain.TranslationSource
-import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
-import java.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,9 +24,7 @@ import kotlinx.coroutines.launch
 /** Floating window shown from the text-selection menu: translate once, copy, or open in Dịch. */
 class ProcessTextViewModel(
   private val engine: TranslateEngine,
-  private val usageCounter: UsageCounter,
   private val clipboard: Clipboard,
-  private val clock: Clock,
   private val bus: IncomingTextBus,
 ) : ViewModel() {
   private val _state = MutableStateFlow(ProcessTextUiState())
@@ -50,8 +45,6 @@ class ProcessTextViewModel(
     viewModelScope.launch {
       try {
         val out = engine.translate(text, direction)
-        val now = clock.instant()
-        if (out.source == TranslationSource.MLKIT) usageCounter.recordOffline(now)
         _state.update { it.copy(result = out, loading = false, error = null) }
       } catch (e: CancellationException) {
         throw e
@@ -79,9 +72,7 @@ class ProcessTextViewModel(
       initializer {
         ProcessTextViewModel(
           container.translateEngine,
-          container.usageCounter,
           container.clipboard,
-          container.clock,
           container.incomingTextBus,
         )
       }
