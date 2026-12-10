@@ -1,0 +1,22 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Dịch"
+- assertVisible:
+    id: "screen_translate"
+- tapOn:
+    id: "tab_live"
+- assertVisible: "Trực tiếp"
+- assertVisible:
+    id: "screen_live"
+- tapOn:
+    id: "tab_glossary"
+- assertVisible: "Thuật ngữ"
+- assertVisible:
+    id: "screen_glossary"
+- tapOn:
+    id: "tab_translate"
+- assertVisible: "Dịch"
+- assertVisible:
+    id: "screen_translate"

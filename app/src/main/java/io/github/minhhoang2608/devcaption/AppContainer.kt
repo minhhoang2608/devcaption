@@ -57,6 +57,9 @@ class AppContainer(
   private val appContext: Context,
   private val isE2E: Boolean,
   private val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+  /** Test seams: let tests prove the E2E container never builds an HTTP client. */
+  private val httpClientFactory: () -> OkHttpClient = ::defaultHttpClient,
+  private val openRouterClientFactory: () -> OkHttpClient = ::openRouterClient,
 ) {
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
@@ -64,7 +67,7 @@ class AppContainer(
   val translateEngine: TranslateEngine by lazy {
     ProtectedTranslateEngine(
       if (isE2E) FakeTranslateEngine(e2eHooks = true)
-      else OpenRouterTranslateEngine(openRouterClient(), keyStore, settingsRepository)
+      else OpenRouterTranslateEngine(openRouterClientFactory(), keyStore, settingsRepository)
     )
   }
   val usageCounter: UsageCounter by lazy { FakeUsageCounter() }
@@ -98,12 +101,7 @@ class AppContainer(
 
   /** Network clients; Fakes in E2E mode. */
   /** Built only outside E2E mode, so the E2E build never creates a network client. */
-  private val httpClient: OkHttpClient by lazy {
-    OkHttpClient.Builder()
-      .connectTimeout(10, TimeUnit.SECONDS)
-      .readTimeout(10, TimeUnit.SECONDS)
-      .build()
-  }
+  private val httpClient: OkHttpClient by lazy { httpClientFactory() }
   val keyChecker: KeyChecker by lazy {
     if (isE2E) FakeKeyChecker()
     else
@@ -125,3 +123,9 @@ class AppContainer(
   /** Fake in both modes; the live-caption service ticket replaces the non-E2E branch. */
   val liveSessionController: LiveSessionController by lazy { FakeLiveSessionController(appScope) }
 }
+
+private fun defaultHttpClient(): OkHttpClient =
+  OkHttpClient.Builder()
+    .connectTimeout(10, TimeUnit.SECONDS)
+    .readTimeout(10, TimeUnit.SECONDS)
+    .build()
