@@ -156,6 +156,17 @@ apply() {
 
   pr="$(result_get .pr)"
   [[ -z "$pr" ]] && pr="$(pr_for_issue "$ISSUE")"
+  if [[ -z "$pr" && "$outcome" == no_changes ]]; then
+    # Nothing to change and nothing to merge: the work is already on dev (another ticket did it, or a
+    # regression bug that only a fresh E2E run on dev can confirm). Hand it to the Tester instead of
+    # counting a failure and running the Dev again for the same answer.
+    set_status "$ISSUE" status:testing
+    comment "$ISSUE" ":mag: **$ROLE** ($REASON) found nothing to change: ${summary_text:-the acceptance criteria look met on dev}. No PR; the Tester verifies the ticket on \`dev\`. ([run]($RUN_URL))"
+    dispatch tester.yml
+    dev_next "$ROLE" || log "could not start the next ticket of $ROLE"
+    kick_assign
+    return 0
+  fi
   if [[ -z "$pr" ]]; then
     record_failure "$ISSUE" "Dev ($ROLE): reported '$outcome' but no open PR was found"
     exit 1

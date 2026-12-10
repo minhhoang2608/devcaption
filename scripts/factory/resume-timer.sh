@@ -7,6 +7,7 @@
 #
 #   resume-timer.sh resume-at "<limit message>"   # print the epoch second to resume at
 #   resume-timer.sh schedule "<limit message>"    # dispatch resume-timer.yml unless one is active
+#   resume-timer.sh after <minutes>                # same, to wake the sweep <minutes> from now (retry a failed run)
 #
 # Env: RESUME_TIMER_MARGIN_MINUTES (default 3), RESUME_TIMER_FALLBACK_MINUTES (default 60),
 #      NOW (epoch override, for tests), GH_TOKEN + GH_REPO for `schedule`, FACTORY_REF (default dev).
@@ -44,8 +45,11 @@ resume_at() {
 }
 
 schedule() {
-  local at active
-  at="$(resume_at "$1")"
+  start_timer "$(resume_at "$1")"
+}
+
+start_timer() {
+  local at="$1" active
   active="$(gh run list --workflow resume-timer.yml --limit 20 --json status \
     --jq '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)"
   if ((active > 0)); then
@@ -59,8 +63,15 @@ schedule() {
 case "${1:-}" in
   resume-at) resume_at "${2:-}" ;;
   schedule) schedule "${2:-}" ;;
+  after)
+    [[ "${2:-}" =~ ^[0-9]+$ ]] || {
+      echo "usage: $0 after <minutes>" >&2
+      exit 2
+    }
+    start_timer $((${NOW:-$(date -u +%s)} + $2 * 60))
+    ;;
   *)
-    echo "usage: $0 resume-at|schedule <limit message>" >&2
+    echo "usage: $0 resume-at|schedule <limit message> | after <minutes>" >&2
     exit 2
     ;;
 esac
