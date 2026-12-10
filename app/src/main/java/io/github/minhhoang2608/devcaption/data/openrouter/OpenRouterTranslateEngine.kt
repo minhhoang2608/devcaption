@@ -8,7 +8,9 @@ import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.ModelNotFound
 import io.github.minhhoang2608.devcaption.domain.ModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.NoCredit
+import io.github.minhhoang2608.devcaption.domain.Prompt
 import io.github.minhhoang2608.devcaption.domain.PromptBuilder
+import io.github.minhhoang2608.devcaption.domain.PromptCompletionEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimited
 import io.github.minhhoang2608.devcaption.domain.ServerError
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
@@ -48,7 +50,7 @@ class OpenRouterTranslateEngine(
   private val baseUrl: HttpUrl = "https://openrouter.ai/api/v1/".toHttpUrl(),
   private val keepTerms: suspend () -> Boolean = { true },
   private val glossaryLines: suspend (String) -> List<String> = { emptyList() },
-) : TranslateEngine, ModelTranslateEngine {
+) : TranslateEngine, ModelTranslateEngine, PromptCompletionEngine {
 
   override suspend fun translate(text: String, direction: Direction): TranslateResult =
     translate(text, direction, settings.settings.first().models.first())
@@ -60,7 +62,12 @@ class OpenRouterTranslateEngine(
   ): TranslateResult {
     val key = keyStore.read(KeyService.OPENROUTER)
     if (key.isNullOrBlank()) throw InvalidKey()
-    val prompt = PromptBuilder.text(direction, keepTerms(), glossaryLines(text), text)
+    return complete(PromptBuilder.text(direction, keepTerms(), glossaryLines(text), text), model)
+  }
+
+  override suspend fun complete(prompt: Prompt, model: String): TranslateResult {
+    val key = keyStore.read(KeyService.OPENROUTER)
+    if (key.isNullOrBlank()) throw InvalidKey()
     val body =
       buildJsonObject {
           put("model", model)

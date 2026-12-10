@@ -1,0 +1,226 @@
+package io.github.minhhoang2608.devcaption.domain
+
+import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LiveTranslatorTest {
+  private val secret = "sk-or-test-secret"
+  private val clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC)
+  private val usage = FakeUsageCounter(dailyCap = 1000)
+  private val availability = FakeModelAvailability()
+  private val offline = ScriptedOfflineEngine()
+  private var keys = InMemoryKeyStore(mapOf(KeyService.OPENROUTER to secret))
+  private var settings = AppSettings(models = listOf("a", "b"))
+
+  private class Online(var behavior: suspend (Prompt, String) -> String) : PromptCompletionEngine {
+    val prompts = mutableListOf<Prompt>()
+    val models = mutableListOf<String>()
+
+    override suspend fun complete(prompt: Prompt, model: String): TranslateResult {
+      prompts += prompt
+      models += model
+      return TranslateResult(behavior(prompt, model), TranslationSource.OPENROUTER, model = model)
+    }
+  }
+
+  private fun translator(online: Online, offlineEngine: TranslateEngine = offline) =
+    RealLiveTranslator(
+      online,
+      offlineEngine,
+      FakeSettingsRepository(settings),
+      keys,
+      FakeGlossaryRepository(),
+      usage,
+      availability,
+      clock,
+    )
+
+  private fun batch(vararg s: String, engine: CaptionEngine = CaptionEngine.Llm) =
+    CaptionBatch(0, CaptionFlushReason.Window, 0, s.toList(), engine)
+
+  private suspend fun llm() = usage.usage(clock.instant()).calls
+
+  @Test
+  fun oneCallPerBatchAndLinesMapOneToOne() = runTest {
+    val online = Online { _, _ -> "một\nhai\nba" }
+    val ctx = LiveContext()
+    val r = translator(online).translate(batch("one", "two", "three"), ctx)
+    assertEquals(1, online.prompts.size)
+    assertEquals("one\ntwo\nthree", online.prompts[0].user)
+    assertEquals(LiveSource.Online, r.source)
+    assertEquals("a", r.model)
+    assertEquals(listOf("một", "hai", "ba"), r.sentences.map { it.vietnamese })
+    assertEquals(3, ctx.recent().size)
+    assertEquals(1, llm())
+  }
+
+  @Test
+  fun lineCountMismatchPutsAnswerOnFirstSentence() = runTest {
+    val online = Online { _, _ -> "một\nhai" }
+    val r = translator(online).translate(batch("one", "two", "three"), LiveContext())
+    assertEquals(LiveSource.Online, r.source)
+    assertEquals("một\nhai", r.sentences[0].vietnamese)
+    assertNull(r.sentences[1].vietnamese)
+    assertNull(r.sentences[2].vietnamese)
+  }
+
+  @Test
+  fun codeSurvivesByteForByte() = runTest {
+    val online = Online { _, _ -> "Chạy ⟦0⟧ để deploy" }
+    val r =
+      translator(online).translate(batch("Run `kubectl rollout restart` to deploy"), LiveContext())
+    assertTrue(online.prompts[0].user.contains("⟦0⟧"))
+    assertTrue(online.prompts[0].system.contains("Giữ tiếng Anh"))
+    assertEquals("Chạy `kubectl rollout restart` để deploy", r.sentences[0].vietnamese)
+  }
+
+  @Test
+  fun damagedPlaceholderFallsBackOffline() = runTest {
+    val online = Online { _, _ -> "Chạy lệnh để deploy" }
+    val r =
+      translator(online).translate(batch("Run `kubectl rollout restart` to deploy"), LiveContext())
+    assertEquals(LiveSource.Offline, r.source)
+    assertTrue(offline.calls > 0)
+    assertTrue(r.sentences[0].vietnamese!!.contains("`kubectl rollout restart`"))
+  }
+
+  @Test
+  fun contextHoldsOnlySuccessfulSentencesAndFeedsNextPrompt() = runTest {
+    val online = Online { _, _ -> "xin chào" }
+    val ctx = LiveContext()
+    val t = translator(online)
+    t.translate(batch("hello"), ctx)
+    t.translate(batch("again"), ctx)
+    assertTrue(online.prompts[0].system.contains("- (chưa có)"))
+    assertTrue(online.prompts[1].system.contains("- hello → xin chào"))
+  }
+
+  @Test
+  fun offlineEngineBatchMakesNoOnlineCall() = runTest {
+    val online = Online { _, _ -> "x" }
+    val r = translator(online).translate(batch("hi", engine = CaptionEngine.Offline), LiveContext())
+    assertEquals(0, online.prompts.size)
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals("offline:hi", r.sentences[0].vietnamese)
+    assertEquals(0, llm())
+    assertEquals(1, usage.lastDays(clock.instant(), 1).single().offlineCalls)
+  }
+
+  @Test
+  fun offlineOnlySettingSkipsOnline() = runTest {
+    settings = AppSettings(models = listOf("a"), offlineOnly = true)
+    val online = Online { _, _ -> "x" }
+    val r = translator(online).translate(batch("hi"), LiveContext())
+    assertEquals(0, online.prompts.size)
+    assertEquals(LiveSource.Offline, r.source)
+  }
+
+  @Test
+  fun missingKeyGoesOfflineWithWarning() = runTest {
+    keys = InMemoryKeyStore()
+    val online = Online { _, _ -> "x" }
+    val r = translator(online).translate(batch("hi"), LiveContext())
+    assertEquals(0, online.prompts.size)
+    assertEquals(LiveWarning.NoKey, r.warning)
+  }
+
+  @Test
+  fun dailyCapReachedMakesNoCallAndNoRecord() = runTest {
+    usage.dailyCap = 0
+    val online = Online { _, _ -> "x" }
+    val r = translator(online).translate(batch("hi"), LiveContext())
+    assertEquals(0, online.prompts.size)
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals(0, llm())
+  }
+
+  @Test
+  fun timeoutAfterSixSecondsGoesOffline() = runTest {
+    val online = Online { _, _ ->
+      delay(7_000)
+      "late"
+    }
+    val r = translator(online).translate(batch("hi"), LiveContext())
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals(6_000, currentTime)
+    assertEquals(1, llm())
+  }
+
+  @Test
+  fun everyOnlineFailureFallsBackOfflineWithoutThrowing() = runTest {
+    val errors =
+      listOf<Throwable>(
+        RateLimited(),
+        NoCredit(),
+        InvalidKey(),
+        ServerError(500),
+        Timeout(),
+        EmptyResponse(),
+        IOException("boom"),
+        IllegalStateException("odd"),
+      )
+    for (e in errors) {
+      val r = translator(Online { _, _ -> throw e }).translate(batch("hi"), LiveContext())
+      assertEquals(LiveSource.Offline, r.source, e.toString())
+      assertEquals("offline:hi", r.sentences[0].vietnamese)
+    }
+  }
+
+  @Test
+  fun invalidKeyAddsWarning() = runTest {
+    val r = translator(Online { _, _ -> throw InvalidKey() }).translate(batch("hi"), LiveContext())
+    assertEquals(LiveWarning.InvalidKey, r.warning)
+  }
+
+  @Test
+  fun modelNotFoundMarksUnavailableAndGoesOffline() = runTest {
+    val r =
+      translator(Online { _, _ -> throw ModelNotFound() }).translate(batch("hi"), LiveContext())
+    assertEquals(LiveSource.Offline, r.source)
+    assertTrue("a" in availability.unavailable.first())
+  }
+
+  @Test
+  fun offlinePackMissingKeepsEnglishWithWarning() = runTest {
+    val r =
+      translator(Online { _, _ -> "x" }, ScriptedOfflineEngine(ready = false))
+        .translate(batch("hi", "there", engine = CaptionEngine.Offline), LiveContext())
+    assertEquals(listOf(null, null), r.sentences.map { it.vietnamese })
+    assertEquals(listOf("hi", "there"), r.sentences.map { it.en })
+    assertEquals(LiveWarning.OfflinePackMissing, r.warning)
+  }
+
+  @Test
+  fun failedSentencesAddNothingToContext() = runTest {
+    val ctx = LiveContext()
+    translator(Online { _, _ -> "x" }, ScriptedOfflineEngine(ready = false))
+      .translate(batch("hi", engine = CaptionEngine.Offline), ctx)
+    assertTrue(ctx.recent().isEmpty())
+  }
+
+  @Test
+  fun keyNeverAppearsInResultOrErrors() = runTest {
+    val r =
+      translator(Online { _, _ -> throw ServerError(500) }).translate(batch("hi"), LiveContext())
+    assertFalse(r.toString().contains(secret))
+    assertFalse(ServerError(500).toString().contains(secret))
+  }
+}
