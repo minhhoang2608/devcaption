@@ -19,3 +19,5 @@ enum class TopLevelTab(
   Live("live", R.string.tab_live, R.drawable.ic_tab_live, "tab_live"),
   Glossary("glossary", R.string.tab_glossary, R.drawable.ic_tab_glossary, "tab_glossary"),
 }
+
+const val SETTINGS_ROUTE = "settings"
