@@ -6,15 +6,18 @@ import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionQueue
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
+import io.github.minhhoang2608.devcaption.domain.FailoverSpeechEngine
+import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveTranslator
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
-import io.github.minhhoang2608.devcaption.domain.ReconnectingSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
+import io.github.minhhoang2608.devcaption.domain.SpeechEvent
+import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.rms
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -52,6 +56,8 @@ class RealLiveSessionController(
   private val settings: SettingsRepository,
   private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
   private val backoffMs: List<Long> = listOf(1_000, 2_000, 4_000, 8_000),
+  private val sonioxFactory: () -> SpeechEngine = { UnavailableSpeechEngine },
+  private val hasKey: suspend (KeyService) -> Boolean = { true },
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -67,7 +73,9 @@ class RealLiveSessionController(
   private val flushMutex = Mutex()
   private var pendingSeconds = 0
   private var pendingAt: Instant? = null
-  private var current: ReconnectingSpeechEngine? = null
+  private var current: FailoverSpeechEngine? = null
+  private val _activeEngine = MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
+  private val _speechError = MutableStateFlow<SpeechUnavailable?>(null)
   private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
   private val _usingOffline = MutableStateFlow(false)
   private val _capReached = MutableStateFlow(false)
@@ -86,9 +94,8 @@ class RealLiveSessionController(
   /** Offline-only setting, daily cap reached, or the newest translated caption came offline. */
   override val usingOffline: StateFlow<Boolean> = _usingOffline
 
-  override val activeEngine: StateFlow<ActiveSpeechEngine> =
-    MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
-  override val speechError: StateFlow<SpeechUnavailable?> = MutableStateFlow(null)
+  override val activeEngine: StateFlow<ActiveSpeechEngine> = _activeEngine
+  override val speechError: StateFlow<SpeechUnavailable?> = _speechError
 
   override val selfSpeaking: StateFlow<Boolean> = _selfSpeaking
 
@@ -128,15 +135,27 @@ class RealLiveSessionController(
     _usingOffline.value = false
     _lastFallbackOffline.value = false
     _capReached.value = false
+    _speechError.value = null
+    _activeEngine.value = ActiveSpeechEngine.DEEPGRAM
     launcher.startService()
     launchTimer()
-    // A fresh wrapper per session: its closed flag never resets.
-    val speech = ReconnectingSpeechEngine(speechFactory, backoffMs)
-    current = speech
     session =
       scope.launch {
         try {
+          val source = settings.settings.first().speechSource
+          // A fresh engine per session: it starts on Deepgram again and never switches back.
+          val speech = FailoverSpeechEngine(source, speechFactory, sonioxFactory, hasKey, backoffMs)
+          current = speech
+          _activeEngine.value = speech.activeEngine.value
           launch { speech.connection.collect { _connection.value = it } }
+          launch { speech.activeEngine.collect { _activeEngine.value = it } }
+          launch {
+            speech.speechError.collect {
+              _speechError.value = it
+              // Listening ends; stop() runs on the outer scope so this job can cancel safely.
+              if (it != null) scope.launch { stop() }
+            }
+          }
           launch {
             combine(settings.settings.map { it.offlineOnly }, _capReached, _lastFallbackOffline) {
                 a,
@@ -274,6 +293,15 @@ class RealLiveSessionController(
     } catch (e: Exception) {
       // Usage is an estimate; a storage failure must not end the session.
     }
+  }
+
+  private object UnavailableSpeechEngine : SpeechEngine {
+    override fun events(audio: kotlinx.coroutines.flow.Flow<ByteArray>) =
+      kotlinx.coroutines.flow.flowOf<SpeechEvent>(
+        SpeechEvent.Failed("Soniox is not configured", SpeechFailureKind.AuthRejected)
+      )
+
+    override fun close() {}
   }
 
   private companion object {
