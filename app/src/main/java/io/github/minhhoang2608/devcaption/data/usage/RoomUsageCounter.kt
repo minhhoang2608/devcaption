@@ -22,15 +22,13 @@ class RoomUsageCounter(private val dao: UsageDayDao, private val settings: Setti
 
   override suspend fun record(now: Instant) = dao.addOpenRouterCall(utcDate(now))
 
-  /** No-op until #78 adds the `offlineCalls` column. */
-  override suspend fun recordOffline(now: Instant) = Unit
+  override suspend fun recordOffline(now: Instant) = dao.addOfflineCall(utcDate(now))
 
   override suspend fun recordDeepgramSeconds(now: Instant, seconds: Int) {
     require(seconds >= 0) { "seconds must be >= 0" }
     dao.addDeepgramSeconds(utcDate(now), seconds.toLong())
   }
 
-  /** `offlineCalls` is always 0 until #78 persists it. */
   override suspend fun lastDays(now: Instant, days: Int): List<DailyUsage> {
     require(days >= 1) { "days must be >= 1" }
     val end = now.atOffset(ZoneOffset.UTC).toLocalDate()
@@ -39,7 +37,12 @@ class RoomUsageCounter(private val dao: UsageDayDao, private val settings: Setti
     return (0 until days).map { i ->
       val d = start.plusDays(i.toLong()).toString()
       val e = byDate[d]
-      DailyUsage(d, e?.openRouterCalls ?: 0, 0, (e?.deepgramSeconds ?: 0L).toInt())
+      DailyUsage(
+        d,
+        e?.openRouterCalls ?: 0,
+        e?.offlineCalls ?: 0,
+        (e?.deepgramSeconds ?: 0L).toInt(),
+      )
     }
   }
 }

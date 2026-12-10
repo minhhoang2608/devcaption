@@ -22,6 +22,15 @@ interface UsageDayDao {
   @Query("UPDATE usage_day SET deepgramSeconds = deepgramSeconds + :seconds WHERE date = :date")
   suspend fun incrementDeepgramSeconds(date: String, seconds: Long)
 
+  @Query("UPDATE usage_day SET offlineCalls = offlineCalls + 1 WHERE date = :date")
+  suspend fun incrementOfflineCalls(date: String)
+
+  @Transaction
+  suspend fun addOfflineCall(date: String) {
+    insertIfAbsent(UsageDayEntity(date))
+    incrementOfflineCalls(date)
+  }
+
   @Transaction
   suspend fun addOpenRouterCall(date: String) {
     insertIfAbsent(UsageDayEntity(date))

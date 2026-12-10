@@ -14,4 +14,13 @@ class SchemaExportTest {
     assertTrue("\"tableName\": \"glossary\"" in text)
     assertTrue("\"tableName\": \"usage_day\"" in text)
   }
+
+  @Test
+  fun version3SchemaIsCommitted() {
+    val file = File("schemas/io.github.minhhoang2608.devcaption.data.db.AppDatabase/3.json")
+    assertTrue(file.exists(), "missing ${file.path}")
+    val text = file.readText()
+    assertTrue(Regex("\"version\":\\s*3").containsMatchIn(text))
+    assertTrue("\"columnName\": \"offlineCalls\"" in text)
+  }
 }

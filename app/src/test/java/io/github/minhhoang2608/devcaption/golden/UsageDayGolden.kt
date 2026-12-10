@@ -33,6 +33,10 @@ class InMemoryUsageDayDao : UsageDayDao {
     rows.computeIfPresent(date) { _, e -> e.copy(openRouterCalls = e.openRouterCalls + 1) }
   }
 
+  override suspend fun incrementOfflineCalls(date: String) {
+    rows.computeIfPresent(date) { _, e -> e.copy(offlineCalls = e.offlineCalls + 1) }
+  }
+
   override suspend fun incrementDeepgramSeconds(date: String, seconds: Long) {
     rows.computeIfPresent(date) { _, e -> e.copy(deepgramSeconds = e.deepgramSeconds + seconds) }
   }
