@@ -1,0 +1,165 @@
+package io.github.minhhoang2608.devcaption.data.fake
+
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.domain.SessionDetail
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
+import io.github.minhhoang2608.devcaption.domain.fold
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+/** In-memory [SessionRepository]. Call counts are derived from segment engines. */
+class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
+  /** Stored session without derived counts. */
+  data class Stored(
+    val id: Long,
+    val title: String,
+    val startedAtMillis: Long,
+    val durationSec: Int,
+  )
+
+  data class Data(val sessions: List<Stored>, val segments: List<TranscriptSegment>)
+
+  private val state = MutableStateFlow(initial)
+  private var nextSessionId = (initial.sessions.maxOfOrNull { it.id } ?: 0L) + 1
+  private var nextSegmentId = (initial.segments.maxOfOrNull { it.id } ?: 0L) + 1
+
+  private fun Data.summary(s: Stored): SessionSummary {
+    val own = segments.filter { it.sessionId == s.id }
+    return SessionSummary(
+      id = s.id,
+      title = s.title,
+      startedAtMillis = s.startedAtMillis,
+      durationSec = s.durationSec,
+      llmCalls = own.count { it.engine == CaptionSource.Online },
+      offlineCalls = own.count { it.engine == CaptionSource.Offline },
+    )
+  }
+
+  private fun TranscriptSegment.matches(q: String) =
+    textEn.fold().contains(q) || (textVi?.fold()?.contains(q) ?: false)
+
+  override fun sessions(query: String): Flow<List<SessionSummary>> {
+    val q = query.fold()
+    return state.map { data ->
+      data.sessions
+        .filter { s ->
+          q.isBlank() ||
+            s.title.fold().contains(q) ||
+            data.segments.any { it.sessionId == s.id && it.matches(q) }
+        }
+        .sortedWith(compareByDescending<Stored> { it.startedAtMillis }.thenByDescending { it.id })
+        .map { data.summary(it) }
+    }
+  }
+
+  override fun session(id: Long): Flow<SessionDetail?> =
+    state.map { data ->
+      data.sessions
+        .firstOrNull { it.id == id }
+        ?.let { s ->
+          SessionDetail(
+            data.summary(s),
+            data.segments
+              .filter { it.sessionId == id }
+              .sortedWith(compareBy({ it.startMs }, { it.id })),
+          )
+        }
+    }
+
+  override fun searchSegments(id: Long, query: String): Flow<List<TranscriptSegment>> {
+    val q = query.fold()
+    return state.map { data ->
+      data.segments
+        .filter { it.sessionId == id && (q.isBlank() || it.matches(q)) }
+        .sortedWith(compareBy({ it.startMs }, { it.id }))
+    }
+  }
+
+  override suspend fun startSession(startedAtMillis: Long): Long {
+    val id = nextSessionId++
+    state.value =
+      state.value.let { it.copy(sessions = it.sessions + Stored(id, "", startedAtMillis, 0)) }
+    return id
+  }
+
+  override suspend fun appendSegment(sessionId: Long, segment: TranscriptSegment): Long {
+    val id = nextSegmentId++
+    state.value =
+      state.value.let {
+        it.copy(segments = it.segments + segment.copy(id = id, sessionId = sessionId))
+      }
+    return id
+  }
+
+  override suspend fun updateSegmentTranslation(
+    segmentId: Long,
+    textVi: String,
+    engine: CaptionSource,
+  ) {
+    state.value =
+      state.value.let { d ->
+        d.copy(
+          segments =
+            d.segments.map {
+              if (it.id == segmentId) it.copy(textVi = textVi, engine = engine) else it
+            }
+        )
+      }
+  }
+
+  override suspend fun finishSession(id: Long, durationSec: Int) =
+    updateSession(id) { it.copy(durationSec = durationSec) }
+
+  override suspend fun renameSession(id: Long, title: String) =
+    updateSession(id) { it.copy(title = title) }
+
+  override suspend fun deleteSession(id: Long) {
+    state.value =
+      state.value.let { d ->
+        Data(d.sessions.filterNot { it.id == id }, d.segments.filterNot { it.sessionId == id })
+      }
+  }
+
+  private fun updateSession(id: Long, change: (Stored) -> Stored) {
+    state.value =
+      state.value.let { d ->
+        d.copy(sessions = d.sessions.map { if (it.id == id) change(it) else it })
+      }
+  }
+
+  companion object {
+    /** 2026-12-01 09:00 at +07:00, fixed so tests do not depend on the device time zone. */
+    const val FIXTURE_START_MILLIS = 1_796_090_400_000L
+
+    val FIXTURE =
+      Data(
+        sessions = listOf(Stored(1, "Sprint planning", FIXTURE_START_MILLIS, 1500)),
+        segments =
+          listOf(
+            TranscriptSegment(
+              id = 1,
+              sessionId = 1,
+              speakerIndex = 0,
+              startMs = 0,
+              textEn = "Let's prepare a rollback plan for the release.",
+              textVi = "Hãy chuẩn bị kế hoạch rollback cho bản phát hành.",
+              engine = CaptionSource.Online,
+            ),
+            TranscriptSegment(
+              id = 2,
+              sessionId = 1,
+              speakerIndex = 1,
+              startMs = 8_000,
+              textEn = "We deploy to staging on Friday.",
+              textVi = "Chúng ta triển khai lên staging vào thứ Sáu.",
+              engine = CaptionSource.Offline,
+            ),
+          ),
+      )
+
+    fun empty() = FakeSessionRepository(Data(emptyList(), emptyList()))
+  }
+}
