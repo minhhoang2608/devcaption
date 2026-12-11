@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
@@ -317,5 +320,26 @@ class SettingsScreenTest {
     rule.onNodeWithTag("pref_speech_source_soniox").assertIsNotSelected()
     rule.onNodeWithText("Chỉ Soniox").performScrollTo().performClick()
     assertEquals(SpeechSource.SONIOX, picked)
+  }
+
+  @Test
+  fun content_hasDesignInset_and1dpModelDividers() {
+    showPrefs(
+      PrefsState(selectedModels = listOf("a:free", "b:free"), catalogModels = listOf("c:free"))
+    )
+    val screen = rule.onNodeWithTag("screen_settings").getUnclippedBoundsInRoot()
+    val title = rule.onNodeWithText("OpenRouter").getUnclippedBoundsInRoot()
+    assertEquals(12.dp, title.top - screen.top)
+    assertEquals(14.dp, title.left - screen.left)
+    val cap = rule.onNodeWithTag("pref_daily_cap").performScrollTo().getUnclippedBoundsInRoot()
+    assertEquals(14.dp, cap.left - screen.left)
+    assertEquals(14.dp, screen.right - cap.right)
+    for (tag in listOf("pref_model_divider_0", "pref_model_divider_1", "pref_catalog_divider_0")) {
+      val divider = rule.onNodeWithTag(tag, useUnmergedTree = true)
+      divider.assertHeightIsEqualTo(1.dp)
+      val b = divider.getUnclippedBoundsInRoot()
+      assertEquals(14.dp, b.left - screen.left)
+      assertEquals(14.dp, screen.right - b.right)
+    }
   }
 }

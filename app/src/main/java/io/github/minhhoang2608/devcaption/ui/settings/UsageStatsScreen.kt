@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.ui.history.RowDivider
 
 @Composable
 fun UsageStatsRoute(modifier: Modifier = Modifier) {
@@ -36,7 +36,7 @@ fun UsageStatsScreen(state: UsageStatsUiState, modifier: Modifier = Modifier) {
       Column(
         modifier =
           Modifier.fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("usage_day_$i")
       ) {
         Text(row.date, style = MaterialTheme.typography.titleMedium)
@@ -61,7 +61,7 @@ fun UsageStatsScreen(state: UsageStatsUiState, modifier: Modifier = Modifier) {
           modifier = Modifier.testTag("usage_soniox_$i"),
         )
       }
-      HorizontalDivider()
+      RowDivider(Modifier.testTag("usage_divider_$i"))
     }
   }
 }
