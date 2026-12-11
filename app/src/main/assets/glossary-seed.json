@@ -1048,5 +1048,89 @@
   "translation": "cam kết mức dịch vụ",
   "keepEnglish": true,
   "note": null
+ },
+ {
+  "term": "readiness probe",
+  "translation": "kiểm tra sẵn sàng",
+  "keepEnglish": true,
+  "note": "Kubernetes kiểm tra pod đã sẵn sàng nhận request chưa",
+  "since": 2
+ },
+ {
+  "term": "liveness probe",
+  "translation": "kiểm tra còn sống",
+  "keepEnglish": true,
+  "note": "Kubernetes khởi động lại container khi kiểm tra này lỗi",
+  "since": 2
+ },
+ {
+  "term": "startup probe",
+  "translation": "kiểm tra khởi động",
+  "keepEnglish": true,
+  "note": "Chờ ứng dụng khởi động xong trước các probe khác",
+  "since": 2
+ },
+ {
+  "term": "sidecar",
+  "translation": "container đi kèm",
+  "keepEnglish": true,
+  "note": "Container phụ chạy cạnh container chính trong cùng pod",
+  "since": 2
+ },
+ {
+  "term": "init container",
+  "translation": "container khởi tạo",
+  "keepEnglish": true,
+  "note": "Chạy xong trước khi các container chính khởi động",
+  "since": 2
+ },
+ {
+  "term": "rollout",
+  "translation": "triển khai dần",
+  "keepEnglish": true,
+  "note": "Ví dụ: rollout restart, rollout status",
+  "since": 2
+ },
+ {
+  "term": "namespace",
+  "translation": "không gian tên",
+  "keepEnglish": true,
+  "note": null,
+  "since": 2
+ },
+ {
+  "term": "ingress",
+  "translation": "cổng vào",
+  "keepEnglish": true,
+  "note": null,
+  "since": 2
+ },
+ {
+  "term": "deployment",
+  "translation": "bản triển khai",
+  "keepEnglish": true,
+  "note": "Đối tượng Deployment của Kubernetes hoặc một lần deploy",
+  "since": 2
+ },
+ {
+  "term": "replica",
+  "translation": "bản sao",
+  "keepEnglish": true,
+  "note": null,
+  "since": 2
+ },
+ {
+  "term": "health check",
+  "translation": "kiểm tra tình trạng",
+  "keepEnglish": true,
+  "note": null,
+  "since": 2
+ },
+ {
+  "term": "service mesh",
+  "translation": "lưới dịch vụ",
+  "keepEnglish": true,
+  "note": null,
+  "since": 2
  }
 ]

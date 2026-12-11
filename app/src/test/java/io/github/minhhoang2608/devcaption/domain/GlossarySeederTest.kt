@@ -45,14 +45,14 @@ class GlossarySeederTest {
     for (t in listOf("deploy", "pull request", "backlog", "requirement", "on-call")) {
       assertTrue(t, t in terms)
     }
-    assertTrue(flag.seeded)
+    assertEquals(2, flag.version)
   }
 
   @Test
   fun secondRun_doesNotDuplicate() = runBlocking {
     seeder().seedIfNeeded()
     val n = repo.all().size
-    flag.seeded = false
+    flag.version = 0
     seeder().seedIfNeeded()
     assertEquals(n, repo.all().size)
   }
@@ -86,4 +86,33 @@ class GlossarySeederTest {
     seeder().seedIfNeeded()
     assertTrue(repo.all().none { it.term == "backlog" })
   }
+
+  @Test
+  fun upgradeFromVersionOne_addsOnlyNewTerms_andKeepsDeletedAndUserEntries() = runBlocking {
+    // An install seeded before versions existed: only the version-1 entries, minus one deletion.
+    val v1 = GlossarySeed.parseVersioned(seedJson()).filter { it.since == 1 }.map { it.entry }
+    for (e in v1) repo.upsertByTerm(e)
+    repo.delete(repo.all().first { it.term == "backlog" })
+    repo.upsertByTerm(GlossaryEntry(term = "Sidecar", translation = "xe kèm", keepEnglish = false))
+    val upgraded = FakeSeedFlag(version = 1)
+
+    seeder(upgraded).seedIfNeeded()
+
+    val all = repo.all()
+    assertTrue(all.none { it.term == "backlog" })
+    assertEquals("xe kèm", all.single { it.term.equals("sidecar", ignoreCase = true) }.translation)
+    for (t in listOf("readiness probe", "liveness probe", "init container", "rollout")) {
+      assertTrue(t, all.any { it.term == t && it.keepEnglish })
+    }
+    assertEquals(2, upgraded.version)
+  }
+
+  @Test
+  fun alreadyOnLatestVersion_addsNothing() = runBlocking {
+    seeder(FakeSeedFlag(version = 2)).seedIfNeeded()
+    assertTrue(repo.all().isEmpty())
+  }
+
+  private fun seedJson() =
+    context.assets.open("glossary-seed.json").use { it.readBytes().toString(Charsets.UTF_8) }
 }

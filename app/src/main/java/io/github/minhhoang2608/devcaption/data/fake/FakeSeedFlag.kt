@@ -2,10 +2,10 @@ package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.SeedFlag
 
-class FakeSeedFlag(var seeded: Boolean = false) : SeedFlag {
-  override suspend fun isSeeded() = seeded
+class FakeSeedFlag(var version: Int = 0) : SeedFlag {
+  override suspend fun seededVersion() = version
 
-  override suspend fun markSeeded() {
-    seeded = true
+  override suspend fun markSeeded(version: Int) {
+    this.version = version
   }
 }

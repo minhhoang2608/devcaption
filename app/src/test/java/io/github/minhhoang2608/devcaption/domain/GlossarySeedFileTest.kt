@@ -40,4 +40,51 @@ class GlossarySeedFileTest {
       assertTrue(e.term, (e.note?.length ?: 0) <= 80)
     }
   }
+
+  @Test
+  fun sinceVersionsAreOneOrTwo() {
+    val items = GlossarySeed.parseVersioned(file.readText())
+    assertTrue(items.all { it.since in 1..2 })
+  }
+
+  @Test
+  fun hasKeepEnglishKubernetesTerms() {
+    val byTerm = entries().associateBy { it.term }
+    for (t in NEW_K8S_TERMS) {
+      assertTrue(t, byTerm[t]?.keepEnglish == true)
+    }
+  }
+
+  @Test
+  fun newTermsAreProtectedOnBothPaths() {
+    val text =
+      "Some pods started failing because the readiness probe failed before the Redis sidecar " +
+        "was up. Add an init container that waits for Redis, then do a rollout restart."
+    val lines = GlossaryApplier.promptLines(text, entries())
+    for (t in listOf("readiness probe", "sidecar", "init container", "rollout")) {
+      assertTrue(lines.toString(), "- $t → giữ nguyên" in lines)
+    }
+    val masked = GlossaryApplier.maskForOffline(text, entries())
+    assertTrue(masked.masked, "readiness probe" !in masked.masked && "sidecar" !in masked.masked)
+    val restored = GlossaryApplier.restoreAfterOffline(masked.masked, masked.terms)
+    assertEquals(text, restored)
+  }
+
+  private companion object {
+    val NEW_K8S_TERMS =
+      listOf(
+        "readiness probe",
+        "liveness probe",
+        "startup probe",
+        "sidecar",
+        "init container",
+        "rollout",
+        "namespace",
+        "ingress",
+        "deployment",
+        "replica",
+        "health check",
+        "service mesh",
+      )
+  }
 }
