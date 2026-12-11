@@ -1,6 +1,10 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -60,6 +64,19 @@ class TranscriptScreenTest {
     rule.onNodeWithText("00:08", substring = true).assertIsDisplayed()
     rule.onNodeWithText("Chúng ta triển khai lên staging vào thứ Sáu.").assertIsDisplayed()
     rule.onNodeWithText("We deploy to staging on Friday.").assertIsDisplayed()
+  }
+
+  @Test
+  fun exportMenuExportsResourceId() {
+    show()
+    rule.onNodeWithTag("transcript_export").performClick()
+    rule
+      .onNodeWithTag("transcript_export_txt", useUnmergedTree = true)
+      .assert(
+        hasAnyAncestor(
+          SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+        ) or SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+      )
   }
 
   @Test

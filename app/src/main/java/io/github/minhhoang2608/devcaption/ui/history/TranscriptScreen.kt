@@ -97,7 +97,12 @@ fun TranscriptScreen(
           ) {
             Icon(painterResource(R.drawable.ic_share), stringResource(R.string.transcript_export))
           }
-          DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+          DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            // The menu is a popup window: the screen's resource-id export does not reach it.
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+          ) {
             ExportFormat.entries.forEach { format ->
               DropdownMenuItem(
                 text = { Text(stringResource(format.label())) },

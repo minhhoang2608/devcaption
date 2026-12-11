@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,6 +119,8 @@ private fun SessionCard(s: SessionSummary, zone: ZoneId, onOpen: () -> Unit, onR
 private fun RenameDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
   var text by remember { mutableStateOf(initial) }
   AlertDialog(
+    // The dialog is its own window: the shell's resource-id export does not reach it.
+    modifier = Modifier.semantics { testTagsAsResourceId = true },
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.session_rename)) },
     text = {
