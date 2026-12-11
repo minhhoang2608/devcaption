@@ -45,6 +45,7 @@ import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 @Composable
 fun HistoryRoute(
@@ -131,19 +132,22 @@ fun HistoryScreen(
         placeholder = { Text(stringResource(R.string.history_search)) },
         singleLine = true,
         shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("history_search"),
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp)
+            .testTag("history_search"),
       )
       FilterChip(
         selected = state.favoritesOnly,
         onClick = onToggleFavoritesOnly,
         label = { Text(stringResource(R.string.history_favorites_only)) },
         modifier =
-          Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("history_filter_favorites"),
+          Modifier.padding(horizontal = 14.dp, vertical = 8.dp).testTag("history_filter_favorites"),
       )
       LazyColumn(Modifier.fillMaxSize()) {
         items(state.items, key = { it.id }) { item ->
           HistoryRow(item, onToggleFavorite, onDelete)
-          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+          RowDivider(Modifier.testTag("history_divider_${item.id}"))
         }
       }
     }
@@ -165,7 +169,7 @@ private fun HistoryRow(
       DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
     )
   Row(
-    Modifier.fillMaxWidth().padding(start = 16.dp).testTag("history_item_${item.id}"),
+    Modifier.fillMaxWidth().padding(start = 14.dp).testTag("history_item_${item.id}"),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(
@@ -197,4 +201,14 @@ private fun HistoryRow(
       )
     }
   }
+}
+
+/** 1dp list row divider inside the 14dp screen inset, as the Thuật ngữ rows (`.gl` border). */
+@Composable
+internal fun RowDivider(modifier: Modifier = Modifier) {
+  HorizontalDivider(
+    modifier.padding(horizontal = 14.dp),
+    thickness = 1.dp,
+    color = LocalDevCaptionColors.current.rowDivider,
+  )
 }

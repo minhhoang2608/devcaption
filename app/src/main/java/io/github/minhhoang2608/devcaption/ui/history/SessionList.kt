@@ -2,8 +2,8 @@ package io.github.minhhoang2608.devcaption.ui.history
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,16 +64,13 @@ fun SessionList(
       shape = RoundedCornerShape(10.dp),
       modifier =
         Modifier.fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 8.dp)
+          .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)
           .testTag("sessions_search"),
     )
-    LazyColumn(
-      Modifier.fillMaxSize(),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-      contentPadding = PaddingValues(16.dp),
-    ) {
+    LazyColumn(Modifier.fillMaxSize()) {
       items(state.sessions, key = { it.id }) { s ->
-        SessionCard(s, zone, onOpen = { onOpen(s.id) }, onRename = { renaming = s })
+        SessionRow(s, zone, onOpen = { onOpen(s.id) }, onRename = { renaming = s })
+        RowDivider(Modifier.testTag("session_divider_${s.id}"))
       }
     }
   }
@@ -91,10 +87,11 @@ fun SessionList(
 }
 
 @Composable
-private fun SessionCard(s: SessionSummary, zone: ZoneId, onOpen: () -> Unit, onRename: () -> Unit) {
+private fun SessionRow(s: SessionSummary, zone: ZoneId, onOpen: () -> Unit, onRename: () -> Unit) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
-  Card(Modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("session_item_${s.id}")) {
-    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+  // A flat row like Thuật ngữ; the clickable row merges its children, as the card did before.
+  Box(Modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("session_item_${s.id}")) {
+    Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
       Column(
         Modifier.weight(1f).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),

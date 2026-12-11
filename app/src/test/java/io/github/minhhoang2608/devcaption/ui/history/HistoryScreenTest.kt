@@ -4,12 +4,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -93,5 +97,21 @@ class HistoryScreenTest {
     rule.onNodeWithTag("history_delete_2").performClick()
     rule.onNodeWithTag("history_back").performClick()
     assertEquals(listOf("q:x", "fav", "star:2:true", "star:1:false", "del:2", "back"), calls)
+  }
+
+  @Test
+  fun translationRows_flatWithOneDpDividerInside14dpInset() {
+    show()
+    val root = rule.onRoot().getUnclippedBoundsInRoot()
+    val search = rule.onNodeWithTag("history_search").getUnclippedBoundsInRoot()
+    assertEquals(14.dp, search.left - root.left)
+    assertEquals(14.dp, root.right - search.right)
+    for (id in listOf(1, 2)) {
+      val divider = rule.onNodeWithTag("history_divider_$id", useUnmergedTree = true)
+      divider.assertHeightIsEqualTo(1.dp)
+      val b = divider.getUnclippedBoundsInRoot()
+      assertEquals(14.dp, b.left - root.left)
+      assertEquals(14.dp, root.right - b.right)
+    }
   }
 }
