@@ -121,4 +121,22 @@ class TranscriptViewModelTest {
         assertFalse(it.content.contains("Người 1"))
       }
     }
+
+  @Test
+  fun meSpeakerExportsAsToi() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      repo.saveSpeaker(1, 1, SpeakerInfo(isMe = true))
+      assertEquals("Tôi", vm.state.value.speakerNames[1])
+      val requests = mutableListOf<ExportRequest>()
+      backgroundScope.launch { vm.exportRequests.collect { requests += it } }
+      vm.export(ExportFormat.Txt)
+      vm.export(ExportFormat.Md)
+      assertEquals(2, requests.size)
+      requests.forEach {
+        assertTrue(it.content.contains("Tôi"))
+        assertTrue(it.content.contains("We deploy to staging on Friday."))
+        assertFalse(it.content.contains("Người 2"))
+      }
+    }
 }
