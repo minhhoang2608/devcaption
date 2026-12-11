@@ -176,8 +176,11 @@ apply() {
   [[ -n "$summary_text" ]] && comment "$ISSUE" ":white_check_mark: **$ROLE** ($REASON): $summary_text — PR #$pr"
 
   # A push by the Claude App starts CI (and then review) by itself. With nothing pushed,
-  # nothing would start, so hand off to the review explicitly.
-  if [[ "$outcome" == no_changes ]]; then
+  # nothing would start, so hand off to the review explicitly. That includes a Dev that reports
+  # "pushed" but only answered the review (PR body or comments): its head was already reviewed.
+  local head
+  head="$(gh pr view "$pr" --json headRefOid --jq .headRefOid 2>/dev/null || true)"
+  if [[ "$outcome" == no_changes ]] || [[ -n "$head" && -n "$(tech_lead_status "$head" 2>/dev/null || true)" ]]; then
     dispatch tech-lead-review.yml -f pr="$pr"
   fi
   # The Dev stays on this ticket until its PR is merged (review.sh merge starts the next queued ticket).
