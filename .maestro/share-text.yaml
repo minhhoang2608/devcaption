@@ -1,8 +1,8 @@
 appId: io.github.minhhoang2608.devcaption
 ---
 # Simulates "Share → DevCaption" (E2E build only: e2e_share_text stands in for ACTION_SEND).
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     arguments:
       e2e_share_text: "The build is flaky on CI."
       e2e_prefill_keys: "true"

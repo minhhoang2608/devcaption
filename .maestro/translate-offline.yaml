@@ -2,8 +2,8 @@ appId: io.github.minhhoang2608.devcaption
 ---
 # Offline fallback on Dịch. Keys are pre-filled by the E2E build; the fake engine
 # answers the magic inputs "offline-test" and "pack-missing-test". No network.
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     arguments:
       e2e_prefill_keys: "true"
 - extendedWaitUntil:

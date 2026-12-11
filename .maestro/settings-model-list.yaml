@@ -1,15 +1,15 @@
 appId: io.github.minhhoang2608.devcaption
 ---
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     arguments:
       e2e_prefill_keys: "true"
 - extendedWaitUntil:
     visible:
       id: "screen_translate"
     timeout: 20000
-# One bounded recovery: on the CI emulator the new process can be killed right after
-# clearState by the removal of the old task, so the app never draws a frame.
+# Backstop only (state is reset in subflows/reset-state.yaml): the new process can be killed right after
+# the reset by the removal of the old task, so the app never draws a frame.
 - runFlow:
     when:
       notVisible:

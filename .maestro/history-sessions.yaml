@@ -1,7 +1,7 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-- launchApp:
-    clearState: true
+- runFlow: subflows/reset-state.yaml
+- launchApp
 - extendedWaitUntil:
     visible:
       id: "action_history"
