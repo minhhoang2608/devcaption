@@ -24,7 +24,9 @@ appId: io.github.minhhoang2608.devcaption
 - inputText: "sk-soniox-e2e-7788"
 - tapOn:
     id: "key_save_soniox"
-- hideKeyboard
+# The app hides the keyboard on save; hideKeyboard would press BACK and leave Cài đặt.
+- assertVisible:
+    id: "screen_settings"
 - scrollUntilVisible:
     element:
       id: "key_masked_soniox"

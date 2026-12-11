@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -269,6 +270,18 @@ class SettingsScreenTest {
     rule.onNodeWithTag("key_save_soniox").performClick()
     rule.onNodeWithTag("key_masked_soniox").assertTextEquals("Đã lưu: ${maskedOf(key)}")
     rule.onNodeWithText(key).assertDoesNotExist()
+    rule.onAllNodes(hasText(key, substring = true)).assertCountEquals(0)
+  }
+
+  @Test
+  fun saveSoniox_clearsFocusAndKeepsMaskedHintDisplayed() {
+    val key = "sk-soniox-e2e-7788"
+    show(onSave = { s -> update(s) { it.copy(input = "", masked = maskedOf(key)) } })
+    rule.onNodeWithTag("key_input_soniox").performScrollTo().performTextInput(key)
+    rule.onNodeWithTag("key_save_soniox").performClick()
+    rule.onNodeWithTag("key_input_soniox").assertIsNotFocused()
+    rule.onNodeWithTag("key_masked_soniox").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithText("Đã lưu: ${maskedOf(key)}").assertIsDisplayed()
     rule.onAllNodes(hasText(key, substring = true)).assertCountEquals(0)
   }
 
