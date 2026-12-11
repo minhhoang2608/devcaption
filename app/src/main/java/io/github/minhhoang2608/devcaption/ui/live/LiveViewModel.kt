@@ -11,7 +11,9 @@ import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,8 +36,11 @@ private data class NetworkState(
   val error: SpeechUnavailable?,
 )
 
-class LiveViewModel(private val controller: LiveSessionController, settings: SettingsRepository) :
-  ViewModel() {
+class LiveViewModel(
+  private val controller: LiveSessionController,
+  settings: SettingsRepository,
+  private val speakerDirectory: SpeakerDirectory = NoSpeakerDirectory,
+) : ViewModel() {
   private val micDenied = MutableStateFlow(false)
   private val tabVisible = MutableStateFlow(true)
   private val _events = Channel<LiveEvent>(Channel.BUFFERED)
@@ -75,8 +80,13 @@ class LiveViewModel(private val controller: LiveSessionController, settings: Set
     }
 
   val state: StateFlow<LiveUiState> =
-    combine(withSettings, network, controller.selfSpeaking) { ui, net, self ->
+    combine(withSettings, network, controller.selfSpeaking, speakerDirectory.speakers) {
+        ui,
+        net,
+        self,
+        speakers ->
         ui.copy(
+          speakers = speakers,
           reconnecting = net.reconnecting,
           usingOffline = net.offline,
           activeEngine = net.engine,
@@ -115,13 +125,25 @@ class LiveViewModel(private val controller: LiveSessionController, settings: Set
     controller.setSelfSpeaking(active)
   }
 
+  /** Saves the speaker dialog: a blank [name] restores "Người N"; [isMe] hides their captions. */
+  fun onSpeakerEdited(index: Int, name: String, isMe: Boolean) {
+    speakerDirectory.rename(index, name)
+    speakerDirectory.setMe(index, isMe)
+  }
+
   fun onVisibilityChanged(visible: Boolean) {
     tabVisible.value = visible
   }
 
   companion object {
     fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-      initializer { LiveViewModel(container.liveSessionController, container.settingsRepository) }
+      initializer {
+        LiveViewModel(
+          container.liveSessionController,
+          container.settingsRepository,
+          container.speakerDirectory,
+        )
+      }
     }
   }
 }

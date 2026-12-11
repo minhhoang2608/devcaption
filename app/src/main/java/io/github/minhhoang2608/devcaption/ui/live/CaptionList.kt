@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,12 +41,20 @@ import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import kotlinx.coroutines.launch
 
 @Composable
-fun CaptionList(captions: List<Caption>, viSp: Int, enSp: Int, modifier: Modifier = Modifier) {
+fun CaptionList(
+  captions: List<Caption>,
+  viSp: Int,
+  enSp: Int,
+  modifier: Modifier = Modifier,
+  speakers: Map<Int, SpeakerInfo> = emptyMap(),
+  onSpeakerClick: ((Int) -> Unit)? = null,
+) {
   val listState = rememberLazyListState()
   val speakerLabels = SpeakerLabels(stringResource(R.string.live_speaker_label))
   val scope = rememberCoroutineScope()
@@ -85,7 +95,9 @@ fun CaptionList(captions: List<Caption>, viSp: Int, enSp: Int, modifier: Modifie
       modifier = Modifier.fillMaxSize(),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      items(captions, key = { it.id }) { CaptionItem(it, viSp, enSp, speakerLabels) }
+      items(captions, key = { it.id }) {
+        CaptionItem(it, viSp, enSp, speakerLabels, speakers, onSpeakerClick)
+      }
     }
     if (!followLatest) {
       FilledTonalButton(
@@ -104,7 +116,14 @@ fun CaptionList(captions: List<Caption>, viSp: Int, enSp: Int, modifier: Modifie
 }
 
 @Composable
-private fun CaptionItem(caption: Caption, viSp: Int, enSp: Int, speakerLabels: SpeakerLabels) {
+private fun CaptionItem(
+  caption: Caption,
+  viSp: Int,
+  enSp: Int,
+  speakerLabels: SpeakerLabels,
+  speakers: Map<Int, SpeakerInfo>,
+  onSpeakerClick: ((Int) -> Unit)?,
+) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   val speakerColor =
     LocalDevCaptionColors.current.speakers[SpeakerLabels.paletteSlot(caption.speakerIndex)]
@@ -118,11 +137,15 @@ private fun CaptionItem(caption: Caption, viSp: Int, enSp: Int, speakerLabels: S
         Text(caption.english, fontSize = enSp.sp, fontStyle = FontStyle.Italic, color = muted)
       } else {
         Text(
-          speakerLabels.label(caption.speakerIndex),
+          speakers[caption.speakerIndex]?.name ?: speakerLabels.label(caption.speakerIndex),
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold,
           color = speakerColor,
-          modifier = Modifier.testTag("caption_speaker"),
+          modifier =
+            (if (onSpeakerClick != null)
+                Modifier.clickable(role = Role.Button) { onSpeakerClick(caption.speakerIndex) }
+              else Modifier)
+              .testTag("caption_speaker"),
         )
         if (vi != null) {
           Text(vi, fontSize = viSp.sp, fontWeight = FontWeight.SemiBold)
