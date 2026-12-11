@@ -5,19 +5,23 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -172,5 +176,23 @@ class SessionListTest {
     rule.onNodeWithTag("session_rename_field").performImeAction()
     assertEquals(listOf("rename:1:Demo E2E"), calls)
     rule.onNodeWithTag("session_rename_field").assertDoesNotExist()
+  }
+
+  @Test
+  fun sessions_areFlatRowsWithOneDpDividerAnd14dpInset() {
+    show()
+    val root = rule.onRoot().getUnclippedBoundsInRoot()
+    val search = rule.onNodeWithTag("sessions_search").getUnclippedBoundsInRoot()
+    assertEquals(14.dp, search.left - root.left)
+    assertEquals(12.dp, search.top - root.top)
+    val row = rule.onNodeWithTag("session_item_1").getUnclippedBoundsInRoot()
+    assertEquals(root.left, row.left)
+    assertEquals(root.right, row.right)
+    val divider = rule.onNodeWithTag("session_divider_1", useUnmergedTree = true)
+    divider.assertHeightIsEqualTo(1.dp)
+    val d = divider.getUnclippedBoundsInRoot()
+    assertEquals(row.bottom, d.top)
+    assertEquals(14.dp, d.left - root.left)
+    assertEquals(14.dp, root.right - d.right)
   }
 }
