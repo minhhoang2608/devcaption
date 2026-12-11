@@ -47,7 +47,7 @@ fun GlossaryRow(
         Modifier.fillMaxWidth()
           .heightIn(min = 56.dp)
           .clickable(onClick = onEdit)
-          .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+          .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -79,8 +79,10 @@ fun GlossaryRow(
         )
       }
     }
+    // The design draws the row border inside the screen's 14dp inset.
     Box(
-      Modifier.fillMaxWidth()
+      Modifier.padding(horizontal = 14.dp)
+        .fillMaxWidth()
         .height(1.dp)
         .background(colors.rowDivider)
         .testTag("glossary_divider_${entry.id}")
