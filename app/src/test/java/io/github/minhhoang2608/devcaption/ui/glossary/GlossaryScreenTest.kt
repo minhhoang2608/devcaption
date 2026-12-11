@@ -186,4 +186,25 @@ class GlossaryScreenTest {
     rule.onNodeWithTag("glossary_add").performSemanticsAction(SemanticsActions.OnClick)
     assertEquals(listOf<GlossaryEvent>(GlossaryEvent.AddClicked), events)
   }
+
+  @Test
+  fun content_hasDesignInset_14dpSides_12dpTop() {
+    show(three)
+    val screen = rule.onNodeWithTag("screen_glossary").getUnclippedBoundsInRoot()
+    val search = rule.onNodeWithTag("glossary_search").getUnclippedBoundsInRoot()
+    assertEquals(14.dp, search.left - screen.left)
+    assertEquals(14.dp, screen.right - search.right)
+    assertEquals(12.dp, search.top - screen.top)
+    val divider = rule.onNodeWithTag("glossary_divider_1").getUnclippedBoundsInRoot()
+    assertEquals(14.dp, divider.left - screen.left)
+    assertEquals(14.dp, screen.right - divider.right)
+    assertEquals(
+      14.dp,
+      rule.onNodeWithTag("glossary_add").getUnclippedBoundsInRoot().left - screen.left,
+    )
+    assertEquals(
+      14.dp,
+      screen.right - rule.onNodeWithTag("glossary_export").getUnclippedBoundsInRoot().right,
+    )
+  }
 }

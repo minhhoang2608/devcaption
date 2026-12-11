@@ -122,7 +122,7 @@ fun GlossaryScreen(
         singleLine = true,
         modifier =
           Modifier.fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)
             .testTag("glossary_search"),
       )
       if (state.entries.isEmpty()) {
@@ -130,7 +130,8 @@ fun GlossaryScreen(
           Text(
             stringResource(R.string.glossary_empty),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(16.dp).testTag("glossary_empty"),
+            modifier =
+              Modifier.padding(horizontal = 14.dp, vertical = 16.dp).testTag("glossary_empty"),
           )
         }
       } else {
@@ -147,7 +148,7 @@ fun GlossaryScreen(
         }
       }
       Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
