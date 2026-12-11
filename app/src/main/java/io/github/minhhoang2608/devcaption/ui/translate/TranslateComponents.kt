@@ -18,7 +18,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -43,34 +42,25 @@ import io.github.minhhoang2608.devcaption.domain.ProtectedSegments
 import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
+import io.github.minhhoang2608.devcaption.ui.theme.BannerAction
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.ErrorBanner
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 @Composable
 internal fun ErrorBar(kind: TranslateErrorKind, onDismiss: () -> Unit, onOpenSettings: () -> Unit) {
-  Row(
-    Modifier.fillMaxWidth()
-      .background(MaterialTheme.colorScheme.errorContainer)
-      .clickable(onClick = onDismiss)
-      .padding(horizontal = 16.dp, vertical = 6.dp)
-      .testTag("translate_error"),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(
-      text = stringResource(kind.message),
-      style = MaterialTheme.typography.labelLarge,
-      color = MaterialTheme.colorScheme.onErrorContainer,
-      modifier = Modifier.weight(1f),
-    )
-    if (kind == TranslateErrorKind.PACK_MISSING) {
-      TextButton(
-        onClick = onOpenSettings,
-        modifier = Modifier.testTag("translate_error_settings"),
-      ) {
-        Text(stringResource(R.string.action_settings))
-      }
-    }
-  }
+  ErrorBanner(
+    stringResource(kind.message),
+    modifier = Modifier.clickable(onClick = onDismiss).testTag("translate_error"),
+    action =
+      if (kind == TranslateErrorKind.PACK_MISSING)
+        BannerAction(
+          stringResource(R.string.action_settings),
+          "translate_error_settings",
+          onOpenSettings,
+        )
+      else null,
+  )
 }
 
 /** NoKey has no copy in docs/design yet, so only InvalidKey renders a line. */

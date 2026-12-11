@@ -140,6 +140,15 @@ class TranslateScreenTest {
   }
 
   @Test
+  fun packMissing_settingsActionIsPillInsideBannerInset() {
+    show(TranslateUiState(input = "x", error = TranslateErrorKind.PACK_MISSING))
+    val banner = rule.onNodeWithTag("translate_error").getUnclippedBoundsInRoot()
+    val action = rule.onNodeWithTag("translate_error_settings").getUnclippedBoundsInRoot()
+    assertEquals(14.dp, banner.right - action.right)
+    rule.onNodeWithTag("translate_error_settings").assertHasClickAction()
+  }
+
+  @Test
   fun mlkitResult_showsOfflineLabel() {
     show(TranslateUiState(input = "x", result = "y", source = TranslationSource.MLKIT))
     rule.onNodeWithText("ML Kit · offline").assertIsDisplayed()
