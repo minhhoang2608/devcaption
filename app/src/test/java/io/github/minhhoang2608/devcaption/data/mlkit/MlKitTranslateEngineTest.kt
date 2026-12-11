@@ -95,6 +95,18 @@ class MlKitTranslateEngineTest {
   }
 
   @Test
+  fun lowercasedPlaceholderFromMlKit_isStillRestored() = runTest {
+    entries =
+      listOf(
+        GlossaryEntry(term = "Kubernetes", translation = "", keepEnglish = true),
+        GlossaryEntry(term = "cache", translation = "bộ nhớ đệm"),
+      )
+    translator.reply = { it.replace("⟦G", "⟦g").replace("Move auth to", "Chuyển auth sang") }
+    val r = engine().translate("Move auth to Kubernetes and cache", Direction.EN_VI)
+    assertEquals("Chuyển auth sang Kubernetes and bộ nhớ đệm", r.text)
+  }
+
+  @Test
   fun droppedPlaceholder_keepsRemainingText() = runTest {
     entries = listOf(GlossaryEntry(term = "rollback", translation = "hoàn tác"))
     translator.reply = { "Hãy ngay" }

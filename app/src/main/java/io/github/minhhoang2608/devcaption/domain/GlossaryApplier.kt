@@ -23,7 +23,9 @@ data class OfflineMasked(val masked: String, val terms: List<OfflineTerm>)
 object GlossaryApplier {
   private const val OPEN = '⟦'
   private const val CLOSE = '⟧'
-  private val offlinePlaceholder = Regex("⟦G(\\d+)⟧")
+  // ML Kit can change the placeholder on the way through (`⟦g0⟧`, `⟦ G0 ⟧`), so restore accepts
+  // any case and spacing around the letter and the index.
+  private val offlinePlaceholder = Regex("⟦\\s*[Gg]\\s*(\\d+)\\s*⟧")
 
   /** All occurrences of glossary terms in [text], in text order, without overlaps. */
   fun occurrences(text: String, entries: List<GlossaryEntry>): List<GlossaryMatch> {
@@ -92,7 +94,10 @@ object GlossaryApplier {
     return OfflineMasked(sb.toString(), terms)
   }
 
-  /** Puts replacements back; a missing or unknown placeholder is left as is. */
+  /**
+   * Puts replacements back, also for placeholders the engine changed in case or spacing; a missing
+   * or unknown placeholder is left as is.
+   */
   fun restoreAfterOffline(translated: String, terms: List<OfflineTerm>): String =
     offlinePlaceholder.replace(translated) { m ->
       val index = m.groupValues[1].toIntOrNull()
