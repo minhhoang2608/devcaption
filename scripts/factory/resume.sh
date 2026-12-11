@@ -130,3 +130,9 @@ if [[ -z "$active_tester" ]]; then
 fi
 
 summary "Resume sweep: $resumed hand-off(s) re-dispatched."
+
+# Heartbeat: GitHub's cron is best effort and has skipped this sweep for hours, so any lost hand-off
+# stalled the factory until someone dispatched it by hand. Keep one resume timer waiting so the sweep
+# runs again in RESUME_HEARTBEAT_MINUTES whatever the cron does (resume-timer.sh keeps a single timer).
+"$(dirname "$0")/resume-timer.sh" after "${RESUME_HEARTBEAT_MINUTES:-30}" ||
+  log "could not set the heartbeat timer"
