@@ -38,7 +38,7 @@ import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 
 @Composable
-fun GlossaryRoute(modifier: Modifier = Modifier) {
+fun GlossaryRoute(onTopBarChip: (String) -> Unit = {}, modifier: Modifier = Modifier) {
   val app = LocalContext.current.applicationContext as DevCaptionApp
   val vm: GlossaryViewModel = viewModel(factory = GlossaryViewModel.factory(app.container))
   val state = vm.state.collectAsStateWithLifecycle().value
@@ -46,6 +46,8 @@ fun GlossaryRoute(modifier: Modifier = Modifier) {
   val undoLabel = stringResource(R.string.glossary_undo)
   val deletedFormat = stringResource(R.string.glossary_deleted, "%s")
   val context = LocalContext.current
+  val countChip = stringResource(R.string.glossary_count_chip, state.totalCount)
+  LaunchedEffect(countChip) { onTopBarChip(countChip) }
   LaunchedEffect(vm) {
     vm.effects.collect { effect ->
       when (effect) {

@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +80,7 @@ fun DevCaptionAppShell(
       }
     }
   }
+  val topBarChips = remember { mutableStateMapOf<String, String>() }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
   val onStats = currentRoute == STATS_ROUTE
@@ -103,6 +106,18 @@ fun DevCaptionAppShell(
                   }
                 )
               )
+              if (currentRoute == TopLevelTab.Translate.route) {
+                topBarChips[currentRoute]?.let {
+                  Spacer(Modifier.width(8.dp))
+                  TopBarChip(it, "top_chip_translate")
+                }
+              }
+              if (currentRoute == TopLevelTab.Glossary.route) {
+                topBarChips[currentRoute]?.let {
+                  Spacer(Modifier.width(8.dp))
+                  TopBarChip(it, "top_chip_glossary")
+                }
+              }
               if (currentRoute == TopLevelTab.Live.route) {
                 val listen by liveSessionController.state.collectAsState()
                 val elapsed by liveSessionController.elapsedSeconds.collectAsState()
@@ -176,7 +191,10 @@ fun DevCaptionAppShell(
     ) {
       composable(TopLevelTab.Translate.route) {
         KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
-          TranslateRoute(onOpenSettings = openSettings)
+          TranslateRoute(
+            onOpenSettings = openSettings,
+            onTopBarChip = { topBarChips[TopLevelTab.Translate.route] = it },
+          )
         }
       }
       composable(TopLevelTab.Live.route) {
@@ -184,7 +202,9 @@ fun DevCaptionAppShell(
           LiveRoute(onOpenSettings = openSettings)
         }
       }
-      composable(TopLevelTab.Glossary.route) { GlossaryRoute() }
+      composable(TopLevelTab.Glossary.route) {
+        GlossaryRoute(onTopBarChip = { topBarChips[TopLevelTab.Glossary.route] = it })
+      }
       composable(HISTORY_ROUTE) {
         HistoryRoute(
           historyRepository,

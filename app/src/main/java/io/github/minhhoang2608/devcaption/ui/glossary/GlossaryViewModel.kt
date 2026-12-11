@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -46,8 +47,12 @@ class GlossaryViewModel(
       .distinctUntilChanged()
       .flatMapLatest { repository.observe(it) }
 
+  private val totalCount = repository.observe("").map { it.size }
+
   val state: StateFlow<GlossaryUiState> =
-    combine(query, entries, editor) { q, list, ed -> GlossaryUiState(q, list, ed) }
+    combine(query, entries, editor, totalCount) { q, list, ed, total ->
+        GlossaryUiState(q, list, ed, total)
+      }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GlossaryUiState())
 
   fun onEvent(event: GlossaryEvent) {

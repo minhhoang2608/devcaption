@@ -59,6 +59,24 @@ class GlossaryViewModelTest {
     }
 
   @Test
+  fun totalCount_ignoresQuery_andTracksAddDelete() =
+    runTest(dispatcher) {
+      collect()
+      assertEquals(6, vm.state.value.totalCount)
+      search("trien khai")
+      assertEquals(6, vm.state.value.totalCount)
+      assertTrue(vm.state.value.entries.size < 6)
+      vm.onEvent(GlossaryEvent.AddClicked)
+      vm.onEvent(GlossaryEvent.TermChanged("rollback"))
+      vm.onEvent(GlossaryEvent.Save)
+      advanceUntilIdle()
+      assertEquals(7, vm.state.value.totalCount)
+      vm.onEvent(GlossaryEvent.Delete(repo.all().first { it.term == "rollback" }))
+      advanceUntilIdle()
+      assertEquals(6, vm.state.value.totalCount)
+    }
+
+  @Test
   fun search_unknownQuery_isEmpty() =
     runTest(dispatcher) {
       collect()
