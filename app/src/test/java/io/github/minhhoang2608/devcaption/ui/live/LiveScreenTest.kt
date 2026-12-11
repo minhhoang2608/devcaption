@@ -119,6 +119,39 @@ class LiveScreenTest {
   @Test
   fun online_noOfflineLabel() {
     show(LiveUiState(listen = ListenState.Listening))
+    rule.onNodeWithTag("live_offline_label").assertDoesNotExist()
+    rule.onNodeWithTag("live_stat").assertExists()
+  }
+
+  @Test
+  fun listening_deepgram_showsStatWithEngineName() {
+    show(LiveUiState(listen = ListenState.Listening))
+    rule.onNodeWithText("Deepgram · Nova-3").assertIsDisplayed()
+  }
+
+  @Test
+  fun soniox_statShowsSonioxInsteadOfDeepgram() {
+    show(LiveUiState(listen = ListenState.Listening, activeEngine = ActiveSpeechEngine.SONIOX))
+    rule.onNodeWithTag("live_soniox_label").assertExists()
+    rule.onNodeWithText("Deepgram · Nova-3").assertDoesNotExist()
+  }
+
+  @Test
+  fun listening_showsRemainingLlmCalls() {
+    show(LiveUiState(listen = ListenState.Listening, remainingLlmCalls = 412))
+    rule.onNodeWithText("LLM còn 412 lượt").assertIsDisplayed()
+  }
+
+  @Test
+  fun offline_replacesRemainingWithOfflineLabel() {
+    show(LiveUiState(listen = ListenState.Listening, usingOffline = true, remainingLlmCalls = 0))
+    rule.onNodeWithTag("live_offline_label").assertExists()
+    rule.onNodeWithTag("live_llm_remaining").assertDoesNotExist()
+  }
+
+  @Test
+  fun idle_hidesStat() {
+    show(LiveUiState())
     rule.onNodeWithTag("live_stat").assertDoesNotExist()
   }
 

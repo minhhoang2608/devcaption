@@ -222,11 +222,25 @@ fun LiveScreen(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
               )
+            } else {
+              Text(
+                stringResource(R.string.live_engine_deepgram),
+                modifier = Modifier.testTag("live_engine_label"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
             }
             if (state.showOfflineLabel) {
               Text(
                 stringResource(R.string.live_using_offline),
                 modifier = Modifier.testTag("live_offline_label"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            } else if (state.showRemainingLlm) {
+              Text(
+                stringResource(R.string.live_llm_remaining, state.remainingLlmCalls ?: 0),
+                modifier = Modifier.testTag("live_llm_remaining"),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
               )
