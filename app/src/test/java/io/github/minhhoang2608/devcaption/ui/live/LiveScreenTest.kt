@@ -86,4 +86,38 @@ class LiveScreenTest {
     assertTrue(Regex("● 00:0[2-9]").matches(LiveUiState(ListenState.Listening, 2).timerLabel))
     assertTrue(!Regex("00:0[2-9]").matches(LiveUiState(ListenState.Listening, 2).timerLabel))
   }
+
+  @Test
+  fun reconnecting_showsBar_connected_hidesIt() {
+    show(LiveUiState(listen = ListenState.Listening, reconnecting = true))
+    rule.onNodeWithTag("live_reconnect_bar").assertIsDisplayed()
+    rule.onNodeWithText("Mất kết nối, đang thử lại").assertIsDisplayed()
+    rule.onNodeWithTag("live_captions_slot").assertExists()
+  }
+
+  @Test
+  fun connected_hidesBar() {
+    show(LiveUiState(listen = ListenState.Listening))
+    rule.onNodeWithTag("live_reconnect_bar").assertDoesNotExist()
+  }
+
+  @Test
+  fun offline_showsLabel_online_hidesIt() {
+    show(LiveUiState(listen = ListenState.Listening, usingOffline = true))
+    rule.onNodeWithTag("live_offline_label").assertIsDisplayed()
+    rule.onNodeWithText("đang dùng offline").assertIsDisplayed()
+  }
+
+  @Test
+  fun online_noOfflineLabel() {
+    show(LiveUiState(listen = ListenState.Listening))
+    rule.onNodeWithTag("live_stat").assertDoesNotExist()
+  }
+
+  @Test
+  fun stopTapWhileReconnecting_invokesCallback() {
+    show(LiveUiState(listen = ListenState.Listening, reconnecting = true))
+    rule.onNodeWithTag("live_start_stop").performClick()
+    assertEquals(1, taps)
+  }
 }

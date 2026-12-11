@@ -12,7 +12,15 @@ data class LiveUiState(
   val captions: List<Caption> = emptyList(),
   val captionSizeViSp: Int = 20,
   val captionSizeEnSp: Int = 14,
+  val reconnecting: Boolean = false,
+  val usingOffline: Boolean = false,
 ) {
+  val showReconnectBar: Boolean
+    get() = reconnecting && listen != ListenState.Idle
+
+  val showOfflineLabel: Boolean
+    get() = usingOffline && listen != ListenState.Idle
+
   val keepScreenOn: Boolean
     get() = tabVisible && listen != ListenState.Idle
 

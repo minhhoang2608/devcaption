@@ -9,8 +9,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,57 +102,89 @@ fun LiveScreen(
   onOpenSystemSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Column(modifier.fillMaxSize().testTag("screen_live").padding(16.dp)) {
-    if (state.micDenied) {
-      Column(Modifier.fillMaxWidth().testTag("live_mic_denied")) {
-        Text(
-          stringResource(R.string.live_mic_title),
-          fontSize = 17.sp,
-          fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-          stringResource(R.string.live_mic_body),
-          fontSize = 14.sp,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
-        PillButton(
-          stringResource(R.string.live_open_system_settings),
-          MaterialTheme.colorScheme.primary,
-          onOpenSystemSettings,
-          Modifier.testTag("live_open_system_settings"),
-        )
-      }
-    } else {
-      Box(Modifier.weight(1f).fillMaxWidth().testTag("live_captions_slot")) {
-        CaptionList(state.captions, state.captionSizeViSp, state.captionSizeEnSp)
-      }
-      if (state.showLevel) {
-        val level = state.audioLevel.coerceIn(0f, 1f)
-        Box(
+  Column(modifier.fillMaxSize().testTag("screen_live")) {
+    if (state.showReconnectBar) {
+      Text(
+        stringResource(R.string.live_reconnecting),
+        modifier =
           Modifier.fillMaxWidth()
-            .height(8.dp)
-            .testTag("live_level")
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f) }
-            .clip(RoundedCornerShape(99.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-          Box(
-            Modifier.fillMaxWidth(level)
-              .height(8.dp)
-              .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(99.dp))
+            .testTag("live_reconnect_bar")
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        style = MaterialTheme.typography.labelLarge,
+      )
+    }
+    Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+      if (state.micDenied) {
+        Column(Modifier.fillMaxWidth().testTag("live_mic_denied")) {
+          Text(
+            stringResource(R.string.live_mic_title),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+          )
+          Spacer(Modifier.height(8.dp))
+          Text(
+            stringResource(R.string.live_mic_body),
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(Modifier.height(16.dp))
+          PillButton(
+            stringResource(R.string.live_open_system_settings),
+            MaterialTheme.colorScheme.primary,
+            onOpenSystemSettings,
+            Modifier.testTag("live_open_system_settings"),
           )
         }
-        Spacer(Modifier.height(8.dp))
+      } else {
+        Box(Modifier.weight(1f).fillMaxWidth().testTag("live_captions_slot")) {
+          CaptionList(state.captions, state.captionSizeViSp, state.captionSizeEnSp)
+        }
+        if (state.showLevel) {
+          val level = state.audioLevel.coerceIn(0f, 1f)
+          Box(
+            Modifier.fillMaxWidth()
+              .height(8.dp)
+              .testTag("live_level")
+              .semantics { progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f) }
+              .clip(RoundedCornerShape(99.dp))
+              .background(MaterialTheme.colorScheme.surfaceVariant)
+          ) {
+            Box(
+              Modifier.fillMaxWidth(level)
+                .height(8.dp)
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(99.dp))
+            )
+          }
+          Spacer(Modifier.height(8.dp))
+        }
+        if (state.showOfflineLabel) {
+          Row(
+            Modifier.fillMaxWidth()
+              .testTag("live_stat")
+              .clip(RoundedCornerShape(8.dp))
+              .background(MaterialTheme.colorScheme.surfaceVariant)
+              .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              stringResource(R.string.live_using_offline),
+              modifier = Modifier.testTag("live_offline_label"),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
+          Spacer(Modifier.height(8.dp))
+        }
+        val idle = state.listen == ListenState.Idle
+        PillButton(
+          stringResource(if (idle) R.string.live_start else R.string.live_stop),
+          if (idle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+          onStartStop,
+          Modifier.testTag("live_start_stop"),
+        )
       }
-      val idle = state.listen == ListenState.Idle
-      PillButton(
-        stringResource(if (idle) R.string.live_start else R.string.live_stop),
-        if (idle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        onStartStop,
-        Modifier.testTag("live_start_stop"),
-      )
     }
   }
 }
