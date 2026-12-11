@@ -102,7 +102,7 @@ class RoomSessionRepositoryTest {
     context.deleteDatabase(name)
     fun open() =
       Room.databaseBuilder(context, AppDatabase::class.java, name)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .allowMainThreadQueries()
         .build()
     val first = open()
@@ -117,6 +117,31 @@ class RoomSessionRepositoryTest {
     context.deleteDatabase(name)
     assertEquals("Sprint planning", title)
     assertNotNull(id)
+  }
+
+  @Test
+  fun speakersPersistAcrossReopen() = runBlocking {
+    val name = "reopen-speakers.db"
+    context.deleteDatabase(name)
+    fun open() =
+      Room.databaseBuilder(context, AppDatabase::class.java, name)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        .allowMainThreadQueries()
+        .build()
+    val first = open()
+    val id =
+      RoomSessionRepository(first.sessionDao()).run {
+        startSession(5).also {
+          saveSpeaker(it, 0, SpeakerInfo("Sarah"))
+          saveSpeaker(it, 1, SpeakerInfo(isMe = true))
+        }
+      }
+    first.close()
+    val second = open()
+    val stored = RoomSessionRepository(second.sessionDao()).speakers(id).first()
+    second.close()
+    context.deleteDatabase(name)
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah"), 1 to SpeakerInfo(isMe = true)), stored)
   }
 
   @Test

@@ -179,4 +179,58 @@ class SessionRecorderTest {
     assertNull(repo.speakers(id).first()[0]?.name)
     job.cancel()
   }
+
+  @Test
+  fun `toggling isMe on an existing speaker is stored`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val speakers = MutableStateFlow(mapOf(0 to SpeakerInfo("Sarah")))
+    val rec = SessionRecorder(repo, virtualClock(), speakers) { "Phiên $it" }
+    rec.start()
+    val job = launch { rec.observe(MutableStateFlow(emptyList())) }
+    runCurrent()
+    val id = repo.sessions("").first().single().id
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah")), repo.speakers(id).first())
+    speakers.value = mapOf(0 to SpeakerInfo("Sarah", isMe = true))
+    runCurrent()
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah", true)), repo.speakers(id).first())
+    job.cancel()
+  }
+
+  @Test
+  fun `a speaker that drops out of the map is saved as default`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val speakers =
+      MutableStateFlow(mapOf(0 to SpeakerInfo("Sarah"), 1 to SpeakerInfo("Bob", isMe = true)))
+    val rec = SessionRecorder(repo, virtualClock(), speakers) { "Phiên $it" }
+    rec.start()
+    val job = launch { rec.observe(MutableStateFlow(emptyList())) }
+    runCurrent()
+    val id = repo.sessions("").first().single().id
+    speakers.value = mapOf(0 to SpeakerInfo("Sarah"))
+    runCurrent()
+    val stored = repo.speakers(id).first()
+    assertEquals(SpeakerInfo("Sarah"), stored[0])
+    assertEquals(SpeakerInfo(), stored[1])
+    job.cancel()
+  }
+
+  @Test
+  fun `a second start does not carry over saved speaker state`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val speakers = MutableStateFlow(mapOf(0 to SpeakerInfo("Sarah")))
+    val rec = SessionRecorder(repo, virtualClock(), speakers) { "Phiên $it" }
+    rec.start()
+    var job = launch { rec.observe(MutableStateFlow(emptyList())) }
+    runCurrent()
+    job.cancel()
+    rec.stop()
+    val first = repo.sessions("").first().single().id
+
+    rec.start()
+    job = launch { rec.observe(MutableStateFlow(emptyList())) }
+    runCurrent()
+    val second = repo.sessions("").first().map { it.id }.single { it != first }
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah")), repo.speakers(second).first())
+    job.cancel()
+  }
 }

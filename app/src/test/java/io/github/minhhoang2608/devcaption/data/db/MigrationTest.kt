@@ -149,6 +149,29 @@ class MigrationTest {
   }
 
   @Test
+  fun migrates1To6ThroughAllMigrations() {
+    val v1 = helper.createDatabase("migration-16", 1)
+    v1.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2025-03-01', 2)")
+    v1.close()
+    val db =
+      helper.runMigrationsAndValidate(
+        "migration-16",
+        6,
+        true,
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+      )
+    assertEquals(2, count(db, "SELECT openRouterCalls FROM usage_day"))
+    db.execSQL("INSERT INTO session(id, title, titleFolded, startedAt) VALUES(1, 'S', 's', 10)")
+    db.execSQL("INSERT INTO speaker(sessionId, `index`, name, color) VALUES(1, 0, 'Sarah', 0)")
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM speaker"))
+    db.close()
+  }
+
+  @Test
   fun migrates1To5KeepsSonioxSeconds() {
     val v1 = helper.createDatabase("migration-15s", 1)
     v1.execSQL(

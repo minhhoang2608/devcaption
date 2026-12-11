@@ -8,6 +8,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.seed
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -47,6 +48,45 @@ class SessionRepositoryParityTest {
     repo.deleteSession(1)
     out.add(repo.sessions("").first())
     return out
+  }
+
+  private suspend fun speakerScenario(repo: SessionRepository): List<Any?> {
+    val out = mutableListOf<Any?>()
+    val id = repo.startSession(1)
+    repo.saveSpeaker(id, 0, SpeakerInfo("  Sarah  "))
+    out.add(repo.speakers(id).first())
+    repo.saveSpeaker(id, 0, SpeakerInfo("Bob"))
+    out.add(repo.speakers(id).first())
+    repo.saveSpeaker(id, 0, SpeakerInfo("   "))
+    out.add(repo.speakers(id).first())
+    repo.saveSpeaker(id, 2, SpeakerInfo("Me", isMe = true))
+    repo.saveSpeaker(id, 3, SpeakerInfo(isMe = true))
+    out.add(repo.speakers(id).first())
+    repo.saveSpeaker(999, 0, SpeakerInfo("Ghost"))
+    out.add(repo.speakers(999).first())
+    repo.deleteSession(id)
+    out.add(repo.speakers(id).first())
+    return out
+  }
+
+  @Test
+  fun speakerBehaviourMatchesBetweenRoomAndFake() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = AppDatabase.inMemory(context)
+    try {
+      val room = speakerScenario(RoomSessionRepository(db.sessionDao()))
+      val fake = speakerScenario(FakeSessionRepository.empty())
+      assertEquals(fake, room)
+      assertEquals(SpeakerInfo("Sarah"), (fake[0] as Map<*, *>)[0])
+      assertEquals(SpeakerInfo("Bob"), (fake[1] as Map<*, *>)[0])
+      assertEquals(SpeakerInfo(null), (fake[2] as Map<*, *>)[0])
+      assertEquals(SpeakerInfo("Me", true), (fake[3] as Map<*, *>)[2])
+      assertEquals(SpeakerInfo(null, true), (fake[3] as Map<*, *>)[3])
+      assertEquals(emptyMap<Int, SpeakerInfo>(), fake[4])
+      assertEquals(emptyMap<Int, SpeakerInfo>(), fake[5])
+    } finally {
+      db.close()
+    }
   }
 
   @Test
