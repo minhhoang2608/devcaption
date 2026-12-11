@@ -90,7 +90,7 @@ fun TranslateScreen(
         InputField(state, onInputChange, onTranslate)
         ResultBox(state, onCopy, onToggleFavorite, onKeepTermsChange)
       }
-      state.usage?.let { UsageBar(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+      state.usage?.let { UsageBar(it, Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }
     }
   }
 }

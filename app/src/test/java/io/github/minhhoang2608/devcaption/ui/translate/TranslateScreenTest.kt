@@ -14,10 +14,12 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -101,6 +103,16 @@ class TranslateScreenTest {
         .orEmpty()
         .joinToString(" ") { it.text }
     assertTrue(texts, Regex("Hôm nay: .*").containsMatchIn(texts))
+  }
+
+  @Test
+  fun usageBar_linesUpWithContent14dpInset() {
+    show(TranslateUiState(input = "x", usage = UsageToday(3, 997)))
+    val root = rule.onRoot().getUnclippedBoundsInRoot()
+    // The bar's tag sits inside its own 10dp text padding, so its edge is 14dp + 10dp in.
+    val bar = rule.onNodeWithTag("translate_usage").getUnclippedBoundsInRoot()
+    assertEquals(24.dp, bar.left - root.left)
+    assertEquals(24.dp, root.right - bar.right)
   }
 
   @Test

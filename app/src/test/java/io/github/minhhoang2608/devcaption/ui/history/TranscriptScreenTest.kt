@@ -4,13 +4,16 @@ import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import java.time.ZoneId
@@ -109,5 +112,22 @@ class TranscriptScreenTest {
     rule
       .onNodeWithTag("transcript_segment_2")
       .assert(hasAnyDescendant(hasText("Tôi", substring = true)))
+  }
+
+  @Test
+  fun content_hasDesign14dpInset_searchSits12dpBelowHeader() {
+    show()
+    val root = rule.onRoot().getUnclippedBoundsInRoot()
+    val header = rule.onNodeWithTag("transcript_header").getUnclippedBoundsInRoot()
+    val search = rule.onNodeWithTag("transcript_search").getUnclippedBoundsInRoot()
+    assertEquals(14.dp, header.left - root.left)
+    assertEquals(14.dp, search.left - root.left)
+    assertEquals(14.dp, root.right - search.right)
+    assertEquals(12.dp, search.top - header.bottom)
+    val segment =
+      rule
+        .onNodeWithTag("transcript_segment_${data.segments.first().id}")
+        .getUnclippedBoundsInRoot()
+    assertEquals(14.dp, segment.left - root.left)
   }
 }
