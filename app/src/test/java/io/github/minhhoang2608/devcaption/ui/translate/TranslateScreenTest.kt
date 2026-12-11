@@ -5,7 +5,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,7 +20,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +53,7 @@ class TranslateScreenTest {
     dark: Boolean = false,
     onKeep: (Boolean) -> Unit = {},
     onFavorite: () -> Unit = {},
+    onSwap: () -> Unit = {},
   ) =
     rule.setContent {
       DevCaptionTheme(darkTheme = dark) {
@@ -57,7 +62,7 @@ class TranslateScreenTest {
           snackbar,
           {},
           {},
-          {},
+          onSwap,
           {},
           onErrorDismiss,
           onOpenSettings,
@@ -244,16 +249,14 @@ class TranslateScreenTest {
     }
   }
 
-  private fun fontSizeOf(tag: String): TextUnit {
+  private fun layoutStyle(node: SemanticsNodeInteraction): TextStyle {
     val layouts = mutableListOf<TextLayoutResult>()
-    rule
-      .onNodeWithTag(tag, useUnmergedTree = true)
-      .fetchSemanticsNode()
-      .config[SemanticsActions.GetTextLayoutResult]
-      .action!!
-      .invoke(layouts)
-    return layouts.first().layoutInput.style.fontSize
+    node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+    return layouts.first().layoutInput.style
   }
+
+  private fun fontSizeOf(tag: String): TextUnit =
+    layoutStyle(rule.onNodeWithTag(tag, useUnmergedTree = true)).fontSize
 
   @Test
   fun inputAndResultUse14sp() {
@@ -293,5 +296,31 @@ class TranslateScreenTest {
     assertEquals(setOf("rollback", "`npm ci`"), styles.keys)
     assertEquals(Color(0xFFFFE1E8), styles.getValue("rollback").background)
     assertEquals(FontFamily.Monospace, styles.getValue("`npm ci`").fontFamily)
+  }
+
+  @Test
+  fun languageLabelsAreBold() {
+    show(TranslateUiState())
+    listOf("English", "Tiếng Việt").forEach {
+      assertEquals(
+        FontWeight.Bold,
+        layoutStyle(rule.onNodeWithText(it, useUnmergedTree = true)).fontWeight,
+      )
+    }
+  }
+
+  @Test
+  fun swapIsAPrimary18spGlyphWith48dpTarget() {
+    var swaps = 0
+    show(TranslateUiState(), onSwap = { swaps++ })
+    val glyph = layoutStyle(rule.onNodeWithText("⇄", useUnmergedTree = true))
+    assertEquals(18.sp, glyph.fontSize)
+    assertEquals(Color(0xFF00A86B), glyph.color)
+    rule
+      .onNodeWithTag("translate_swap")
+      .assertTouchHeightIsEqualTo(48.dp)
+      .assertHasClickAction()
+      .performClick()
+    assertEquals(1, swaps)
   }
 }

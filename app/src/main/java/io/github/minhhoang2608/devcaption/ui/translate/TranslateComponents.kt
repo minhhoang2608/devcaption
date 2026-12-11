@@ -98,11 +98,21 @@ internal fun LanguageRow(direction: Direction, onSwap: () -> Unit) {
   Row(
     Modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     LanguageChip(from, Modifier.weight(1f))
-    TextButton(onClick = onSwap, modifier = Modifier.testTag("translate_swap")) {
-      Text(stringResource(R.string.translate_swap_cd), style = MaterialTheme.typography.titleLarge)
+    // Design `em`: a bare ⇄ glyph (18sp, primary), no button chrome, still a 48dp touch target.
+    Box(
+      Modifier.testTag("translate_swap")
+        .minimumInteractiveComponentSize()
+        .clickable(role = Role.Button, onClick = onSwap),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        stringResource(R.string.translate_swap_cd),
+        color = MaterialTheme.colorScheme.primary,
+        fontSize = 18.sp,
+      )
     }
     LanguageChip(to, Modifier.weight(1f))
   }
@@ -116,7 +126,7 @@ private fun LanguageChip(label: String, modifier: Modifier) {
       .padding(7.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium)
+    Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
   }
 }
 
