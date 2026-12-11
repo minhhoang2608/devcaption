@@ -18,12 +18,35 @@ class SonioxMessageParserTest {
   fun interimThenFinalSentence() {
     val a = SonioxTranscriptAssembler()
     assertEquals(
-      listOf(SpeechEvent.Interim("Can we move the release")),
+      listOf(SpeechEvent.Interim("Can we move the release", 0)),
       a.accept(msg(tok("Can we move", false), tok(" the release", false))).events,
     )
     val out =
       a.accept(msg(tok("Can we move", true), tok(" the release", true), tok(" to Thursday?", true)))
     assertEquals(listOf(SpeechEvent.Final("Can we move the release to Thursday?", 0)), out.events)
+  }
+
+  @Test
+  fun interimWithoutSpeakerLabelHasUnknownSpeaker() {
+    val a = SonioxTranscriptAssembler()
+    assertEquals(
+      listOf(SpeechEvent.Interim("Hello", null)),
+      a.accept(msg(tok("Hello", false, null))).events,
+    )
+  }
+
+  @Test
+  fun interimSpeakerIsTheNewestLabelledToken() {
+    val a = SonioxTranscriptAssembler()
+    a.accept(msg(tok("Hi.", true, "1")))
+    assertEquals(
+      listOf(SpeechEvent.Interim("I can pick", 1)),
+      a.accept(msg(tok("I can", true, "2"), tok(" pick", false, null))).events,
+    )
+    assertEquals(
+      listOf(SpeechEvent.Interim("I can pick that", 0)),
+      a.accept(msg(tok(" pick that", false, "1"))).events,
+    )
   }
 
   @Test

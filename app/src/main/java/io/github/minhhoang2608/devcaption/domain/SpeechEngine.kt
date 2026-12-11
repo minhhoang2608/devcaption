@@ -22,8 +22,11 @@ interface SpeechEngine {
 }
 
 sealed interface SpeechEvent {
-  /** Partial text that may still change. */
-  data class Interim(val text: String) : SpeechEvent
+  /**
+   * Partial text that may still change. [speakerIndex] is the diarized speaker when the engine
+   * already knows it for this partial text, null otherwise.
+   */
+  data class Interim(val text: String, val speakerIndex: Int? = null) : SpeechEvent
 
   /** Finished utterance attributed to a speaker. */
   data class Final(val text: String, val speakerIndex: Int) : SpeechEvent

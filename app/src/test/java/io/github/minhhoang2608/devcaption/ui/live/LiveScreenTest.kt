@@ -3,10 +3,12 @@ package io.github.minhhoang2608.devcaption.ui.live
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
@@ -42,6 +44,16 @@ class LiveScreenTest {
     rule.onNodeWithTag("live_level").assertDoesNotExist()
     rule.onNodeWithTag("live_captions_slot").assertExists()
     assertEquals(1, taps)
+  }
+
+  @Test
+  fun content_hasDesignPadding_14dpHorizontal_12dpVertical() {
+    show(LiveUiState())
+    val screen = rule.onNodeWithTag("screen_live").getUnclippedBoundsInRoot()
+    val slot = rule.onNodeWithTag("live_captions_slot").getUnclippedBoundsInRoot()
+    assertEquals(14.dp, slot.left - screen.left)
+    assertEquals(14.dp, screen.right - slot.right)
+    assertEquals(12.dp, slot.top - screen.top)
   }
 
   @Test

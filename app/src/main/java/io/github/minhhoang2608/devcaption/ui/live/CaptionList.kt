@@ -127,17 +127,29 @@ private fun CaptionItem(
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   val speakerColor =
     LocalDevCaptionColors.current.speakers[SpeakerLabels.paletteSlot(caption.speakerIndex)]
+  val speakerName =
+    speakers[caption.speakerIndex]?.name ?: speakerLabels.label(caption.speakerIndex)
   Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("caption_item")) {
-    // The interim line has no known speaker: keep the bar's space so the text does not shift.
+    // An interim line whose speaker is not known yet keeps the bar's space (transparent) so the
+    // text does not shift when the speaker arrives.
     val barModifier = Modifier.width(4.dp).fillMaxHeight()
-    Box(if (caption.isInterim) barModifier else barModifier.background(speakerColor))
+    Box(if (caption.speakerKnown) barModifier.background(speakerColor) else barModifier)
     Column(Modifier.weight(1f).padding(start = 10.dp)) {
       val vi = caption.vietnamese
       if (caption.isInterim) {
+        if (caption.speakerKnown) {
+          Text(
+            speakerName,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = speakerColor,
+            modifier = Modifier.testTag("caption_interim_speaker"),
+          )
+        }
         Text(caption.english, fontSize = enSp.sp, fontStyle = FontStyle.Italic, color = muted)
       } else {
         Text(
-          speakers[caption.speakerIndex]?.name ?: speakerLabels.label(caption.speakerIndex),
+          speakerName,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold,
           color = speakerColor,

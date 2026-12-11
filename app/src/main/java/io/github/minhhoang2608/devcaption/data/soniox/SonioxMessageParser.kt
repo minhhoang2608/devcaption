@@ -34,11 +34,11 @@ data class SonioxOutput(
  * when the stream finishes.
  */
 class SonioxTranscriptAssembler {
-  private data class Tok(val text: String, val speaker: Int)
+  private data class Tok(val text: String, val speaker: Int, val labelled: Boolean)
 
   private val speakers = SpeakerIndexMap()
   private val pending = ArrayList<Tok>()
-  private var lastInterim: String? = null
+  private var lastInterim: SpeechEvent.Interim? = null
 
   fun accept(message: String): SonioxOutput {
     val root =
@@ -52,31 +52,39 @@ class SonioxTranscriptAssembler {
     }
     val events = ArrayList<SpeechEvent>()
     val nonFinal = StringBuilder()
+    var nonFinalSpeaker: Int? = null
     for (el in root["tokens"]?.let { runCatching { it.jsonArray }.getOrNull() }.orEmpty()) {
       val tok = el as? JsonObject ?: continue
       val text = tok["text"]?.jsonPrimitive?.contentOrNull ?: continue
       val isFinal = tok["is_final"]?.jsonPrimitive?.booleanOrNull ?: false
+      val label = tok["speaker"]?.jsonPrimitive?.contentOrNull
       if (!isFinal) {
-        if (text != END_TOKEN) nonFinal.append(text)
+        if (text != END_TOKEN) {
+          nonFinal.append(text)
+          if (!label.isNullOrEmpty()) nonFinalSpeaker = speakers.indexOf(label)
+        }
         continue
       }
       if (text == END_TOKEN) {
         flush(events)
         continue
       }
-      val speaker = speakers.indexOf(tok["speaker"]?.jsonPrimitive?.contentOrNull)
+      val speaker = speakers.indexOf(label)
       if (pending.isNotEmpty() && pending.last().speaker != speaker) flush(events)
-      pending.add(Tok(text, speaker))
+      pending.add(Tok(text, speaker, !label.isNullOrEmpty()))
       if (text.trimEnd().lastOrNull() in SENTENCE_END) flush(events)
     }
     val finished = root["finished"]?.jsonPrimitive?.booleanOrNull ?: false
     if (finished) {
       flush(events)
     } else {
-      val interim = (pending.joinToString("") { it.text } + nonFinal).trim()
-      if (interim.isNotEmpty() && interim != lastInterim) {
+      val text = (pending.joinToString("") { it.text } + nonFinal).trim()
+      // The newest labelled token says who is talking now.
+      val speaker = nonFinalSpeaker ?: pending.lastOrNull { it.labelled }?.speaker
+      val interim = SpeechEvent.Interim(text, speaker)
+      if (text.isNotEmpty() && interim != lastInterim) {
         lastInterim = interim
-        events.add(SpeechEvent.Interim(interim))
+        events.add(interim)
       }
     }
     return SonioxOutput(events = events, finished = finished)

@@ -156,7 +156,7 @@ fun LiveScreen(
         style = MaterialTheme.typography.labelLarge,
       )
     }
-    Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+    Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
       if (state.micDenied) {
         Column(Modifier.fillMaxWidth().testTag("live_mic_denied")) {
           Text(

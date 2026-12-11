@@ -28,9 +28,13 @@ object DeepgramMessageParser {
     val transcript = alt["transcript"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
     if (transcript.isEmpty()) return null
     val isFinal = root["is_final"]?.jsonPrimitive?.booleanOrNull ?: false
-    return if (isFinal) SpeechEvent.Final(transcript, majoritySpeaker(alt["words"] as? JsonArray))
-    else SpeechEvent.Interim(transcript)
+    val words = alt["words"] as? JsonArray
+    return if (isFinal) SpeechEvent.Final(transcript, majoritySpeaker(words))
+    else SpeechEvent.Interim(transcript, if (hasSpeaker(words)) majoritySpeaker(words) else null)
   }
+
+  private fun hasSpeaker(words: JsonArray?): Boolean =
+    words.orEmpty().any { (it as? JsonObject)?.get("speaker")?.jsonPrimitive?.intOrNull != null }
 
   /** Speaker with the most words; a tie goes to the first speaker that reached the max count. */
   private fun majoritySpeaker(words: JsonArray?): Int {
