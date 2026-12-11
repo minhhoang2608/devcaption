@@ -105,6 +105,7 @@ class SpeakerRenameTest {
     tick++
     all = all + fin(3, 1)
     rule.waitForIdle()
-    assertEquals(1, count("Người 2"))
+    // The harness filters at display time, so the earlier caption 2 shows again with the new one.
+    assertEquals(2, count("Người 2"))
   }
 }
