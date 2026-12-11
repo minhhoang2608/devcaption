@@ -124,7 +124,11 @@ fun LiveScreen(
           color = MaterialTheme.colorScheme.onErrorContainer,
           style = MaterialTheme.typography.labelLarge,
         )
-        Button(onClick = onOpenSettings, modifier = Modifier.testTag("live_open_settings")) {
+        Button(
+          onClick = onOpenSettings,
+          modifier = Modifier.testTag("live_open_settings"),
+          shape = RoundedCornerShape(99.dp),
+        ) {
           Text(stringResource(R.string.no_key_open_settings), fontWeight = FontWeight.Bold)
         }
       }
