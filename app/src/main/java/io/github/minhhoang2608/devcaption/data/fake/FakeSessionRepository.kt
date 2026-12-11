@@ -4,6 +4,7 @@ import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import io.github.minhhoang2608.devcaption.domain.fold
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
   data class Data(val sessions: List<Stored>, val segments: List<TranscriptSegment>)
 
   private val state = MutableStateFlow(initial)
+  private val speakerState = MutableStateFlow<Map<Long, Map<Int, SpeakerInfo>>>(emptyMap())
   private var nextSessionId = (initial.sessions.maxOfOrNull { it.id } ?: 0L) + 1
   private var nextSegmentId = (initial.segments.maxOfOrNull { it.id } ?: 0L) + 1
 
@@ -116,7 +118,20 @@ class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
   override suspend fun renameSession(id: Long, title: String) =
     updateSession(id) { it.copy(title = title) }
 
+  override fun speakers(sessionId: Long): Flow<Map<Int, SpeakerInfo>> =
+    speakerState.map { it[sessionId].orEmpty() }
+
+  override suspend fun saveSpeaker(sessionId: Long, index: Int, info: SpeakerInfo) {
+    if (state.value.sessions.none { it.id == sessionId }) return
+    val clean = info.copy(name = info.name?.trim()?.takeIf { it.isNotEmpty() })
+    speakerState.value =
+      speakerState.value.let { all ->
+        all + (sessionId to (all[sessionId].orEmpty() + (index to clean)))
+      }
+  }
+
   override suspend fun deleteSession(id: Long) {
+    speakerState.value = speakerState.value - id
     state.value =
       state.value.let { d ->
         Data(d.sessions.filterNot { it.id == id }, d.segments.filterNot { it.sessionId == id })

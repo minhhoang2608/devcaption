@@ -227,7 +227,8 @@ class AppContainer(
       liveSessionController.state,
       liveSessionController.allCaptions,
       recorderFactory = {
-        SessionRecorder(sessionRepository, clock) { startedAt ->
+        SessionRecorder(sessionRepository, clock, speakers = speakerDirectory.speakers) { startedAt
+          ->
           appContext.getString(
             R.string.session_default_title,
             formatter.format(Instant.ofEpochMilli(startedAt)),

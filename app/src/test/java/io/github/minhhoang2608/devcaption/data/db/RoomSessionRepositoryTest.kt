@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -101,7 +102,7 @@ class RoomSessionRepositoryTest {
     context.deleteDatabase(name)
     fun open() =
       Room.databaseBuilder(context, AppDatabase::class.java, name)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .allowMainThreadQueries()
         .build()
     val first = open()
@@ -116,6 +117,31 @@ class RoomSessionRepositoryTest {
     context.deleteDatabase(name)
     assertEquals("Sprint planning", title)
     assertNotNull(id)
+  }
+
+  @Test
+  fun speakersPersistAcrossReopen() = runBlocking {
+    val name = "reopen-speakers.db"
+    context.deleteDatabase(name)
+    fun open() =
+      Room.databaseBuilder(context, AppDatabase::class.java, name)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        .allowMainThreadQueries()
+        .build()
+    val first = open()
+    val id =
+      RoomSessionRepository(first.sessionDao()).run {
+        startSession(5).also {
+          saveSpeaker(it, 0, SpeakerInfo("Sarah"))
+          saveSpeaker(it, 1, SpeakerInfo(isMe = true))
+        }
+      }
+    first.close()
+    val second = open()
+    val stored = RoomSessionRepository(second.sessionDao()).speakers(id).first()
+    second.close()
+    context.deleteDatabase(name)
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah"), 1 to SpeakerInfo(isMe = true)), stored)
   }
 
   @Test
@@ -191,5 +217,39 @@ class RoomSessionRepositoryTest {
       assertEquals(2, it.getInt(0))
     }
     repo.deleteSession(12345)
+  }
+
+  @Test
+  fun speakersRoundTripWithMeFlagAndPaletteColour() = runBlocking {
+    val id = repo.startSession(1)
+    repo.saveSpeaker(id, 1, SpeakerInfo("  Sarah ", isMe = true))
+    repo.saveSpeaker(id, 7, SpeakerInfo("Bob"))
+    assertEquals(
+      mapOf(1 to SpeakerInfo("Sarah", true), 7 to SpeakerInfo("Bob")),
+      repo.speakers(id).first(),
+    )
+    val colors = db.sessionDao().observeSpeakers(id).first().associate { it.index to it.color }
+    assertEquals(mapOf(1 to 1, 7 to 1), colors)
+  }
+
+  @Test
+  fun blankSpeakerNameIsStoredAsNullAndUpsertReplaces() = runBlocking {
+    val id = repo.startSession(1)
+    repo.saveSpeaker(id, 0, SpeakerInfo("Sarah"))
+    repo.saveSpeaker(id, 0, SpeakerInfo("   "))
+    assertEquals(null, db.sessionDao().observeSpeakers(id).first().single().name)
+  }
+
+  @Test
+  fun speakerForUnknownSessionIsIgnoredAndDeleteRemovesSpeakers() = runBlocking {
+    repo.saveSpeaker(99, 0, SpeakerInfo("X"))
+    assertEquals(emptyMap<Int, SpeakerInfo>(), repo.speakers(99).first())
+    val id = repo.startSession(1)
+    repo.appendSegment(id, seg("hi", speaker = 1))
+    repo.saveSpeaker(id, 1, SpeakerInfo("Sarah"))
+    assertEquals(1, repo.session(id).first()!!.segments.size)
+    repo.deleteSession(id)
+    assertEquals(emptyMap<Int, SpeakerInfo>(), repo.speakers(id).first())
+    assertEquals(0, db.sessionDao().observeSpeakers(id).first().size)
   }
 }
