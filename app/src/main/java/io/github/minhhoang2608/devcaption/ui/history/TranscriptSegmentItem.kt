@@ -24,7 +24,7 @@ fun TranscriptSegmentItem(segment: TranscriptSegment, speakerName: String) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   Column(
     Modifier.fillMaxWidth()
-      .padding(horizontal = 16.dp, vertical = 8.dp)
+      .padding(horizontal = 14.dp, vertical = 8.dp)
       .testTag("transcript_segment_${segment.id}")
   ) {
     Row {

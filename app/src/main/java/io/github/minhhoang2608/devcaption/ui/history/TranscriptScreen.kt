@@ -128,7 +128,8 @@ fun TranscriptScreen(
             io.github.minhhoang2608.devcaption.domain.TranscriptExporter.duration(s.durationSec),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(horizontal = 16.dp).testTag("transcript_header"),
+          modifier =
+            Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp).testTag("transcript_header"),
         )
       }
       OutlinedTextField(
@@ -139,7 +140,7 @@ fun TranscriptScreen(
         shape = RoundedCornerShape(10.dp),
         modifier =
           Modifier.fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)
             .testTag("transcript_search"),
       )
       LazyColumn(Modifier.fillMaxSize()) {
