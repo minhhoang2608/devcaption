@@ -113,22 +113,25 @@ class LiveSession(
 
   private fun onEvent(event: SpeechEvent) {
     when (event) {
-      is SpeechEvent.Interim -> onInterim(event.text)
+      is SpeechEvent.Interim -> onInterim(event.text, event.speakerIndex)
       is SpeechEvent.Final -> onFinal(event)
       is SpeechEvent.Failed -> Unit
     }
   }
 
-  private fun onInterim(text: String) {
+  private fun onInterim(text: String, speaker: Int?) {
     val id = nextId
     var used = false
+    val speakerIndex = speaker ?: 0
+    val known = speaker != null
     updateAll { list ->
       val last = list.lastOrNull()
       if (last != null && last.isInterim) {
-        list.dropLast(1) + last.copy(english = text)
+        list.dropLast(1) +
+          last.copy(english = text, speakerIndex = speakerIndex, speakerKnown = known)
       } else {
         used = true
-        list + Caption(id, 0, text, null, null, isInterim = true)
+        list + Caption(id, speakerIndex, text, null, null, isInterim = true, speakerKnown = known)
       }
     }
     if (used) nextId++

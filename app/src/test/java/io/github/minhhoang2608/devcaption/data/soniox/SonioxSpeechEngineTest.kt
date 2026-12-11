@@ -138,7 +138,7 @@ class SonioxSpeechEngineTest {
         """{"tokens":[{"text":"Can we move the release","is_final":true,"speaker":"1"},""" +
           """{"text":" to Thursday?","is_final":true,"speaker":"1"}]}"""
       )
-      assertEquals(SpeechEvent.Interim("Can we move the release"), awaitItem())
+      assertEquals(SpeechEvent.Interim("Can we move the release", 0), awaitItem())
       assertEquals(SpeechEvent.Final("Can we move the release to Thursday?", 0), awaitItem())
       cancelAndIgnoreRemainingEvents()
     }
@@ -167,7 +167,7 @@ class SonioxSpeechEngineTest {
       assertEquals("", next())
       serverSend("""{"tokens":[{"text":"Tail","is_final":true,"speaker":"1"}]}""")
       serverSend("""{"tokens":[],"finished":true}""")
-      assertEquals(SpeechEvent.Interim("Tail"), awaitItem())
+      assertEquals(SpeechEvent.Interim("Tail", 0), awaitItem())
       assertEquals(SpeechEvent.Final("Tail", 0), awaitItem())
       awaitComplete()
     }

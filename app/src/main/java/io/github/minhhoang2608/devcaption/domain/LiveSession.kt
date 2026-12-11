@@ -20,6 +20,8 @@ data class Caption(
   val vietnamese: String?,
   val source: CaptionSource?,
   val isInterim: Boolean,
+  /** False for an interim line whose speaker the engine has not reported yet. */
+  val speakerKnown: Boolean = !isInterim,
 )
 
 /** Link state of the online speech engine during a session. */

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
@@ -168,10 +169,35 @@ class CaptionListTest {
   }
 
   @Test
-  fun interim_hasNoSpeakerLabel() {
+  fun interim_unknownSpeaker_hasNoSpeakerLabel() {
     captions = listOf(Caption(1, 0, "Typing", null, null, true))
     show()
     rule.waitForIdle()
+    assertEquals(0, rule.onAllNodesWithTag("caption_speaker").fetchSemanticsNodes().size)
+    rule.onNodeWithTag("caption_interim_speaker").assertDoesNotExist()
+  }
+
+  @Test
+  fun interim_knownSpeaker_showsName12spBoldInSpeakerColour() {
+    captions =
+      listOf(Caption(1, 1, "I can pick that up", null, null, isInterim = true, speakerKnown = true))
+    show()
+    rule.waitForIdle()
+    val name = rule.onNodeWithTag("caption_interim_speaker")
+    name.assertTextEquals("Người 2")
+    val out = mutableListOf<TextLayoutResult>()
+    name
+      .fetchSemanticsNode()
+      .config
+      .getOrNull(SemanticsActions.GetTextLayoutResult)
+      ?.action
+      ?.invoke(out)
+    val style = out.first().layoutInput.style
+    assertEquals(LightSpeakerPalette[1], style.color)
+    assertEquals(12.sp, style.fontSize)
+    assertEquals(FontWeight.Bold, style.fontWeight)
+    assertEquals(FontStyle.Italic, layout("I can pick that up").layoutInput.style.fontStyle)
+    // The interim name is not a rename target.
     assertEquals(0, rule.onAllNodesWithTag("caption_speaker").fetchSemanticsNodes().size)
   }
 

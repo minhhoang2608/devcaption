@@ -191,6 +191,25 @@ class LiveCaptionAssemblerTest {
   }
 
   @Test
+  fun interim_carries_speaker_only_when_engine_knows_it() = runTest {
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, FakeLiveTranslator())
+    runCurrent()
+    flow.emit(SpeechEvent.Interim("I can"))
+    runCurrent()
+    assertFalse(s.captions.value.single().speakerKnown)
+    flow.emit(SpeechEvent.Interim("I can pick", 1))
+    runCurrent()
+    val interim = s.captions.value.single()
+    assertTrue(interim.isInterim)
+    assertTrue(interim.speakerKnown)
+    assertEquals(1, interim.speakerIndex)
+    flow.emit(SpeechEvent.Final("I can pick that up.", 1))
+    runCurrent()
+    assertTrue(s.captions.value.single().speakerKnown)
+  }
+
+  @Test
   fun speaker_numbering_restarts_in_new_session() = runTest {
     val labels = SpeakerLabels("Người %d")
     val flowA = MutableSharedFlow<SpeechEvent>()

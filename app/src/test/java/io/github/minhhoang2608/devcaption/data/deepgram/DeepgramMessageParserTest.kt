@@ -21,6 +21,14 @@ class DeepgramMessageParserTest {
   }
 
   @Test
+  fun interimWithDiarizedWordsCarriesSpeaker() {
+    assertEquals(
+      SpeechEvent.Interim("I can pick", 1),
+      DeepgramMessageParser.parse(results(false, "I can pick", listOf(1, 1, 0))),
+    )
+  }
+
+  @Test
   fun finalWithMajoritySpeaker() {
     assertEquals(
       SpeechEvent.Final("Hi there", 1),
