@@ -1,9 +1,11 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -88,5 +90,29 @@ class SessionListTest {
     show()
     rule.onNodeWithTag("session_item_1").performClick()
     assertEquals(listOf("open:1"), calls)
+  }
+
+  @Test
+  fun saveClosesDialogAndCardShowsNewTitle() {
+    val list = mutableStateOf(listOf(summary))
+    rule.setContent {
+      DevCaptionTheme {
+        SessionList(
+          state = SessionsUiState(sessions = list.value),
+          onQueryChange = {},
+          onRename = { id, t ->
+            list.value = list.value.map { if (it.id == id) it.copy(title = t) else it }
+          },
+          onOpen = {},
+          zone = ZoneId.of("Asia/Ho_Chi_Minh"),
+        )
+      }
+    }
+    rule.onNodeWithTag("session_rename_1").performClick()
+    rule.onNodeWithTag("session_rename_field").performTextClearance()
+    rule.onNodeWithTag("session_rename_field").performTextInput("Demo E2E")
+    rule.onNodeWithTag("session_rename_save").performClick()
+    rule.onNodeWithTag("session_rename_field").assertDoesNotExist()
+    rule.onNodeWithTag("session_item_1").assertTextContains("Demo E2E", substring = true)
   }
 }

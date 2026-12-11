@@ -252,4 +252,25 @@ class RoomSessionRepositoryTest {
     assertEquals(emptyMap<Int, SpeakerInfo>(), repo.speakers(id).first())
     assertEquals(0, db.sessionDao().observeSpeakers(id).first().size)
   }
+
+  @Test
+  fun renameSurvivesReopeningTheDatabaseFile() = runBlocking {
+    val name = "rename-reopen-test.db"
+    context.deleteDatabase(name)
+    val first = AppDatabase.build(context, name)
+    val id =
+      RoomSessionRepository(first.sessionDao()).run {
+        startSession(1000).also { renameSession(it, "Demo E2E") }
+      }
+    first.close()
+    val second = AppDatabase.build(context, name)
+    try {
+      val titles = RoomSessionRepository(second.sessionDao()).sessions("").first().map { it.title }
+      assertEquals(listOf("Demo E2E"), titles)
+      assertNotNull(id)
+    } finally {
+      second.close()
+      context.deleteDatabase(name)
+    }
+  }
 }
