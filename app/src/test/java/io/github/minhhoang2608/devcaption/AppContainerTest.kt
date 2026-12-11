@@ -252,6 +252,76 @@ class AppContainerTest {
   }
 
   @Test
+  fun e2eSpeechFactoriesAreFakesAndNormalOnesAreReal() {
+    val e2e = AppContainer(context, isE2E = true, appScope = TestScope())
+    assertTrue(e2e.speechEngineFactory() is FakeSpeechEngine)
+    assertTrue(e2e.sonioxEngineFactory() is FakeSpeechEngine)
+    val real = AppContainer(context, isE2E = false, appScope = TestScope())
+    assertTrue(
+      real.sonioxEngineFactory()
+        is io.github.minhhoang2608.devcaption.data.soniox.SonioxSpeechEngine
+    )
+  }
+
+  @Test
+  fun e2eFailoverSwitchesToSonioxWithoutNetwork() =
+    kotlinx.coroutines.test.runTest {
+      var httpBuilt = 0
+      val c =
+        AppContainer(
+          context,
+          isE2E = true,
+          appScope = backgroundScope,
+          httpClientFactory = {
+            httpBuilt++
+            error("no network in E2E")
+          },
+          openRouterClientFactory = {
+            httpBuilt++
+            error("no network in E2E")
+          },
+        )
+      c.e2eSpeechScenario =
+        io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario.DEEPGRAM_QUOTA
+      c.keyStore.save(io.github.minhhoang2608.devcaption.domain.KeyService.OPENROUTER, "k")
+      c.keyStore.save(io.github.minhhoang2608.devcaption.domain.KeyService.DEEPGRAM, "k")
+      c.keyStore.save(io.github.minhhoang2608.devcaption.domain.KeyService.SONIOX, "k")
+      val live = c.liveSessionController
+      live.start()
+      advanceTimeBy(15_000)
+      runCurrent()
+      assertEquals(
+        io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine.SONIOX,
+        live.activeEngine.value,
+      )
+      assertTrue(live.allCaptions.value.any { it.english.startsWith("Can we move") })
+      assertTrue(live.allCaptions.value.any { it.english.startsWith("Sure, Thursday") })
+      assertEquals(0, httpBuilt)
+      live.stop()
+    }
+
+  @Test
+  fun e2eFailoverWithoutSonioxKeyReportsNoKeyAndStops() =
+    kotlinx.coroutines.test.runTest {
+      val c = AppContainer(context, isE2E = true, appScope = backgroundScope)
+      c.e2eSpeechScenario =
+        io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario.DEEPGRAM_QUOTA
+      c.prefillE2eKeys()
+      val live = c.liveSessionController
+      live.start()
+      advanceTimeBy(15_000)
+      runCurrent()
+      assertEquals(
+        io.github.minhhoang2608.devcaption.domain.SpeechUnavailable(
+          io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine.SONIOX,
+          io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause.NoKey,
+        ),
+        live.speechError.value,
+      )
+      assertEquals(io.github.minhhoang2608.devcaption.domain.ListenState.Idle, live.state.value)
+    }
+
+  @Test
   fun offlinePackManagerRealOutsideE2eAndFakeInE2e() {
     assertTrue(
       AppContainer(context, isE2E = false).offlinePackManager
@@ -326,6 +396,7 @@ class AppContainerTest {
         appScope = scope,
         httpClientFactory = { error("network must not be used in E2E") },
       )
+    kotlinx.coroutines.runBlocking { c.prefillE2eKeys() }
     val live = c.liveSessionController
     live.start()
     scope.advanceTimeBy(8_000)
