@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,8 +19,13 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.LightTermBg
+import io.github.minhhoang2608.devcaption.ui.theme.LightTermFg
+import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,5 +124,66 @@ class GlossaryScreenTest {
       "Đã nhập 0 thuật ngữ (0 cập nhật)",
       importMessage(ctx, GlossaryEffect.ImportDone(0, 0, 0)),
     )
+  }
+
+  private val three =
+    GlossaryUiState(
+      entries =
+        listOf(
+          GlossaryEntry(1, "deploy", "triển khai", true),
+          GlossaryEntry(2, "build", "bản dựng", false),
+          GlossaryEntry(3, "commit", "commit", true),
+        )
+    )
+
+  @Test
+  fun tagColors_keepEnglishUsesOnPrimaryContainer() {
+    val scheme = lightDevCaptionScheme()
+    val colors = DevCaptionColors(LightTermBg, LightTermFg)
+    assertEquals(
+      scheme.primaryContainer to Color(0xFF006B44),
+      glossaryTagColors(true, scheme, colors),
+    )
+    assertEquals(LightTermBg to LightTermFg, glossaryTagColors(false, scheme, colors))
+  }
+
+  @Test
+  fun rowDivider_lightIsEceeed() {
+    assertEquals(Color(0xFFECEEED), DevCaptionColors(LightTermBg, LightTermFg).rowDivider)
+  }
+
+  @Test
+  fun rows_haveOneDpDividers() {
+    show(three)
+    for (id in 1..3) rule.onNodeWithTag("glossary_divider_$id").assertHeightIsEqualTo(1.dp)
+  }
+
+  @Test
+  fun actionRow_isBelowList() {
+    show(three)
+    val lastBottom = rule.onNodeWithTag("glossary_row_3").getUnclippedBoundsInRoot().bottom
+    val addTop = rule.onNodeWithTag("glossary_add").getUnclippedBoundsInRoot().top
+    assertTrue(addTop >= lastBottom)
+  }
+
+  @Test
+  fun actionRow_isBelowEmptyMessage() {
+    show(GlossaryUiState())
+    val emptyTop = rule.onNodeWithTag("glossary_empty").getUnclippedBoundsInRoot().top
+    val addTop = rule.onNodeWithTag("glossary_add").getUnclippedBoundsInRoot().top
+    assertTrue(addTop > emptyTop)
+  }
+
+  @Test
+  fun actionPills_shareSameStyleAndSize() {
+    show(three)
+    val h =
+      listOf("glossary_add", "glossary_import", "glossary_export").map {
+        rule.onNodeWithTag(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag(it).getUnclippedBoundsInRoot().let { b -> b.bottom - b.top }
+      }
+    assertEquals(1, h.toSet().size)
+    rule.onNodeWithTag("glossary_add").performSemanticsAction(SemanticsActions.OnClick)
+    assertEquals(listOf<GlossaryEvent>(GlossaryEvent.AddClicked), events)
   }
 }
