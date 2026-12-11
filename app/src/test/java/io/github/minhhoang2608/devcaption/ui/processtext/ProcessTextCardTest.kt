@@ -1,11 +1,19 @@
 package io.github.minhhoang2608.devcaption.ui.processtext
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -92,5 +100,37 @@ class ProcessTextCardTest {
     rule.onNodeWithTag("processtext_open").performClick()
     assertEquals(1, copy)
     assertEquals(1, open)
+  }
+
+  private fun resultLayout(): TextLayoutResult {
+    val out = mutableListOf<TextLayoutResult>()
+    rule
+      .onNodeWithTag("processtext_result", useUnmergedTree = true)
+      .fetchSemanticsNode()
+      .config[SemanticsActions.GetTextLayoutResult]
+      .action!!
+      .invoke(out)
+    return out.first()
+  }
+
+  @Test
+  fun resultIs14spAndCodeUsesInlineCodeStyle() {
+    val text = "[VI] Run `kubectl get pods` to list them."
+    show(done.copy(result = TranslateResult(text, TranslationSource.OPENROUTER)))
+    val layout = resultLayout()
+    assertEquals(14.sp, layout.layoutInput.style.fontSize)
+    val code = layout.layoutInput.text.spanStyles.single()
+    assertEquals("`kubectl get pods`", text.substring(code.start, code.end))
+    assertEquals(FontFamily.Monospace, code.item.fontFamily)
+    assertEquals(12.sp, code.item.fontSize)
+    assertEquals(Color(0xFFE9ECEA), code.item.background)
+  }
+
+  @Test
+  fun actionsArePillsWith48dpTarget() {
+    show(done)
+    listOf("processtext_copy", "processtext_open").forEach {
+      rule.onNodeWithTag(it).assertTouchHeightIsEqualTo(48.dp).assertHasClickAction()
+    }
   }
 }

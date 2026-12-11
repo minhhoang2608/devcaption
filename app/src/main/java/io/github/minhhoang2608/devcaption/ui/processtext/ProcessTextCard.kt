@@ -1,8 +1,8 @@
 package io.github.minhhoang2608.devcaption.ui.processtext
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,20 +14,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.ProtectedSegments
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.translate.ActionPill
 import io.github.minhhoang2608.devcaption.ui.translate.WarningLine
+import io.github.minhhoang2608.devcaption.ui.translate.highlighted
 
 @Composable
 fun ProcessTextCard(
@@ -83,12 +88,16 @@ fun ProcessTextCard(
               color = MaterialTheme.colorScheme.error,
               modifier = Modifier.testTag("processtext_error"),
             )
-          else ->
+          else -> {
+            val text = state.result?.text.orEmpty()
+            val code = remember(text) { ProtectedSegments.protectedRanges(text) }
             Text(
-              state.result?.text.orEmpty(),
+              highlighted(text, emptyList(), colors, code, MaterialTheme.colorScheme.onSurface),
+              style = MaterialTheme.typography.bodyMedium,
               modifier =
                 Modifier.verticalScroll(rememberScrollState()).testTag("processtext_result"),
             )
+          }
         }
       }
       if (copied) {
@@ -98,20 +107,22 @@ fun ProcessTextCard(
           modifier = Modifier.testTag("processtext_copied"),
         )
       }
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      // Same outlined pills as the Dịch result row (the design maps this card to it).
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
         if (state.result != null) {
-          AssistChip(
-            onClick = onCopy,
-            label = { Text(stringResource(R.string.translate_copy)) },
-            border = BorderStroke(1.dp, colors.resultOutline),
-            modifier = Modifier.testTag("processtext_copy"),
+          ActionPill(
+            stringResource(R.string.translate_copy),
+            "processtext_copy",
+            Modifier.clickable(role = Role.Button, onClick = onCopy),
           )
         }
-        AssistChip(
-          onClick = onOpenInApp,
-          label = { Text(stringResource(R.string.processtext_open_in_app)) },
-          border = BorderStroke(1.dp, colors.resultOutline),
-          modifier = Modifier.testTag("processtext_open"),
+        ActionPill(
+          stringResource(R.string.processtext_open_in_app),
+          "processtext_open",
+          Modifier.clickable(role = Role.Button, onClick = onOpenInApp),
         )
       }
     }
