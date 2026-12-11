@@ -15,11 +15,19 @@ import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import java.time.Clock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -40,6 +48,8 @@ class LiveViewModel(
   private val controller: LiveSessionController,
   settings: SettingsRepository,
   private val speakerDirectory: SpeakerDirectory = NoSpeakerDirectory,
+  usageCounter: UsageCounter? = null,
+  clock: Clock = Clock.systemUTC(),
 ) : ViewModel() {
   private val micDenied = MutableStateFlow(false)
   private val tabVisible = MutableStateFlow(true)
@@ -79,13 +89,31 @@ class LiveViewModel(
       )
     }
 
+  /** Refreshed on start, after each caption batch and when the daily cap changes. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private val remaining: Flow<Int?> =
+    if (usageCounter == null) {
+      flowOf(null)
+    } else {
+      merge(
+          flowOf(Unit),
+          controller.captions.map {},
+          settings.settings.map {},
+          controller.state.map {},
+        )
+        .mapLatest { usageCounter.usage(clock.instant()).remaining }
+    }
+
   val state: StateFlow<LiveUiState> =
-    combine(withSettings, network, controller.selfSpeaking, speakerDirectory.speakers) {
-        ui,
-        net,
-        self,
-        speakers ->
+    combine(
+        withSettings,
+        network,
+        controller.selfSpeaking,
+        speakerDirectory.speakers,
+        remaining.onStart { emit(null) },
+      ) { ui, net, self, speakers, left ->
         ui.copy(
+          remainingLlmCalls = left,
           speakers = speakers,
           reconnecting = net.reconnecting,
           usingOffline = net.offline,
@@ -142,6 +170,8 @@ class LiveViewModel(
           container.liveSessionController,
           container.settingsRepository,
           container.speakerDirectory,
+          container.usageCounter,
+          container.clock,
         )
       }
     }

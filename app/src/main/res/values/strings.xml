@@ -127,6 +127,8 @@
     <string name="live_notif_channel">Phiên dịch trực tiếp</string>
     <string name="live_reconnecting">Mất kết nối, đang thử lại</string>
     <string name="live_using_offline">đang dùng offline</string>
+    <string name="live_engine_deepgram">Deepgram · Nova-3</string>
+    <string name="live_llm_remaining">LLM còn %1$d lượt</string>
     <string name="live_using_soniox">Đang dùng Soniox (dự phòng)</string>
     <string name="live_speech_no_key">Chưa có API key %1$s, nhập key trong Cài đặt.</string>
     <string name="live_speech_invalid">API key %1$s không hợp lệ, kiểm tra trong Cài đặt.</string>

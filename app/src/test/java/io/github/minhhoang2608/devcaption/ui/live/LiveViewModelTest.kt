@@ -2,11 +2,15 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -51,6 +55,47 @@ class LiveViewModelTest {
     val spy = Spy(FakeLiveSessionController(backgroundScope))
     return LiveViewModel(spy, FakeSettingsRepository()) to spy
   }
+
+  private val clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC)
+
+  private fun TestScope.vmWithUsage(counter: FakeUsageCounter?): Pair<LiveViewModel, Spy> {
+    val spy = Spy(FakeLiveSessionController(backgroundScope))
+    return LiveViewModel(spy, FakeSettingsRepository(), usageCounter = counter, clock = clock) to
+      spy
+  }
+
+  @Test
+  fun remainingLlmCalls_loadedFromUsageCounter() =
+    runTest(dispatcher) {
+      val counter = FakeUsageCounter(1000)
+      repeat(588) { counter.record(clock.instant()) }
+      val (vm, _) = vmWithUsage(counter)
+      runCurrent()
+      assertEquals(412, vm.state.value.remainingLlmCalls)
+    }
+
+  @Test
+  fun remainingLlmCalls_refreshesAfterNewCaption() =
+    runTest(dispatcher) {
+      val counter = FakeUsageCounter(1000)
+      val (vm, _) = vmWithUsage(counter)
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      counter.record(clock.instant())
+      advanceTimeBy(5100)
+      runCurrent()
+      assertTrue(vm.state.value.captions.isNotEmpty())
+      assertEquals(999, vm.state.value.remainingLlmCalls)
+    }
+
+  @Test
+  fun noUsageCounter_remainingIsNull() =
+    runTest(dispatcher) {
+      val (vm, _) = vmWithUsage(null)
+      runCurrent()
+      assertEquals(null, vm.state.value.remainingLlmCalls)
+    }
 
   private fun fake(spy: Spy) = spy.delegate as FakeLiveSessionController
 

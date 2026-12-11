@@ -21,6 +21,7 @@ data class LiveUiState(
   val speechError: SpeechUnavailable? = null,
   val selfSpeaking: Boolean = false,
   val speakers: Map<Int, SpeakerInfo> = emptyMap(),
+  val remainingLlmCalls: Int? = null,
 ) {
   val showSelfSpeakingButton: Boolean
     get() = listen == ListenState.Listening && !micDenied
@@ -39,10 +40,13 @@ data class LiveUiState(
       activeEngine == ActiveSpeechEngine.SONIOX && listen != ListenState.Idle && speechError == null
 
   val showStat: Boolean
-    get() = showOfflineLabel || showSonioxLabel
+    get() = listen != ListenState.Idle && speechError == null
 
   val showOfflineLabel: Boolean
     get() = usingOffline && listen != ListenState.Idle
+
+  val showRemainingLlm: Boolean
+    get() = !showOfflineLabel && remainingLlmCalls != null
 
   val keepScreenOn: Boolean
     get() = tabVisible && listen != ListenState.Idle
