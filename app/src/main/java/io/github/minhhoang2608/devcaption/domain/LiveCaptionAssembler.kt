@@ -119,10 +119,11 @@ class LiveSession(
     if (stopped) return
     stopped = true
     // The last words were still interim: keep and translate them as a final.
-    interimText?.let { text ->
+    val tail = interimText?.trim().orEmpty()
+    if (tail.isNotEmpty()) {
       val speaker = interimSpeaker ?: openSpeaker
       if (openText != null && speaker != openSpeaker) closeOpen()
-      addPiece(SentencePiece(text, ended = false), speaker)
+      addPiece(SentencePiece(tail, ended = false), speaker)
     }
     interimText = null
     closeOpen()

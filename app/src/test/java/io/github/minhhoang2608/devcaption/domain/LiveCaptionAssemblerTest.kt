@@ -359,4 +359,19 @@ class LiveCaptionAssemblerTest {
     assertTrue(translator.batches.isEmpty())
     assertTrue(s.captions.value.single().isInterim)
   }
+
+  @Test
+  fun stop_ignores_blank_trailing_interim() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("We can merge it", 0))
+    flow.emit(SpeechEvent.Interim("  ", 0))
+    runCurrent()
+    s.stop()
+    s.join()
+    assertEquals(listOf(listOf("We can merge it")), translator.batches.map { it.sentences })
+    assertEquals("vi:We can merge it", s.captions.value.single().vietnamese)
+  }
 }
