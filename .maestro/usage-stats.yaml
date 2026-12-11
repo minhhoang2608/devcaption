@@ -1,7 +1,7 @@
 appId: io.github.minhhoang2608.devcaption
 ---
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     arguments:
       e2e_prefill_keys: "true"
 - extendedWaitUntil:

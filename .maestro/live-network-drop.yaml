@@ -1,8 +1,8 @@
 appId: io.github.minhhoang2608.devcaption
 ---
 # A network drop shows the reconnect bar and never switches to Soniox.
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     permissions:
       all: allow
     arguments:

@@ -1,8 +1,8 @@
 appId: io.github.minhhoang2608.devcaption
 ---
 # Deepgram runs out of credit after the first caption; a saved Soniox key takes over.
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     permissions:
       all: allow
     arguments:

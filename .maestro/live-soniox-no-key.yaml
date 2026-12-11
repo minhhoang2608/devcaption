@@ -1,8 +1,8 @@
 appId: io.github.minhhoang2608.devcaption
 ---
 # Deepgram runs out of credit and there is no Soniox key: a specific error, no hang.
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     permissions:
       all: allow
     arguments:

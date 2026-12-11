@@ -1,0 +1,9 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Wipes app data in its own steps, before the flow launches the app. With
+# `launchApp: clearState: true` the new process starts while the old task is still being
+# removed and can be killed by it ("Killing ...: remove task"), so no frame is drawn.
+- stopApp
+- clearState
+- waitForAnimationToEnd:
+    timeout: 2000

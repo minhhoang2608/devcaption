@@ -1,8 +1,8 @@
 appId: io.github.minhhoang2608.devcaption
 ---
 # Keys are pre-filled by the E2E build, so this flow never visits Cài đặt.
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
     arguments:
       e2e_prefill_keys: "true"
 - extendedWaitUntil:

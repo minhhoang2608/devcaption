@@ -1,7 +1,32 @@
 appId: io.github.minhhoang2608.devcaption
 ---
+- runFlow: subflows/reset-state.yaml
 - launchApp:
-    clearState: true
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+# Backstop only (state is reset in subflows/reset-state.yaml): the new process can be killed right after
+# the reset by the removal of the old task, so the app never draws a frame.
+- runFlow:
+    when:
+      notVisible:
+        id: "screen_translate"
+    commands:
+      - stopApp
+      - launchApp:
+          arguments:
+            e2e_prefill_keys: "true"
+      - extendedWaitUntil:
+          visible:
+            id: "screen_translate"
+          timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "action_settings"
+    timeout: 20000
 - tapOn:
     id: "action_settings"
 - assertVisible:
