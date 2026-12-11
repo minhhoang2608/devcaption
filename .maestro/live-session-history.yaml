@@ -11,6 +11,21 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "screen_translate"
     timeout: 20000
+# One bounded recovery: on the CI emulator the new process can be killed right after
+# clearState by the removal of the old task, so the app never draws a frame.
+- runFlow:
+    when:
+      notVisible:
+        id: "screen_translate"
+    commands:
+      - stopApp
+      - launchApp:
+          arguments:
+            e2e_prefill_keys: "true"
+      - extendedWaitUntil:
+          visible:
+            id: "screen_translate"
+          timeout: 20000
 - tapOn:
     id: "tab_live"
 - tapOn:

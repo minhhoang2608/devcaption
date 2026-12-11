@@ -22,3 +22,5 @@ Flows that open Dịch must launch with keys (`e2e_prefill_keys` or `save-keys`)
 Flows that open a top-bar action first (for example `action_settings`) should also launch with keys and wait for `screen_translate` before tapping.
 
 The E2E build keeps its Room database on disk (`devcaption-e2e.db`), seeded once with the "Sprint planning" fixture. `clearState` wipes it, so flows start clean, but a plain `launchApp` after `stopApp` keeps the data (see `live-session-history.yaml`). The key store is still in memory, so relaunch with `e2e_prefill_keys`.
+
+Flows that start with `launchApp: clearState: true` also add one bounded recovery (`stopApp` + `launchApp` when `screen_translate` is not visible). On the CI emulator the new process can be killed right after `clearState` by the removal of the old task (logcat: `Killing …: remove task`), so the app never draws a frame.
