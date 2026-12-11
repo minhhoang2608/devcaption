@@ -236,6 +236,28 @@ object ProtectedSegments {
       }
     }
 
+    // 1b. Indented code blocks (CommonMark): lines indented by 4+ spaces or a tab, at the start of
+    // the text or after a blank line, so they never interrupt a paragraph. Blank lines inside the
+    // block belong to it; the first line's leading whitespace stays outside, as for whole lines.
+    i = 0
+    while (i < lines.size) {
+      val first = lines[i]
+      val afterBreak = i == 0 || lines[i - 1].indent >= lines[i - 1].end
+      if (!afterBreak || !isCodeIndented(text, first)) {
+        i++
+        continue
+      }
+      var last = i
+      var j = i + 1
+      while (j < lines.size) {
+        val line = lines[j]
+        if (isCodeIndented(text, line)) last = j else if (line.indent < line.end) break
+        j++
+      }
+      spans.add(first.indent, lines[last].end)
+      i = last + 1
+    }
+
     // 2. Inline code.
     spans.addMatches(text, INLINE_CODE)
 
@@ -282,6 +304,14 @@ object ProtectedSegments {
     spans.addMatches(text, MENTION)
 
     return spans.sorted()
+  }
+
+  /** A non-blank line whose indentation is at least 4 columns (a tab counts as 4). */
+  private fun isCodeIndented(text: String, line: Line): Boolean {
+    if (line.indent >= line.end) return false
+    var columns = 0
+    for (k in line.start until line.indent) columns += if (text[k] == '\t') 4 else 1
+    return columns >= 4
   }
 
   private fun fenceOf(text: String, line: Line): String? {
