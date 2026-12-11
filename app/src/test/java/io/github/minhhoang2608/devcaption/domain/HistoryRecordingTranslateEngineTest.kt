@@ -25,8 +25,8 @@ class HistoryRecordingTranslateEngineTest {
     val delegate = FakeTranslateEngine()
     val result =
       HistoryRecordingTranslateEngine(delegate, repo, clock).translate(text, Direction.EN_VI)
-    assertEquals(delegate.translate(text, Direction.EN_VI), result)
     val item = repo.items().single()
+    assertEquals(delegate.translate(text, Direction.EN_VI).copy(historyId = item.id), result)
     assertEquals(text, item.source)
     assertEquals("Triển khai thất bại trên staging.", item.result)
     assertEquals(Direction.EN_VI, item.direction)
@@ -81,6 +81,7 @@ class HistoryRecordingTranslateEngineTest {
       HistoryRecordingTranslateEngine(delegate, ThrowingRepo(IllegalStateException("db")), clock)
         .translate(text, Direction.EN_VI)
     assertEquals(delegate.translate(text, Direction.EN_VI), result)
+    assertEquals(null, result.historyId)
   }
 
   @Test

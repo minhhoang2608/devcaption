@@ -4,8 +4,9 @@ import java.time.Clock
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Saves every successful text translation to [history]. Failures of [delegate] propagate and store
- * nothing; a failing history write never changes the result. The text is never logged.
+ * Saves every successful text translation to [history] and returns the result with its
+ * [TranslateResult.historyId]. Failures of [delegate] propagate and store nothing; a failing
+ * history write leaves the id null and never changes the text. The text is never logged.
  */
 class HistoryRecordingTranslateEngine(
   internal val delegate: TranslateEngine,
@@ -14,22 +15,24 @@ class HistoryRecordingTranslateEngine(
 ) : TranslateEngine {
   override suspend fun translate(text: String, direction: Direction): TranslateResult {
     val result = delegate.translate(text, direction)
-    try {
-      history.add(
-        HistoryItem(
-          source = text,
-          result = result.text,
-          direction = direction,
-          engine = result.source.label,
-          favorite = false,
-          createdAt = clock.millis(),
+    return try {
+      val id =
+        history.add(
+          HistoryItem(
+            source = text,
+            result = result.text,
+            direction = direction,
+            engine = result.source.label,
+            favorite = false,
+            createdAt = clock.millis(),
+          )
         )
-      )
+      result.copy(historyId = id)
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
       // Storage problems must not break the translation.
+      result
     }
-    return result
   }
 }

@@ -10,11 +10,13 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
@@ -41,10 +43,22 @@ class TranslateScreenTest {
     onOpenSettings: () -> Unit = {},
     dark: Boolean = false,
     onKeep: (Boolean) -> Unit = {},
+    onFavorite: () -> Unit = {},
   ) =
     rule.setContent {
       DevCaptionTheme(darkTheme = dark) {
-        TranslateScreen(state, snackbar, {}, {}, {}, {}, onErrorDismiss, onOpenSettings, onKeep)
+        TranslateScreen(
+          state,
+          snackbar,
+          {},
+          {},
+          {},
+          {},
+          onErrorDismiss,
+          onOpenSettings,
+          onKeep,
+          onFavorite,
+        )
       }
     }
 
@@ -192,5 +206,36 @@ class TranslateScreenTest {
     show(TranslateUiState(keepTerms = false))
     rule.onNodeWithText("Giữ thuật ngữ: tắt").assertIsDisplayed()
     rule.onNodeWithTag("translate_keep_terms").assertIsOff()
+  }
+
+  @Test
+  fun resultRowShowsThreePillsAndFavoriteCallsBack() {
+    var taps = 0
+    show(TranslateUiState(input = "x", result = "kết quả", historyId = 3), onFavorite = { taps++ })
+    rule.onNodeWithText("Sao chép").assertIsDisplayed()
+    rule.onNodeWithText("Yêu thích").assertIsDisplayed()
+    rule.onNodeWithText("Giữ thuật ngữ: bật").assertIsDisplayed()
+    rule.onNodeWithTag("translate_favorite").assertIsOff().assertIsEnabled().performClick()
+    assertEquals(1, taps)
+  }
+
+  @Test
+  fun favoritePill_showsOnState() {
+    show(TranslateUiState(input = "x", result = "kết quả", historyId = 3, favorite = true))
+    rule.onNodeWithTag("translate_favorite").assertIsOn()
+  }
+
+  @Test
+  fun favoritePill_disabledWhenResultNotSaved() {
+    show(TranslateUiState(input = "x", result = "kết quả"))
+    rule.onNodeWithTag("translate_favorite").assertIsNotEnabled()
+  }
+
+  @Test
+  fun pillsKeepA48dpTouchTarget() {
+    show(TranslateUiState(input = "x", result = "kết quả", historyId = 3))
+    listOf("translate_copy", "translate_favorite", "translate_keep_terms").forEach {
+      rule.onNodeWithTag(it).assertTouchHeightIsEqualTo(48.dp)
+    }
   }
 }
