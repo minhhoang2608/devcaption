@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -58,6 +59,7 @@ import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import kotlin.math.roundToInt
 
 @Composable
@@ -81,6 +83,9 @@ fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
   SettingsScreen(state, vm::onInputChange, vm::onSave, vm::onCheck, modifier, actions, onOpenStats)
 }
 
+/** Text field corner radius from the design tokens (`.ta{border-radius:10px}`). */
+private val InputShape = RoundedCornerShape(10.dp)
+
 @Composable
 fun SettingsScreen(
   state: SettingsUiState,
@@ -98,7 +103,7 @@ fun SettingsScreen(
         .testTag("screen_settings")
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(16.dp),
+        .padding(horizontal = 14.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(24.dp),
   ) {
     state.keys.forEach { (service, section) ->
@@ -167,6 +172,7 @@ private fun KeySection(
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        shape = InputShape,
         modifier = Modifier.weight(1f).testTag("key_input_$tag"),
       )
       Button(
@@ -271,7 +277,11 @@ private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
           Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.pref_model_remove))
         }
       }
-      HorizontalDivider()
+      HorizontalDivider(
+        Modifier.testTag("pref_model_divider_$i"),
+        thickness = 1.dp,
+        color = LocalDevCaptionColors.current.rowDivider,
+      )
     }
     val error =
       when (prefs.modelAddError) {
@@ -287,6 +297,7 @@ private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
         placeholder = { Text(stringResource(R.string.pref_model_id_placeholder)) },
         singleLine = true,
         isError = error != null,
+        shape = InputShape,
         modifier = Modifier.weight(1f).testTag("pref_model_id_input"),
       )
       Button(
@@ -322,7 +333,11 @@ private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
             Icon(painterResource(R.drawable.ic_add), stringResource(R.string.pref_model_add))
           }
         }
-        HorizontalDivider()
+        HorizontalDivider(
+          Modifier.testTag("pref_catalog_divider_$i"),
+          thickness = 1.dp,
+          color = LocalDevCaptionColors.current.rowDivider,
+        )
       }
     }
   }
@@ -379,6 +394,7 @@ private fun LimitsSection(prefs: PrefsState, actions: PrefsActions) {
         }
       },
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+      shape = InputShape,
       modifier = Modifier.fillMaxWidth().testTag("pref_daily_cap"),
     )
     Row(
