@@ -181,7 +181,7 @@ fun DevCaptionAppShell(
       }
       composable(TopLevelTab.Live.route) {
         KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
-          LiveRoute()
+          LiveRoute(onOpenSettings = openSettings)
         }
       }
       composable(TopLevelTab.Glossary.route) { GlossaryRoute() }

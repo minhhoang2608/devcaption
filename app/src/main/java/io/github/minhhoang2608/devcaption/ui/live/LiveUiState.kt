@@ -1,7 +1,9 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 
 data class LiveUiState(
   val listen: ListenState = ListenState.Idle,
@@ -14,9 +16,21 @@ data class LiveUiState(
   val captionSizeEnSp: Int = 14,
   val reconnecting: Boolean = false,
   val usingOffline: Boolean = false,
+  val activeEngine: ActiveSpeechEngine = ActiveSpeechEngine.DEEPGRAM,
+  val speechError: SpeechUnavailable? = null,
 ) {
+  val showSpeechError: Boolean
+    get() = speechError != null
+
   val showReconnectBar: Boolean
-    get() = reconnecting && listen != ListenState.Idle
+    get() = reconnecting && listen != ListenState.Idle && speechError == null
+
+  val showSonioxLabel: Boolean
+    get() =
+      activeEngine == ActiveSpeechEngine.SONIOX && listen != ListenState.Idle && speechError == null
+
+  val showStat: Boolean
+    get() = showOfflineLabel || showSonioxLabel
 
   val showOfflineLabel: Boolean
     get() = usingOffline && listen != ListenState.Idle
