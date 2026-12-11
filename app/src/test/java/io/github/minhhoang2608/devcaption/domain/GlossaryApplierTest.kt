@@ -65,4 +65,16 @@ class GlossaryApplierTest {
     assertEquals("⟦G0⟧ A", GlossaryApplier.restoreAfterOffline("⟦G1⟧ ⟦G0⟧", t))
     assertEquals("A", GlossaryApplier.restoreAfterOffline("⟦G0⟧", t))
   }
+
+  @Test
+  fun restoreAcceptsPlaceholdersChangedByTheEngine() {
+    val t = listOf(OfflineTerm("Kubernetes", "Kubernetes"), OfflineTerm("cache", "bộ nhớ đệm"))
+    assertEquals("thành Kubernetes", GlossaryApplier.restoreAfterOffline("thành ⟦g0⟧", t))
+    assertEquals(
+      "Kubernetes, bộ nhớ đệm, bộ nhớ đệm",
+      GlossaryApplier.restoreAfterOffline("⟦ G0 ⟧, ⟦G 1⟧, ⟦ g1⟧", t),
+    )
+    assertEquals("⟦g7⟧", GlossaryApplier.restoreAfterOffline("⟦g7⟧", t))
+    assertEquals("⟦0⟧ ⟦x0⟧", GlossaryApplier.restoreAfterOffline("⟦0⟧ ⟦x0⟧", t))
+  }
 }
