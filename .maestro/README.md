@@ -24,3 +24,5 @@ Flows that open a top-bar action first (for example `action_settings`) should al
 The E2E build keeps its Room database on disk (`devcaption-e2e.db`), seeded once with the "Sprint planning" fixture. `clearState` wipes it, so flows start clean, but a plain `launchApp` after `stopApp` keeps the data (see `live-session-history.yaml`). The key store is still in memory, so relaunch with `e2e_prefill_keys`.
 
 Flows never use `launchApp: clearState: true`. They start with `runFlow: subflows/reset-state.yaml` (`stopApp`, `clearState`, a short settle wait) and then a plain `launchApp`. With `clearState: true` the new process starts while the old task is still being removed and can be killed by it (logcat: `Killing …: remove task`), so the app never draws a frame. Flows that wait for `screen_translate` keep one bounded `stopApp` + `launchApp` recovery as a backstop only.
+
+Text on a clickable card (for example `session_item_<id>`) lives on child nodes: the card node has the resource id but no text, so `{id: session_item_2, text: …}` never matches. Give the text its own `testTag` (for example `session_title_<id>`) and select that.

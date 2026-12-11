@@ -46,19 +46,39 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 10000
 - tapOn:
     id: "session_rename_2"
-- tapOn:
-    id: "session_rename_field"
-- eraseText: 100
-- inputText: "Demo E2E"
-- hideKeyboard
-- tapOn:
-    id: "session_rename_save"
-- assertNotVisible:
-    id: "session_rename_field"
+# The dialog opens with the field focused and the old title selected, so typing replaces all of it.
+# A tap on the field would move the cursor into the old title and eraseText would leave the rest,
+# so the tap below is only a fallback for a dialog that did not take focus.
 - extendedWaitUntil:
     visible:
-      id: "session_item_2"
-      text: ".*Demo E2E.*"
+      id: "session_rename_field"
+    timeout: 5000
+- runFlow:
+    when:
+      notVisible:
+        id: "session_rename_field"
+        focused: true
+    commands:
+      - tapOn:
+          id: "session_rename_field"
+- eraseText: 100
+- inputText: "Demo E2E"
+# Enter runs the field's Done action, which saves without tapping coordinates the keyboard may cover.
+- pressKey: Enter
+- runFlow:
+    when:
+      visible:
+        id: "session_rename_save"
+    commands:
+      - tapOn:
+          id: "session_rename_save"
+- assertNotVisible:
+    id: "session_rename_field"
+# The card node merges its children and has no text of its own; the title has its own tag.
+- extendedWaitUntil:
+    visible:
+      id: "session_title_2"
+      text: "Demo E2E"
     timeout: 10000
 - stopApp
 - launchApp:
@@ -79,8 +99,8 @@ appId: io.github.minhhoang2608.devcaption
       id: "session_item_2"
     timeout: 10000
 - assertVisible:
-    id: "session_item_2"
-    text: ".*Demo E2E.*"
+    id: "session_title_2"
+    text: "Demo E2E"
 - tapOn:
     id: "session_item_2"
 - assertVisible:
