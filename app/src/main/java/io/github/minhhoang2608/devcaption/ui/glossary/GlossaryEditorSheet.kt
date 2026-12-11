@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +47,7 @@ fun GlossaryEditorSheet(editor: EditorState, onEvent: (GlossaryEvent) -> Unit) {
         label = { Text(stringResource(R.string.glossary_field_term)) },
         singleLine = true,
         isError = editor.error != null,
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth().testTag("editor_term"),
       )
       editor.error?.let {
@@ -63,12 +65,14 @@ fun GlossaryEditorSheet(editor: EditorState, onEvent: (GlossaryEvent) -> Unit) {
         onValueChange = { onEvent(GlossaryEvent.TranslationChanged(it)) },
         label = { Text(stringResource(R.string.glossary_field_translation)) },
         singleLine = true,
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth().testTag("editor_translation"),
       )
       OutlinedTextField(
         value = editor.note,
         onValueChange = { onEvent(GlossaryEvent.NoteChanged(it)) },
         label = { Text(stringResource(R.string.glossary_field_note)) },
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth().testTag("editor_note"),
       )
       SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
