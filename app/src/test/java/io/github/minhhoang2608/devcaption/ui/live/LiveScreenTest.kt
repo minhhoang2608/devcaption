@@ -223,4 +223,22 @@ class LiveScreenTest {
     rule.onNodeWithTag("live_soniox_label").assertDoesNotExist()
     rule.onNodeWithText("Chốt phát hành nhé").assertIsDisplayed()
   }
+
+  @Test
+  fun selfSpeakingButton_onlyWhileListening() {
+    show(LiveUiState(listen = ListenState.Idle))
+    rule.onNodeWithTag("live_self_speaking").assertDoesNotExist()
+  }
+
+  @Test
+  fun selfSpeakingButton_hiddenWhenPaused() {
+    show(LiveUiState(listen = ListenState.Paused))
+    rule.onNodeWithTag("live_self_speaking").assertDoesNotExist()
+  }
+
+  @Test
+  fun selfSpeakingButton_shownWhenListening() {
+    show(LiveUiState(listen = ListenState.Listening))
+    rule.onNodeWithTag("live_self_speaking").assertIsDisplayed()
+  }
 }

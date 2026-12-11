@@ -87,6 +87,7 @@ fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     state = state,
     onStartStop = { vm.onStartStop(context.hasMicPermission()) },
     onOpenSettings = onOpenSettings,
+    onSelfSpeaking = vm::onSelfSpeaking,
     onOpenSystemSettings = {
       context.startActivity(
         Intent(
@@ -107,6 +108,7 @@ fun LiveScreen(
   onOpenSettings: () -> Unit,
   onOpenSystemSettings: () -> Unit,
   modifier: Modifier = Modifier,
+  onSelfSpeaking: (Boolean) -> Unit = {},
 ) {
   Column(modifier.fillMaxSize().testTag("screen_live")) {
     state.speechError?.let { error ->
@@ -216,6 +218,10 @@ fun LiveScreen(
             }
           }
           Spacer(Modifier.height(8.dp))
+        }
+        if (state.showSelfSpeakingButton) {
+          SelfSpeakingButton(held = state.showSelfSpeakingStatus, onHold = onSelfSpeaking)
+          Spacer(Modifier.height(6.dp))
         }
         val idle = state.listen == ListenState.Idle
         PillButton(

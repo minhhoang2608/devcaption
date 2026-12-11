@@ -91,6 +91,31 @@ class LiveViewModelTest {
     }
 
   @Test
+  fun selfSpeaking_mapsToState_onlyWhileListening() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onSelfSpeaking(true)
+      runCurrent()
+      assertFalse(vm.state.value.selfSpeaking)
+      vm.onStartStop(true)
+      runCurrent()
+      vm.onSelfSpeaking(true)
+      runCurrent()
+      assertTrue(vm.state.value.selfSpeaking)
+      assertTrue(vm.state.value.showSelfSpeakingStatus)
+      vm.onSelfSpeaking(false)
+      runCurrent()
+      assertFalse(vm.state.value.selfSpeaking)
+      spy.delegate.pause()
+      runCurrent()
+      vm.onSelfSpeaking(true)
+      runCurrent()
+      assertFalse(vm.state.value.selfSpeaking)
+      assertFalse(vm.state.value.showSelfSpeakingButton)
+    }
+
+  @Test
   fun usingOffline_trueThenFalse_mapsToState() =
     runTest(dispatcher) {
       val (vm, spy) = vm()

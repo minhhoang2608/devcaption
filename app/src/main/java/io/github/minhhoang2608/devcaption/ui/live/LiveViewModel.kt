@@ -75,12 +75,13 @@ class LiveViewModel(private val controller: LiveSessionController, settings: Set
     }
 
   val state: StateFlow<LiveUiState> =
-    combine(withSettings, network) { ui, net ->
+    combine(withSettings, network, controller.selfSpeaking) { ui, net, self ->
         ui.copy(
           reconnecting = net.reconnecting,
           usingOffline = net.offline,
           activeEngine = net.engine,
           speechError = net.error,
+          selfSpeaking = self,
         )
       }
       .stateIn(viewModelScope, SharingStarted.Eagerly, LiveUiState())
@@ -106,6 +107,12 @@ class LiveViewModel(private val controller: LiveSessionController, settings: Set
   /** On resume: a grant made in system settings clears the explanation; never auto-starts. */
   fun onPermissionChecked(granted: Boolean) {
     if (granted) micDenied.update { false }
+  }
+
+  /** Press-and-hold "Tôi đang nói": only meaningful while listening. */
+  fun onSelfSpeaking(active: Boolean) {
+    if (active && controller.state.value != ListenState.Listening) return
+    controller.setSelfSpeaking(active)
   }
 
   fun onVisibilityChanged(visible: Boolean) {

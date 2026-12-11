@@ -15,6 +15,15 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "■ Dừng nghe"
 - assertVisible:
     id: "live_level"
+- assertVisible:
+    id: "live_self_speaking"
+- longPressOn:
+    id: "live_self_speaking"
+- assertNotVisible:
+    id: "live_self_speaking_status"
+- assertVisible: "■ Dừng nghe"
 - tapOn:
     id: "live_start_stop"
 - assertVisible: "Bắt đầu nghe"
+- assertNotVisible:
+    id: "live_self_speaking"
