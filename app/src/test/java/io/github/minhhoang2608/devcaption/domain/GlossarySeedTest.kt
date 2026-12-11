@@ -30,4 +30,22 @@ class GlossarySeedTest {
       GlossarySeed.parse("""[{"translation":"x"}]""")
     }
   }
+
+  @Test
+  fun sinceDefaultsToOneAndIsRead() {
+    val items =
+      GlossarySeed.parseVersioned(
+        """[{"term":"pod","translation":"pod"},{"term":"sidecar","translation":"x","since":2}]"""
+      )
+    assertEquals(listOf(1, 2), items.map { it.since })
+  }
+
+  @Test
+  fun rejectsInvalidSince() {
+    for (bad in listOf("0", "\"2\"", "1.5")) {
+      assertThrows(IllegalArgumentException::class.java) {
+        GlossarySeed.parseVersioned("""[{"term":"a","translation":"b","since":$bad}]""")
+      }
+    }
+  }
 }
