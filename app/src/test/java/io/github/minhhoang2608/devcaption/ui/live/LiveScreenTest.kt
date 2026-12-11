@@ -1,12 +1,17 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
+import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,9 +28,12 @@ class LiveScreenTest {
 
   private var taps = 0
   private var settings = 0
+  private var openSettings = 0
 
   private fun show(state: LiveUiState) =
-    rule.setContent { DevCaptionTheme { LiveScreen(state, { taps++ }, { settings++ }) } }
+    rule.setContent {
+      DevCaptionTheme { LiveScreen(state, { taps++ }, { openSettings++ }, { settings++ }) }
+    }
 
   @Test
   fun idle_showsStart_noLevel_andClicks() {
@@ -119,5 +127,100 @@ class LiveScreenTest {
     show(LiveUiState(listen = ListenState.Listening, reconnecting = true))
     rule.onNodeWithTag("live_start_stop").performClick()
     assertEquals(1, taps)
+  }
+
+  private fun err(e: ActiveSpeechEngine, c: SpeechUnavailableCause) =
+    LiveUiState(speechError = SpeechUnavailable(e, c))
+
+  @Test
+  fun soniox_showsLabel_deepgram_doesNot() {
+    show(LiveUiState(listen = ListenState.Listening, activeEngine = ActiveSpeechEngine.SONIOX))
+    rule.onNodeWithText("Đang dùng Soniox (dự phòng)").assertIsDisplayed()
+  }
+
+  @Test
+  fun deepgram_noSonioxLabel() {
+    show(LiveUiState(listen = ListenState.Listening))
+    rule.onNodeWithTag("live_soniox_label").assertDoesNotExist()
+  }
+
+  @Test
+  fun speechErrors_showExactTexts_andOpenSettings() {
+    show(err(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.OutOfCredit))
+    rule.onNodeWithText("Hết credit Soniox.").assertIsDisplayed()
+    rule.onNodeWithTag("live_open_settings").performClick()
+    assertEquals(1, openSettings)
+  }
+
+  @Test
+  fun speechError_noKeyDeepgram() {
+    show(err(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.NoKey))
+    rule.onNodeWithText("Chưa có API key Deepgram, nhập key trong Cài đặt.").assertIsDisplayed()
+  }
+
+  @Test
+  fun speechError_invalidSoniox() {
+    show(err(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.Invalid))
+    rule.onNodeWithText("API key Soniox không hợp lệ, kiểm tra trong Cài đặt.").assertIsDisplayed()
+  }
+
+  @Test
+  fun speechError_startStillWorks_noLevel_noReconnectBar() {
+    show(err(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.Invalid).copy(reconnecting = true))
+    rule.onNodeWithTag("live_speech_error").assertIsDisplayed()
+    rule.onNodeWithTag("live_reconnect_bar").assertDoesNotExist()
+    rule.onNodeWithTag("live_level").assertDoesNotExist()
+    rule.onNodeWithTag("live_start_stop").performClick()
+    assertEquals(1, taps)
+  }
+
+  @Test
+  fun speechErrors_allSixTexts() {
+    val e = ActiveSpeechEngine.entries
+    val table =
+      mapOf(
+        Triple(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.NoKey, 0) to
+          "Chưa có API key Soniox, nhập key trong Cài đặt.",
+        Triple(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.NoKey, 0) to
+          "Chưa có API key Deepgram, nhập key trong Cài đặt.",
+        Triple(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.Invalid, 0) to
+          "API key Soniox không hợp lệ, kiểm tra trong Cài đặt.",
+        Triple(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.Invalid, 0) to
+          "API key Deepgram không hợp lệ, kiểm tra trong Cài đặt.",
+        Triple(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.OutOfCredit, 0) to
+          "Hết credit Soniox.",
+        Triple(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.OutOfCredit, 0) to
+          "Hết credit Deepgram.",
+      )
+    assertEquals(e.size * 3, table.size)
+    val state = mutableStateOf(LiveUiState())
+    rule.setContent { DevCaptionTheme { LiveScreen(state.value, {}, {}, {}) } }
+    table.forEach { (key, text) ->
+      state.value = err(key.first, key.second)
+      rule.waitForIdle()
+      rule.onNodeWithText(text).assertIsDisplayed()
+    }
+  }
+
+  private val caption = Caption(1, 0, "Let us ship it", "Chốt phát hành nhé", null, false)
+
+  @Test
+  fun soniox_labelAndCaptionsTogether() {
+    show(
+      LiveUiState(
+        listen = ListenState.Listening,
+        activeEngine = ActiveSpeechEngine.SONIOX,
+        captions = listOf(caption),
+      )
+    )
+    rule.onNodeWithTag("live_soniox_label").assertIsDisplayed()
+    rule.onNodeWithText("Chốt phát hành nhé").assertIsDisplayed()
+  }
+
+  @Test
+  fun deepgram_captionsWithoutLabel() {
+    show(LiveUiState(listen = ListenState.Listening, captions = listOf(caption)))
+    rule.onNodeWithTag("live_soniox_label").assertDoesNotExist()
+    rule.onNodeWithText("Chốt phát hành nhé").assertIsDisplayed()
   }
 }

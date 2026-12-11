@@ -79,6 +79,7 @@ class FakeLiveSessionController(
   /** Scripting hook: show (or clear with null) a speech-engine error. */
   fun failSpeech(error: SpeechUnavailable?) {
     _speechError.value = error
+    if (error != null) stop()
   }
 
   override fun start() {

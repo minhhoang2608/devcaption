@@ -260,4 +260,17 @@ class FakeLiveSessionControllerTest {
     assertEquals(ConnectionState.Connected, c.connection.value)
     assertEquals(false, c.usingOffline.value)
   }
+
+  @Test
+  fun failSpeechWhileListeningStopsAndKeepsError() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(5100)
+    val captions = c.captions.value
+    val e = SpeechUnavailable(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.OutOfCredit)
+    c.failSpeech(e)
+    assertEquals(ListenState.Idle, c.state.value)
+    assertEquals(e, c.speechError.value)
+    assertEquals(captions, c.captions.value)
+  }
 }

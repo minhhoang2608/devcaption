@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -46,14 +47,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 
 private fun Context.hasMicPermission() =
   ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
     PackageManager.PERMISSION_GRANTED
 
 @Composable
-fun LiveRoute(modifier: Modifier = Modifier) {
+fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val app = context.applicationContext as DevCaptionApp
   val vm: LiveViewModel = viewModel(factory = LiveViewModel.factory(app.container))
@@ -82,6 +86,7 @@ fun LiveRoute(modifier: Modifier = Modifier) {
   LiveScreen(
     state = state,
     onStartStop = { vm.onStartStop(context.hasMicPermission()) },
+    onOpenSettings = onOpenSettings,
     onOpenSystemSettings = {
       context.startActivity(
         Intent(
@@ -99,10 +104,35 @@ fun LiveRoute(modifier: Modifier = Modifier) {
 fun LiveScreen(
   state: LiveUiState,
   onStartStop: () -> Unit,
+  onOpenSettings: () -> Unit,
   onOpenSystemSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier.fillMaxSize().testTag("screen_live")) {
+    state.speechError?.let { error ->
+      Row(
+        Modifier.fillMaxWidth()
+          .testTag("live_speech_error")
+          .background(MaterialTheme.colorScheme.errorContainer)
+          .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Text(
+          speechErrorText(error),
+          modifier = Modifier.weight(1f).testTag("live_speech_error_text"),
+          color = MaterialTheme.colorScheme.onErrorContainer,
+          style = MaterialTheme.typography.labelLarge,
+        )
+        Button(
+          onClick = onOpenSettings,
+          modifier = Modifier.testTag("live_open_settings"),
+          shape = RoundedCornerShape(99.dp),
+        ) {
+          Text(stringResource(R.string.no_key_open_settings), fontWeight = FontWeight.Bold)
+        }
+      }
+    }
     if (state.showReconnectBar) {
       Text(
         stringResource(R.string.live_reconnecting),
@@ -159,7 +189,7 @@ fun LiveScreen(
           }
           Spacer(Modifier.height(8.dp))
         }
-        if (state.showOfflineLabel) {
+        if (state.showStat) {
           Row(
             Modifier.fillMaxWidth()
               .testTag("live_stat")
@@ -168,12 +198,22 @@ fun LiveScreen(
               .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Text(
-              stringResource(R.string.live_using_offline),
-              modifier = Modifier.testTag("live_offline_label"),
-              fontSize = 12.sp,
-              fontWeight = FontWeight.SemiBold,
-            )
+            if (state.showSonioxLabel) {
+              Text(
+                stringResource(R.string.live_using_soniox),
+                modifier = Modifier.testTag("live_soniox_label"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+            if (state.showOfflineLabel) {
+              Text(
+                stringResource(R.string.live_using_offline),
+                modifier = Modifier.testTag("live_offline_label"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
           }
           Spacer(Modifier.height(8.dp))
         }
@@ -199,4 +239,21 @@ private fun PillButton(text: String, fill: Color, onClick: () -> Unit, modifier:
   ) {
     Text(text, fontWeight = FontWeight.Bold)
   }
+}
+
+@Composable
+private fun speechErrorText(error: SpeechUnavailable): String {
+  // Engine names are proper nouns, never translated.
+  val name =
+    when (error.engine) {
+      ActiveSpeechEngine.DEEPGRAM -> "Deepgram"
+      ActiveSpeechEngine.SONIOX -> "Soniox"
+    }
+  val res =
+    when (error.cause) {
+      SpeechUnavailableCause.NoKey -> R.string.live_speech_no_key
+      SpeechUnavailableCause.Invalid -> R.string.live_speech_invalid
+      SpeechUnavailableCause.OutOfCredit -> R.string.live_speech_out_of_credit
+    }
+  return stringResource(res, name)
 }

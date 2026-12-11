@@ -2,8 +2,11 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -231,4 +234,50 @@ class LiveViewModelTest {
     assertEquals("59:59", formatElapsed(3599))
     assertEquals("1:02:05", formatElapsed(3725))
   }
+
+  @Test
+  fun soniox_setsLabel_captionsUnchanged() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onStartStop(true)
+      advanceTimeBy(5100)
+      runCurrent()
+      assertFalse(vm.state.value.showSonioxLabel)
+      val captions = vm.state.value.captions
+      fake(spy).switchTo(ActiveSpeechEngine.SONIOX)
+      runCurrent()
+      assertEquals(ActiveSpeechEngine.SONIOX, vm.state.value.activeEngine)
+      assertTrue(vm.state.value.showSonioxLabel)
+      assertEquals(captions, vm.state.value.captions)
+    }
+
+  @Test
+  fun speechError_stopsListening_hidesReconnect_andRestartClears() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onStartStop(true)
+      advanceTimeBy(5100)
+      runCurrent()
+      val captions = vm.state.value.captions
+      for (engine in ActiveSpeechEngine.values()) {
+        for (cause in SpeechUnavailableCause.values()) {
+          if (vm.state.value.listen == ListenState.Idle) vm.onStartStop(true)
+          runCurrent()
+          fake(spy).simulateDisconnect()
+          val e = SpeechUnavailable(engine, cause)
+          fake(spy).failSpeech(e)
+          runCurrent()
+          assertEquals(e, vm.state.value.speechError)
+          assertEquals(ListenState.Idle, vm.state.value.listen)
+          assertFalse(vm.state.value.showReconnectBar)
+        }
+      }
+      assertTrue(captions.isNotEmpty())
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(ListenState.Listening, vm.state.value.listen)
+      assertEquals(null, vm.state.value.speechError)
+    }
 }

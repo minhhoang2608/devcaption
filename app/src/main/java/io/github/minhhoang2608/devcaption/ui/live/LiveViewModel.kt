@@ -6,11 +6,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +26,13 @@ import kotlinx.coroutines.flow.update
 sealed interface LiveEvent {
   data object RequestMicPermission : LiveEvent
 }
+
+private data class NetworkState(
+  val reconnecting: Boolean,
+  val offline: Boolean,
+  val engine: ActiveSpeechEngine,
+  val error: SpeechUnavailable?,
+)
 
 class LiveViewModel(private val controller: LiveSessionController, settings: SettingsRepository) :
   ViewModel() {
@@ -44,8 +53,13 @@ class LiveViewModel(private val controller: LiveSessionController, settings: Set
     }
 
   private val network =
-    combine(controller.connection, controller.usingOffline) { conn, offline ->
-      (conn is ConnectionState.Reconnecting) to offline
+    combine(
+      controller.connection,
+      controller.usingOffline,
+      controller.activeEngine,
+      controller.speechError,
+    ) { conn, offline, engine, error ->
+      NetworkState(conn is ConnectionState.Reconnecting, offline, engine, error)
     }
 
   private val withSettings =
@@ -61,8 +75,13 @@ class LiveViewModel(private val controller: LiveSessionController, settings: Set
     }
 
   val state: StateFlow<LiveUiState> =
-    combine(withSettings, network) { ui, (reconnecting, offline) ->
-        ui.copy(reconnecting = reconnecting, usingOffline = offline)
+    combine(withSettings, network) { ui, net ->
+        ui.copy(
+          reconnecting = net.reconnecting,
+          usingOffline = net.offline,
+          activeEngine = net.engine,
+          speechError = net.error,
+        )
       }
       .stateIn(viewModelScope, SharingStarted.Eagerly, LiveUiState())
 
