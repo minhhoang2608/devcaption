@@ -182,7 +182,14 @@ class RealLiveSessionController(
                 .filter { isOpen() }
             )
           val live =
-            LiveSession(events, liveTranslator, CaptionQueue(rateLimiter), scope, speakers, nowMs)
+            LiveSession(
+              events,
+              liveTranslator,
+              CaptionQueue(rateLimiter),
+              scope,
+              speakers,
+              nowMs = nowMs,
+            )
           this@RealLiveSessionController.live = live
           captionsJob =
             scope.launch {

@@ -16,7 +16,11 @@ object DeepgramMessageParser {
   fun parse(text: String): SpeechEvent? =
     try {
       val root = Json.parseToJsonElement(text).jsonObject
-      if (root["type"]?.jsonPrimitive?.contentOrNull != "Results") null else parseResults(root)
+      when (root["type"]?.jsonPrimitive?.contentOrNull) {
+        "Results" -> parseResults(root)
+        "UtteranceEnd" -> SpeechEvent.UtteranceEnd
+        else -> null
+      }
     } catch (_: Exception) {
       null
     }

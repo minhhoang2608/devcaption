@@ -97,6 +97,26 @@ class ReconnectingSpeechEngineTest {
   }
 
   @Test
+  fun utteranceEndIsForwardedAndIsNotAFailure() = runTest {
+    val times = mutableListOf<Long>()
+    val e =
+      engine(times) {
+        Scripted {
+          emit(SpeechEvent.Final("A.", 0))
+          emit(SpeechEvent.UtteranceEnd)
+          awaitCancellation()
+        }
+      }
+    val out = mutableListOf<SpeechEvent>()
+    val job = e.events(neverEnding).onEach { out += it }.launchIn(backgroundScope)
+    advanceTimeBy(5_000)
+    assertEquals(listOf(SpeechEvent.Final("A.", 0), SpeechEvent.UtteranceEnd), out)
+    assertEquals(listOf(0L), times)
+    assertEquals(ConnectionState.Connected, e.connection.value)
+    job.cancel()
+  }
+
+  @Test
   fun attemptCounterResetsAfterSuccessfulReconnect() = runTest {
     val times = mutableListOf<Long>()
     val e =

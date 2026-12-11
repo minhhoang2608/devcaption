@@ -59,6 +59,22 @@ class FailoverSpeechEngineTest {
   ) = FailoverSpeechEngine(source, dg::invoke, sx::invoke, { it in keys })
 
   @Test
+  fun utteranceEndPassesThroughWithoutSwitching() = runTest {
+    val dg = Factory {
+      Scripted {
+        emit(fin("d"))
+        emit(SpeechEvent.UtteranceEnd)
+      }
+    }
+    val sx = sonioxOk()
+    val e = engine(SpeechSource.AUTO, dg, sx)
+    assertEquals(listOf(fin("d"), SpeechEvent.UtteranceEnd), e.events(audio).toList())
+    assertEquals(0, sx.count)
+    assertEquals(ActiveSpeechEngine.DEEPGRAM, e.activeEngine.value)
+    assertEquals(null, e.speechError.value)
+  }
+
+  @Test
   fun switchesToSonioxOnQuotaOrAuthOrRejectedConnect() = runTest {
     for ((kind, finals) in
       listOf(

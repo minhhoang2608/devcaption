@@ -127,19 +127,19 @@ class LiveCaptionAssemblerTest {
     val flow = MutableSharedFlow<SpeechEvent>()
     val s = session(flow, gated)
     runCurrent()
-    flow.emit(SpeechEvent.Final("first", 0))
-    flow.emit(SpeechEvent.Final("second", 1))
-    flow.emit(SpeechEvent.Final("third", 0))
+    flow.emit(SpeechEvent.Final("first.", 0))
+    flow.emit(SpeechEvent.Final("second.", 1))
+    flow.emit(SpeechEvent.Final("third.", 0))
     runCurrent()
     assertEquals(2, gated.batches.size)
     gated.gates[1].complete(Unit)
     runCurrent()
-    assertEquals(listOf("first", "second", "third"), s.captions.value.map { it.english })
+    assertEquals(listOf("first.", "second.", "third."), s.captions.value.map { it.english })
     assertNull(s.captions.value[0].vietnamese)
-    assertEquals("vi:second", s.captions.value[1].vietnamese)
+    assertEquals("vi:second.", s.captions.value[1].vietnamese)
     gated.gates[0].complete(Unit)
     runCurrent()
-    assertEquals("vi:first", s.captions.value[0].vietnamese)
+    assertEquals("vi:first.", s.captions.value[0].vietnamese)
   }
 
   @Test
@@ -225,5 +225,153 @@ class LiveCaptionAssemblerTest {
     flowB.emit(SpeechEvent.Final("From B.", 0))
     runCurrent()
     assertEquals("Người 1", labels.label(b.captions.value.single().speakerIndex))
+  }
+
+  @Test
+  fun finals_cut_mid_sentence_are_joined_into_one_caption() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Intelligent collaborator that amplifies across all of your", 0))
+    runCurrent()
+    val open = s.captions.value.single()
+    assertTrue(open.isInterim)
+    flow.emit(SpeechEvent.Interim("work. Claude", 0))
+    runCurrent()
+    assertEquals(
+      "Intelligent collaborator that amplifies across all of your work. Claude",
+      s.captions.value.single().english,
+    )
+    flow.emit(SpeechEvent.Final("work. Claude brings AI intelligence, but you bring", 0))
+    runCurrent()
+    val list = s.captions.value
+    assertEquals(
+      listOf(
+        "Intelligent collaborator that amplifies across all of your work.",
+        "Claude brings AI intelligence, but you bring",
+      ),
+      list.map { it.english },
+    )
+    assertEquals(listOf(false, true), list.map { it.isInterim })
+    flow.emit(SpeechEvent.Final("the context and expertise.", 0))
+    advanceTimeBy(3_000)
+    runCurrent()
+    assertEquals(
+      listOf(
+        listOf(
+          "Intelligent collaborator that amplifies across all of your work.",
+          "Claude brings AI intelligence, but you bring the context and expertise.",
+        )
+      ),
+      translator.batches.map { it.sentences },
+    )
+    assertEquals(2, s.captions.value.size)
+    assertTrue(s.captions.value.none { it.isInterim || it.vietnamese == null })
+  }
+
+  @Test
+  fun speaker_change_closes_open_sentence() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("So we could", 0))
+    flow.emit(SpeechEvent.Final("Yes, sure.", 1))
+    runCurrent()
+    assertEquals(listOf("So we could", "Yes, sure."), s.captions.value.map { it.english })
+    assertEquals(listOf(0, 1), s.captions.value.map { it.speakerIndex })
+    assertEquals(listOf(listOf("So we could")), translator.batches.map { it.sentences })
+    assertEquals(CaptionFlushReason.Speaker, translator.batches.single().reason)
+  }
+
+  @Test
+  fun open_sentence_is_closed_after_four_seconds() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("and then we ship it", 0))
+    advanceTimeBy(3_900)
+    runCurrent()
+    assertTrue(s.captions.value.single().isInterim)
+    advanceTimeBy(200)
+    runCurrent()
+    val c = s.captions.value.single()
+    assertFalse(c.isInterim)
+    assertEquals("and then we ship it", c.english)
+    advanceTimeBy(3_000)
+    runCurrent()
+    assertEquals("vi:and then we ship it", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun stop_translates_open_sentence_and_trailing_interim() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("No matter what you hope to accomplish,", 0))
+    flow.emit(SpeechEvent.Interim("Claude offers support", 0))
+    runCurrent()
+    s.stop()
+    s.join()
+    val c = s.captions.value.single()
+    assertFalse(c.isInterim)
+    assertEquals("No matter what you hope to accomplish, Claude offers support", c.english)
+    assertEquals("vi:${c.english}", c.vietnamese)
+    assertEquals(CaptionFlushReason.Stop, translator.batches.single().reason)
+  }
+
+  @Test
+  fun utterance_end_closes_open_sentence_and_flushes_batch_at_once() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Let's ship it on Friday.", 0))
+    flow.emit(SpeechEvent.Final("If QA agrees", 0))
+    advanceTimeBy(1_000)
+    runCurrent()
+    assertTrue(translator.batches.isEmpty())
+    flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    val batch = translator.batches.single()
+    assertEquals(CaptionFlushReason.UtteranceEnd, batch.reason)
+    assertEquals(1_000L, batch.flushAtMs)
+    assertEquals(listOf("Let's ship it on Friday.", "If QA agrees"), batch.sentences)
+    assertEquals(
+      listOf("vi:Let's ship it on Friday.", "vi:If QA agrees"),
+      s.captions.value.map { it.vietnamese },
+    )
+    assertTrue(s.captions.value.none { it.isInterim })
+  }
+
+  @Test
+  fun utterance_end_with_nothing_pending_does_nothing() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.UtteranceEnd)
+    flow.emit(SpeechEvent.Interim("So", 0))
+    runCurrent()
+    assertTrue(translator.batches.isEmpty())
+    assertTrue(s.captions.value.single().isInterim)
+  }
+
+  @Test
+  fun stop_ignores_blank_trailing_interim() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = session(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("We can merge it", 0))
+    flow.emit(SpeechEvent.Interim("  ", 0))
+    runCurrent()
+    s.stop()
+    s.join()
+    assertEquals(listOf(listOf("We can merge it")), translator.batches.map { it.sentences })
+    assertEquals("vi:We can merge it", s.captions.value.single().vietnamese)
   }
 }

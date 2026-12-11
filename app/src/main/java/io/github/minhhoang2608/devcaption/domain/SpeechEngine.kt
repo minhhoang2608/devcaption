@@ -31,6 +31,12 @@ sealed interface SpeechEvent {
   /** Finished utterance attributed to a speaker. */
   data class Final(val text: String, val speakerIndex: Int) : SpeechEvent
 
+  /**
+   * The speaker paused long enough for the engine to call the utterance over (Deepgram
+   * `UtteranceEnd`). Not a failure: the pending sentence and batch can be translated at once.
+   */
+  data object UtteranceEnd : SpeechEvent
+
   /** The engine failed; [reason] never contains keys. */
   data class Failed(val reason: String, val kind: SpeechFailureKind = SpeechFailureKind.Network) :
     SpeechEvent {

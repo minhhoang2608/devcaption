@@ -13,6 +13,7 @@ class LiveContractsTest {
         Caption(1, 0, "hi", "chào", CaptionSource.Online, false),
         SpeechEvent.Interim("a"),
         SpeechEvent.Final("b", 1),
+        SpeechEvent.UtteranceEnd,
         SpeechEvent.Failed("c"),
         ListenState.Idle,
         ListenState.Listening,
