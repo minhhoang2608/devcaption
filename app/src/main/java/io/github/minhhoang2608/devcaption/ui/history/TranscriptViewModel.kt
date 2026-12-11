@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +26,8 @@ import kotlinx.coroutines.launch
 class TranscriptViewModel(
   private val sessionId: Long,
   private val repository: SessionRepository,
-  private val speakerName: (Int) -> String,
+  private val labels: SpeakerLabels,
+  private val meName: String,
   private val dateFormat: DateTimeFormatter,
 ) : ViewModel() {
   private val query = MutableStateFlow("")
@@ -38,13 +40,18 @@ class TranscriptViewModel(
         repository.session(sessionId),
         query.flatMapLatest { repository.searchSegments(sessionId, it) },
         query,
-      ) { detail, segments, q ->
+        repository.speakers(sessionId),
+      ) { detail, segments, q, speakers ->
         TranscriptUiState(
           loading = false,
           summary = detail?.summary,
           query = q,
           segments = segments,
           missing = detail == null,
+          speakerNames =
+            speakers.keys.union(segments.map { it.speakerIndex }).associateWith {
+              labels.displayName(it, speakers[it], meName)
+            },
         )
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscriptUiState())
@@ -57,6 +64,8 @@ class TranscriptViewModel(
   fun export(format: ExportFormat) {
     viewModelScope.launch {
       val detail = repository.session(sessionId).first() ?: return@launch
+      val speakers = repository.speakers(sessionId).first()
+      val speakerName = { index: Int -> labels.displayName(index, speakers[index], meName) }
       val content =
         when (format) {
           ExportFormat.Txt -> TranscriptExporter.toText(detail, speakerName, dateFormat)
@@ -70,10 +79,11 @@ class TranscriptViewModel(
     fun factory(
       sessionId: Long,
       repository: SessionRepository,
-      speakerName: (Int) -> String,
+      labels: SpeakerLabels,
+      meName: String,
       dateFormat: DateTimeFormatter,
     ): ViewModelProvider.Factory = viewModelFactory {
-      initializer { TranscriptViewModel(sessionId, repository, speakerName, dateFormat) }
+      initializer { TranscriptViewModel(sessionId, repository, labels, meName, dateFormat) }
     }
   }
 }

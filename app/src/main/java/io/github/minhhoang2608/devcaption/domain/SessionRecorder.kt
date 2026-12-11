@@ -34,7 +34,10 @@ class SessionRecorder(
     repository.renameSession(sessionId, titleFor(startedAt))
   }
 
-  /** Collects [captions] until cancelled. Interim captions are never stored. */
+  /**
+   * Collects [captions] until cancelled. Interim captions are never stored. Pass the full list
+   * (including "Tôi" speakers hidden from the live view) so their finals reach the transcript.
+   */
   suspend fun observe(captions: Flow<List<Caption>>) = coroutineScope {
     launch { speakers.collect { writeSpeakers(it) } }
     captions.collect { list -> list.filterNot { it.isInterim }.forEach { record(it) } }

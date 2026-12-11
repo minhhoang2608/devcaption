@@ -76,6 +76,24 @@ class SessionRecorderTest {
   }
 
   @Test
+  fun `final of the Toi speaker is stored`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val rec = recorder(repo)
+    val captions = MutableStateFlow<List<Caption>>(emptyList())
+    rec.start()
+    val job = launch { rec.observe(captions) }
+    runCurrent()
+    captions.value = listOf(cap(1, "my own words", speaker = 1))
+    runCurrent()
+    job.cancel()
+    rec.stop()
+    val id = repo.sessions("").first().single().id
+    val seg = repo.session(id).first()!!.segments.single()
+    assertEquals(1, seg.speakerIndex)
+    assertEquals("my own words", seg.textEn)
+  }
+
+  @Test
   fun `segment exists with pending translation then gets offline text`() = runTest {
     val repo = FakeSessionRepository.empty()
     val rec = recorder(repo)
