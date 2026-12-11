@@ -207,7 +207,7 @@ private fun HistoryRow(
 @Composable
 internal fun RowDivider(modifier: Modifier = Modifier) {
   HorizontalDivider(
-    modifier.padding(horizontal = 14.dp),
+    Modifier.padding(horizontal = 14.dp).then(modifier),
     thickness = 1.dp,
     color = LocalDevCaptionColors.current.rowDivider,
   )
