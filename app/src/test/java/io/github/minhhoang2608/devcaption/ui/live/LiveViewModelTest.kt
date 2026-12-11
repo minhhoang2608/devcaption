@@ -314,11 +314,7 @@ class LiveViewModelTest {
           io.github.minhhoang2608.devcaption.domain.SpeakerLabels("Người %d")
         )
       val vm =
-        LiveViewModel(
-          FakeLiveSessionController(backgroundScope),
-          FakeSettingsRepository(),
-          dir,
-        )
+        LiveViewModel(FakeLiveSessionController(backgroundScope), FakeSettingsRepository(), dir)
       runCurrent()
       vm.onSpeakerEdited(1, "Sarah", true)
       runCurrent()

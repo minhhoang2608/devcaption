@@ -258,8 +258,7 @@ private fun SpeakerEditDialog(
   onSave: (Int, String, Boolean) -> Unit,
 ) {
   val info = speakers[index]
-  val title =
-    info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
+  val title = info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
   SpeakerDialog(
     title = title,
     initialName = info?.name.orEmpty(),
