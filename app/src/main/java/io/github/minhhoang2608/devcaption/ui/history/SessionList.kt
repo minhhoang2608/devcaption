@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -20,18 +22,24 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
@@ -91,7 +99,13 @@ private fun SessionCard(s: SessionSummary, zone: ZoneId, onOpen: () -> Unit, onR
         Modifier.weight(1f).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
       ) {
-        Text(s.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        // Own tag: the card merges its children, so its node carries the id but not the title text.
+        Text(
+          s.title,
+          fontSize = 14.sp,
+          fontWeight = FontWeight.Bold,
+          modifier = Modifier.testTag("session_title_${s.id}"),
+        )
         Text(
           "${SessionFormat.startTime(s.startedAtMillis, zone)} · " +
             stringResource(R.string.session_duration, SessionFormat.durationMinutes(s.durationSec)),
@@ -117,7 +131,12 @@ private fun SessionCard(s: SessionSummary, zone: ZoneId, onOpen: () -> Unit, onR
 
 @Composable
 private fun RenameDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-  var text by remember { mutableStateOf(initial) }
+  // Opens focused with the whole title selected, so typing replaces it wherever a tap would have
+  // put the cursor.
+  var value by remember {
+    mutableStateOf(TextFieldValue(initial, selection = TextRange(0, initial.length)))
+  }
+  val focus = remember { FocusRequester() }
   AlertDialog(
     // The dialog is its own window: the shell's resource-id export does not reach it.
     modifier = Modifier.semantics { testTagsAsResourceId = true },
@@ -125,14 +144,20 @@ private fun RenameDialog(initial: String, onDismiss: () -> Unit, onSave: (String
     title = { Text(stringResource(R.string.session_rename)) },
     text = {
       OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
+        value = value,
+        onValueChange = { value = it },
         singleLine = true,
-        modifier = Modifier.testTag("session_rename_field"),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onSave(value.text) }),
+        modifier = Modifier.focusRequester(focus).testTag("session_rename_field"),
       )
+      LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     },
     confirmButton = {
-      TextButton(onClick = { onSave(text) }, modifier = Modifier.testTag("session_rename_save")) {
+      TextButton(
+        onClick = { onSave(value.text) },
+        modifier = Modifier.testTag("session_rename_save"),
+      ) {
         Text(stringResource(R.string.session_save))
       }
     },
