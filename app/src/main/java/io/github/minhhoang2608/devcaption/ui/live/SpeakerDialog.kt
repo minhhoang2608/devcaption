@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -45,6 +46,7 @@ fun SpeakerDialog(
           value = name,
           onValueChange = { name = it },
           singleLine = true,
+          shape = RoundedCornerShape(10.dp),
           modifier = Modifier.fillMaxWidth().testTag("speaker_name_field"),
         )
         Row(

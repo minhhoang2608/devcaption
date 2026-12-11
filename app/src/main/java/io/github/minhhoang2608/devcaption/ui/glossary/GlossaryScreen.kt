@@ -120,6 +120,7 @@ fun GlossaryScreen(
         onValueChange = { onEvent(GlossaryEvent.QueryChanged(it)) },
         placeholder = { Text(stringResource(R.string.glossary_search_hint)) },
         singleLine = true,
+        shape = RoundedCornerShape(10.dp),
         modifier =
           Modifier.fillMaxWidth()
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)

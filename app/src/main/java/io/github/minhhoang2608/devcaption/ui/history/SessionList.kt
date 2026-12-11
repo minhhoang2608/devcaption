@@ -146,6 +146,7 @@ private fun RenameDialog(initial: String, onDismiss: () -> Unit, onSave: (String
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onSave(value.text) }),
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier.focusRequester(focus).testTag("session_rename_field"),
       )
       LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
