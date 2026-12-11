@@ -57,9 +57,8 @@ appId: io.github.minhhoang2608.devcaption
     id: "session_rename_field"
 - extendedWaitUntil:
     visible:
-      text: "Demo E2E"
-      childOf:
-        id: "session_item_2"
+      id: "session_item_2"
+      text: ".*Demo E2E.*"
     timeout: 10000
 - stopApp
 - launchApp:
@@ -79,7 +78,9 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "session_item_2"
     timeout: 10000
-- assertVisible: "Demo E2E"
+- assertVisible:
+    id: "session_item_2"
+    text: ".*Demo E2E.*"
 - tapOn:
     id: "session_item_2"
 - assertVisible:
