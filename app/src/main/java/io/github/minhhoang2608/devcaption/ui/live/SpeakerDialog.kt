@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 
@@ -33,6 +35,8 @@ fun SpeakerDialog(
   var name by remember { mutableStateOf(initialName) }
   var me by remember { mutableStateOf(initialMe) }
   AlertDialog(
+    // The dialog is its own window: the shell's resource-id export does not reach it.
+    modifier = Modifier.semantics { testTagsAsResourceId = true },
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = {
