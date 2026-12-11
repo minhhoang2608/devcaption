@@ -106,4 +106,27 @@ class ProtectedSegmentsTest {
       ranges.map { text.substring(it.first, it.last + 1) },
     )
   }
+
+  @Test
+  fun indentedCodeBlockAfterBlankLineIsOneSegment() {
+    val code = "def health_check():\n        return {\"status\": \"ok\", \"redis\": ping_redis()}"
+    val text = "Open a ticket with the trace ID.\n\n    $code\n"
+    val m = roundTrip(text)
+    assertEquals("Open a ticket with the trace ID.\n\n    ⟦0⟧\n", m.text)
+    assertEquals(listOf(code), m.segments)
+  }
+
+  @Test
+  fun indentedCodeBlockKeepsInnerBlankLinesAndDropsTrailingOnes() {
+    val text = "\tval a = 1\n\n\tval b = 2\n\n\nThen run it."
+    val m = roundTrip(text)
+    assertEquals("\t⟦0⟧\n\n\nThen run it.", m.text)
+    assertEquals(listOf("val a = 1\n\n\tval b = 2"), m.segments)
+  }
+
+  @Test
+  fun indentedLineRightAfterProseIsNotABlock() {
+    val m = roundTrip("Some prose here\n    keeps going as prose\n\n   three spaces only")
+    assertEquals(emptyList<String>(), m.segments)
+  }
 }
