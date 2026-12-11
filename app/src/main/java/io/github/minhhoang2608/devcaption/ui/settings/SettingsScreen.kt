@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -34,9 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -91,6 +96,7 @@ fun SettingsScreen(
       modifier
         .fillMaxSize()
         .testTag("screen_settings")
+        .imePadding()
         .verticalScroll(rememberScrollState())
         .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -127,6 +133,16 @@ private fun KeySection(
   onCheck: (KeyService) -> Unit,
 ) {
   val tag = service.tag()
+  val focusManager = LocalFocusManager.current
+  val keyboard = LocalSoftwareKeyboardController.current
+  val maskedBringIntoView = remember { BringIntoViewRequester() }
+  var seenMasked by remember { mutableStateOf(section.masked) }
+  LaunchedEffect(section.masked) {
+    if (section.masked != seenMasked) {
+      seenMasked = section.masked
+      if (section.masked != null) maskedBringIntoView.bringIntoView()
+    }
+  }
   val title =
     when (service) {
       KeyService.OPENROUTER -> R.string.settings_openrouter
@@ -154,7 +170,11 @@ private fun KeySection(
         modifier = Modifier.weight(1f).testTag("key_input_$tag"),
       )
       Button(
-        onClick = { onSave(service) },
+        onClick = {
+          focusManager.clearFocus()
+          keyboard?.hide()
+          onSave(service)
+        },
         enabled = section.input.isNotBlank(),
         shape = CircleShape,
         modifier = Modifier.padding(top = 8.dp).testTag("key_save_$tag"),
@@ -167,7 +187,7 @@ private fun KeySection(
         section.masked?.let { stringResource(R.string.settings_key_saved, it) }
           ?: stringResource(R.string.settings_no_key),
       style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.testTag("key_masked_$tag"),
+      modifier = Modifier.bringIntoViewRequester(maskedBringIntoView).testTag("key_masked_$tag"),
     )
     Row(
       horizontalArrangement = Arrangement.spacedBy(12.dp),

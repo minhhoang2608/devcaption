@@ -24,6 +24,10 @@ appId: io.github.minhhoang2608.devcaption
 - inputText: "sk-soniox-e2e-7788"
 - tapOn:
     id: "key_save_soniox"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "key_masked_soniox"
 - assertVisible: "Đã lưu: sk-…7788"
 - assertNotVisible: "sk-soniox-e2e-7788"
 - tapOn:
