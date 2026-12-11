@@ -18,7 +18,14 @@ data class LiveUiState(
   val usingOffline: Boolean = false,
   val activeEngine: ActiveSpeechEngine = ActiveSpeechEngine.DEEPGRAM,
   val speechError: SpeechUnavailable? = null,
+  val selfSpeaking: Boolean = false,
 ) {
+  val showSelfSpeakingButton: Boolean
+    get() = listen == ListenState.Listening && !micDenied
+
+  val showSelfSpeakingStatus: Boolean
+    get() = selfSpeaking && showSelfSpeakingButton
+
   val showSpeechError: Boolean
     get() = speechError != null
 
