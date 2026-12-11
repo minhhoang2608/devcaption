@@ -1,0 +1,24 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow: subflows/save-keys.yaml
+- tapOn:
+    id: "tab_live"
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Người 1"
+    timeout: 20000
+- tapOn: "Người 1"
+- tapOn:
+    id: "speaker_name_field"
+- inputText: "Sarah"
+- tapOn:
+    id: "speaker_save"
+- assertVisible: "Sarah"
+- assertNotVisible: "Người 1"
+- tapOn:
+    id: "live_start_stop"

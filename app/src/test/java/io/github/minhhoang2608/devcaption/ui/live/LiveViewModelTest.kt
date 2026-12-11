@@ -305,4 +305,26 @@ class LiveViewModelTest {
       assertEquals(ListenState.Listening, vm.state.value.listen)
       assertEquals(null, vm.state.value.speechError)
     }
+
+  @Test
+  fun onSpeakerEdited_updatesDirectory_andStateMirrorsIt() =
+    runTest(dispatcher) {
+      val dir =
+        io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory(
+          io.github.minhhoang2608.devcaption.domain.SpeakerLabels("Người %d")
+        )
+      val vm =
+        LiveViewModel(
+          FakeLiveSessionController(backgroundScope),
+          FakeSettingsRepository(),
+          dir,
+        )
+      runCurrent()
+      vm.onSpeakerEdited(1, "Sarah", true)
+      runCurrent()
+      assertEquals("Sarah", dir.displayName(1))
+      assertTrue(dir.isMe(1))
+      assertEquals("Sarah", vm.state.value.speakers[1]?.name)
+      assertTrue(vm.state.value.speakers[1]?.isMe == true)
+    }
 }

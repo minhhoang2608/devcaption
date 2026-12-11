@@ -27,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +52,8 @@ import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 
@@ -88,6 +93,7 @@ fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     onStartStop = { vm.onStartStop(context.hasMicPermission()) },
     onOpenSettings = onOpenSettings,
     onSelfSpeaking = vm::onSelfSpeaking,
+    onSpeakerEdited = vm::onSpeakerEdited,
     onOpenSystemSettings = {
       context.startActivity(
         Intent(
@@ -109,7 +115,10 @@ fun LiveScreen(
   onOpenSystemSettings: () -> Unit,
   modifier: Modifier = Modifier,
   onSelfSpeaking: (Boolean) -> Unit = {},
+  onSpeakerEdited: (Int, String, Boolean) -> Unit = { _, _, _ -> },
 ) {
+  var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+  editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
   Column(modifier.fillMaxSize().testTag("screen_live")) {
     state.speechError?.let { error ->
       Row(
@@ -171,7 +180,13 @@ fun LiveScreen(
         }
       } else {
         Box(Modifier.weight(1f).fillMaxWidth().testTag("live_captions_slot")) {
-          CaptionList(state.captions, state.captionSizeViSp, state.captionSizeEnSp)
+          CaptionList(
+            state.captions,
+            state.captionSizeViSp,
+            state.captionSizeEnSp,
+            speakers = state.speakers,
+            onSpeakerClick = { editing = it },
+          )
         }
         if (state.showLevel) {
           val level = state.audioLevel.coerceIn(0f, 1f)
@@ -233,6 +248,28 @@ fun LiveScreen(
       }
     }
   }
+}
+
+@Composable
+private fun SpeakerEditDialog(
+  index: Int,
+  speakers: Map<Int, SpeakerInfo>,
+  onDismiss: () -> Unit,
+  onSave: (Int, String, Boolean) -> Unit,
+) {
+  val info = speakers[index]
+  val title =
+    info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
+  SpeakerDialog(
+    title = title,
+    initialName = info?.name.orEmpty(),
+    initialMe = info?.isMe ?: false,
+    onDismiss = onDismiss,
+    onSave = { name, me ->
+      onSave(index, name, me)
+      onDismiss()
+    },
+  )
 }
 
 @Composable

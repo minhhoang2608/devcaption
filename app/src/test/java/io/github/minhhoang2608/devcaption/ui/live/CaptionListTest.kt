@@ -200,4 +200,30 @@ class CaptionListTest {
       ctx.getString(io.github.minhhoang2608.devcaption.R.string.live_speaker_label),
     )
   }
+
+  @Test
+  fun customName_isShown_andLabelClickReportsIndex() {
+    captions = listOf(fin(1))
+    val clicked = mutableListOf<Int>()
+    rule.setContent {
+      DevCaptionTheme {
+        CaptionList(
+          captions,
+          20,
+          14,
+          speakers = mapOf(0 to io.github.minhhoang2608.devcaption.domain.SpeakerInfo("Sarah")),
+          onSpeakerClick = { clicked += it },
+        )
+      }
+    }
+    rule.onNodeWithText("Sarah").performClick()
+    assertEquals(listOf(0), clicked)
+  }
+
+  @Test
+  fun interimLine_hasNoSpeakerLabel() {
+    captions = listOf(Caption(1, 0, "Can we move", null, null, true))
+    rule.setContent { DevCaptionTheme { CaptionList(captions, 20, 14, onSpeakerClick = {}) } }
+    assertEquals(0, rule.onAllNodesWithTag("caption_speaker").fetchSemanticsNodes().size)
+  }
 }

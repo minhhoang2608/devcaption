@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.live
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 
 data class LiveUiState(
@@ -19,6 +20,7 @@ data class LiveUiState(
   val activeEngine: ActiveSpeechEngine = ActiveSpeechEngine.DEEPGRAM,
   val speechError: SpeechUnavailable? = null,
   val selfSpeaking: Boolean = false,
+  val speakers: Map<Int, SpeakerInfo> = emptyMap(),
 ) {
   val showSelfSpeakingButton: Boolean
     get() = listen == ListenState.Listening && !micDenied
