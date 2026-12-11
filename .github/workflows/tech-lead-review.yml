@@ -121,7 +121,9 @@ jobs:
       - uses: ./.github/actions/factory-setup
       - name: Prepare review context
         run: |
-          git fetch --no-tags origin "pull/$PR/head:pr-head"
+          # GitHub sometimes lacks refs/pull/<n>/head for an open PR; fall back to the head branch (same repo).
+          git fetch --no-tags origin "pull/$PR/head:pr-head" ||
+            git fetch --no-tags origin "refs/heads/$BRANCH:pr-head"
           source "$FACTORY_BIN/lib.sh"
           pr_conversation "$PR" >.factory/pr-conversation.md
           gh pr diff "$PR" >.factory/pr.diff
