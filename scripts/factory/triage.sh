@@ -115,10 +115,10 @@ $reason"
     dispatch tech-lead-triage.yml
   fi
 
-  # New sub-tickets may now be ready: queue them on the Devs right away.
-  if gh issue list --state open --label status:ready --limit 1 --json number --jq 'length > 0' | grep -q true; then
-    kick_assign
-  fi
+  # New sub-tickets may now be ready: queue them on the Devs right away. Always kick: the issue search
+  # lags behind label changes made seconds ago, so checking for status:ready here can miss them. The
+  # assign workflow calls Claude only when a ticket is eligible.
+  kick_assign
 }
 
 case "$cmd" in
