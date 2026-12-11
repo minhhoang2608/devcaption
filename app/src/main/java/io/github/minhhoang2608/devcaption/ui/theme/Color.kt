@@ -26,5 +26,8 @@ internal val LightTermFg = Color(0xFF8A1C3A)
 internal val DarkTermBg = Color(0xFF3A1A25)
 internal val DarkTermFg = Color(0xFFFFB3C6)
 
+internal val LightCodeBg = Color(0xFFE9ECEA)
+internal val DarkCodeBg = Color(0xFF0A1D15)
+
 internal val LightResultBg = Color(0xFFF3FBF7)
 internal val LightResultOutline = Color(0xFFBFE8D4)

@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.translate
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -16,7 +17,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
@@ -237,5 +242,56 @@ class TranslateScreenTest {
     listOf("translate_copy", "translate_favorite", "translate_keep_terms").forEach {
       rule.onNodeWithTag(it).assertTouchHeightIsEqualTo(48.dp)
     }
+  }
+
+  private fun fontSizeOf(tag: String): TextUnit {
+    val layouts = mutableListOf<TextLayoutResult>()
+    rule
+      .onNodeWithTag(tag, useUnmergedTree = true)
+      .fetchSemanticsNode()
+      .config[SemanticsActions.GetTextLayoutResult]
+      .action!!
+      .invoke(layouts)
+    return layouts.first().layoutInput.style.fontSize
+  }
+
+  @Test
+  fun inputAndResultUse14sp() {
+    show(TranslateUiState(input = "Deploy failed.", result = "Deploy bị lỗi."))
+    assertEquals(14.sp, fontSizeOf("translate_input"))
+    assertEquals(14.sp, fontSizeOf("translate_result"))
+  }
+
+  private val codeText = "Pipeline bị lỗi khi chạy `npm ci` trên runner staging."
+
+  private fun assertCodeSpan(dark: Boolean, bg: Color) {
+    show(TranslateUiState(result = codeText), dark = dark)
+    val styles = resultText().spanStyles
+    assertEquals(1, styles.size)
+    val code = styles.single()
+    assertEquals("`npm ci`", codeText.substring(code.start, code.end))
+    assertEquals(FontFamily.Monospace, code.item.fontFamily)
+    assertEquals(12.sp, code.item.fontSize)
+    assertEquals(bg, code.item.background)
+  }
+
+  @Test fun inlineCode_lightUsesCodeBg() = assertCodeSpan(false, Color(0xFFE9ECEA))
+
+  @Test fun inlineCode_darkUsesCodeBg() = assertCodeSpan(true, Color(0xFF0A1D15))
+
+  @Test
+  fun inlineCodeAndTermsBothStyled() {
+    val text = "Cần rollback trước khi chạy `npm ci`."
+    val i = text.indexOf("rollback")
+    show(
+      TranslateUiState(
+        result = text,
+        highlights = listOf(TermSpan(i, i + 8, GlossaryEntry(1, "rollback", "rollback"))),
+      )
+    )
+    val styles = resultText().spanStyles.associate { text.substring(it.start, it.end) to it.item }
+    assertEquals(setOf("rollback", "`npm ci`"), styles.keys)
+    assertEquals(Color(0xFFFFE1E8), styles.getValue("rollback").background)
+    assertEquals(FontFamily.Monospace, styles.getValue("`npm ci`").fontFamily)
   }
 }
