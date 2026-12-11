@@ -4,9 +4,11 @@ import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -129,5 +131,29 @@ class TranscriptScreenTest {
         .onNodeWithTag("transcript_segment_${data.segments.first().id}")
         .getUnclippedBoundsInRoot()
     assertEquals(14.dp, segment.left - root.left)
+  }
+
+  @Test
+  fun segments_haveSpeakerColourBarLikeLive() {
+    show()
+    for (seg in data.segments.take(2)) {
+      val row = rule.onNodeWithTag("transcript_segment_${seg.id}").getUnclippedBoundsInRoot()
+      val bar = rule.onNodeWithTag("transcript_bar_${seg.id}", useUnmergedTree = true)
+      bar.assertWidthIsEqualTo(4.dp)
+      val b = bar.getUnclippedBoundsInRoot()
+      assertEquals(row.left, b.left)
+      assertEquals(row.top, b.top)
+      assertEquals(row.bottom, b.bottom)
+    }
+    val name =
+      rule
+        .onNode(
+          hasText("Người 1", substring = true) and
+            hasAnyAncestor(hasTestTag("transcript_segment_${data.segments.first().id}")),
+          useUnmergedTree = true,
+        )
+        .getUnclippedBoundsInRoot()
+    val first = rule.onNodeWithTag("transcript_segment_${data.segments.first().id}")
+    assertEquals(14.dp, name.left - first.getUnclippedBoundsInRoot().left)
   }
 }
