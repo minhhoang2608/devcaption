@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.glossary
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -31,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
@@ -121,41 +125,16 @@ fun GlossaryScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("glossary_search"),
       )
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Button(
-          onClick = { onEvent(GlossaryEvent.AddClicked) },
-          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("glossary_add"),
-          contentPadding = PaddingValues(horizontal = 8.dp),
-        ) {
-          Text(stringResource(R.string.glossary_add), maxLines = 1)
-        }
-        OutlinedButton(
-          onClick = onImportClick,
-          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("glossary_import"),
-          contentPadding = PaddingValues(horizontal = 8.dp),
-        ) {
-          Text(stringResource(R.string.glossary_import), maxLines = 1)
-        }
-        OutlinedButton(
-          onClick = onExportClick,
-          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("glossary_export"),
-          contentPadding = PaddingValues(horizontal = 8.dp),
-        ) {
-          Text(stringResource(R.string.glossary_export), maxLines = 1)
-        }
-      }
       if (state.entries.isEmpty()) {
-        Text(
-          stringResource(R.string.glossary_empty),
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(16.dp).testTag("glossary_empty"),
-        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+          Text(
+            stringResource(R.string.glossary_empty),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp).testTag("glossary_empty"),
+          )
+        }
       } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
           // No item key: a restored (undone) row must appear in place, not above the scroll anchor.
           items(state.entries) { entry ->
             GlossaryRow(
@@ -167,8 +146,52 @@ fun GlossaryScreen(
           }
         }
       }
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        GlossaryActionPill(
+          stringResource(R.string.glossary_add),
+          { onEvent(GlossaryEvent.AddClicked) },
+          "glossary_add",
+          Modifier.weight(1f),
+        )
+        GlossaryActionPill(
+          stringResource(R.string.glossary_import),
+          onImportClick,
+          "glossary_import",
+          Modifier.weight(1f),
+        )
+        GlossaryActionPill(
+          stringResource(R.string.glossary_export),
+          onExportClick,
+          "glossary_export",
+          Modifier.weight(1f),
+        )
+      }
     }
     SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     state.editor?.let { GlossaryEditorSheet(it, onEvent) }
+  }
+}
+
+@Composable
+private fun GlossaryActionPill(
+  label: String,
+  onClick: () -> Unit,
+  tag: String,
+  modifier: Modifier = Modifier,
+) {
+  OutlinedButton(
+    onClick = onClick,
+    modifier = modifier.heightIn(min = 48.dp).testTag(tag),
+    shape = RoundedCornerShape(50),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    colors =
+      ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    contentPadding = PaddingValues(horizontal = 10.dp),
+  ) {
+    Text(label, maxLines = 1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
   }
 }

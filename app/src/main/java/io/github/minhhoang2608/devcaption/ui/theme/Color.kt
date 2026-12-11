@@ -9,6 +9,7 @@ internal val LightOnPrimaryContainer = Color(0xFF006B44)
 internal val LightInk = Color(0xFF111111)
 internal val LightMuted = Color(0xFF5D6762)
 internal val LightOutline = Color(0xFFD6DBD8)
+internal val LightRowDivider = Color(0xFFECEEED)
 internal val LightDivider = Color(0xFFE6E9E7)
 internal val LightSurfaceVariant = Color(0xFFF1F3F2)
 
