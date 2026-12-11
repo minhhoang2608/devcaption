@@ -4,6 +4,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -108,5 +112,21 @@ class SpeakerRenameTest {
     rule.waitForIdle()
     // The harness filters at display time, so the earlier caption 2 shows again with the new one.
     assertEquals(2, count("Người 2"))
+  }
+
+  @Test
+  fun speakerDialogExportsResourceIds() {
+    all = listOf(fin(1, 0))
+    show()
+    rule.onAllNodesWithText("Người 1")[0].performClick()
+    for (tag in listOf("speaker_name_field", "speaker_me_switch", "speaker_save")) {
+      rule
+        .onNodeWithTag(tag, useUnmergedTree = true)
+        .assert(
+          hasAnyAncestor(
+            SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+          ) or SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+        )
+    }
   }
 }
