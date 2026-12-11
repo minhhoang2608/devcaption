@@ -55,9 +55,16 @@ class DeepgramMessageParserTest {
   }
 
   @Test
+  fun utteranceEndBecomesEvent() {
+    assertEquals(
+      SpeechEvent.UtteranceEnd,
+      DeepgramMessageParser.parse("""{"type":"UtteranceEnd","last_word_end":2.5}"""),
+    )
+  }
+
+  @Test
   fun otherMessagesAndMalformedJsonIgnored() {
     assertNull(DeepgramMessageParser.parse("""{"type":"Metadata","request_id":"x"}"""))
-    assertNull(DeepgramMessageParser.parse("""{"type":"UtteranceEnd","last_word_end":1.0}"""))
     assertNull(DeepgramMessageParser.parse("""{"type":"SpeechStarted"}"""))
     assertNull(DeepgramMessageParser.parse("not json"))
     assertNull(DeepgramMessageParser.parse("""{"type":"Results","channel":[]}"""))

@@ -36,7 +36,7 @@ class LiveSessionSpeakerFilterTest {
         CaptionQueue(FakeRateLimiter()),
         scope.backgroundScope,
         dir,
-        { scope.testScheduler.currentTime },
+        nowMs = { scope.testScheduler.currentTime },
       )
   }
 
