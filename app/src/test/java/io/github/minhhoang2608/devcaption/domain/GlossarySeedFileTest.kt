@@ -42,9 +42,40 @@ class GlossarySeedFileTest {
   }
 
   @Test
-  fun sinceVersionsAreOneOrTwo() {
+  fun sinceVersionsAreOneToThree() {
     val items = GlossarySeed.parseVersioned(file.readText())
-    assertTrue(items.all { it.since in 1..2 })
+    assertTrue(items.all { it.since in 1..3 })
+  }
+
+  @Test
+  fun eachPluralMatchesItsSingular() {
+    val items = GlossarySeed.parseVersioned(file.readText())
+    val byTerm = items.associateBy { it.entry.term }
+    val plurals = items.filter { it.since == 3 }
+    assertTrue(plurals.size >= 90)
+    for (p in plurals) {
+      val singular = p.entry.note?.removePrefix("Số nhiều của ")
+      val s = byTerm[singular]
+      assertTrue(p.entry.term, s != null && s.since < 3)
+      assertTrue(p.entry.term, p.entry.keepEnglish && s!!.entry.keepEnglish)
+      assertEquals(p.entry.term, s!!.entry.translation, p.entry.translation)
+    }
+    for (t in listOf("pods", "containers", "pull requests", "unit tests", "sidecars")) {
+      assertTrue(t, byTerm[t] != null)
+    }
+  }
+
+  @Test
+  fun pluralsAreProtectedOnBothPaths() {
+    val text =
+      "Some pods started failing and the containers restarted after the deployments rolled out."
+    val lines = GlossaryApplier.promptLines(text, entries())
+    for (t in listOf("pods", "containers", "deployments")) {
+      assertTrue(lines.toString(), "- $t → giữ nguyên" in lines)
+    }
+    val masked = GlossaryApplier.maskForOffline(text, entries())
+    assertTrue(masked.masked, "pods" !in masked.masked && "containers" !in masked.masked)
+    assertEquals(text, GlossaryApplier.restoreAfterOffline(masked.masked, masked.terms))
   }
 
   @Test

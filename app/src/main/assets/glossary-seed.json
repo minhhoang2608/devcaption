@@ -1132,5 +1132,663 @@
   "keepEnglish": true,
   "note": null,
   "since": 2
+ },
+ {
+  "term": "deploys",
+  "translation": "triển khai",
+  "keepEnglish": true,
+  "note": "Số nhiều của deploy",
+  "since": 3
+ },
+ {
+  "term": "pull requests",
+  "translation": "yêu cầu hợp nhất mã",
+  "keepEnglish": true,
+  "note": "Số nhiều của pull request",
+  "since": 3
+ },
+ {
+  "term": "commits",
+  "translation": "commit",
+  "keepEnglish": true,
+  "note": "Số nhiều của commit",
+  "since": 3
+ },
+ {
+  "term": "merges",
+  "translation": "hợp nhất",
+  "keepEnglish": true,
+  "note": "Số nhiều của merge",
+  "since": 3
+ },
+ {
+  "term": "branches",
+  "translation": "nhánh",
+  "keepEnglish": true,
+  "note": "Số nhiều của branch",
+  "since": 3
+ },
+ {
+  "term": "repositories",
+  "translation": "kho mã",
+  "keepEnglish": true,
+  "note": "Số nhiều của repository",
+  "since": 3
+ },
+ {
+  "term": "forks",
+  "translation": "fork",
+  "keepEnglish": true,
+  "note": "Số nhiều của fork",
+  "since": 3
+ },
+ {
+  "term": "code reviews",
+  "translation": "đánh giá mã",
+  "keepEnglish": true,
+  "note": "Số nhiều của code review",
+  "since": 3
+ },
+ {
+  "term": "reviews",
+  "translation": "review",
+  "keepEnglish": true,
+  "note": "Số nhiều của review",
+  "since": 3
+ },
+ {
+  "term": "sprints",
+  "translation": "sprint",
+  "keepEnglish": true,
+  "note": "Số nhiều của sprint",
+  "since": 3
+ },
+ {
+  "term": "standups",
+  "translation": "họp đứng hằng ngày",
+  "keepEnglish": true,
+  "note": "Số nhiều của standup",
+  "since": 3
+ },
+ {
+  "term": "retrospectives",
+  "translation": "họp nhìn lại",
+  "keepEnglish": true,
+  "note": "Số nhiều của retrospective",
+  "since": 3
+ },
+ {
+  "term": "story points",
+  "translation": "điểm story",
+  "keepEnglish": true,
+  "note": "Số nhiều của story point",
+  "since": 3
+ },
+ {
+  "term": "epics",
+  "translation": "epic",
+  "keepEnglish": true,
+  "note": "Số nhiều của epic",
+  "since": 3
+ },
+ {
+  "term": "tickets",
+  "translation": "ticket",
+  "keepEnglish": true,
+  "note": "Số nhiều của ticket",
+  "since": 3
+ },
+ {
+  "term": "issues",
+  "translation": "issue",
+  "keepEnglish": true,
+  "note": "Số nhiều của issue",
+  "since": 3
+ },
+ {
+  "term": "releases",
+  "translation": "phát hành",
+  "keepEnglish": true,
+  "note": "Số nhiều của release",
+  "since": 3
+ },
+ {
+  "term": "hotfixes",
+  "translation": "bản vá nóng",
+  "keepEnglish": true,
+  "note": "Số nhiều của hotfix",
+  "since": 3
+ },
+ {
+  "term": "pipelines",
+  "translation": "pipeline",
+  "keepEnglish": true,
+  "note": "Số nhiều của pipeline",
+  "since": 3
+ },
+ {
+  "term": "builds",
+  "translation": "build",
+  "keepEnglish": true,
+  "note": "Số nhiều của build",
+  "since": 3
+ },
+ {
+  "term": "artifacts",
+  "translation": "sản phẩm build",
+  "keepEnglish": true,
+  "note": "Số nhiều của artifact",
+  "since": 3
+ },
+ {
+  "term": "containers",
+  "translation": "container",
+  "keepEnglish": true,
+  "note": "Số nhiều của container",
+  "since": 3
+ },
+ {
+  "term": "clusters",
+  "translation": "cụm máy chủ",
+  "keepEnglish": true,
+  "note": "Số nhiều của cluster",
+  "since": 3
+ },
+ {
+  "term": "nodes",
+  "translation": "node",
+  "keepEnglish": true,
+  "note": "Số nhiều của node",
+  "since": 3
+ },
+ {
+  "term": "pods",
+  "translation": "pod",
+  "keepEnglish": true,
+  "note": "Số nhiều của pod",
+  "since": 3
+ },
+ {
+  "term": "load balancers",
+  "translation": "bộ cân bằng tải",
+  "keepEnglish": true,
+  "note": "Số nhiều của load balancer",
+  "since": 3
+ },
+ {
+  "term": "proxies",
+  "translation": "proxy",
+  "keepEnglish": true,
+  "note": "Số nhiều của proxy",
+  "since": 3
+ },
+ {
+  "term": "postmortems",
+  "translation": "báo cáo sau sự cố",
+  "keepEnglish": true,
+  "note": "Số nhiều của postmortem",
+  "since": 3
+ },
+ {
+  "term": "dashboards",
+  "translation": "bảng điều khiển",
+  "keepEnglish": true,
+  "note": "Số nhiều của dashboard",
+  "since": 3
+ },
+ {
+  "term": "logs",
+  "translation": "log",
+  "keepEnglish": true,
+  "note": "Số nhiều của log",
+  "since": 3
+ },
+ {
+  "term": "metrics",
+  "translation": "chỉ số",
+  "keepEnglish": true,
+  "note": "Số nhiều của metric",
+  "since": 3
+ },
+ {
+  "term": "APIs",
+  "translation": "API",
+  "keepEnglish": true,
+  "note": "Số nhiều của API",
+  "since": 3
+ },
+ {
+  "term": "endpoints",
+  "translation": "endpoint",
+  "keepEnglish": true,
+  "note": "Số nhiều của endpoint",
+  "since": 3
+ },
+ {
+  "term": "webhooks",
+  "translation": "webhook",
+  "keepEnglish": true,
+  "note": "Số nhiều của webhook",
+  "since": 3
+ },
+ {
+  "term": "requests",
+  "translation": "request",
+  "keepEnglish": true,
+  "note": "Số nhiều của request",
+  "since": 3
+ },
+ {
+  "term": "responses",
+  "translation": "phản hồi",
+  "keepEnglish": true,
+  "note": "Số nhiều của response",
+  "since": 3
+ },
+ {
+  "term": "payloads",
+  "translation": "payload",
+  "keepEnglish": true,
+  "note": "Số nhiều của payload",
+  "since": 3
+ },
+ {
+  "term": "headers",
+  "translation": "header",
+  "keepEnglish": true,
+  "note": "Số nhiều của header",
+  "since": 3
+ },
+ {
+  "term": "tokens",
+  "translation": "token",
+  "keepEnglish": true,
+  "note": "Số nhiều của token",
+  "since": 3
+ },
+ {
+  "term": "sessions",
+  "translation": "phiên",
+  "keepEnglish": true,
+  "note": "Số nhiều của session",
+  "since": 3
+ },
+ {
+  "term": "cookies",
+  "translation": "cookie",
+  "keepEnglish": true,
+  "note": "Số nhiều của cookie",
+  "since": 3
+ },
+ {
+  "term": "retries",
+  "translation": "thử lại",
+  "keepEnglish": true,
+  "note": "Số nhiều của retry",
+  "since": 3
+ },
+ {
+  "term": "caches",
+  "translation": "bộ nhớ đệm",
+  "keepEnglish": true,
+  "note": "Số nhiều của cache",
+  "since": 3
+ },
+ {
+  "term": "queues",
+  "translation": "hàng đợi",
+  "keepEnglish": true,
+  "note": "Số nhiều của queue",
+  "since": 3
+ },
+ {
+  "term": "schemas",
+  "translation": "lược đồ",
+  "keepEnglish": true,
+  "note": "Số nhiều của schema",
+  "since": 3
+ },
+ {
+  "term": "migrations",
+  "translation": "di chuyển lược đồ",
+  "keepEnglish": true,
+  "note": "Số nhiều của migration",
+  "since": 3
+ },
+ {
+  "term": "indexes",
+  "translation": "chỉ mục",
+  "keepEnglish": true,
+  "note": "Số nhiều của index",
+  "since": 3
+ },
+ {
+  "term": "queries",
+  "translation": "truy vấn",
+  "keepEnglish": true,
+  "note": "Số nhiều của query",
+  "since": 3
+ },
+ {
+  "term": "backups",
+  "translation": "sao lưu",
+  "keepEnglish": true,
+  "note": "Số nhiều của backup",
+  "since": 3
+ },
+ {
+  "term": "deadlocks",
+  "translation": "bế tắc",
+  "keepEnglish": true,
+  "note": "Số nhiều của deadlock",
+  "since": 3
+ },
+ {
+  "term": "exceptions",
+  "translation": "ngoại lệ",
+  "keepEnglish": true,
+  "note": "Số nhiều của exception",
+  "since": 3
+ },
+ {
+  "term": "stack traces",
+  "translation": "dấu vết ngăn xếp",
+  "keepEnglish": true,
+  "note": "Số nhiều của stack trace",
+  "since": 3
+ },
+ {
+  "term": "crashes",
+  "translation": "crash",
+  "keepEnglish": true,
+  "note": "Số nhiều của crash",
+  "since": 3
+ },
+ {
+  "term": "bugs",
+  "translation": "lỗi",
+  "keepEnglish": true,
+  "note": "Số nhiều của bug",
+  "since": 3
+ },
+ {
+  "term": "regressions",
+  "translation": "hồi quy",
+  "keepEnglish": true,
+  "note": "Số nhiều của regression",
+  "since": 3
+ },
+ {
+  "term": "workarounds",
+  "translation": "giải pháp tạm thời",
+  "keepEnglish": true,
+  "note": "Số nhiều của workaround",
+  "since": 3
+ },
+ {
+  "term": "patches",
+  "translation": "bản vá",
+  "keepEnglish": true,
+  "note": "Số nhiều của patch",
+  "since": 3
+ },
+ {
+  "term": "breakpoints",
+  "translation": "điểm dừng",
+  "keepEnglish": true,
+  "note": "Số nhiều của breakpoint",
+  "since": 3
+ },
+ {
+  "term": "flaky tests",
+  "translation": "test không ổn định",
+  "keepEnglish": true,
+  "note": "Số nhiều của flaky test",
+  "since": 3
+ },
+ {
+  "term": "unit tests",
+  "translation": "kiểm thử đơn vị",
+  "keepEnglish": true,
+  "note": "Số nhiều của unit test",
+  "since": 3
+ },
+ {
+  "term": "integration tests",
+  "translation": "kiểm thử tích hợp",
+  "keepEnglish": true,
+  "note": "Số nhiều của integration test",
+  "since": 3
+ },
+ {
+  "term": "end-to-end tests",
+  "translation": "kiểm thử đầu cuối",
+  "keepEnglish": true,
+  "note": "Số nhiều của end-to-end test",
+  "since": 3
+ },
+ {
+  "term": "mocks",
+  "translation": "đối tượng giả",
+  "keepEnglish": true,
+  "note": "Số nhiều của mock",
+  "since": 3
+ },
+ {
+  "term": "stubs",
+  "translation": "đối tượng giả lập",
+  "keepEnglish": true,
+  "note": "Số nhiều của stub",
+  "since": 3
+ },
+ {
+  "term": "fixtures",
+  "translation": "dữ liệu mẫu kiểm thử",
+  "keepEnglish": true,
+  "note": "Số nhiều của fixture",
+  "since": 3
+ },
+ {
+  "term": "dependencies",
+  "translation": "phụ thuộc",
+  "keepEnglish": true,
+  "note": "Số nhiều của dependency",
+  "since": 3
+ },
+ {
+  "term": "frameworks",
+  "translation": "framework",
+  "keepEnglish": true,
+  "note": "Số nhiều của framework",
+  "since": 3
+ },
+ {
+  "term": "SDKs",
+  "translation": "SDK",
+  "keepEnglish": true,
+  "note": "Số nhiều của SDK",
+  "since": 3
+ },
+ {
+  "term": "plugins",
+  "translation": "plugin",
+  "keepEnglish": true,
+  "note": "Số nhiều của plugin",
+  "since": 3
+ },
+ {
+  "term": "modules",
+  "translation": "module",
+  "keepEnglish": true,
+  "note": "Số nhiều của module",
+  "since": 3
+ },
+ {
+  "term": "packages",
+  "translation": "gói",
+  "keepEnglish": true,
+  "note": "Số nhiều của package",
+  "since": 3
+ },
+ {
+  "term": "changelogs",
+  "translation": "nhật ký thay đổi",
+  "keepEnglish": true,
+  "note": "Số nhiều của changelog",
+  "since": 3
+ },
+ {
+  "term": "breaking changes",
+  "translation": "thay đổi phá vỡ tương thích",
+  "keepEnglish": true,
+  "note": "Số nhiều của breaking change",
+  "since": 3
+ },
+ {
+  "term": "feature flags",
+  "translation": "cờ tính năng",
+  "keepEnglish": true,
+  "note": "Số nhiều của feature flag",
+  "since": 3
+ },
+ {
+  "term": "configs",
+  "translation": "cấu hình",
+  "keepEnglish": true,
+  "note": "Số nhiều của config",
+  "since": 3
+ },
+ {
+  "term": "secrets",
+  "translation": "bí mật",
+  "keepEnglish": true,
+  "note": "Số nhiều của secret",
+  "since": 3
+ },
+ {
+  "term": "components",
+  "translation": "thành phần",
+  "keepEnglish": true,
+  "note": "Số nhiều của component",
+  "since": 3
+ },
+ {
+  "term": "threads",
+  "translation": "luồng",
+  "keepEnglish": true,
+  "note": "Số nhiều của thread",
+  "since": 3
+ },
+ {
+  "term": "callbacks",
+  "translation": "hàm gọi lại",
+  "keepEnglish": true,
+  "note": "Số nhiều của callback",
+  "since": 3
+ },
+ {
+  "term": "coroutines",
+  "translation": "coroutine",
+  "keepEnglish": true,
+  "note": "Số nhiều của coroutine",
+  "since": 3
+ },
+ {
+  "term": "microservices",
+  "translation": "microservice",
+  "keepEnglish": true,
+  "note": "Số nhiều của microservice",
+  "since": 3
+ },
+ {
+  "term": "blockers",
+  "translation": "vấn đề chặn tiến độ",
+  "keepEnglish": true,
+  "note": "Số nhiều của blocker",
+  "since": 3
+ },
+ {
+  "term": "readiness probes",
+  "translation": "kiểm tra sẵn sàng",
+  "keepEnglish": true,
+  "note": "Số nhiều của readiness probe",
+  "since": 3
+ },
+ {
+  "term": "liveness probes",
+  "translation": "kiểm tra còn sống",
+  "keepEnglish": true,
+  "note": "Số nhiều của liveness probe",
+  "since": 3
+ },
+ {
+  "term": "startup probes",
+  "translation": "kiểm tra khởi động",
+  "keepEnglish": true,
+  "note": "Số nhiều của startup probe",
+  "since": 3
+ },
+ {
+  "term": "sidecars",
+  "translation": "container đi kèm",
+  "keepEnglish": true,
+  "note": "Số nhiều của sidecar",
+  "since": 3
+ },
+ {
+  "term": "init containers",
+  "translation": "container khởi tạo",
+  "keepEnglish": true,
+  "note": "Số nhiều của init container",
+  "since": 3
+ },
+ {
+  "term": "rollouts",
+  "translation": "triển khai dần",
+  "keepEnglish": true,
+  "note": "Số nhiều của rollout",
+  "since": 3
+ },
+ {
+  "term": "namespaces",
+  "translation": "không gian tên",
+  "keepEnglish": true,
+  "note": "Số nhiều của namespace",
+  "since": 3
+ },
+ {
+  "term": "ingresses",
+  "translation": "cổng vào",
+  "keepEnglish": true,
+  "note": "Số nhiều của ingress",
+  "since": 3
+ },
+ {
+  "term": "deployments",
+  "translation": "bản triển khai",
+  "keepEnglish": true,
+  "note": "Số nhiều của deployment",
+  "since": 3
+ },
+ {
+  "term": "replicas",
+  "translation": "bản sao",
+  "keepEnglish": true,
+  "note": "Số nhiều của replica",
+  "since": 3
+ },
+ {
+  "term": "health checks",
+  "translation": "kiểm tra tình trạng",
+  "keepEnglish": true,
+  "note": "Số nhiều của health check",
+  "since": 3
+ },
+ {
+  "term": "service meshes",
+  "translation": "lưới dịch vụ",
+  "keepEnglish": true,
+  "note": "Số nhiều của service mesh",
+  "since": 3
  }
 ]
