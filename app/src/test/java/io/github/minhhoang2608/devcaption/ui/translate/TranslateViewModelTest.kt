@@ -2,11 +2,13 @@ package io.github.minhhoang2608.devcaption.ui.translate
 
 import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
@@ -392,5 +394,87 @@ class TranslateViewModelTest {
     assertTrue(vm.state.value.highlights.isEmpty())
     translate("Bản build bị lỗi.")
     assertTrue(vm.state.value.highlights.isEmpty())
+  }
+
+  private fun favoriteVm(history: FakeHistoryRepository) {
+    vm =
+      TranslateViewModel(
+        HistoryRecordingTranslateEngine(engine, history, clock),
+        usage,
+        { copied += it },
+        clock,
+        settings,
+        glossary,
+        history = history,
+      )
+  }
+
+  @Test
+  fun favorite_togglesTheShownResultInHistory() =
+    runTest(dispatcher) {
+      val history = FakeHistoryRepository()
+      favoriteVm(history)
+      translate("The deployment failed on staging.")
+      val id = vm.state.value.historyId
+      assertEquals(history.observe("", false).first().single().id, id)
+      assertFalse(vm.state.value.favorite)
+      vm.onToggleFavorite()
+      dispatcher.scheduler.advanceUntilIdle()
+      assertTrue(vm.state.value.favorite)
+      assertEquals(listOf(id), history.observe("", true).first().map { it.id })
+      vm.onToggleFavorite()
+      dispatcher.scheduler.advanceUntilIdle()
+      assertFalse(vm.state.value.favorite)
+      assertTrue(history.observe("", true).first().isEmpty())
+    }
+
+  @Test
+  fun favorite_resetByNewTranslationAndSwap() =
+    runTest(dispatcher) {
+      val history = FakeHistoryRepository()
+      favoriteVm(history)
+      translate("The deployment failed on staging.")
+      vm.onToggleFavorite()
+      dispatcher.scheduler.advanceUntilIdle()
+      translate("We deploy to staging on Friday.")
+      assertFalse(vm.state.value.favorite)
+      assertEquals(history.observe("", false).first().first().id, vm.state.value.historyId)
+      vm.onSwap()
+      assertNull(vm.state.value.historyId)
+      assertFalse(vm.state.value.favorite)
+    }
+
+  @Test
+  fun favorite_withoutSavedResultDoesNothing() =
+    runTest(dispatcher) {
+      val history = FakeHistoryRepository()
+      vm =
+        TranslateViewModel(
+          engine,
+          usage,
+          { copied += it },
+          clock,
+          settings,
+          glossary,
+          history = history,
+        )
+      translate("The deployment failed on staging.")
+      assertNull(vm.state.value.historyId)
+      vm.onToggleFavorite()
+      dispatcher.scheduler.advanceUntilIdle()
+      assertFalse(vm.state.value.favorite)
+      assertTrue(history.observe("", true).first().isEmpty())
+    }
+
+  @Test
+  fun favorite_presetResultKeepsItsHistoryId() {
+    vm.onIncomingText(
+      "Hello",
+      autoTranslate = false,
+      TranslateResult("Xin chào", TranslationSource.OPENROUTER, historyId = 7),
+    )
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(7L, vm.state.value.historyId)
+    assertFalse(vm.state.value.favorite)
   }
 }

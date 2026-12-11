@@ -1,6 +1,5 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,17 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -34,6 +34,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TermSpan
@@ -142,6 +143,7 @@ internal fun InputField(
 internal fun ResultBox(
   state: TranslateUiState,
   onCopy: () -> Unit,
+  onToggleFavorite: () -> Unit,
   onKeepTermsChange: (Boolean) -> Unit,
 ) {
   val colors = LocalDevCaptionColors.current
@@ -170,17 +172,27 @@ internal fun ResultBox(
     Row(
       Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       if (state.result.isNotEmpty()) {
-        AssistChip(
-          onClick = onCopy,
-          label = { Text(stringResource(R.string.translate_copy)) },
-          border = BorderStroke(1.dp, colors.resultOutline),
-          modifier = Modifier.testTag("translate_copy"),
+        ActionPill(
+          stringResource(R.string.translate_copy),
+          "translate_copy",
+          Modifier.clickable(role = Role.Button, onClick = onCopy),
+        )
+        ActionPill(
+          stringResource(R.string.history_favorite),
+          "translate_favorite",
+          Modifier.toggleable(
+            value = state.favorite,
+            enabled = state.historyId != null,
+            role = Role.Checkbox,
+            onValueChange = { onToggleFavorite() },
+          ),
+          selected = state.favorite,
         )
       }
-      KeepTermsToggle(state.keepTerms, onKeepTermsChange, Modifier.weight(1f))
+      KeepTermsToggle(state.keepTerms, onKeepTermsChange)
     }
   }
 }
@@ -195,18 +207,48 @@ internal fun KeepTermsToggle(
     stringResource(
       if (keepTerms) R.string.translate_keep_terms_on else R.string.translate_keep_terms_off
     )
-  Row(
+  ActionPill(
+    label,
+    "translate_keep_terms",
+    Modifier.toggleable(value = keepTerms, role = Role.Switch, onValueChange = onChange),
+    modifier,
+  )
+}
+
+/**
+ * Outlined result action from the design (`.btns span`): 1dp outline, 99dp radius, 12sp SemiBold,
+ * at least 32dp tall, inside a 48dp touch target. [selected] fills it with `primaryContainer`, the
+ * design's "on" colour (as in the bottom navigation).
+ */
+@Composable
+internal fun ActionPill(
+  label: String,
+  tag: String,
+  interaction: Modifier,
+  modifier: Modifier = Modifier,
+  selected: Boolean = false,
+) {
+  val shape = RoundedCornerShape(99.dp)
+  val scheme = MaterialTheme.colorScheme
+  Box(
     modifier
-      .heightIn(min = 48.dp)
-      .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(99.dp))
-      .toggleable(value = keepTerms, role = Role.Switch, onValueChange = onChange)
-      .padding(start = 14.dp, end = 8.dp)
-      .testTag("translate_keep_terms"),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
+      .testTag(tag)
+      .minimumInteractiveComponentSize()
+      .heightIn(min = 32.dp)
+      .clip(shape)
+      .background(if (selected) scheme.primaryContainer else Color.Transparent)
+      .border(1.dp, scheme.outline, shape)
+      .then(interaction)
+      .padding(horizontal = 10.dp),
+    contentAlignment = Alignment.Center,
   ) {
-    Text(label, style = MaterialTheme.typography.labelLarge)
-    Switch(checked = keepTerms, onCheckedChange = null)
+    Text(
+      label,
+      color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+      fontSize = 12.sp,
+      fontWeight = FontWeight.SemiBold,
+      maxLines = 1,
+    )
   }
 }
 

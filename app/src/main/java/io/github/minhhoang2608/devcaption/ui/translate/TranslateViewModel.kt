@@ -10,6 +10,7 @@ import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.GlossaryHighlighter
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
+import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.Language
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
@@ -37,6 +38,7 @@ class TranslateViewModel(
   private val settings: SettingsRepository,
   private val glossary: GlossaryRepository,
   private val incoming: IncomingTextBus? = null,
+  private val history: HistoryRepository? = null,
 ) : ViewModel() {
   private val _state = MutableStateFlow(TranslateUiState())
   val state: StateFlow<TranslateUiState> = _state
@@ -89,6 +91,8 @@ class TranslateViewModel(
         error = null,
         loading = false,
         direction = if (presetResult != null) direction else it.direction,
+        historyId = presetResult?.historyId,
+        favorite = false,
       )
     }
     if (presetResult == null && autoTranslate) onTranslate()
@@ -126,6 +130,8 @@ class TranslateViewModel(
               loading = false,
               error = null,
               warning = out.warning,
+              historyId = out.historyId,
+              favorite = false,
             )
           }
           refreshUsage()
@@ -149,6 +155,8 @@ class TranslateViewModel(
         source = null,
         error = null,
         warning = null,
+        historyId = null,
+        favorite = false,
       )
     }
   }
@@ -158,6 +166,16 @@ class TranslateViewModel(
     if (result.isEmpty()) return
     clipboard.setText(result)
     _events.trySend(TranslateEvent.Copied)
+  }
+
+  /** Marks or unmarks the shown result as a favourite in history. */
+  fun onToggleFavorite() {
+    val current = _state.value
+    val id = current.historyId ?: return
+    val repo = history ?: return
+    val favorite = !current.favorite
+    _state.update { if (it.historyId == id) it.copy(favorite = favorite) else it }
+    viewModelScope.launch { repo.setFavorite(id, favorite) }
   }
 
   fun onOpenSettings() {
@@ -179,6 +197,7 @@ class TranslateViewModel(
           container.settingsRepository,
           container.glossaryRepository,
           container.incomingTextBus,
+          container.historyRepository,
         )
       }
     }

@@ -12,6 +12,8 @@ data class TranslateResult(
   val warning: TranslateWarning? = null,
   /** OpenRouter model that produced the text; null for ML Kit. */
   val model: String? = null,
+  /** Id of the history item this result was saved as; null when it was not saved. */
+  val historyId: Long? = null,
 )
 
 /**

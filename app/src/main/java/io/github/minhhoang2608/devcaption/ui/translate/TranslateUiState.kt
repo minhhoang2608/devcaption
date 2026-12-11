@@ -17,6 +17,9 @@ data class TranslateUiState(
   val warning: TranslateWarning? = null,
   val keepTerms: Boolean = true,
   val highlights: List<TermSpan> = emptyList(),
+  /** History item of the shown result; null when there is none to mark as favourite. */
+  val historyId: Long? = null,
+  val favorite: Boolean = false,
 ) {
   val chipSource: TranslationSource
     get() = source ?: TranslationSource.OPENROUTER
