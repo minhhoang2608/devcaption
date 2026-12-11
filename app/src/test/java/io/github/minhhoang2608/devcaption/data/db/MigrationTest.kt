@@ -181,4 +181,26 @@ class MigrationTest {
     assertEquals(0, count(db, "SELECT sonioxSeconds FROM usage_day"))
     db.close()
   }
+
+  @Test
+  fun migrates5To6KeepsSessionsAndAddsSpeakerTable() {
+    val v5 = helper.createDatabase("migration-56", 5)
+    v5.execSQL(
+      "INSERT INTO session(id, title, titleFolded, startedAt) VALUES(1, 'Sprint', 'sprint', 10)"
+    )
+    v5.execSQL(
+      "INSERT INTO segment(sessionId, speaker, startMs, textEn, textVi, engine, textEnFolded, " +
+        "textViFolded) VALUES(1, 1, 0, 'Deploy now', 'Triển khai', 'Online', 'deploy now', 'trien khai')"
+    )
+    v5.close()
+
+    val db = helper.runMigrationsAndValidate("migration-56", 6, true, MIGRATION_5_6)
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM session"))
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM segment"))
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM segment_fts WHERE segment_fts MATCH 'deploy*'"))
+    assertEquals(0, count(db, "SELECT COUNT(*) FROM speaker"))
+    db.execSQL("INSERT INTO speaker(sessionId, `index`, name, color) VALUES(1, 1, 'Sarah', 1)")
+    assertEquals(0, count(db, "SELECT isMe FROM speaker"))
+    db.close()
+  }
 }

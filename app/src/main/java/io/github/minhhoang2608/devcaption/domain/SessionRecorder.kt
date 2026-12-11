@@ -1,7 +1,11 @@
 package io.github.minhhoang2608.devcaption.domain
 
 import java.time.Clock
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Records one live session into a [SessionRepository]: final captions become segments, and their
@@ -11,25 +15,40 @@ import kotlinx.coroutines.flow.Flow
 class SessionRecorder(
   private val repository: SessionRepository,
   private val clock: Clock,
+  private val speakers: StateFlow<Map<Int, SpeakerInfo>> = MutableStateFlow(emptyMap()),
   private val titleFor: (Long) -> String,
 ) {
   private var sessionId: Long = 0
   private var startedAt: Long = 0
   private val segmentIds = mutableMapOf<Long, Long>()
   private val storedVietnamese = mutableMapOf<Long, String>()
+  private val savedSpeakers = mutableMapOf<Int, SpeakerInfo>()
 
   /** Creates a new session; resets all state of any previous one. */
   suspend fun start() {
     segmentIds.clear()
     storedVietnamese.clear()
+    savedSpeakers.clear()
     startedAt = clock.millis()
     sessionId = repository.startSession(startedAt)
     repository.renameSession(sessionId, titleFor(startedAt))
   }
 
   /** Collects [captions] until cancelled. Interim captions are never stored. */
-  suspend fun observe(captions: Flow<List<Caption>>) {
+  suspend fun observe(captions: Flow<List<Caption>>) = coroutineScope {
+    launch { speakers.collect { writeSpeakers(it) } }
     captions.collect { list -> list.filterNot { it.isInterim }.forEach { record(it) } }
+  }
+
+  /** Writes every speaker whose info changed since the last write, including removed ones. */
+  private suspend fun writeSpeakers(current: Map<Int, SpeakerInfo>) {
+    for (index in (current.keys + savedSpeakers.keys).toSortedSet()) {
+      val info = current[index] ?: SpeakerInfo()
+      val previous = savedSpeakers[index]
+      if (previous == info || (previous == null && info == SpeakerInfo())) continue
+      repository.saveSpeaker(sessionId, index, info)
+      savedSpeakers[index] = info
+    }
   }
 
   private suspend fun record(caption: Caption) {

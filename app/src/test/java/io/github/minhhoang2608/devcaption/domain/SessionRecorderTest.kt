@@ -158,4 +158,25 @@ class SessionRecorderTest {
     val second = repo.session(ids.first { it != firstId }).first()!!
     assertEquals(listOf("two"), second.segments.map { it.textEn })
   }
+
+  @Test
+  fun `writes speaker renames through to the repository`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val speakers = MutableStateFlow<Map<Int, SpeakerInfo>>(emptyMap())
+    val rec = SessionRecorder(repo, virtualClock(), speakers) { "Phiên $it" }
+    rec.start()
+    val job = launch { rec.observe(MutableStateFlow(emptyList())) }
+    runCurrent()
+    val id = repo.sessions("").first().single().id
+    speakers.value = mapOf(0 to SpeakerInfo("Sarah"), 1 to SpeakerInfo(isMe = true))
+    runCurrent()
+    assertEquals(
+      mapOf(0 to SpeakerInfo("Sarah"), 1 to SpeakerInfo(isMe = true)),
+      repo.speakers(id).first(),
+    )
+    speakers.value = mapOf(0 to SpeakerInfo(""), 1 to SpeakerInfo(isMe = true))
+    runCurrent()
+    assertNull(repo.speakers(id).first()[0]?.name)
+    job.cancel()
+  }
 }

@@ -36,6 +36,15 @@ interface SessionRepository {
 
   suspend fun renameSession(id: Long, title: String)
 
-  /** Removes the session and all its segments. */
+  /** Speaker names and "Tôi" flags of session [id], keyed by speaker index. */
+  fun speakers(sessionId: Long): Flow<Map<Int, SpeakerInfo>>
+
+  /**
+   * Stores [info] for speaker [index] of session [sessionId]. The name is trimmed and stored as
+   * null when blank. An unknown session does nothing.
+   */
+  suspend fun saveSpeaker(sessionId: Long, index: Int, info: SpeakerInfo)
+
+  /** Removes the session, its segments and its speakers. */
   suspend fun deleteSession(id: Long)
 }

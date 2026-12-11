@@ -4,6 +4,8 @@ import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import io.github.minhhoang2608.devcaption.domain.fold
 import kotlinx.coroutines.flow.Flow
@@ -79,6 +81,22 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
 
   override suspend fun renameSession(id: Long, title: String) =
     dao.setTitle(id, title, title.fold())
+
+  override fun speakers(sessionId: Long): Flow<Map<Int, SpeakerInfo>> =
+    dao.observeSpeakers(sessionId).map { rows ->
+      rows.associate { it.index to SpeakerInfo(it.name, it.isMe) }
+    }
+
+  override suspend fun saveSpeaker(sessionId: Long, index: Int, info: SpeakerInfo) =
+    dao.saveSpeaker(
+      SpeakerEntity(
+        sessionId = sessionId,
+        index = index,
+        name = info.name?.trim()?.takeIf { it.isNotEmpty() },
+        color = SpeakerLabels.paletteSlot(index),
+        isMe = info.isMe,
+      )
+    )
 
   override suspend fun deleteSession(id: Long) = dao.deleteSession(id)
 

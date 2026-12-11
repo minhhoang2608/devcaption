@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -75,6 +76,19 @@ abstract class SessionDao {
   @Query("UPDATE session SET title = :title, titleFolded = :titleFolded WHERE id = :id")
   abstract suspend fun setTitle(id: Long, title: String, titleFolded: String)
 
+  @Query("SELECT * FROM speaker WHERE sessionId = :id ORDER BY `index`")
+  abstract fun observeSpeakers(id: Long): Flow<List<SpeakerEntity>>
+
+  @Query("DELETE FROM speaker WHERE sessionId = :id") abstract suspend fun deleteSpeakers(id: Long)
+
+  @Upsert abstract suspend fun upsertSpeakerRow(entity: SpeakerEntity)
+
+  /** Does nothing for an unknown session (the foreign key would fail). */
+  @Transaction
+  open suspend fun saveSpeaker(entity: SpeakerEntity) {
+    if (sessionExists(entity.sessionId)) upsertSpeakerRow(entity)
+  }
+
   @Query("DELETE FROM segment WHERE sessionId = :id") abstract suspend fun deleteSegments(id: Long)
 
   @Query("DELETE FROM session WHERE id = :id") abstract suspend fun deleteSessionRow(id: Long)
@@ -106,6 +120,7 @@ abstract class SessionDao {
   @Transaction
   open suspend fun deleteSession(id: Long) {
     deleteSegments(id)
+    deleteSpeakers(id)
     deleteSessionRow(id)
   }
 }
