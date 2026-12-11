@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,11 +33,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.ProtectedSegments
 import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
@@ -127,6 +130,7 @@ internal fun InputField(
     value = state.input,
     onValueChange = onInputChange,
     modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).testTag("translate_input"),
+    textStyle = MaterialTheme.typography.bodyMedium,
     shape = RoundedCornerShape(10.dp),
   )
   Button(
@@ -164,8 +168,16 @@ internal fun ResultBox(
         .border(1.dp, colors.resultOutline, RoundedCornerShape(10.dp))
         .padding(10.dp)
     ) {
+      val code = remember(state.result) { ProtectedSegments.protectedRanges(state.result) }
       Text(
-        highlighted(state.result, state.highlights, colors),
+        highlighted(
+          state.result,
+          state.highlights,
+          colors,
+          code,
+          MaterialTheme.colorScheme.onSurface,
+        ),
+        style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.testTag("translate_result"),
       )
     }
@@ -252,12 +264,29 @@ internal fun ActionPill(
   }
 }
 
+/**
+ * [text] with glossary [spans] highlighted and the protected [code] ranges (code, commands, URLs,
+ * identifiers kept byte for byte) set as inline code: monospace 12sp on `code-bg`, in [codeFg].
+ * Terms are applied last, so they win where both overlap.
+ */
 internal fun highlighted(
   text: String,
   spans: List<TermSpan>,
   colors: DevCaptionColors,
+  code: List<IntRange> = emptyList(),
+  codeFg: Color = Color.Unspecified,
 ): AnnotatedString = buildAnnotatedString {
   append(text)
+  val codeStyle =
+    SpanStyle(
+      fontFamily = FontFamily.Monospace,
+      fontSize = 12.sp,
+      background = colors.codeBg,
+      color = codeFg,
+    )
+  for (r in code) {
+    if (r.first in 0..r.last && r.last < text.length) addStyle(codeStyle, r.first, r.last + 1)
+  }
   val style =
     SpanStyle(background = colors.termBg, color = colors.termFg, fontWeight = FontWeight.SemiBold)
   for (s in spans) {

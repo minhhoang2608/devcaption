@@ -80,7 +80,7 @@ fun darkDevCaptionScheme(): ColorScheme =
     surfaceContainerHighest = DarkSurface,
   )
 
-/** Design tokens the Material scheme has no slot for (term highlight). */
+/** Design tokens the Material scheme has no slot for (term highlight, inline code). */
 data class DevCaptionColors(
   val termBg: Color,
   val termFg: Color,
@@ -88,6 +88,7 @@ data class DevCaptionColors(
   val resultOutline: Color = LightResultOutline,
   val speakers: List<Color> = LightSpeakerPalette,
   val rowDivider: Color = LightRowDivider,
+  val codeBg: Color = LightCodeBg,
 )
 
 val LocalDevCaptionColors = staticCompositionLocalOf { DevCaptionColors(LightTermBg, LightTermFg) }
@@ -104,6 +105,7 @@ fun DevCaptionTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Compos
         DarkOutline,
         DarkSpeakerPalette,
         DarkOutline,
+        DarkCodeBg,
       )
     else DevCaptionColors(LightTermBg, LightTermFg)
   CompositionLocalProvider(LocalDevCaptionColors provides extra) {
