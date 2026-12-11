@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -68,8 +70,32 @@ class AppShellTest {
     rule.onNodeWithTag("live_timer").assertDoesNotExist()
     rule.onNodeWithTag("tab_live").performClick()
     rule.onNodeWithTag("live_timer").assertIsDisplayed()
+    rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
+    rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
     rule.onNodeWithTag("tab_glossary").performClick()
     rule.onNodeWithTag("live_timer").assertDoesNotExist()
+  }
+
+  @Test
+  fun translateTab_showsSourceChip() {
+    show()
+    rule
+      .onNodeWithTag("top_chip_translate")
+      .assertIsDisplayed()
+      .assertTextEquals("OpenRouter · free")
+    rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
+  }
+
+  @Test
+  fun glossaryTab_showsCountChip() {
+    show()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    rule.waitForIdle()
+    rule
+      .onNodeWithTag("top_chip_glossary")
+      .assertIsDisplayed()
+      .assertTextContains("mục", substring = true)
+    rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
   }
 
   @Test

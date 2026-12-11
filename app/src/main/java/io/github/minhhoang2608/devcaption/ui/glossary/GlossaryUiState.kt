@@ -20,6 +20,7 @@ data class GlossaryUiState(
   val query: String = "",
   val entries: List<GlossaryEntry> = emptyList(),
   val editor: EditorState? = null,
+  val totalCount: Int = 0,
 )
 
 sealed interface GlossaryEvent {

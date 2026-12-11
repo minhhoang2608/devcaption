@@ -25,12 +25,17 @@ import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 
 @Composable
-fun TranslateRoute(onOpenSettings: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun TranslateRoute(
+  onOpenSettings: () -> Unit = {},
+  onTopBarChip: (String) -> Unit = {},
+  modifier: Modifier = Modifier,
+) {
   val app = LocalContext.current.applicationContext as DevCaptionApp
   val vm: TranslateViewModel = viewModel(factory = TranslateViewModel.factory(app.container))
   val state by vm.state.collectAsStateWithLifecycle()
   val snackbar = remember { SnackbarHostState() }
   val copied = stringResource(R.string.translate_copied)
+  LaunchedEffect(state.chipSource) { onTopBarChip(state.chipSource.label) }
   LaunchedEffect(vm) {
     vm.events.collect { event ->
       when (event) {

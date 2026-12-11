@@ -7,6 +7,7 @@
     <string name="action_history">Lịch sử</string>
     <string name="action_settings">Cài đặt</string>
     <string name="glossary_search_hint">Tìm thuật ngữ…</string>
+    <string name="glossary_count_chip">%1$d mục</string>
     <string name="glossary_add">+ Thêm</string>
     <string name="glossary_keep_en">Giữ EN</string>
     <string name="glossary_translate_vi">Dịch VI</string>

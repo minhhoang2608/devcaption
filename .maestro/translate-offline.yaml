@@ -20,6 +20,9 @@ appId: io.github.minhhoang2608.devcaption
     visible: "ML Kit · offline"
     timeout: 10000
 - assertVisible:
+    id: "top_chip_translate"
+    text: "ML Kit · offline"
+- assertVisible:
     id: "translate_source"
     text: "ML Kit · offline"
 - assertVisible:

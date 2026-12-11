@@ -18,6 +18,9 @@ data class TranslateUiState(
   val keepTerms: Boolean = true,
   val highlights: List<TermSpan> = emptyList(),
 ) {
+  val chipSource: TranslationSource
+    get() = source ?: TranslationSource.OPENROUTER
+
   val showSettingsAction: Boolean
     get() = error == TranslateErrorKind.PACK_MISSING
 
