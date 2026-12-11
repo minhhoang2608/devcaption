@@ -45,6 +45,7 @@ private val headerDate = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 @Composable
 fun TranscriptRoute(sessionId: Long, repository: SessionRepository, onBack: () -> Unit) {
   val labels = SpeakerLabels(stringResource(R.string.live_speaker_label))
+  val meName = stringResource(R.string.live_speaker_me)
   val vm: TranscriptViewModel =
     viewModel(
       key = "transcript-$sessionId",
@@ -52,7 +53,8 @@ fun TranscriptRoute(sessionId: Long, repository: SessionRepository, onBack: () -
         TranscriptViewModel.factory(
           sessionId,
           repository,
-          labels::label,
+          labels,
+          meName,
           headerDate.withZone(ZoneId.systemDefault()),
         ),
     )
@@ -141,7 +143,12 @@ fun TranscriptScreen(
             .testTag("transcript_search"),
       )
       LazyColumn(Modifier.fillMaxSize()) {
-        items(state.segments, key = { it.id }) { TranscriptSegmentItem(it, labels) }
+        items(state.segments, key = { it.id }) {
+          TranscriptSegmentItem(
+            it,
+            state.speakerNames[it.speakerIndex] ?: labels.label(it.speakerIndex),
+          )
+        }
       }
     }
   }

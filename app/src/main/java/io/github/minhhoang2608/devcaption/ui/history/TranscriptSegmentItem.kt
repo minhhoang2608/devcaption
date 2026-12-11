@@ -18,7 +18,7 @@ import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 @Composable
-fun TranscriptSegmentItem(segment: TranscriptSegment, labels: SpeakerLabels) {
+fun TranscriptSegmentItem(segment: TranscriptSegment, speakerName: String) {
   val color =
     LocalDevCaptionColors.current.speakers[SpeakerLabels.paletteSlot(segment.speakerIndex)]
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -28,12 +28,7 @@ fun TranscriptSegmentItem(segment: TranscriptSegment, labels: SpeakerLabels) {
       .testTag("transcript_segment_${segment.id}")
   ) {
     Row {
-      Text(
-        labels.label(segment.speakerIndex),
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        color = color,
-      )
+      Text(speakerName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
       Text("  " + TranscriptExporter.offset(segment.startMs), fontSize = 12.sp, color = muted)
     }
     segment.textVi

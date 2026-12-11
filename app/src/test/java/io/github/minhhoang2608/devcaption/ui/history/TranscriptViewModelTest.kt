@@ -2,6 +2,8 @@ package io.github.minhhoang2608.devcaption.ui.history
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -9,12 +11,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -29,7 +34,7 @@ class TranscriptViewModelTest {
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(dispatcher)
-    vm = TranscriptViewModel(1, repo, name, fmt)
+    vm = TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt)
   }
 
   @AfterEach
@@ -79,5 +84,41 @@ class TranscriptViewModelTest {
       assertEquals(TranscriptExporter.toText(detail(), name, fmt), r.content)
       assertEquals("text/plain", r.format.mime)
       assertEquals("Sprint-planning.txt", r.fileName)
+    }
+
+  @Test
+  fun renamedSpeakerShowsCustomName_andUpdatesLive() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      assertEquals("Người 1", vm.state.value.speakerNames[0])
+      repo.saveSpeaker(1, 0, SpeakerInfo(name = "Sarah"))
+      assertEquals("Sarah", vm.state.value.speakerNames[0])
+      repo.saveSpeaker(1, 0, SpeakerInfo(name = "  "))
+      assertEquals("Người 1", vm.state.value.speakerNames[0])
+    }
+
+  @Test
+  fun meSpeakerIsToiUnlessNamed() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      repo.saveSpeaker(1, 0, SpeakerInfo(isMe = true))
+      assertEquals("Tôi", vm.state.value.speakerNames[0])
+      repo.saveSpeaker(1, 0, SpeakerInfo(name = "Bob", isMe = true))
+      assertEquals("Bob", vm.state.value.speakerNames[0])
+    }
+
+  @Test
+  fun exportUsesCustomNames() =
+    runTest(dispatcher) {
+      repo.saveSpeaker(1, 0, SpeakerInfo(name = "Sarah"))
+      val requests = mutableListOf<ExportRequest>()
+      backgroundScope.launch { vm.exportRequests.collect { requests += it } }
+      vm.export(ExportFormat.Txt)
+      vm.export(ExportFormat.Md)
+      assertEquals(2, requests.size)
+      requests.forEach {
+        assertTrue(it.content.contains("Sarah"))
+        assertFalse(it.content.contains("Người 1"))
+      }
     }
 }

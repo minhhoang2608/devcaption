@@ -9,4 +9,5 @@ data class TranscriptUiState(
   val query: String = "",
   val segments: List<TranscriptSegment> = emptyList(),
   val missing: Boolean = false,
+  val speakerNames: Map<Int, String> = emptyMap(),
 )
