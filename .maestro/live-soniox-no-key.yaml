@@ -1,0 +1,30 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Deepgram runs out of credit and there is no Soniox key: a specific error, no hang.
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+      e2e_speech_scenario: "deepgram_quota"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_live"
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible:
+      id: "live_speech_error_text"
+    timeout: 20000
+- assertVisible: "Chưa có API key Soniox, nhập key trong Cài đặt."
+- assertVisible: "Bắt đầu nghe"
+- assertNotVisible:
+    id: "live_soniox_label"
+- tapOn:
+    id: "live_open_settings"
+- assertVisible:
+    id: "screen_settings"

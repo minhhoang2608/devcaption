@@ -10,6 +10,7 @@ import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
 import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
+import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryFileIo
@@ -26,7 +27,6 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeakerDirectory
-import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
@@ -50,6 +50,7 @@ import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsReposit
 import io.github.minhhoang2608.devcaption.data.settings.secureKeysDataStore
 import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxKeyChecker
+import io.github.minhhoang2608.devcaption.data.soniox.SonioxSpeechEngine
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.FallbackTranslateEngine
@@ -305,14 +306,31 @@ class AppContainer(
     )
   }
 
-  /** Deepgram outside E2E mode (Soniox backup comes later); the scripted Fake in E2E. */
+  /** E2E only: which scripted speech behaviour the fakes play. Set from a launch argument. */
+  @Volatile var e2eSpeechScenario: E2eSpeechScenario = E2eSpeechScenario.DEFAULT
+
+  private val e2eDeepgramFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.deepgramFactory() }
+  private val e2eSonioxFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.sonioxFactory() }
+
+  /** Deepgram outside E2E mode; the scripted Fake of the current scenario in E2E. */
   val speechEngineFactory: () -> SpeechEngine = {
-    if (isE2E) FakeSpeechEngine()
+    if (isE2E) e2eDeepgramFactory()
     else
       DeepgramSocket(
         httpClient,
         keyStore,
         keyterms = { glossaryRepository.all().map { it.term }.take(100) },
+      )
+  }
+
+  /** Soniox, the backup speech engine; the scripted Fake of the current scenario in E2E. */
+  val sonioxEngineFactory: () -> SpeechEngine = {
+    if (isE2E) e2eSonioxFactory()
+    else
+      SonioxSpeechEngine(
+        httpClient,
+        keyStore,
+        terms = { glossaryRepository.all().map { it.term }.take(100) },
       )
   }
 
@@ -359,6 +377,8 @@ class AppContainer(
       usageCounter,
       clock,
       settingsRepository,
+      sonioxFactory = sonioxEngineFactory,
+      hasKey = keyStore::hasKey,
       speakers = speakerDirectory,
     )
   }

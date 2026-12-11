@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
@@ -23,6 +24,10 @@ class MainActivity : ComponentActivity() {
   /** E2E only: an in-memory write that must finish before the key gate first looks. */
   private fun prefillKeysForE2e() {
     val container = (application as DevCaptionApp).container
+    if (container.isE2E) {
+      container.e2eSpeechScenario =
+        E2eSpeechScenario.fromArg(intent.getStringExtra(E2E_SPEECH_SCENARIO))
+    }
     if (container.isE2E && intent.getStringExtra(E2E_PREFILL_KEYS) == "true") {
       runBlocking { container.prefillE2eKeys() }
     }
@@ -57,5 +62,6 @@ class MainActivity : ComponentActivity() {
   companion object {
     const val E2E_SHARE_TEXT = "e2e_share_text"
     const val E2E_PREFILL_KEYS = "e2e_prefill_keys"
+    const val E2E_SPEECH_SCENARIO = "e2e_speech_scenario"
   }
 }

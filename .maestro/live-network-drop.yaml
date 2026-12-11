@@ -1,0 +1,36 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# A network drop shows the reconnect bar and never switches to Soniox.
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+      e2e_speech_scenario: "network_drop"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_live"
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "live_reconnect_bar"
+    timeout: 20000
+- assertVisible: "Mất kết nối, đang thử lại"
+- assertNotVisible:
+    id: "live_soniox_label"
+- extendedWaitUntil:
+    notVisible:
+      id: "live_reconnect_bar"
+    timeout: 40000
+- assertNotVisible:
+    id: "live_soniox_label"
+- tapOn:
+    id: "live_start_stop"
