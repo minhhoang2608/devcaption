@@ -23,12 +23,18 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveViewModelTest {
-  private class Spy(private val d: LiveSessionController) : LiveSessionController by d {
+  private class Spy(val delegate: LiveSessionController) : LiveSessionController by delegate {
     var starts = 0
+    var stops = 0
+
+    override fun stop() {
+      stops++
+      delegate.stop()
+    }
 
     override fun start() {
       starts++
-      d.start()
+      delegate.start()
     }
   }
 
@@ -42,6 +48,88 @@ class LiveViewModelTest {
     val spy = Spy(FakeLiveSessionController(backgroundScope))
     return LiveViewModel(spy, FakeSettingsRepository()) to spy
   }
+
+  private fun fake(spy: Spy) = spy.delegate as FakeLiveSessionController
+
+  @Test
+  fun disconnect_setsReconnecting_keepsCaptionsAndElapsed() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onStartStop(true)
+      advanceTimeBy(5100)
+      runCurrent()
+      val captions = vm.state.value.captions
+      val elapsed = vm.state.value.elapsedSeconds
+      fake(spy).simulateDisconnect()
+      runCurrent()
+      assertTrue(vm.state.value.showReconnectBar)
+      assertEquals(captions, vm.state.value.captions)
+      assertEquals(elapsed, vm.state.value.elapsedSeconds)
+    }
+
+  @Test
+  fun reconnected_clearsReconnecting_elapsedAndCaptionsUnchanged() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onStartStop(true)
+      advanceTimeBy(5100)
+      runCurrent()
+      fake(spy).simulateDisconnect()
+      runCurrent()
+      val captions = vm.state.value.captions
+      val elapsed = vm.state.value.elapsedSeconds
+      fake(spy).simulateReconnected()
+      runCurrent()
+      assertFalse(vm.state.value.showReconnectBar)
+      assertEquals(captions, vm.state.value.captions)
+      assertEquals(elapsed, vm.state.value.elapsedSeconds)
+    }
+
+  @Test
+  fun usingOffline_trueThenFalse_mapsToState() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      fake(spy).setUsingOffline(true)
+      runCurrent()
+      assertTrue(vm.state.value.showOfflineLabel)
+      fake(spy).setUsingOffline(false)
+      runCurrent()
+      assertFalse(vm.state.value.showOfflineLabel)
+    }
+
+  @Test
+  fun stopWhileReconnecting_callsStop_returnsIdle_noBar() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      fake(spy).simulateDisconnect()
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(1, spy.stops)
+      assertEquals(ListenState.Idle, vm.state.value.listen)
+      assertFalse(vm.state.value.showReconnectBar)
+    }
+
+  @Test
+  fun secondDisconnectAttempt_staysReconnecting() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      fake(spy).simulateDisconnect()
+      fake(spy).simulateDisconnect()
+      runCurrent()
+      assertTrue(vm.state.value.showReconnectBar)
+    }
 
   @Test
   fun grantedTap_startsAndTimerCounts_thenStops() =

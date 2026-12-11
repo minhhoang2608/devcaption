@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.domain.AppSettings
+import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
@@ -42,16 +43,26 @@ class LiveViewModel(private val controller: LiveSessionController, settings: Set
       LiveUiState(listen, elapsed, level, denied, visible)
     }
 
-  val state: StateFlow<LiveUiState> =
+  private val network =
+    combine(controller.connection, controller.usingOffline) { conn, offline ->
+      (conn is ConnectionState.Reconnecting) to offline
+    }
+
+  private val withSettings =
     combine(base, controller.captions, settings.settings.onStart { emit(AppSettings()) }) {
-        ui,
-        captions,
-        s ->
-        ui.copy(
-          captions = captions,
-          captionSizeViSp = s.captionSizeViSp,
-          captionSizeEnSp = s.captionSizeEnSp,
-        )
+      ui,
+      captions,
+      s ->
+      ui.copy(
+        captions = captions,
+        captionSizeViSp = s.captionSizeViSp,
+        captionSizeEnSp = s.captionSizeEnSp,
+      )
+    }
+
+  val state: StateFlow<LiveUiState> =
+    combine(withSettings, network) { ui, (reconnecting, offline) ->
+        ui.copy(reconnecting = reconnecting, usingOffline = offline)
       }
       .stateIn(viewModelScope, SharingStarted.Eagerly, LiveUiState())
 
