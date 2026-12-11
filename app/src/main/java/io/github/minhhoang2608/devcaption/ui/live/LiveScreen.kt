@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -56,6 +55,8 @@ import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
+import io.github.minhhoang2608.devcaption.ui.theme.BannerAction
+import io.github.minhhoang2608.devcaption.ui.theme.ErrorBanner
 
 private fun Context.hasMicPermission() =
   ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
@@ -121,39 +122,22 @@ fun LiveScreen(
   editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
   Column(modifier.fillMaxSize().testTag("screen_live")) {
     state.speechError?.let { error ->
-      Row(
-        Modifier.fillMaxWidth()
-          .testTag("live_speech_error")
-          .background(MaterialTheme.colorScheme.errorContainer)
-          .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Text(
-          speechErrorText(error),
-          modifier = Modifier.weight(1f).testTag("live_speech_error_text"),
-          color = MaterialTheme.colorScheme.onErrorContainer,
-          style = MaterialTheme.typography.labelLarge,
-        )
-        Button(
-          onClick = onOpenSettings,
-          modifier = Modifier.testTag("live_open_settings"),
-          shape = RoundedCornerShape(99.dp),
-        ) {
-          Text(stringResource(R.string.no_key_open_settings), fontWeight = FontWeight.Bold)
-        }
-      }
+      ErrorBanner(
+        speechErrorText(error),
+        modifier = Modifier.testTag("live_speech_error"),
+        textModifier = Modifier.testTag("live_speech_error_text"),
+        action =
+          BannerAction(
+            stringResource(R.string.no_key_open_settings),
+            "live_open_settings",
+            onOpenSettings,
+          ),
+      )
     }
     if (state.showReconnectBar) {
-      Text(
+      ErrorBanner(
         stringResource(R.string.live_reconnecting),
-        modifier =
-          Modifier.fillMaxWidth()
-            .testTag("live_reconnect_bar")
-            .background(MaterialTheme.colorScheme.errorContainer)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        color = MaterialTheme.colorScheme.onErrorContainer,
-        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.testTag("live_reconnect_bar"),
       )
     }
     Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
