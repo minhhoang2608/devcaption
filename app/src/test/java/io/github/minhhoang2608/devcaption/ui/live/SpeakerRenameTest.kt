@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,7 +38,7 @@ class SpeakerRenameTest {
   private fun show() =
     rule.setContent {
       DevCaptionTheme {
-        val speakers = dir.speakers.value
+        val speakers by dir.speakers.collectAsState()
         tick // recompose after directory changes
         var editing by androidx.compose.runtime.remember { mutableStateOf<Int?>(null) }
         // Same rule as LiveSession: captions of "Tôi" speakers are hidden.
