@@ -13,6 +13,7 @@ import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveTranslator
+import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
@@ -92,6 +93,8 @@ class RealLiveSessionController(
   private val _usingOffline = MutableStateFlow(false)
   private val _capReached = MutableStateFlow(false)
   private val _lastFallbackOffline = MutableStateFlow(false)
+  private val _lastOfflineReason = MutableStateFlow<LiveWarning?>(null)
+  private val _offlineReason = MutableStateFlow<LiveWarning?>(null)
 
   /** Last session failure (null when none); cleared on the next [start]. */
   val failure: StateFlow<Throwable?> = _failure
@@ -107,6 +110,9 @@ class RealLiveSessionController(
 
   /** Offline-only setting, daily cap reached, or the newest translated caption came offline. */
   override val usingOffline: StateFlow<Boolean> = _usingOffline
+
+  /** The setting or the cap first; otherwise the reason of the newest translated caption. */
+  override val offlineReason: StateFlow<LiveWarning?> = _offlineReason
 
   override val activeEngine: StateFlow<ActiveSpeechEngine> = _activeEngine
   override val speechError: StateFlow<SpeechUnavailable?> = _speechError
@@ -158,6 +164,8 @@ class RealLiveSessionController(
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
     _lastFallbackOffline.value = false
+    _lastOfflineReason.value = null
+    _offlineReason.value = null
     _capReached.value = false
     _speechError.value = null
     _activeEngine.value = ActiveSpeechEngine.DEEPGRAM
@@ -188,6 +196,22 @@ class RealLiveSessionController(
                 a || b || c
               }
               .collect { _usingOffline.value = it }
+          }
+          launch {
+            combine(
+                settings.settings.map { it.offlineOnly },
+                _capReached,
+                _lastFallbackOffline,
+                _lastOfflineReason,
+              ) { only, cap, last, reason ->
+                when {
+                  only -> LiveWarning.OfflineOnly
+                  cap -> LiveWarning.DailyCap
+                  last -> reason
+                  else -> null
+                }
+              }
+              .collect { _offlineReason.value = it }
           }
           refreshCap()
           val events =
@@ -256,6 +280,7 @@ class RealLiveSessionController(
     val last = list.lastOrNull { !it.isInterim && it.source != null }
     if (last != null) {
       _lastFallbackOffline.value = last.source == CaptionSource.Offline
+      _lastOfflineReason.value = last.offlineReason
       scope.launch { refreshCap() }
     }
   }
@@ -297,6 +322,7 @@ class RealLiveSessionController(
     current = null
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
+    _offlineReason.value = null
     _state.value = ListenState.Idle
     _level.value = 0f
     launcher.stopService()

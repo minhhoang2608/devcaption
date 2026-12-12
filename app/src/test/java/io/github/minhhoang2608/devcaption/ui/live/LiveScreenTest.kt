@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -126,6 +127,19 @@ class LiveScreenTest {
     show(LiveUiState(listen = ListenState.Listening, usingOffline = true))
     rule.onNodeWithTag("live_offline_label").assertIsDisplayed()
     rule.onNodeWithText("đang dùng offline").assertIsDisplayed()
+  }
+
+  @Test
+  fun offline_showsTheReason() {
+    show(
+      LiveUiState(
+        listen = ListenState.Listening,
+        usingOffline = true,
+        offlineReason = LiveWarning.PerMinuteLimit,
+      )
+    )
+    rule.onNodeWithText("Offline: quá 18 lượt dịch/phút").assertIsDisplayed()
+    rule.onNodeWithText("đang dùng offline").assertDoesNotExist()
   }
 
   @Test

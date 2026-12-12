@@ -11,10 +11,22 @@ enum class LiveSource {
   Offline,
 }
 
+/** Why a live translation came from the offline engine. */
 enum class LiveWarning {
   OfflinePackMissing,
   NoKey,
   InvalidKey,
+
+  /** The [CaptionQueue] was over the per-minute limit and sent the batch offline. */
+  PerMinuteLimit,
+  DailyCap,
+  OfflineOnly,
+
+  /** The model took longer than the timeout. */
+  Timeout,
+
+  /** The model or server failed, or no model is available. */
+  ModelError,
 }
 
 /** One English sentence and its Vietnamese translation; null when no engine could translate it. */
@@ -50,28 +62,32 @@ class RealLiveTranslator(
 
   override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
     val s = settings.settings.first()
-    var warning: LiveWarning? = null
-    if (batch.engine == CaptionEngine.Llm && !s.offlineOnly) {
-      if (!keyStore.hasKey(KeyService.OPENROUTER)) {
-        warning = LiveWarning.NoKey
-      } else if (usageCounter.usage(clock.instant()).remaining > 0) {
-        val gone = availability.unavailable.first()
-        val model = s.models.firstOrNull { it !in gone }
-        if (model != null) {
-          when (val r = tryOnline(batch, context, s.keepTerms, model)) {
-            is Attempt.Done -> return r.translation
-            is Attempt.Failed -> warning = r.warning
+    val warning =
+      when {
+        s.offlineOnly -> LiveWarning.OfflineOnly
+        batch.engine == CaptionEngine.Offline -> LiveWarning.PerMinuteLimit
+        !keyStore.hasKey(KeyService.OPENROUTER) -> LiveWarning.NoKey
+        usageCounter.usage(clock.instant()).remaining <= 0 -> LiveWarning.DailyCap
+        else -> {
+          val gone = availability.unavailable.first()
+          val model = s.models.firstOrNull { it !in gone }
+          if (model == null) {
+            LiveWarning.ModelError
+          } else {
+            when (val r = tryOnline(batch, context, s.keepTerms, model)) {
+              is Attempt.Done -> return r.translation
+              is Attempt.Failed -> r.warning
+            }
           }
         }
       }
-    }
     return offlineTranslate(batch, context, warning)
   }
 
   private sealed interface Attempt {
     data class Done(val translation: LiveTranslation) : Attempt
 
-    data class Failed(val warning: LiveWarning? = null) : Attempt
+    data class Failed(val warning: LiveWarning = LiveWarning.ModelError) : Attempt
   }
 
   private suspend fun tryOnline(
@@ -95,7 +111,7 @@ class RealLiveTranslator(
       try {
         withTimeout(timeoutMillis) { online.complete(prompt, model) }
       } catch (e: TimeoutCancellationException) {
-        return Attempt.Failed()
+        return Attempt.Failed(LiveWarning.Timeout)
       } catch (e: CancellationException) {
         throw e
       } catch (e: TranslateException) {
@@ -105,6 +121,7 @@ class RealLiveTranslator(
             Attempt.Failed()
           }
           is InvalidKey -> Attempt.Failed(LiveWarning.InvalidKey)
+          is Timeout -> Attempt.Failed(LiveWarning.Timeout)
           else -> Attempt.Failed()
         }
       } catch (e: Exception) {
@@ -131,7 +148,7 @@ class RealLiveTranslator(
   private suspend fun offlineTranslate(
     batch: CaptionBatch,
     context: LiveContext,
-    warning: LiveWarning?,
+    warning: LiveWarning,
   ): LiveTranslation {
     val engine = ProtectedTranslateEngine(offline)
     var packMissing = false

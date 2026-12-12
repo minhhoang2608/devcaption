@@ -22,6 +22,8 @@ data class Caption(
   val isInterim: Boolean,
   /** False for an interim line whose speaker the engine has not reported yet. */
   val speakerKnown: Boolean = !isInterim,
+  /** Why the newest translation came offline; null while online or not translated yet. */
+  val offlineReason: LiveWarning? = null,
 )
 
 /** Link state of the online speech engine during a session. */
@@ -61,6 +63,9 @@ interface LiveSessionController {
 
   /** True while captions come from the offline engine. */
   val usingOffline: StateFlow<Boolean>
+
+  /** Why captions come from the offline engine; null while online or when the reason is unknown. */
+  val offlineReason: StateFlow<LiveWarning?>
   val activeEngine: StateFlow<ActiveSpeechEngine>
   val speechError: StateFlow<SpeechUnavailable?>
 
