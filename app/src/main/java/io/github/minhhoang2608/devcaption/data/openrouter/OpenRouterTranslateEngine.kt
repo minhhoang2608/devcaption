@@ -210,7 +210,12 @@ class OpenRouterTranslateEngine(
       } catch (_: IOException) {
         throw ServerError(0)
       }
-    if (!response.isSuccessful) return response.use { Reply(it.code, it.readBody()) }
+    // An error, or a server that answers with one JSON reply instead of events, is read whole.
+    val events =
+      response.body?.contentType()?.let { it.type == "text" && it.subtype == "event-stream" }
+    if (!response.isSuccessful || events != true) {
+      return response.use { Reply(it.code, it.readBody()) }
+    }
     return coroutineScope {
       // The reply is read on an IO thread; the text so far goes back to the caller's thread.
       val texts = Channel<String>(Channel.CONFLATED)

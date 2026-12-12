@@ -240,6 +240,16 @@ class OpenRouterTranslateEngineTest {
   }
 
   @Test
+  fun streamTakesAWholeJsonReplyFromAServerThatDoesNotStream() = runTest {
+    server.enqueue(
+      MockResponse()
+        .setHeader("Content-Type", "application/json")
+        .setBody("""{"choices":[{"message":{"role":"assistant","content":"Xong."}}]}""")
+    )
+    assertEquals("Xong.", engine.stream(livePrompt, "m:free") {}.text)
+  }
+
+  @Test
   fun streamHttpErrorsMapLikeTheNonStreamedCall() = runTest {
     server.enqueue(MockResponse().setResponseCode(429))
     assertThrows<RateLimited> { engine.stream(livePrompt, "m:free") {} }
