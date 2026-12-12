@@ -169,8 +169,18 @@ class DataStoreSettingsRepositoryTest {
   @Test
   fun freshInstallGivesDefaultModel() = runBlocking {
     val (repo, scope) = open()
-    assertEquals(listOf(AppSettings.DEFAULT_MODEL), repo.settings.first().models)
+    assertEquals(listOf("nvidia/nemotron-3.5-lightning:free"), repo.settings.first().models)
     scope.shutdown()
+  }
+
+  @Test
+  fun aSavedListWithTheOldDefaultIsKeptWhenTheDefaultChanges() = runBlocking {
+    val (repo, scope) = open()
+    repo.setModels(listOf("meta-llama/llama-3.3-70b-instruct:free"))
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(listOf("meta-llama/llama-3.3-70b-instruct:free"), repo2.settings.first().models)
+    scope2.shutdown()
   }
 
   @Test

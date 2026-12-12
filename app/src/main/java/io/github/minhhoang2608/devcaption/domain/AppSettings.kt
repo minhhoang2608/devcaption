@@ -23,7 +23,11 @@ data class AppSettings(
     get() = enCaptionSizeFor(captionSizeViSp)
 
   companion object {
-    const val DEFAULT_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
+    /**
+     * First model of a fresh install: it honours thinking off and answered most live cards in under
+     * a second in the owner's test (#368). A saved list is never changed.
+     */
+    const val DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
     val CAPTION_SIZE_RANGE = 16..32
   }
 }

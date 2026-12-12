@@ -13,7 +13,7 @@ class AppSettingsTest {
     assertEquals(false, s.offlineOnly)
     assertEquals(true, s.keepTerms)
     assertEquals(TextEngine.OPENROUTER, s.textEngine)
-    assertEquals(listOf(AppSettings.DEFAULT_MODEL), s.models)
+    assertEquals(listOf("nvidia/nemotron-3.5-lightning:free"), s.models)
     assertEquals(16..32, AppSettings.CAPTION_SIZE_RANGE)
   }
 
