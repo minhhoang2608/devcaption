@@ -813,7 +813,8 @@ class LiveCaptionAssemblerTest {
   fun aDraftOfAGrownCardNeverReplacesTheTranslationOfItsShorterText() = runTest {
     val gated = GatedTranslator()
     val flow = MutableSharedFlow<SpeechEvent>()
-    val drafts = DelayedDrafts(listOf(500, 10))
+    // The open card may also be drafted as the interim line before it is sent.
+    val drafts = DelayedDrafts(listOf(500, 500, 10))
     val s = withDrafts(flow, gated, drafts)
     runCurrent()
     flow.emit(SpeechEvent.Final("we can", 0))
@@ -824,7 +825,7 @@ class LiveCaptionAssemblerTest {
     gated.gates[0].complete(Unit)
     runCurrent()
     advanceTimeBy(1_000)
-    assertEquals(listOf("we can", "we can ship it."), drafts.asked)
+    assertEquals(listOf("we can", "we can ship it."), drafts.asked.distinct())
     val c = s.captions.value.single()
     assertEquals("vi:we can", c.vietnamese)
     assertFalse(c.draft)
@@ -861,5 +862,87 @@ class LiveCaptionAssemblerTest {
     gated.gates[0].complete(Unit)
     runCurrent()
     assertEquals("vi:Let's ship it.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun theInterimLineShowsADraftOfItsWords() = runTest {
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = withDrafts(flow, GatedTranslator(), DelayedDrafts(listOf(50)))
+    runCurrent()
+    flow.emit(SpeechEvent.Interim("we need to", 0))
+    runCurrent()
+    assertNull(s.captions.value.single().vietnamese)
+    advanceTimeBy(51)
+    val line = s.captions.value.single()
+    assertTrue(line.isInterim)
+    assertEquals("we need to", line.english)
+    assertEquals("nháp:we need to", line.vietnamese)
+    assertTrue(line.draft)
+  }
+
+  @Test
+  fun fastInterimTextIsDraftedOneAtATimeAndTheNewestWordsLast() = runTest {
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val drafts = DelayedDrafts(listOf(50))
+    val s = withDrafts(flow, GatedTranslator(), drafts)
+    runCurrent()
+    flow.emit(SpeechEvent.Interim("a", 0))
+    advanceTimeBy(100)
+    flow.emit(SpeechEvent.Interim("a b", 0))
+    advanceTimeBy(100)
+    flow.emit(SpeechEvent.Interim("a b c", 0))
+    advanceTimeBy(50)
+    flow.emit(SpeechEvent.Interim("a b c d", 0))
+    // While "a" waits out the gap the line changes three times; only its newest text is asked.
+    advanceTimeBy(1_000)
+    assertEquals(listOf("a", "a b c d"), drafts.asked)
+    assertEquals("nháp:a b c d", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun aDraftOfAnInterimLineThatBecameACardIsDropped() = runTest {
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val drafts = DelayedDrafts(listOf(200))
+    val s = withDrafts(flow, GatedTranslator(), drafts)
+    runCurrent()
+    flow.emit(SpeechEvent.Interim("we need", 0))
+    advanceTimeBy(100)
+    flow.emit(SpeechEvent.Final("We need it.", 0))
+    advanceTimeBy(150)
+    // The interim draft came back at 200 ms, after its line had gone: no line, no draft.
+    val card = s.captions.value.single()
+    assertFalse(card.isInterim)
+    assertNull(card.vietnamese)
+    advanceTimeBy(100)
+    assertEquals("nháp:We need it.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun theInterimDraftStaysOnTheCardUntilTheCardsOwnDraftArrives() = runTest {
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = withDrafts(flow, GatedTranslator(), DelayedDrafts(listOf(10, 500)))
+    runCurrent()
+    flow.emit(SpeechEvent.Interim("we can ship it", 0))
+    advanceTimeBy(20)
+    flow.emit(SpeechEvent.Final("We can ship it.", 0))
+    runCurrent()
+    val card = s.captions.value.single()
+    assertFalse(card.isInterim)
+    assertEquals("nháp:we can ship it", card.vietnamese)
+    assertTrue(card.draft)
+    advanceTimeBy(501)
+    assertEquals("nháp:We can ship it.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun noInterimDraftWhenTheOnDeviceEngineFails() = runTest {
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = withDrafts(flow, GatedTranslator(), DelayedDrafts(listOf(10), fails = true))
+    runCurrent()
+    flow.emit(SpeechEvent.Interim("we need to", 0))
+    advanceTimeBy(100)
+    val line = s.captions.value.single()
+    assertNull(line.vietnamese)
+    assertFalse(line.draft)
   }
 }

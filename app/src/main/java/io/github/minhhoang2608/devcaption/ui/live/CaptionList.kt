@@ -178,6 +178,17 @@ private fun CaptionItem(
           modifier = Modifier.testTag("caption_interim_speaker"),
         )
       }
+      if (vi != null) {
+        // An on-device draft of the words still being spoken, replaced as they grow.
+        Text(
+          vi,
+          fontSize = viSp.sp,
+          fontWeight = FontWeight.SemiBold,
+          fontStyle = FontStyle.Italic,
+          color = muted,
+          modifier = Modifier.testTag("caption_interim_draft"),
+        )
+      }
       Text(caption.english, fontSize = enSp.sp, fontStyle = FontStyle.Italic, color = muted)
     } else {
       Text(
