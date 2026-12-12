@@ -58,15 +58,19 @@ class LiveViewModel(
   private val _events = Channel<LiveEvent>(Channel.BUFFERED)
   val events = _events.receiveAsFlow()
 
+  /**
+   * The microphone level, kept out of [state]: the recorder reports it every 100 ms, and only the
+   * level bar reads it, so a new level does not rebuild the whole screen state.
+   */
+  val audioLevel: StateFlow<Float> = controller.audioLevel
+
   private val base =
-    combine(
-      controller.state,
-      controller.elapsedSeconds,
-      controller.audioLevel,
-      micDenied,
-      tabVisible,
-    ) { listen, elapsed, level, denied, visible ->
-      LiveUiState(listen, elapsed, level, denied, visible)
+    combine(controller.state, controller.elapsedSeconds, micDenied, tabVisible) {
+      listen,
+      elapsed,
+      denied,
+      visible ->
+      LiveUiState(listen, elapsed, denied, visible)
     }
 
   private val network =

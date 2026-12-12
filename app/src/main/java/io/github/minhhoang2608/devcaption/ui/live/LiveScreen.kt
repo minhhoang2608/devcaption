@@ -69,6 +69,7 @@ fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
   val app = context.applicationContext as DevCaptionApp
   val vm: LiveViewModel = viewModel(factory = LiveViewModel.factory(app.container))
   val state by vm.state.collectAsStateWithLifecycle()
+  val level by vm.audioLevel.collectAsStateWithLifecycle()
   val launcher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
       vm.onPermissionResult(it)
@@ -96,6 +97,8 @@ fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     onOpenSettings = onOpenSettings,
     onSelfSpeaking = vm::onSelfSpeaking,
     onSpeakerEdited = vm::onSpeakerEdited,
+    // Read only inside the level bar, so a new level recomposes the bar alone.
+    audioLevel = { level },
     onOpenSystemSettings = {
       context.startActivity(
         Intent(
@@ -118,6 +121,7 @@ fun LiveScreen(
   modifier: Modifier = Modifier,
   onSelfSpeaking: (Boolean) -> Unit = {},
   onSpeakerEdited: (Int, String, Boolean) -> Unit = { _, _, _ -> },
+  audioLevel: () -> Float = { 0f },
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
   editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
@@ -175,21 +179,7 @@ fun LiveScreen(
           )
         }
         if (state.showLevel) {
-          val level = state.audioLevel.coerceIn(0f, 1f)
-          Box(
-            Modifier.fillMaxWidth()
-              .height(8.dp)
-              .testTag("live_level")
-              .semantics { progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f) }
-              .clip(RoundedCornerShape(99.dp))
-              .background(MaterialTheme.colorScheme.surfaceVariant)
-          ) {
-            Box(
-              Modifier.fillMaxWidth(level)
-                .height(8.dp)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(99.dp))
-            )
-          }
+          LevelBar(audioLevel)
           Spacer(Modifier.height(8.dp))
         }
         if (state.showStat) {
@@ -247,6 +237,26 @@ fun LiveScreen(
         )
       }
     }
+  }
+}
+
+/** Reads [level] in its own scope, so only this bar recomposes when the level changes. */
+@Composable
+private fun LevelBar(level: () -> Float) {
+  val value = level().coerceIn(0f, 1f)
+  Box(
+    Modifier.fillMaxWidth()
+      .height(8.dp)
+      .testTag("live_level")
+      .semantics { progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f) }
+      .clip(RoundedCornerShape(99.dp))
+      .background(MaterialTheme.colorScheme.surfaceVariant)
+  ) {
+    Box(
+      Modifier.fillMaxWidth(value)
+        .height(8.dp)
+        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(99.dp))
+    )
   }
 }
 

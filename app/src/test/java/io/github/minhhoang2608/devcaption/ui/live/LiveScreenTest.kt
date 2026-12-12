@@ -34,10 +34,19 @@ class LiveScreenTest {
   private var settings = 0
   private var openSettings = 0
 
-  private fun show(state: LiveUiState) =
+  private fun show(state: LiveUiState, level: () -> Float = { 0f }) =
     rule.setContent {
-      DevCaptionTheme { LiveScreen(state, { taps++ }, { openSettings++ }, { settings++ }) }
+      DevCaptionTheme {
+        LiveScreen(state, { taps++ }, { openSettings++ }, { settings++ }, audioLevel = level)
+      }
     }
+
+  private fun levelValue() =
+    rule
+      .onNodeWithTag("live_level")
+      .fetchSemanticsNode()
+      .config[SemanticsProperties.ProgressBarRangeInfo]
+      .current
 
   @Test
   fun idle_showsStart_noLevel_andClicks() {
@@ -60,7 +69,7 @@ class LiveScreenTest {
 
   @Test
   fun listening_showsStopAndLevel() {
-    show(LiveUiState(listen = ListenState.Listening, audioLevel = 0.6f))
+    show(LiveUiState(listen = ListenState.Listening)) { 0.6f }
     rule.onNodeWithText("■ Dừng nghe").assertIsDisplayed()
     val info =
       rule
@@ -72,13 +81,37 @@ class LiveScreenTest {
 
   @Test
   fun level_isClamped() {
-    show(LiveUiState(listen = ListenState.Listening, audioLevel = 3f))
+    show(LiveUiState(listen = ListenState.Listening)) { 3f }
     val info =
       rule
         .onNodeWithTag("live_level")
         .fetchSemanticsNode()
         .config[SemanticsProperties.ProgressBarRangeInfo]
     assertEquals(1f, info.current, 0.001f)
+  }
+
+  @Test
+  fun levelChange_movesTheBar_withoutANewScreenState() {
+    val level = mutableStateOf(0.2f)
+    var screens = 0
+    rule.setContent {
+      DevCaptionTheme {
+        screens++
+        LiveScreen(
+          LiveUiState(listen = ListenState.Listening),
+          {},
+          {},
+          {},
+          audioLevel = { level.value },
+        )
+      }
+    }
+    assertEquals(0.2f, levelValue(), 0.001f)
+    val before = screens
+    level.value = 0.8f
+    rule.waitForIdle()
+    assertEquals(0.8f, levelValue(), 0.001f)
+    assertEquals(before, screens)
   }
 
   @Test
