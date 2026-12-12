@@ -146,6 +146,24 @@ class CaptionListTest {
   }
 
   @Test
+  fun offlineCaption_withLatencyLine_saysOfflineOnce() {
+    captions = listOf(fin(1, source = CaptionSource.Offline).copy(latencyMs = 500))
+    rule.setContent { DevCaptionTheme { CaptionList(captions, viSp, enSp, showLatency = true) } }
+    rule.waitForIdle()
+    rule.onNodeWithTag("caption_source_offline").assertDoesNotExist()
+    rule.onNodeWithTag("caption_latency").assertTextEquals("Dịch sau 0,5 giây · offline")
+  }
+
+  @Test
+  fun offlineCaption_latencySwitchedOff_keepsTheOfflineLine() {
+    captions = listOf(fin(1, source = CaptionSource.Offline).copy(latencyMs = 500))
+    rule.setContent { DevCaptionTheme { CaptionList(captions, viSp, enSp, showLatency = false) } }
+    rule.waitForIdle()
+    rule.onNodeWithTag("caption_source_offline").assertIsDisplayed()
+    rule.onNodeWithTag("caption_latency").assertDoesNotExist()
+  }
+
+  @Test
   fun speakerLabel_isStable_acrossManyCaptions() {
     val list =
       mutableListOf(Caption(1, 0, "Caption first", "Vi first", CaptionSource.Online, false))
