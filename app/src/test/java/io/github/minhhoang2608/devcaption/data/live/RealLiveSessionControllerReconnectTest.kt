@@ -91,6 +91,7 @@ class RealLiveSessionControllerReconnectTest {
     SessionRecordingObserver(
         r.c.state,
         r.c.captions,
+        r.c.sessionNumber,
         { SessionRecorder(repo, r.clock) { "Phiên $it" } },
         backgroundScope,
       )

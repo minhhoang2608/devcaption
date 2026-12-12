@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
  * is filled in by caption id, so captions stay in speech order whatever order replies arrive.
  * Interim text is never translated.
  *
+ * Caption ids start at [firstId], so a run that continues a session never reuses an id.
+ *
  * [LiveContext] and [CaptionQueue] are not thread-safe: run everything on a scope with a
  * single-threaded dispatcher.
  */
@@ -35,6 +37,7 @@ class LiveSession(
   private val scope: CoroutineScope,
   private val speakers: SpeakerDirectory = NoSpeakerDirectory,
   private val maxOpenMs: Long = 4_000,
+  firstId: Long = 1,
   private val nowMs: () -> Long,
 ) {
   private val all = MutableStateFlow<List<Caption>>(emptyList())
@@ -51,7 +54,7 @@ class LiveSession(
   private val queueEvents = Channel<CaptionQueueEvent>(Channel.UNLIMITED)
   private val pending = ArrayDeque<Pair<Long, Int>>()
   private val translations = mutableListOf<Job>()
-  private var nextId = 1L
+  private var nextId = firstId
   private var stopped = false
 
   // The newest card, still taking words, and the engine's current interim text after it.

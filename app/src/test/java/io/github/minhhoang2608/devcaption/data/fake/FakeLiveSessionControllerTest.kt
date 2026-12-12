@@ -59,16 +59,40 @@ class FakeLiveSessionControllerTest {
   }
 
   @Test
-  fun stopReturnsIdleAndResetsTimer() = runTest {
+  fun stopReturnsIdleAndKeepsTimerUntilNewSession() = runTest {
     val c = ctl()
     c.start()
     advanceTimeBy(3001)
     c.stop()
     assertEquals(ListenState.Idle, c.state.value)
-    assertEquals(0, c.elapsedSeconds.value)
+    assertEquals(3, c.elapsedSeconds.value)
     advanceTimeBy(5000)
     runCurrent()
+    assertEquals(3, c.elapsedSeconds.value)
+    c.newSession()
     assertEquals(0, c.elapsedSeconds.value)
+  }
+
+  @Test
+  fun startAfterStopContinuesCaptionsAndScript() = runTest {
+    val c = ctl()
+    c.start()
+    advanceTimeBy(2_001)
+    c.stop()
+    assertEquals(1, c.captions.value.size)
+    c.start()
+    assertEquals(1, c.captions.value.size)
+    // The timer goes on from 2 to 4, and the script from its second caption.
+    advanceTimeBy(2_000)
+    assertEquals(4, c.elapsedSeconds.value)
+    assertEquals(2, c.captions.value.size)
+    assertEquals(1, c.sessionNumber.value)
+    c.stop()
+    c.newSession()
+    assertEquals(0, c.captions.value.size)
+    c.start()
+    assertEquals(2, c.sessionNumber.value)
+    c.stop()
   }
 
   @Test

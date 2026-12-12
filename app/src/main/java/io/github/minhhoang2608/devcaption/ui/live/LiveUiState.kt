@@ -54,6 +54,10 @@ data class LiveUiState(
   val showLevel: Boolean
     get() = listen != ListenState.Idle
 
+  /** "Phiên mới" in the top bar: only while stopped with captions of the session on screen. */
+  val showNewSession: Boolean
+    get() = listen == ListenState.Idle && captions.isNotEmpty()
+
   val timerLabel: String
     get() = (if (listen != ListenState.Idle) "● " else "") + formatElapsed(elapsedSeconds)
 }

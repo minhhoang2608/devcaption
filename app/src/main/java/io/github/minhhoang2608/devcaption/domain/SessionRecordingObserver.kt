@@ -8,11 +8,14 @@ import kotlinx.coroutines.launch
 
 /**
  * Starts a [SessionRecorder] when listening begins (Idle to Listening) and stops it when the state
- * returns to Idle. Pausing keeps the same session. Does not change the caption list.
+ * returns to Idle. Pausing keeps the same session, and so does listening again while
+ * [sessionNumber] is unchanged: the recorder resumes and its segments go to the same session. Does
+ * not change the caption list.
  */
 class SessionRecordingObserver(
   private val state: StateFlow<ListenState>,
   private val captions: Flow<List<Caption>>,
+  private val sessionNumber: StateFlow<Int>,
   private val recorderFactory: () -> SessionRecorder,
   private val scope: CoroutineScope,
 ) {
@@ -23,19 +26,26 @@ class SessionRecordingObserver(
     started = true
     scope.launch {
       var recorder: SessionRecorder? = null
+      var recordedNumber = 0
       var observing: Job? = null
       var previous = ListenState.Idle
       state.collect { now ->
         if (previous == ListenState.Idle && now != ListenState.Idle) {
-          val r = recorderFactory()
+          val number = sessionNumber.value
+          val kept = recorder?.takeIf { number == recordedNumber }
+          val r =
+            if (kept != null) {
+              kept.also { it.resume() }
+            } else {
+              recorderFactory().also { it.start() }
+            }
           recorder = r
-          r.start()
+          recordedNumber = number
           observing = launch { r.observe(captions) }
         } else if (now == ListenState.Idle && previous != ListenState.Idle) {
           observing?.cancel()
           observing = null
           recorder?.stop()
-          recorder = null
         }
         previous = now
       }

@@ -29,13 +29,16 @@ class FakeLiveSessionController(
   private val _usingOffline = MutableStateFlow(false)
   private val _engine = MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
   private val _speechError = MutableStateFlow<SpeechUnavailable?>(null)
+  private val _sessionNumber = MutableStateFlow(0)
   private var ticker: Job? = null
   private var next = 0
+  private var fresh = true
 
   override val state: StateFlow<ListenState> = _state
   override val elapsedSeconds: StateFlow<Int> = _elapsed
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
+  override val sessionNumber: StateFlow<Int> = _sessionNumber
 
   override val selfSpeaking: StateFlow<Boolean> = _selfSpeaking
 
@@ -84,15 +87,20 @@ class FakeLiveSessionController(
 
   override fun start() {
     if (_state.value != ListenState.Idle) return
+    if (fresh) {
+      // A start after stop continues: the script, the captions and the timer go on.
+      fresh = false
+      _elapsed.value = 0
+      _captions.value = emptyList()
+      next = 0
+      _sessionNumber.value += 1
+    }
     _state.value = ListenState.Listening
-    _elapsed.value = 0
     _level.value = LEVEL
-    _captions.value = emptyList()
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
     _engine.value = ActiveSpeechEngine.DEEPGRAM
     _speechError.value = null
-    next = 0
     launchTicker()
   }
 
@@ -115,10 +123,16 @@ class FakeLiveSessionController(
     ticker?.cancel()
     _selfSpeaking.value = false
     _state.value = ListenState.Idle
-    _elapsed.value = 0
     _level.value = 0f
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
+  }
+
+  override fun newSession() {
+    if (_state.value != ListenState.Idle) return
+    fresh = true
+    _captions.value = emptyList()
+    _elapsed.value = 0
   }
 
   private fun launchTicker() {
