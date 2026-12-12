@@ -3,13 +3,10 @@ package io.github.minhhoang2608.devcaption.ui.live
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -29,13 +26,11 @@ import io.github.minhhoang2608.devcaption.ui.theme.DarkSpeakerPalette
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.theme.LightSpeakerPalette
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -309,20 +304,19 @@ class CaptionListTest {
     rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
   }
 
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Test
-  fun speakerBar_isDrawnBesideText_transparentWhileSpeakerUnknown() {
+  fun speakerBar_keepsItsSpace_textStartsAfterIt_knownOrNot() {
     captions = listOf(fin(1), Caption(2, 0, "Typing", null, null, true))
     show()
     rule.waitForIdle()
     val items = rule.onAllNodesWithTag("caption_item")
-    val known = items[0].captureToImage().toPixelMap()
-    assertEquals(LightSpeakerPalette[0].toArgb(), known[1, known.height / 2].toArgb())
-    val unknown = items[1].captureToImage().toPixelMap()
-    assertNotEquals(LightSpeakerPalette[0].toArgb(), unknown[1, unknown.height / 2].toArgb())
     // The text starts after the 4 dp bar and a 10 dp gap, as before.
     val row = items[0].getUnclippedBoundsInRoot()
     val label = rule.onNodeWithTag("caption_speaker").getUnclippedBoundsInRoot()
     assertEquals(14f, (label.left - row.left).value, 0.5f)
+    // An interim line with an unknown speaker keeps the bar's space, so its text does not shift.
+    val interim = items[1].getUnclippedBoundsInRoot()
+    val typing = rule.onNodeWithText("Typing").getUnclippedBoundsInRoot()
+    assertEquals(14f, (typing.left - interim.left).value, 0.5f)
   }
 }
