@@ -80,6 +80,8 @@ class RealLiveTranslator(
   private val timeoutMillis: Long = 6_000,
   /** Wait for the whole reply once it has started. */
   private val totalTimeoutMillis: Long = 15_000,
+  /** Models that kept thinking with thinking off go behind the others. */
+  private val thinkingModels: ThinkingModels = ThinkingModels(),
 ) : LiveTranslator {
 
   override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation =
@@ -98,8 +100,7 @@ class RealLiveTranslator(
         !keyStore.hasKey(KeyService.OPENROUTER) -> LiveWarning.NoKey
         usageCounter.usage(clock.instant()).remaining <= 0 -> LiveWarning.DailyCap
         else -> {
-          val gone = availability.unavailable.first()
-          val model = s.models.firstOrNull { it !in gone }
+          val model = thinkingModels.pick(s.models, availability.unavailable.first())
           if (model == null) {
             LiveWarning.ModelError
           } else {
@@ -161,6 +162,7 @@ class RealLiveTranslator(
       } catch (e: Exception) {
         return Attempt.Failed()
       }
+    thinkingModels.report(model, result.reasoningTokens)
     val restored =
       when (val r = ProtectedSegments.restore(result.text, masked.segments)) {
         is RestoreResult.Ok -> r.text
