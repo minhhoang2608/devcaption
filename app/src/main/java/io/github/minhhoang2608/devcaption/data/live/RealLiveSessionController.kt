@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionQueue
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
+import io.github.minhhoang2608.devcaption.domain.DraftTranslator
 import io.github.minhhoang2608.devcaption.domain.FailoverSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.LatencyLog
@@ -15,6 +16,7 @@ import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveTranslator
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
+import io.github.minhhoang2608.devcaption.domain.NoDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.NoLatencyLog
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
@@ -67,6 +69,7 @@ class RealLiveSessionController(
   private val hasKey: suspend (KeyService) -> Boolean = { true },
   private val speakers: SpeakerDirectory = NoSpeakerDirectory,
   private val latencyLog: LatencyLog = NoLatencyLog,
+  private val drafts: DraftTranslator = NoDraftTranslator,
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -234,6 +237,7 @@ class RealLiveSessionController(
               speakers,
               firstId = firstId,
               latencyLog = latencyLog,
+              drafts = drafts,
               nowMs = nowMs,
             )
           this@RealLiveSessionController.live = live

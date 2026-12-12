@@ -37,6 +37,17 @@ object SpeechKeyterms {
       "Figma",
     )
 
+  /** Built-in names that are also plain English words, so ML Kit may translate them. */
+  private val COMMON_WORDS = setOf("Cursor", "Gemini", "Copilot")
+
+  /**
+   * The built-in names as keep-English glossary entries for ML Kit, which matches terms ignoring
+   * case, so names that are also plain words are left out.
+   */
+  val KEEP_ENGLISH_ENTRIES: List<GlossaryEntry> =
+    BUILT_IN.filter { it !in COMMON_WORDS }
+      .map { GlossaryEntry(term = it, translation = it, keepEnglish = true) }
+
   /**
    * The built-in names, then the glossary terms, newest first so terms the user added lead. Terms
    * of more than one word or with capitals, digits or symbols come before plain lowercase words,

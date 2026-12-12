@@ -26,6 +26,8 @@ data class Caption(
   val offlineReason: LiveWarning? = null,
   /** From the newest send of this card to the reply that filled its Vietnamese text. */
   val latencyMs: Long? = null,
+  /** True while [vietnamese] is an instant on-device draft that a better translation replaces. */
+  val draft: Boolean = false,
 )
 
 /** Link state of the online speech engine during a session. */
