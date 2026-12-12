@@ -83,7 +83,7 @@ class FakeLiveSessionControllerTest {
     c.start()
     assertEquals(1, c.captions.value.size)
     // The timer goes on from 2 to 4, and the script from its second caption.
-    advanceTimeBy(2_000)
+    advanceTimeBy(2_001)
     assertEquals(4, c.elapsedSeconds.value)
     assertEquals(2, c.captions.value.size)
     assertEquals(1, c.sessionNumber.value)
