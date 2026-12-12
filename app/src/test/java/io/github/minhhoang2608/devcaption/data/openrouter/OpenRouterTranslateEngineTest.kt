@@ -178,6 +178,97 @@ class OpenRouterTranslateEngineTest {
     assertThrows<EmptyResponse> { engine.translate("hi", Direction.EN_VI, "m:free") }
   }
 
+  private val livePrompt = PromptBuilder.text(Direction.EN_VI, true, emptyList(), "Deploy failed.")
+
+  private fun sse(vararg events: String) =
+    MockResponse()
+      .setHeader("Content-Type", "text/event-stream")
+      .setBody(events.joinToString("") { "$it\n\n" })
+
+  private fun chunk(content: String) =
+    "data: " +
+      """{"choices":[{"delta":{"content":${Json.encodeToString(String.serializer(), content)}}}]}"""
+
+  @Test
+  fun streamReportsTheTextSoFarAndReturnsTheWholeReply() = runTest {
+    val usage =
+      """data: {"choices":[{"delta":{}}],"usage":{"prompt_tokens":300,""" +
+        """"completion_tokens_details":{"reasoning_tokens":0}}}"""
+    server.enqueue(
+      sse(
+        ": OPENROUTER PROCESSING",
+        chunk("Triển"),
+        chunk(" khai"),
+        chunk(" lỗi."),
+        usage,
+        "data: [DONE]",
+      )
+    )
+    val seen = mutableListOf<String>()
+    val r = engine.stream(livePrompt, "m:free") { seen += it }
+    assertEquals("Triển khai lỗi.", r.text)
+    assertEquals("m:free", r.model)
+    assertEquals(300, r.promptTokens)
+    assertEquals(0, r.reasoningTokens)
+    assertEquals("Triển khai lỗi.", seen.last())
+    assertTrue(seen.zipWithNext().all { (a, b) -> b.startsWith(a) })
+    val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertTrue(body["stream"]!!.jsonPrimitive.boolean)
+    assertEquals("none", body["reasoning"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
+  }
+
+  @Test
+  fun streamIgnoresThinkingTextInTheDeltas() = runTest {
+    val thinking = """data: {"choices":[{"delta":{"reasoning":"Translate it."}}]}"""
+    server.enqueue(sse(thinking, chunk("Xong."), "data: [DONE]"))
+    val seen = mutableListOf<String>()
+    assertEquals("Xong.", engine.stream(livePrompt, "m:free") { seen += it }.text)
+    assertEquals(listOf("Xong."), seen.distinct())
+  }
+
+  @Test
+  fun streamErrorPartWayThroughIsAServerError() = runTest {
+    val error = """data: {"error":{"code":502,"message":"Provider disconnected"}}"""
+    server.enqueue(sse(chunk("Triển"), error))
+    assertThrows<ServerError> { engine.stream(livePrompt, "m:free") {} }
+  }
+
+  @Test
+  fun streamWithNoTextIsAnEmptyResponse() = runTest {
+    server.enqueue(sse("data: [DONE]"))
+    assertThrows<EmptyResponse> { engine.stream(livePrompt, "m:free") {} }
+  }
+
+  @Test
+  fun streamTakesAWholeJsonReplyFromAServerThatDoesNotStream() = runTest {
+    server.enqueue(
+      MockResponse()
+        .setHeader("Content-Type", "application/json")
+        .setBody("""{"choices":[{"message":{"role":"assistant","content":"Xong."}}]}""")
+    )
+    assertEquals("Xong.", engine.stream(livePrompt, "m:free") {}.text)
+  }
+
+  @Test
+  fun streamHttpErrorsMapLikeTheNonStreamedCall() = runTest {
+    server.enqueue(MockResponse().setResponseCode(429))
+    assertThrows<RateLimited> { engine.stream(livePrompt, "m:free") {} }
+    server.enqueue(MockResponse().setResponseCode(401))
+    assertThrows<InvalidKey> { engine.stream(livePrompt, "m:free") {} }
+  }
+
+  @Test
+  fun streamRetriesWithoutTheThinkingSettingWhenTheModelMustThink() = runTest {
+    val refused = """{"error":{"code":400,"message":"Reasoning is mandatory for this endpoint."}}"""
+    server.enqueue(MockResponse().setResponseCode(400).setBody(refused))
+    server.enqueue(sse(chunk("Được."), "data: [DONE]"))
+    assertEquals("Được.", engine.stream(livePrompt, "think/model:free") {}.text)
+    server.takeRequest()
+    val retry = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertNull(retry["reasoning"])
+    assertTrue(retry["stream"]!!.jsonPrimitive.boolean)
+  }
+
   private fun assertFails(response: MockResponse, check: (TranslateException) -> Unit) = runTest {
     server.enqueue(response)
     val e = assertThrows<TranslateException> { engine.translate("hi", Direction.EN_VI) }

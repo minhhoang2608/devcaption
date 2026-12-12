@@ -77,6 +77,7 @@ class LiveSession(
   private val shownAtMs = HashMap<Long, Long>()
   private val sentAtMs = HashMap<Pair<Long, Int>, Long>()
   private val firstFilled = HashSet<Long>()
+  private val firstTextAtMs = HashMap<Pair<Long, Int>, Long>()
   private val recentSends = ArrayDeque<Long>()
   private var inflight = 0
 
@@ -319,7 +320,7 @@ class LiveSession(
       scope.launch {
         val result =
           try {
-            translator.translate(batch, context)
+            translator.translate(batch, context) { partial -> showPartial(sends, partial) }
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
@@ -328,9 +329,37 @@ class LiveSession(
             inflight--
           }
         if (result != null) fill(sends, result)
-        sends.forEach { sentAtMs.remove(it) }
+        sends.forEach {
+          sentAtMs.remove(it)
+          firstTextAtMs.remove(it)
+        }
         release(sends)
       }
+  }
+
+  /**
+   * Shows the Vietnamese text of a reply that is still streaming in. A card that already has a
+   * translation keeps it until the new text is at least as long, so it never shrinks while the
+   * reply arrives. The final reply replaces it in [fill].
+   */
+  private fun showPartial(sends: List<Pair<Long, Int>>, partial: List<String?>) {
+    val updates = HashMap<Long, String>()
+    val now = nowMs()
+    sends.forEachIndexed { i, send ->
+      val (id, version) = send
+      val text = partial.getOrNull(i)?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+      if (version <= (filledVersions[id] ?: 0)) return@forEachIndexed
+      firstTextAtMs.putIfAbsent(send, now)
+      updates[id] = text
+    }
+    if (updates.isEmpty()) return
+    updateAll { list ->
+      list.map { c ->
+        val text = updates[c.id]
+        if (text != null && text.length >= (c.vietnamese?.length ?: 0)) c.copy(vietnamese = text)
+        else c
+      }
+    }
   }
 
   /** The request of each card in [sends] is over: send cards that changed meanwhile once more. */
@@ -372,6 +401,8 @@ class LiveSession(
             cardId = id,
             send = version,
             waitMs = wait,
+            firstTextMs =
+              firstTextAtMs[id to version]?.let { it - (sentAtMs[id to version] ?: it) },
             firstMs = first,
             source = source,
             model = result.model,

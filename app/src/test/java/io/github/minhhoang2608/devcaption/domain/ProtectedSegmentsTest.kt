@@ -129,4 +129,22 @@ class ProtectedSegmentsTest {
     val m = roundTrip("Some prose here\n    keeps going as prose\n\n   three spaces only")
     assertEquals(emptyList<String>(), m.segments)
   }
+
+  @Test
+  fun partialReplyNeverShowsAnUnfinishedPlaceholder() {
+    val segments = listOf("`npm ci`", "`main`")
+    assertEquals("Chạy ", ProtectedSegments.restorePartial("Chạy ⟦", segments))
+    assertEquals("Chạy ", ProtectedSegments.restorePartial("Chạy ⟦0", segments))
+    assertEquals("Chạy `npm ci`", ProtectedSegments.restorePartial("Chạy ⟦0⟧", segments))
+    assertEquals(
+      "Chạy `npm ci` trên ",
+      ProtectedSegments.restorePartial("Chạy ⟦0⟧ trên ⟦1", segments),
+    )
+    assertEquals(
+      "Chạy `npm ci` trên `main`",
+      ProtectedSegments.restorePartial("Chạy ⟦0⟧ trên ⟦1⟧", segments),
+    )
+    // An index the model made up is left out rather than shown.
+    assertEquals("Chạy  nhé", ProtectedSegments.restorePartial("Chạy ⟦7⟧ nhé", segments))
+  }
 }

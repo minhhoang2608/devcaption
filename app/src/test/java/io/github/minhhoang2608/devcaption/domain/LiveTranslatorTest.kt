@@ -41,7 +41,29 @@ class LiveTranslatorTest {
     }
   }
 
-  private fun translator(online: Online, offlineEngine: TranslateEngine = offline) =
+  /** Streams [steps] (wait, whole text so far), then answers with the last text. */
+  private class Streaming(
+    private val steps: List<Pair<Long, String>>,
+    private val finishAfterMs: Long = 0,
+  ) : PromptCompletionEngine {
+    override suspend fun complete(prompt: Prompt, model: String): TranslateResult =
+      error("live captions stream")
+
+    override suspend fun stream(
+      prompt: Prompt,
+      model: String,
+      onText: suspend (String) -> Unit,
+    ): TranslateResult {
+      for ((wait, text) in steps) {
+        delay(wait)
+        onText(text)
+      }
+      delay(finishAfterMs)
+      return TranslateResult(steps.last().second, TranslationSource.OPENROUTER, model = model)
+    }
+  }
+
+  private fun translator(online: PromptCompletionEngine, offlineEngine: TranslateEngine = offline) =
     RealLiveTranslator(
       online,
       offlineEngine,
@@ -251,5 +273,67 @@ class LiveTranslatorTest {
       translator(Online { _, _ -> throw ServerError(500) }).translate(batch("hi"), LiveContext())
     assertFalse(r.toString().contains(secret))
     assertFalse(ServerError(500).toString().contains(secret))
+  }
+
+  @Test
+  fun streamedTextIsShownPerSentenceAndNeverWithAHalfPlaceholder() = runTest {
+    val online = Streaming(listOf(0L to "Chạy ⟦", 0L to "Chạy ⟦0⟧", 0L to "Chạy ⟦0⟧ để deploy"))
+    val partials = mutableListOf<List<String?>>()
+    val r =
+      translator(online).translate(
+        batch("Run `kubectl rollout restart` to deploy"),
+        LiveContext(),
+      ) {
+        partials += it
+      }
+    assertEquals(
+      listOf(
+        listOf("Chạy"),
+        listOf("Chạy `kubectl rollout restart`"),
+        listOf("Chạy `kubectl rollout restart` để deploy"),
+      ),
+      partials,
+    )
+    assertTrue(partials.flatten().none { it!!.contains("⟦") })
+    assertEquals("Chạy `kubectl rollout restart` để deploy", r.sentences[0].vietnamese)
+    assertEquals(LiveSource.Online, r.source)
+  }
+
+  @Test
+  fun streamedLinesGoToTheirSentences() = runTest {
+    val partials = mutableListOf<List<String?>>()
+    translator(Streaming(listOf(0L to "một\nha", 0L to "một\nhai"))).translate(
+      batch("one", "two"),
+      LiveContext(),
+    ) {
+      partials += it
+    }
+    assertEquals(listOf(listOf("một", "ha"), listOf("một", "hai")), partials)
+  }
+
+  @Test
+  fun aReplyThatHasStartedMayRunPastSixSeconds() = runTest {
+    val online = Streaming(listOf(1_000L to "Đang dịch"), finishAfterMs = 8_000)
+    val r = translator(online).translate(batch("hi"), LiveContext())
+    assertEquals(LiveSource.Online, r.source)
+    assertEquals("Đang dịch", r.sentences[0].vietnamese)
+    assertEquals(9_000, currentTime)
+  }
+
+  @Test
+  fun noTextWithinSixSecondsGoesOfflineWithTimeout() = runTest {
+    val r = translator(Streaming(listOf(7_000L to "Muộn"))).translate(batch("hi"), LiveContext())
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals(LiveWarning.Timeout, r.warning)
+    assertEquals(6_000, currentTime)
+  }
+
+  @Test
+  fun aStartedReplyStopsAtFifteenSeconds() = runTest {
+    val online = Streaming(listOf(1_000L to "Đang"), finishAfterMs = 20_000)
+    val r = translator(online).translate(batch("hi"), LiveContext())
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals(LiveWarning.Timeout, r.warning)
+    assertEquals(15_000, currentTime)
   }
 }
