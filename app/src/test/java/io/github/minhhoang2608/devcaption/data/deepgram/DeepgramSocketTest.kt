@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
 import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
+import io.github.minhhoang2608.devcaption.domain.SpeechKeyterms
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -115,6 +116,20 @@ class DeepgramSocketTest {
       assertEquals("300", url.queryParameter("endpointing"))
       assertEquals("1000", url.queryParameter("utterance_end_ms"))
       assertEquals(listOf("Kubernetes", "C++ & Co"), url.queryParameterValues("keyterm"))
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun builtInNamesGoAsKeytermsWithMultiWordNamesKeptWhole() = runTest {
+    enqueueUpgrade()
+    socket(keyterms = SpeechKeyterms.select(emptyList())).events(emptyFlow()).test(
+      timeout = 10.seconds
+    ) {
+      val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+      val terms = url.queryParameterValues("keyterm")
+      assertTrue("Claude Code" in terms)
+      assertTrue("Jetpack Compose" in terms)
       cancelAndIgnoreRemainingEvents()
     }
   }
