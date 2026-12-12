@@ -20,19 +20,35 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_button"
 - assertVisible: "Triển khai thất bại trên staging."
 - assertVisible: "OpenRouter · free"
+# The "Dịch bằng" row (#320) can push the result actions below the fold on small screens.
+- scrollUntilVisible:
+    element:
+      id: "translate_keep_terms"
 - assertVisible:
     id: "translate_keep_terms"
 - tapOn:
     id: "translate_copy"
 - assertVisible: "Đã sao chép"
+- scrollUntilVisible:
+    element:
+      id: "translate_swap"
+    direction: UP
 - tapOn:
     id: "translate_swap"
 - assertVisible:
     id: "translate_input"
     text: "Triển khai thất bại trên staging."
+- scrollUntilVisible:
+    element:
+      id: "translate_result"
+      text: "The deployment failed on staging."
 - assertVisible:
     id: "translate_result"
     text: "The deployment failed on staging."
+- scrollUntilVisible:
+    element:
+      id: "translate_input"
+    direction: UP
 - tapOn:
     id: "translate_input"
     point: "95%,90%"
