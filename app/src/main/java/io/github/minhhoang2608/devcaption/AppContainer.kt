@@ -32,6 +32,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.data.fake.seed
 import io.github.minhhoang2608.devcaption.data.glossary.RoomGlossaryRepository
+import io.github.minhhoang2608.devcaption.data.live.AndroidLatencyLog
 import io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
 import io.github.minhhoang2608.devcaption.data.mlkit.AndroidWifiStatus
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflinePackManager
@@ -394,6 +395,7 @@ class AppContainer(
       sonioxFactory = sonioxEngineFactory,
       hasKey = keyStore::hasKey,
       speakers = speakerDirectory,
+      latencyLog = AndroidLatencyLog,
     )
   }
 

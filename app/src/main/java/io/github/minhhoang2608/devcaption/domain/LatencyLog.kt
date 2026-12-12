@@ -1,0 +1,36 @@
+package io.github.minhhoang2608.devcaption.domain
+
+/** Timing of one translation reply that filled in a live card. */
+data class LatencyEntry(
+  val cardId: Long,
+  /** Which send of the card this reply answers, from 1. */
+  val send: Int,
+  /** From this send of the card to its reply. */
+  val waitMs: Long,
+  /** From the card first showing to its first Vietnamese text; null for later sends. */
+  val firstMs: Long?,
+  val source: CaptionSource,
+  val model: String?,
+  val reason: LiveWarning?,
+  /** Translation requests still running after this one. */
+  val inflight: Int,
+  /** Cards sent for translation in the last 60 seconds. */
+  val sendsLastMin: Int,
+  /** Prompt size of the online request; null offline or when the model did not report it. */
+  val promptTokens: Int? = null,
+) {
+  /** One log line with timings and engine only, never the caption text. */
+  fun line(): String =
+    "card=$cardId send=$send wait=${waitMs}ms first=${firstMs?.let { "${it}ms" } ?: "-"} " +
+      "source=${source.name.lowercase()} model=${model ?: "-"} reason=${reason?.name ?: "-"} " +
+      "inflight=$inflight sends_last_min=$sendsLastMin prompt_tokens=${promptTokens ?: "-"}"
+}
+
+/** Receives the timing of every live translation reply (logcat on a device). */
+fun interface LatencyLog {
+  fun reply(entry: LatencyEntry)
+}
+
+object NoLatencyLog : LatencyLog {
+  override fun reply(entry: LatencyEntry) = Unit
+}

@@ -16,6 +16,8 @@ data class LiveUiState(
   val captions: List<Caption> = emptyList(),
   val captionSizeViSp: Int = 20,
   val captionSizeEnSp: Int = 14,
+  /** "Hiện thời gian dịch": show each card's translation time. */
+  val showLatency: Boolean = false,
   val reconnecting: Boolean = false,
   val usingOffline: Boolean = false,
   val offlineReason: LiveWarning? = null,
@@ -62,6 +64,12 @@ data class LiveUiState(
 
   val timerLabel: String
     get() = (if (listen != ListenState.Idle) "● " else "") + formatElapsed(elapsedSeconds)
+}
+
+/** Seconds with one decimal and a Vietnamese decimal comma: 1834 ms → "1,8". */
+fun formatLatencySeconds(ms: Long): String {
+  val tenths = (ms.coerceAtLeast(0) + 50) / 100
+  return "${tenths / 10},${tenths % 10}"
 }
 
 /** "00:00", "59:59", then "1:02:05" from one hour on. */

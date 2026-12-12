@@ -37,6 +37,8 @@ data class LiveTranslation(
   val source: LiveSource,
   val model: String? = null,
   val warning: LiveWarning? = null,
+  /** Prompt size of the online request, as the model reported it. */
+  val promptTokens: Int? = null,
 )
 
 /** Translates one caption batch. Never throws (except cancellation). */
@@ -142,7 +144,14 @@ class RealLiveTranslator(
         }
       }
     remember(context, sentences)
-    return Attempt.Done(LiveTranslation(sentences, LiveSource.Online, result.model ?: model))
+    return Attempt.Done(
+      LiveTranslation(
+        sentences,
+        LiveSource.Online,
+        result.model ?: model,
+        promptTokens = result.promptTokens,
+      )
+    )
   }
 
   private suspend fun offlineTranslate(

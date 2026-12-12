@@ -76,6 +76,7 @@ fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
       onCaptionSize = vm::onCaptionSize,
       onDailyCapInput = vm::onDailyCapInput,
       onOfflineOnly = vm::onOfflineOnly,
+      onShowLatency = vm::onShowLatency,
       onSpeechSource = vm::onSpeechSource,
       onDownloadPack = vm::onDownloadPack,
       onDeletePack = vm::onDeletePack,
@@ -418,6 +419,28 @@ private fun LimitsSection(prefs: PrefsState, actions: PrefsActions) {
         )
       }
       Switch(checked = prefs.offlineOnly, onCheckedChange = null)
+    }
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .toggleable(
+            value = prefs.showLatency,
+            role = Role.Switch,
+            onValueChange = actions.onShowLatency,
+          )
+          .testTag("pref_show_latency"),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(stringResource(R.string.pref_show_latency), style = MaterialTheme.typography.bodyLarge)
+        Text(
+          stringResource(R.string.pref_show_latency_subtitle),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Switch(checked = prefs.showLatency, onCheckedChange = null)
     }
   }
 }

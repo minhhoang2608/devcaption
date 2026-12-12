@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,5 +42,13 @@ class LiveUiStateTest {
       LiveUiState(listen = ListenState.Listening, captions = listOf(caption)).showNewSession
     )
     assertFalse(LiveUiState(listen = ListenState.Paused, captions = listOf(caption)).showNewSession)
+  }
+
+  @Test
+  fun latencySeconds_oneDecimalWithComma() {
+    assertEquals("1,8", formatLatencySeconds(1_834))
+    assertEquals("0,0", formatLatencySeconds(0))
+    assertEquals("1,0", formatLatencySeconds(950))
+    assertEquals("12,3", formatLatencySeconds(12_345))
   }
 }

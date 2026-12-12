@@ -71,6 +71,7 @@ data class PrefsState(
   val dailyCapInput: String = "",
   val dailyCapError: Boolean = false,
   val offlineOnly: Boolean = false,
+  val showLatency: Boolean = false,
   val speechSource: SpeechSource = SpeechSource.AUTO,
   val pack: PackState = PackState.NotDownloaded,
 )
@@ -85,6 +86,7 @@ class PrefsActions(
   val onCaptionSize: (Int) -> Unit = {},
   val onDailyCapInput: (String) -> Unit = {},
   val onOfflineOnly: (Boolean) -> Unit = {},
+  val onShowLatency: (Boolean) -> Unit = {},
   val onSpeechSource: (SpeechSource) -> Unit = {},
   val onDownloadPack: () -> Unit = {},
   val onDeletePack: () -> Unit = {},
@@ -156,6 +158,7 @@ class SettingsViewModel(
                     if (typed == s.dailyCap) p.dailyCapInput else formatDailyCap(s.dailyCap),
                   dailyCapError = if (typed == s.dailyCap) p.dailyCapError else false,
                   offlineOnly = s.offlineOnly,
+                  showLatency = s.showLatency,
                   speechSource = s.speechSource,
                 )
                 .withCatalog()
@@ -273,6 +276,10 @@ class SettingsViewModel(
 
   fun onOfflineOnly(value: Boolean) {
     viewModelScope.launch(dispatcher) { settingsRepository.setOfflineOnly(value) }
+  }
+
+  fun onShowLatency(value: Boolean) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setShowLatency(value) }
   }
 
   fun onSpeechSource(source: SpeechSource) {

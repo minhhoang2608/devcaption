@@ -54,6 +54,7 @@ fun CaptionList(
   modifier: Modifier = Modifier,
   speakers: Map<Int, SpeakerInfo> = emptyMap(),
   onSpeakerClick: ((Int) -> Unit)? = null,
+  showLatency: Boolean = false,
 ) {
   val listState = rememberLazyListState()
   val speakerLabels = SpeakerLabels(stringResource(R.string.live_speaker_label))
@@ -96,7 +97,7 @@ fun CaptionList(
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       items(captions, key = { it.id }) {
-        CaptionItem(it, viSp, enSp, speakerLabels, speakers, onSpeakerClick)
+        CaptionItem(it, viSp, enSp, speakerLabels, speakers, onSpeakerClick, showLatency)
       }
     }
     if (!followLatest) {
@@ -123,6 +124,7 @@ private fun CaptionItem(
   speakerLabels: SpeakerLabels,
   speakers: Map<Int, SpeakerInfo>,
   onSpeakerClick: ((Int) -> Unit)?,
+  showLatency: Boolean,
 ) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   val speakerColor =
@@ -169,6 +171,21 @@ private fun CaptionItem(
             fontSize = 12.sp,
             color = muted,
             modifier = Modifier.testTag("caption_source_offline"),
+          )
+        }
+        val latency = caption.latencyMs
+        if (showLatency && vi != null && latency != null) {
+          val engine =
+            if (caption.source == CaptionSource.Offline) {
+              stringResource(R.string.live_caption_source_offline)
+            } else {
+              stringResource(R.string.live_caption_source_online)
+            }
+          Text(
+            stringResource(R.string.live_caption_latency, formatLatencySeconds(latency), engine),
+            fontSize = 12.sp,
+            color = muted,
+            modifier = Modifier.testTag("caption_latency"),
           )
         }
       }

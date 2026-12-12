@@ -170,6 +170,7 @@ fun LiveScreen(
             state.captionSizeViSp,
             state.captionSizeEnSp,
             speakers = state.speakers,
+            showLatency = state.showLatency,
             onSpeakerClick = { editing = it },
           )
         }

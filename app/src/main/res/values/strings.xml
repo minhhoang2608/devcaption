@@ -99,6 +99,8 @@
     <string name="pref_daily_cap_error">Nhập một số từ 1 trở lên.</string>
     <string name="pref_offline_only">Chỉ dùng offline</string>
     <string name="pref_offline_only_subtitle">Không gửi văn bản lên OpenRouter, chỉ dịch bằng ML Kit trên máy.</string>
+    <string name="pref_show_latency">Hiện thời gian dịch</string>
+    <string name="pref_show_latency_subtitle">Ghi dưới mỗi thẻ Trực tiếp bản dịch mất bao lâu, để đo tốc độ.</string>
     <string name="pack_section_title">Gói dịch offline</string>
     <string name="pack_title">Gói dịch Anh ↔ Việt (ML Kit)</string>
     <string name="pack_not_downloaded">Chưa tải gói dịch offline.</string>
@@ -126,6 +128,8 @@
     <string name="live_speaker_save">Lưu</string>
     <string name="live_latest">Mới nhất</string>
     <string name="live_caption_source_offline">offline</string>
+    <string name="live_caption_source_online">online</string>
+    <string name="live_caption_latency">Dịch sau %1$s giây · %2$s</string>
     <string name="live_notif_stop">Dừng</string>
     <string name="live_notif_pause">Tạm dừng</string>
     <string name="live_notif_resume">Tiếp tục</string>

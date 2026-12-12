@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
@@ -299,5 +300,17 @@ class LiveScreenTest {
   fun selfSpeakingButton_shownWhenListening() {
     show(LiveUiState(listen = ListenState.Listening))
     rule.onNodeWithTag("live_self_speaking").assertIsDisplayed()
+  }
+
+  @Test
+  fun latency_shownUnderTranslatedCardsOnlyWhenSwitchedOn() {
+    val timed = caption.copy(source = CaptionSource.Online, latencyMs = 1_834)
+    val state =
+      mutableStateOf(LiveUiState(listen = ListenState.Listening, captions = listOf(timed)))
+    rule.setContent { DevCaptionTheme { LiveScreen(state.value, {}, {}, {}) } }
+    rule.onNodeWithTag("caption_latency").assertDoesNotExist()
+    state.value = state.value.copy(showLatency = true)
+    rule.waitForIdle()
+    rule.onNodeWithText("Dịch sau 1,8 giây · online").assertIsDisplayed()
   }
 }

@@ -61,4 +61,6 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
   override suspend fun setSpeechSource(source: SpeechSource) =
     state.update { it.copy(speechSource = source) }
+
+  override suspend fun setShowLatency(show: Boolean) = state.update { it.copy(showLatency = show) }
 }
