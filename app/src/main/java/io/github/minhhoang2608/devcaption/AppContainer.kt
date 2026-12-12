@@ -75,6 +75,7 @@ import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
 import io.github.minhhoang2608.devcaption.domain.RealModelListManager
+import io.github.minhhoang2608.devcaption.domain.RecentLatencyLog
 import io.github.minhhoang2608.devcaption.domain.SentenceStartTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
@@ -194,6 +195,11 @@ class AppContainer(
   val incomingTextBus = IncomingTextBus()
   val clipboard: Clipboard by lazy { AndroidClipboard(appContext) }
   val clock: Clock = Clock.systemUTC()
+
+  /** The newest live translation timings, for "Sao chép log thời gian dịch"; also logcat. */
+  val latencyLog: RecentLatencyLog by lazy {
+    RecentLatencyLog(next = AndroidLatencyLog, clock = clock)
+  }
 
   /** Room in normal builds; the Fake in E2E. */
   val glossaryRepository: GlossaryRepository by lazy {
@@ -395,7 +401,7 @@ class AppContainer(
       sonioxFactory = sonioxEngineFactory,
       hasKey = keyStore::hasKey,
       speakers = speakerDirectory,
-      latencyLog = AndroidLatencyLog,
+      latencyLog = latencyLog,
     )
   }
 

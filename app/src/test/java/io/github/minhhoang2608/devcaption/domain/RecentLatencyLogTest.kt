@@ -1,0 +1,60 @@
+package io.github.minhhoang2608.devcaption.domain
+
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RecentLatencyLogTest {
+  private val clock = Clock.fixed(Instant.parse("2026-12-12T03:04:05Z"), ZoneOffset.UTC)
+
+  private fun entry(card: Long) =
+    LatencyEntry(
+      cardId = card,
+      send = 1,
+      waitMs = 1834,
+      firstMs = 2410,
+      source = CaptionSource.Online,
+      model = "m:free",
+      reason = null,
+      inflight = 0,
+      sendsLastMin = 3,
+    )
+
+  @Test
+  fun keepsOnlyTheNewestLines_oldestFirst() {
+    val log = RecentLatencyLog(capacity = 3, clock = clock, zone = ZoneOffset.UTC)
+    (1L..5L).forEach { log.reply(entry(it)) }
+    val lines = log.lines()
+    assertEquals(3, lines.size)
+    assertTrue(lines[0].contains("card=3 "))
+    assertTrue(lines[2].contains("card=5 "))
+  }
+
+  @Test
+  fun lineIsLocalTimeThenTheLogcatLine() {
+    val log = RecentLatencyLog(clock = clock, zone = ZoneId.of("Asia/Ho_Chi_Minh"))
+    log.reply(entry(7))
+    assertEquals("10:04:05 ${entry(7).line()}", log.lines().single())
+  }
+
+  @Test
+  fun passesEveryEntryOn() {
+    val passed = mutableListOf<LatencyEntry>()
+    val log = RecentLatencyLog(capacity = 1, next = { passed += it }, clock = clock)
+    log.reply(entry(1))
+    log.reply(entry(2))
+    assertEquals(listOf(entry(1), entry(2)), passed)
+  }
+
+  @Test
+  fun keepsFiftyByDefault() {
+    val log = RecentLatencyLog(clock = clock)
+    (1L..60L).forEach { log.reply(entry(it)) }
+    assertEquals(50, log.lines().size)
+    assertTrue(log.lines().first().contains("card=11 "))
+  }
+}

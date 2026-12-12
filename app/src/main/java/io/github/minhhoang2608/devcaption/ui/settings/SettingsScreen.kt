@@ -77,6 +77,7 @@ fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
       onDailyCapInput = vm::onDailyCapInput,
       onOfflineOnly = vm::onOfflineOnly,
       onShowLatency = vm::onShowLatency,
+      onCopyLatencyLog = vm::onCopyLatencyLog,
       onSpeechSource = vm::onSpeechSource,
       onDownloadPack = vm::onDownloadPack,
       onDeletePack = vm::onDeletePack,
@@ -441,6 +442,22 @@ private fun LimitsSection(prefs: PrefsState, actions: PrefsActions) {
         )
       }
       Switch(checked = prefs.showLatency, onCheckedChange = null)
+    }
+    OutlinedButton(
+      onClick = actions.onCopyLatencyLog,
+      shape = CircleShape,
+      modifier = Modifier.fillMaxWidth().testTag("pref_copy_latency"),
+    ) {
+      Text(stringResource(R.string.pref_copy_latency))
+    }
+    prefs.latencyCopiedLines?.let { count ->
+      Text(
+        if (count == 0) stringResource(R.string.pref_copy_latency_empty)
+        else stringResource(R.string.pref_copy_latency_done, count),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("pref_copy_latency_result"),
+      )
     }
   }
 }

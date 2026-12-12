@@ -19,6 +19,7 @@ import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +73,8 @@ data class PrefsState(
   val dailyCapError: Boolean = false,
   val offlineOnly: Boolean = false,
   val showLatency: Boolean = false,
+  /** Lines copied by the last tap on "Sao chép log thời gian dịch"; null before any tap. */
+  val latencyCopiedLines: Int? = null,
   val speechSource: SpeechSource = SpeechSource.AUTO,
   val pack: PackState = PackState.NotDownloaded,
 )
@@ -87,6 +90,7 @@ class PrefsActions(
   val onDailyCapInput: (String) -> Unit = {},
   val onOfflineOnly: (Boolean) -> Unit = {},
   val onShowLatency: (Boolean) -> Unit = {},
+  val onCopyLatencyLog: () -> Unit = {},
   val onSpeechSource: (SpeechSource) -> Unit = {},
   val onDownloadPack: () -> Unit = {},
   val onDeletePack: () -> Unit = {},
@@ -111,6 +115,9 @@ class SettingsViewModel(
   private val modelAvailability: ModelAvailability,
   private val packManager: OfflinePackManager,
   private val dispatcher: CoroutineDispatcher = Dispatchers.Main,
+  /** The newest live translation timing lines, oldest first. */
+  private val latencyLines: () -> List<String> = { emptyList() },
+  private val clipboard: Clipboard = Clipboard {},
 ) : ViewModel() {
   private val _state = MutableStateFlow(SettingsUiState())
   val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -282,6 +289,13 @@ class SettingsViewModel(
     viewModelScope.launch(dispatcher) { settingsRepository.setShowLatency(value) }
   }
 
+  /** Copies the recent timing lines, one per line; with none it copies nothing. */
+  fun onCopyLatencyLog() {
+    val lines = latencyLines()
+    if (lines.isNotEmpty()) clipboard.setText(lines.joinToString("\n"))
+    _state.update { it.copy(prefs = it.prefs.copy(latencyCopiedLines = lines.size)) }
+  }
+
   fun onSpeechSource(source: SpeechSource) {
     viewModelScope.launch(dispatcher) { settingsRepository.setSpeechSource(source) }
   }
@@ -313,6 +327,8 @@ class SettingsViewModel(
           app.container.modelListManager,
           app.container.modelAvailability,
           app.container.offlinePackManager,
+          latencyLines = app.container.latencyLog::lines,
+          clipboard = app.container.clipboard,
         )
       }
     }
