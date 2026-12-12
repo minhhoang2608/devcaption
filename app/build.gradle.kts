@@ -24,8 +24,9 @@ android {
     buildConfigField("boolean", "E2E", (findProperty("e2e") == "true").toString())
   }
 
-  // Fixed, public debug key: it signs only debuggable builds, so debug APKs from different CI
-  // runs install over each other. Release signing stays out of the repo.
+  // Fixed, public debug key, so APKs from different CI runs install over each other. It signs the
+  // debug build and, until the owner adds a real keystore, the release build too (#341). An APK
+  // signed with it is not an official release signature. Real release signing stays out of git.
   signingConfigs {
     getByName("debug") {
       storeFile = file("debug.keystore")
@@ -38,6 +39,9 @@ android {
   buildTypes {
     debug { signingConfig = signingConfigs.getByName("debug") }
     release {
+      // Not debuggable, so Compose runs at release speed. R8 stays off until the release APK has
+      // had an E2E run (#341).
+      signingConfig = signingConfigs.getByName("debug")
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
