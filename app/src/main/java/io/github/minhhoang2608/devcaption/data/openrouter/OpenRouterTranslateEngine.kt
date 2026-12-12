@@ -20,6 +20,7 @@ import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.flow.first
@@ -54,6 +55,9 @@ class OpenRouterTranslateEngine(
   private val glossaryLines: suspend (String) -> List<String> = { emptyList() },
 ) : TranslateEngine, ModelTranslateEngine, PromptCompletionEngine {
 
+  /** Models that refused a request with thinking turned off; asked the usual way from then on. */
+  private val mustThink: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
   override suspend fun translate(text: String, direction: Direction): TranslateResult =
     translate(text, direction, settings.settings.first().models.first())
 
@@ -70,6 +74,23 @@ class OpenRouterTranslateEngine(
   override suspend fun complete(prompt: Prompt, model: String): TranslateResult {
     val key = keyStore.read(KeyService.OPENROUTER)
     if (key.isNullOrBlank()) throw InvalidKey()
+    val turnOffThinking = model !in mustThink
+    val first = send(key, prompt, model, turnOffThinking)
+    if (turnOffThinking && first.code == 400 && mentionsReasoning(first.body)) {
+      // The model cannot answer without thinking: ask again the usual way and remember it, so
+      // later calls to this model skip the extra round trip. Not a model failure.
+      mustThink += model
+      return parse(send(key, prompt, model, turnOffThinking = false), model)
+    }
+    return parse(first, model)
+  }
+
+  private suspend fun send(
+    key: String,
+    prompt: Prompt,
+    model: String,
+    turnOffThinking: Boolean,
+  ): Reply {
     val body =
       buildJsonObject {
           put("model", model)
@@ -93,6 +114,9 @@ class OpenRouterTranslateEngine(
           put("temperature", prompt.temperature)
           put("max_tokens", 2048)
           put("stream", false)
+          // Thinking only delays a one-sentence translation and can use up max_tokens before any
+          // text arrives. Models without reasoning ignore this field.
+          if (turnOffThinking) put("reasoning", buildJsonObject { put("effort", "none") })
         }
         .toString()
     val request =
@@ -114,16 +138,28 @@ class OpenRouterTranslateEngine(
       } catch (_: IOException) {
         throw ServerError(0)
       }
-    return response.use { parse(it, model) }
+    return response.use {
+      // A body cut off mid-read counts as an empty reply, as before.
+      val text =
+        try {
+          it.body?.string().orEmpty()
+        } catch (_: IOException) {
+          ""
+        }
+      Reply(it.code, text)
+    }
   }
 
-  private fun parse(response: Response, model: String): TranslateResult {
-    when (val code = response.code) {
+  /** Status and body of one reply. The body is never logged or put in an exception. */
+  private class Reply(val code: Int, val body: String) {
+    override fun toString() = "Reply(code=$code)"
+  }
+
+  private fun parse(reply: Reply, model: String): TranslateResult {
+    when (val code = reply.code) {
       401 -> throw InvalidKey()
       404 -> throw ModelNotFound()
-      400 ->
-        throw if (isModelNotFound(response.body?.string().orEmpty())) ModelNotFound()
-        else ServerError(code)
+      400 -> throw if (isModelNotFound(reply.body)) ModelNotFound() else ServerError(code)
       402 -> throw NoCredit()
       429 -> throw RateLimited()
       408 -> throw ServerError(code)
@@ -131,12 +167,16 @@ class OpenRouterTranslateEngine(
       !in 200..299 -> throw ServerError(code)
     }
     var promptTokens: Int? = null
+    var reasoningTokens: Int? = null
     val content =
       try {
-        val root = Json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+        val root = Json.parseToJsonElement(reply.body).jsonObject
         val usage = root["usage"] as? JsonObject
         promptTokens = (usage?.get("prompt_tokens") as? JsonPrimitive)?.intOrNull
+        val details = usage?.get("completion_tokens_details") as? JsonObject
+        reasoningTokens = (details?.get("reasoning_tokens") as? JsonPrimitive)?.intOrNull
         val message = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")
+        // Only `content` is the translation; a separate `reasoning` text is never shown.
         (message?.jsonObject?.get("content") as? JsonPrimitive)?.contentOrNull
       } catch (_: Exception) {
         null
@@ -147,6 +187,7 @@ class OpenRouterTranslateEngine(
       TranslationSource.OPENROUTER,
       model = model,
       promptTokens = promptTokens,
+      reasoningTokens = reasoningTokens,
     )
   }
 
@@ -165,6 +206,12 @@ class OpenRouterTranslateEngine(
     )
   }
 }
+
+/**
+ * True when a 400 body says the model refused the reasoning setting (for example, a model whose
+ * reasoning is mandatory). The body is only classified, never stored or logged.
+ */
+internal fun mentionsReasoning(body: String): Boolean = "reasoning" in body.lowercase()
 
 private val MODEL_GONE_PHRASES =
   listOf("not found", "not a valid", "invalid model", "does not exist", "no endpoints")

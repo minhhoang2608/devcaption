@@ -119,6 +119,65 @@ class OpenRouterTranslateEngineTest {
     assertNull(engine.translate("Deploy failed.", Direction.EN_VI, "m:free").promptTokens)
   }
 
+  @Test
+  fun asksTheModelNotToThink() = runTest {
+    server.enqueue(ok("x"))
+    engine.translate("Deploy failed.", Direction.EN_VI, "m:free")
+    val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertEquals("none", body["reasoning"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
+  }
+
+  @Test
+  fun modelThatMustThinkIsAskedAgainWithoutTheSettingAndRemembered() = runTest {
+    val refused =
+      """{"error":{"code":400,"message":"Reasoning is mandatory for this endpoint and cannot be disabled."}}"""
+    server.enqueue(MockResponse().setResponseCode(400).setBody(refused))
+    server.enqueue(ok("Triển khai lỗi."))
+    val r = engine.translate("Deploy failed.", Direction.EN_VI, "think/model:free")
+    assertEquals("Triển khai lỗi.", r.text)
+    assertEquals(2, server.requestCount)
+    server.takeRequest()
+    val retry = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertNull(retry["reasoning"])
+    server.enqueue(ok("x"))
+    engine.translate("Deploy failed.", Direction.EN_VI, "think/model:free")
+    val next = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertNull(next["reasoning"])
+    assertEquals(3, server.requestCount)
+    // Other models still get the setting.
+    server.enqueue(ok("x"))
+    engine.translate("Deploy failed.", Direction.EN_VI, "m:free")
+    val other = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertNotNull(other["reasoning"])
+  }
+
+  @Test
+  fun anOther400IsNotRetried() = runTest {
+    val bad = """{"error":{"code":400,"message":"Prompt is too long."}}"""
+    server.enqueue(MockResponse().setResponseCode(400).setBody(bad))
+    assertThrows<ServerError> { engine.translate("hi", Direction.EN_VI, "m:free") }
+    assertEquals(1, server.requestCount)
+  }
+
+  @Test
+  fun onlyContentIsTheTranslation_andThinkingTokensAreReported() = runTest {
+    val reply =
+      """{"choices":[{"message":{"content":"Triển khai lỗi.","reasoning":"The user wants Vietnamese."}}],"usage":{"prompt_tokens":300,"completion_tokens_details":{"reasoning_tokens":57}}}"""
+    server.enqueue(MockResponse().setBody(reply))
+    val r = engine.translate("Deploy failed.", Direction.EN_VI, "m:free")
+    assertEquals("Triển khai lỗi.", r.text)
+    assertEquals(57, r.reasoningTokens)
+    server.enqueue(ok("x"))
+    assertNull(engine.translate("Deploy failed.", Direction.EN_VI, "m:free").reasoningTokens)
+  }
+
+  @Test
+  fun reasoningOnlyReplyWithEmptyContentIsStillAnError() = runTest {
+    val reply = """{"choices":[{"message":{"content":"","reasoning":"Thinking..."}}]}"""
+    server.enqueue(MockResponse().setBody(reply))
+    assertThrows<EmptyResponse> { engine.translate("hi", Direction.EN_VI, "m:free") }
+  }
+
   private fun assertFails(response: MockResponse, check: (TranslateException) -> Unit) = runTest {
     server.enqueue(response)
     val e = assertThrows<TranslateException> { engine.translate("hi", Direction.EN_VI) }

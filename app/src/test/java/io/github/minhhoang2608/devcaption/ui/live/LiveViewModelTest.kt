@@ -13,6 +13,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -24,6 +26,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -368,5 +371,22 @@ class LiveViewModelTest {
       assertTrue(dir.isMe(1))
       assertEquals("Sarah", vm.state.value.speakers[1]?.name)
       assertTrue(vm.state.value.speakers[1]?.isMe == true)
+    }
+
+  @Test
+  fun levelChange_doesNotRebuildScreenState() =
+    runTest(dispatcher) {
+      val level = MutableStateFlow(0f)
+      val controller =
+        object : LiveSessionController by FakeLiveSessionController(backgroundScope) {
+          override val audioLevel: StateFlow<Float> = level
+        }
+      val vm = LiveViewModel(controller, FakeSettingsRepository())
+      runCurrent()
+      val before = vm.state.value
+      level.value = 0.7f
+      runCurrent()
+      assertSame(before, vm.state.value)
+      assertEquals(0.7f, vm.audioLevel.value, 0.001f)
     }
 }

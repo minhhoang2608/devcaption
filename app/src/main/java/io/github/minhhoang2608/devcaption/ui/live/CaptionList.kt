@@ -60,7 +60,9 @@ fun CaptionList(
   showLatency: Boolean = false,
 ) {
   val listState = rememberLazyListState()
-  val speakerLabels = SpeakerLabels(stringResource(R.string.live_speaker_label))
+  // Remembered: a new instance on every recomposition would make every row recompose too.
+  val labelFormat = stringResource(R.string.live_speaker_label)
+  val speakerLabels = remember(labelFormat) { SpeakerLabels(labelFormat) }
   val atBottom by remember {
     derivedStateOf {
       val info = listState.layoutInfo
