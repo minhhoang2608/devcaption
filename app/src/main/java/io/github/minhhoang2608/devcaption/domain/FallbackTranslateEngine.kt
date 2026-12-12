@@ -8,9 +8,10 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * OpenRouter models in user order (at most 2), then ML Kit. The rate limit, the daily cap,
- * offline-only mode and a missing key skip the online step without a call. Offline errors such as
- * [TranslateError.OfflinePackMissing] propagate unchanged. The engine does all usage counting for
- * text translation: one LLM call per real OpenRouter request, one offline call per ML Kit result.
+ * offline-only mode, ML Kit picked on the Dịch screen ([TextEngine.MLKIT]) and a missing key skip
+ * the online step without a call. Offline errors such as [TranslateError.OfflinePackMissing]
+ * propagate unchanged. The engine does all usage counting for text translation: one LLM call per
+ * real OpenRouter request, one offline call per ML Kit result.
  */
 class FallbackTranslateEngine(
   private val online: ModelTranslateEngine,
@@ -26,7 +27,7 @@ class FallbackTranslateEngine(
 
   override suspend fun translate(text: String, direction: Direction): TranslateResult {
     val s = settings.settings.first()
-    if (s.offlineOnly) return offlineCounted(text, direction)
+    if (s.offlineOnly || s.textEngine == TextEngine.MLKIT) return offlineCounted(text, direction)
     if (!keyStore.hasKey(KeyService.OPENROUTER)) {
       return offlineWith(text, direction, TranslateWarning.NoKey)
     }

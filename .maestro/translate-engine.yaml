@@ -1,0 +1,45 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Engine selector on Dịch (#320): ML Kit picked → results come from ML Kit offline; back to
+# OpenRouter → the normal chain. Keys are pre-filled by the E2E build. No network.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- assertVisible:
+    id: "top_chip_translate"
+    text: "OpenRouter · free"
+- assertVisible: "Dịch bằng"
+- tapOn:
+    id: "translate_engine_mlkit"
+- assertVisible:
+    id: "top_chip_translate"
+    text: "ML Kit · offline"
+- tapOn:
+    id: "translate_input"
+- inputText: "The deployment failed on staging."
+- hideKeyboard
+- tapOn:
+    id: "translate_button"
+- extendedWaitUntil:
+    visible: "Triển khai thất bại trên staging."
+    timeout: 10000
+- assertVisible:
+    id: "translate_source"
+    text: "ML Kit · offline"
+- tapOn:
+    id: "translate_engine_openrouter"
+- tapOn:
+    id: "translate_button"
+- extendedWaitUntil:
+    visible:
+      id: "translate_source"
+      text: "OpenRouter · free"
+    timeout: 10000
+- assertVisible:
+    id: "top_chip_translate"
+    text: "OpenRouter · free"

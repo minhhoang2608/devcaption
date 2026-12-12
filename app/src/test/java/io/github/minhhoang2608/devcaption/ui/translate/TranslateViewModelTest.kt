@@ -5,8 +5,10 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
@@ -329,6 +331,34 @@ class TranslateViewModelTest {
     dispatcher.scheduler.advanceUntilIdle()
     assertEquals("Hello", vm.state.value.input)
   }
+
+  @Test
+  fun textEngine_pickPersistsAndIsReadBackOnRecreate() =
+    runTest(dispatcher) {
+      advanceUntilIdle()
+      assertEquals(TextEngine.OPENROUTER, vm.state.value.textEngine)
+      vm.onTextEngineChange(TextEngine.MLKIT)
+      advanceUntilIdle()
+      assertEquals(TextEngine.MLKIT, settings.settings.first().textEngine)
+      assertEquals(TextEngine.MLKIT, vm.state.value.textEngine)
+      val vm2 = TranslateViewModel(engine, usage, { copied += it }, clock, settings)
+      advanceUntilIdle()
+      assertEquals(TextEngine.MLKIT, vm2.state.value.textEngine)
+    }
+
+  @Test
+  fun textEngine_offlineOnlyLocksToMlKit() =
+    runTest(dispatcher) {
+      val locked = FakeSettingsRepository(AppSettings(offlineOnly = true))
+      vm = TranslateViewModel(engine, usage, { copied += it }, clock, locked)
+      advanceUntilIdle()
+      assertTrue(vm.state.value.offlineOnly)
+      assertEquals(TextEngine.MLKIT, vm.state.value.effectiveEngine)
+      vm.onTextEngineChange(TextEngine.OPENROUTER)
+      advanceUntilIdle()
+      assertEquals(TextEngine.OPENROUTER, locked.settings.first().textEngine)
+      assertEquals(TextEngine.MLKIT, vm.state.value.effectiveEngine)
+    }
 
   @Test
   fun keepTermsOnByDefault() {

@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.data.fake
 
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
@@ -11,11 +12,13 @@ import io.github.minhhoang2608.devcaption.domain.TranslationSource
  * Deterministic engine for UI work, unit tests and E2E. No delay, no network.
  *
  * [failWith] makes every call throw. With [e2eHooks] (E2E build only) two magic inputs trigger
- * fallback behaviour for Maestro: [OFFLINE_INPUT] and [PACK_MISSING_INPUT].
+ * fallback behaviour for Maestro: [OFFLINE_INPUT] and [PACK_MISSING_INPUT]. When [textEngine] says
+ * ML Kit was picked on the Dịch screen, results are labelled ML Kit, like the real chain.
  */
 class FakeTranslateEngine(
   var source: TranslationSource = TranslationSource.OPENROUTER,
   private val e2eHooks: Boolean = false,
+  private val textEngine: (suspend () -> TextEngine)? = null,
 ) : TranslateEngine {
   private val fixtures =
     mapOf(
@@ -46,7 +49,8 @@ class FakeTranslateEngine(
       }
     }
     val out = fixtures[text] ?: if (direction == Direction.EN_VI) "[VI] $text" else "[EN] $text"
-    return TranslateResult(out, source, warning)
+    val picked = if (textEngine?.invoke() == TextEngine.MLKIT) TranslationSource.MLKIT else source
+    return TranslateResult(out, picked, warning)
   }
 
   companion object {

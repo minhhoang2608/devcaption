@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.ProtectedSegments
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.ui.theme.BannerAction
@@ -118,6 +122,63 @@ private fun LanguageChip(label: String, modifier: Modifier) {
     Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
   }
 }
+
+/**
+ * "Dịch bằng" with one pill per engine (#320). [locked] ("Chỉ dùng offline" in Cài đặt) keeps ML
+ * Kit selected and disables the OpenRouter pill.
+ */
+@Composable
+internal fun EngineSelector(engine: TextEngine, locked: Boolean, onChange: (TextEngine) -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().selectableGroup().testTag("translate_engine"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Text(
+      stringResource(R.string.translate_engine_label),
+      style = MaterialTheme.typography.labelMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    EngineOption(
+      stringResource(R.string.translate_engine_openrouter),
+      "translate_engine_openrouter",
+      selected = engine == TextEngine.OPENROUTER,
+      enabled = !locked,
+      onClick = { onChange(TextEngine.OPENROUTER) },
+    )
+    EngineOption(
+      stringResource(R.string.translate_engine_mlkit),
+      "translate_engine_mlkit",
+      selected = engine == TextEngine.MLKIT,
+      enabled = true,
+      onClick = { onChange(TextEngine.MLKIT) },
+    )
+  }
+}
+
+@Composable
+private fun EngineOption(
+  label: String,
+  tag: String,
+  selected: Boolean,
+  enabled: Boolean,
+  onClick: () -> Unit,
+) {
+  ActionPill(
+    label,
+    tag,
+    Modifier.selectable(
+      selected = selected,
+      enabled = enabled,
+      role = Role.RadioButton,
+      onClick = onClick,
+    ),
+    modifier = if (enabled) Modifier else Modifier.alpha(DISABLED_ALPHA),
+    selected = selected,
+  )
+}
+
+private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 internal fun InputField(

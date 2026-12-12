@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 
 @Composable
 fun TranslateRoute(
@@ -55,6 +56,7 @@ fun TranslateRoute(
     onOpenSettings = vm::onOpenSettings,
     onKeepTermsChange = vm::onKeepTermsChange,
     onToggleFavorite = vm::onToggleFavorite,
+    onTextEngineChange = vm::onTextEngineChange,
     modifier = modifier,
   )
 }
@@ -71,6 +73,7 @@ fun TranslateScreen(
   onOpenSettings: () -> Unit,
   onKeepTermsChange: (Boolean) -> Unit,
   onToggleFavorite: () -> Unit = {},
+  onTextEngineChange: (TextEngine) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -87,6 +90,7 @@ fun TranslateScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         LanguageRow(state.direction, onSwap)
+        EngineSelector(state.effectiveEngine, state.offlineOnly, onTextEngineChange)
         InputField(state, onInputChange, onTranslate)
         ResultBox(state, onCopy, onToggleFavorite, onKeepTermsChange)
       }

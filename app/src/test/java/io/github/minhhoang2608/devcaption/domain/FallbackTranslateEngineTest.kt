@@ -241,6 +241,27 @@ class FallbackTranslateEngineTest {
   private suspend fun today() = usage.lastDays(clock.instant(), 1).single()
 
   @Test
+  fun mlKitPicked_makesNoCall_recordsOfflineOnce() = runTest {
+    settings = settings.copy(textEngine = TextEngine.MLKIT)
+    val online = ScriptedModelEngine(mapOf("a" to ok("a")))
+    val r = engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(TranslationSource.MLKIT, r.source)
+    assertEquals(null, r.warning)
+    assertEquals(emptyList<String>(), online.calls)
+    assertEquals(1, today().offlineCalls)
+    assertEquals(0, today().llmCalls)
+  }
+
+  @Test
+  fun openRouterPicked_keepsTheOnlineChain() = runTest {
+    settings = settings.copy(textEngine = TextEngine.OPENROUTER)
+    val online = ScriptedModelEngine(mapOf("a" to ok("a")))
+    val r = engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(TranslationSource.OPENROUTER, r.source)
+    assertEquals(listOf("a"), online.calls)
+  }
+
+  @Test
   fun offlineOnly_recordsOfflineOnce_noLlm() = runTest {
     settings = settings.copy(offlineOnly = true)
     val online = ScriptedModelEngine(mapOf("a" to ok("a")))
