@@ -16,6 +16,8 @@ data class TranslateResult(
   val historyId: Long? = null,
   /** Prompt size the model reported (OpenRouter `usage.prompt_tokens`); null when unknown. */
   val promptTokens: Int? = null,
+  /** Thinking tokens the model reported (`usage.completion_tokens_details`); null when unknown. */
+  val reasoningTokens: Int? = null,
 )
 
 /**

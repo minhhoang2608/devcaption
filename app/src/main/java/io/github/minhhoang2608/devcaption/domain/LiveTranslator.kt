@@ -39,6 +39,8 @@ data class LiveTranslation(
   val warning: LiveWarning? = null,
   /** Prompt size of the online request, as the model reported it. */
   val promptTokens: Int? = null,
+  /** Thinking tokens of the online request; above zero means the model still thought. */
+  val reasoningTokens: Int? = null,
 )
 
 /** Translates one caption batch. Never throws (except cancellation). */
@@ -150,6 +152,7 @@ class RealLiveTranslator(
         LiveSource.Online,
         result.model ?: model,
         promptTokens = result.promptTokens,
+        reasoningTokens = result.reasoningTokens,
       )
     )
   }

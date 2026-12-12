@@ -337,6 +337,7 @@ class LiveSession(
             inflight = inflight,
             sendsLastMin = recentSends.size,
             promptTokens = result.promptTokens,
+            reasoningTokens = result.reasoningTokens,
           )
         )
       }

@@ -18,12 +18,15 @@ data class LatencyEntry(
   val sendsLastMin: Int,
   /** Prompt size of the online request; null offline or when the model did not report it. */
   val promptTokens: Int? = null,
+  /** Thinking tokens of the online request; null when the model did not report them. */
+  val reasoningTokens: Int? = null,
 ) {
   /** One log line with timings and engine only, never the caption text. */
   fun line(): String =
     "card=$cardId send=$send wait=${waitMs}ms first=${firstMs?.let { "${it}ms" } ?: "-"} " +
       "source=${source.name.lowercase()} model=${model ?: "-"} reason=${reason?.name ?: "-"} " +
-      "inflight=$inflight sends_last_min=$sendsLastMin prompt_tokens=${promptTokens ?: "-"}"
+      "inflight=$inflight sends_last_min=$sendsLastMin prompt_tokens=${promptTokens ?: "-"} " +
+      "reasoning_tokens=${reasoningTokens ?: "-"}"
 }
 
 /** Receives the timing of every live translation reply (logcat on a device). */
