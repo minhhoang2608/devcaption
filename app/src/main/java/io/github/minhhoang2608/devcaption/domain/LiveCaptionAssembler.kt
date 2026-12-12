@@ -15,13 +15,15 @@ import kotlinx.coroutines.launch
 
 /**
  * Turns speech events into the caption list: one trailing interim line that is replaced as text
- * grows, and one caption per final sentence. Engine finals are cut on short pauses, not on sentence
- * ends, so they are joined into sentences first: a final that does not end a sentence stays open
- * and is shown at the start of the interim line until its sentence ends, another speaker's final
- * arrives, [maxOpenMs] pass or the session stops. Sentences show in English at once; the
- * [CaptionQueue] groups them into batches that [translator] translates, and the Vietnamese text is
- * filled in by caption id, so captions stay in speech order whatever order batches finish. Interim
- * text is never translated.
+ * grows, and one card per sentence. Engine finals are cut on short pauses, not on sentence ends, so
+ * they are joined into cards first: the newest card of a speaker takes more finals until its
+ * sentence ends, another speaker talks or it reaches [MAX_CARD_CHARS]. A card is sent for
+ * translation as soon as its sentence ends, the speaker pauses (`UtteranceEnd`), [maxOpenMs] pass
+ * while it grows, or the session stops; until its first send it is shown at the start of the
+ * interim line. When words join a card after it was sent, it is sent again and the newest
+ * translation wins. The [CaptionQueue] decides LLM or offline per request, and the Vietnamese text
+ * is filled in by caption id, so captions stay in speech order whatever order replies arrive.
+ * Interim text is never translated.
  *
  * [LiveContext] and [CaptionQueue] are not thread-safe: run everything on a scope with a
  * single-threaded dispatcher.
@@ -47,17 +49,17 @@ class LiveSession(
 
   private val context = LiveContext()
   private val queueEvents = Channel<CaptionQueueEvent>(Channel.UNLIMITED)
-  private val pending = ArrayDeque<Long>()
+  private val pending = ArrayDeque<Pair<Long, Int>>()
   private val translations = mutableListOf<Job>()
   private var nextId = 1L
   private var stopped = false
 
-  // The sentence being assembled from finals, and the engine's current interim text after it.
-  private var openText: String? = null
-  private var openSpeaker = 0
-  private var openJob: Job? = null
+  // The newest card, still taking words, and the engine's current interim text after it.
+  private var card: OpenCard? = null
   private var interimText: String? = null
   private var interimSpeaker: Int? = null
+  private val sentVersions = HashMap<Long, Int>()
+  private val filledVersions = HashMap<Long, Int>()
 
   /** Why the speech events ended abnormally (e.g. microphone failure); null otherwise. */
   var failure: Exception? = null
@@ -121,12 +123,12 @@ class LiveSession(
     // The last words were still interim: keep and translate them as a final.
     val tail = interimText?.trim().orEmpty()
     if (tail.isNotEmpty()) {
-      val speaker = interimSpeaker ?: openSpeaker
-      if (openText != null && speaker != openSpeaker) closeOpen()
+      val speaker = interimSpeaker ?: card?.speaker ?: 0
+      if (card?.speaker != speaker) closeCard()
       addPiece(SentencePiece(tail, ended = false), speaker)
     }
     interimText = null
-    closeOpen()
+    closeCard()
     renderTrailing()
     meJob.cancel()
     queueEvents.trySend(CaptionQueueEvent.Stop(nowMs()))
@@ -154,67 +156,101 @@ class LiveSession(
     // The interim line showed these words; the final replaces it.
     interimText = null
     interimSpeaker = null
-    if (openText != null && openSpeaker != event.speakerIndex) closeOpen()
+    if (card?.speaker != event.speakerIndex) closeCard()
     for (piece in SentenceSplitter.split(event.text)) addPiece(piece, event.speakerIndex)
     renderTrailing()
   }
 
   /**
-   * The speaker paused: close the open sentence and flush the batch now instead of waiting for the
-   * queue window, so the Vietnamese follows the English without the extra wait.
+   * The speaker paused: translate the newest card now instead of waiting. The card stays open, so
+   * words that finish its sentence after the pause join it and it is translated again.
    */
   private fun onUtteranceEnd() {
-    closeOpen()
+    sendCard()
     renderTrailing()
     queueEvents.trySend(CaptionQueueEvent.UtteranceEnd(nowMs()))
   }
 
-  /** Adds [piece] to the open sentence of [speaker] and closes it when the piece ends it. */
+  /** Adds [piece] to the open card of [speaker], or starts one, and sends it when it ends. */
   private fun addPiece(piece: SentencePiece, speaker: Int) {
-    val open = openText
+    val open = card
     if (open == null) {
-      openText = piece.text
-      openSpeaker = speaker
-      openJob =
-        scope.launch {
-          delay(maxOpenMs)
-          openJob = null
-          closeOpen()
-          renderTrailing()
-        }
+      card = OpenCard(speaker, piece.text)
     } else {
       val glue = if (piece.text.first() in ".,;:?!…") "" else " "
-      openText = open + glue + piece.text
+      open.text = open.text + glue + piece.text
+      open.id?.let { id ->
+        val text = open.text
+        updateAll { list -> list.map { if (it.id == id) it.copy(english = text) else it } }
+      }
     }
-    if (piece.ended) closeOpen()
+    val current = card ?: return
+    current.dirty = true
+    if (piece.ended || current.text.length >= MAX_CARD_CHARS) {
+      closeCard()
+    } else if (current.timer == null) {
+      current.timer =
+        scope.launch {
+          delay(maxOpenMs)
+          current.timer = null
+          if (card === current) {
+            sendCard()
+            renderTrailing()
+          }
+        }
+    }
   }
 
-  /** Turns the open sentence into a final caption and queues it for translation. */
-  private fun closeOpen() {
-    val text = openText ?: return
-    openText = null
-    openJob?.cancel()
-    openJob = null
-    val speaker = openSpeaker
-    val id = nextId++
+  /** Sends the open card if it changed since it was last sent, then lets it take no more words. */
+  private fun closeCard() {
+    sendCard()
+    card?.timer?.cancel()
+    card = null
+  }
+
+  /**
+   * Shows the open card as a caption (the first time) and queues its current text for translation.
+   * The card stays open; a later send of the same card replaces its translation.
+   */
+  private fun sendCard() {
+    val open = card ?: return
+    open.timer?.cancel()
+    open.timer = null
+    if (!open.dirty) return
+    open.dirty = false
+    val text = open.text
+    val speaker = open.speaker
     val mine = speakers.isMe(speaker)
-    if (mine) hiddenIds += id
-    updateAll { list ->
-      val caption = Caption(id, speaker, text, null, null, isInterim = false)
-      val last = list.lastOrNull()
-      if (last != null && last.isInterim) list.dropLast(1) + caption + last else list + caption
-    }
+    val shown = open.id
+    val id = shown ?: showCard(open, mine)
+    if (shown != null && mine && hiddenIds.add(id)) publish()
     // "Tôi" finals stay English and never reach the translator (saves the free-tier budget).
     if (mine) return
-    pending.addLast(id)
+    val version = (sentVersions[id] ?: 0) + 1
+    sentVersions[id] = version
+    pending.addLast(id to version)
     queueEvents.trySend(CaptionQueueEvent.Final(nowMs(), speaker, text))
   }
 
-  /** Shows the open sentence and the interim text as the one trailing interim line. */
+  /** Adds [open] to the caption list, before the interim line, and returns its new id. */
+  private fun showCard(open: OpenCard, mine: Boolean): Long {
+    val id = nextId++
+    open.id = id
+    if (mine) hiddenIds += id
+    val caption = Caption(id, open.speaker, open.text, null, null, isInterim = false)
+    updateAll { list ->
+      val last = list.lastOrNull()
+      if (last != null && last.isInterim) list.dropLast(1) + caption + last else list + caption
+    }
+    return id
+  }
+
+  /** Shows the unsent open card and the interim text as the one trailing interim line. */
   private fun renderTrailing() {
-    val text = listOfNotNull(openText, interimText).joinToString(" ")
-    val speakerIndex = if (openText != null) openSpeaker else interimSpeaker ?: 0
-    val known = openText != null || interimSpeaker != null
+    val unsent = card?.takeIf { it.id == null }
+    val text = listOfNotNull(unsent?.text, interimText).joinToString(" ")
+    val speakerIndex = unsent?.speaker ?: interimSpeaker ?: 0
+    val known = unsent != null || interimSpeaker != null
     var used = false
     val id = nextId
     updateAll { list ->
@@ -234,8 +270,8 @@ class LiveSession(
   }
 
   private fun onBatch(batch: CaptionBatch) {
-    // Batches leave the queue in speech order, so they own the oldest pending ids.
-    val ids = List(minOf(batch.sentences.size, pending.size)) { pending.removeFirst() }
+    // Batches leave the queue in speech order, so they own the oldest pending sends.
+    val sends = List(minOf(batch.sentences.size, pending.size)) { pending.removeFirst() }
     translations.removeAll { it.isCompleted }
     translations +=
       scope.launch {
@@ -247,19 +283,41 @@ class LiveSession(
           } catch (e: Exception) {
             null
           }
-        if (result != null) fill(ids, result)
+        if (result != null) fill(sends, result)
       }
   }
 
-  private fun fill(ids: List<Long>, result: LiveTranslation) {
+  private fun fill(sends: List<Pair<Long, Int>>, result: LiveTranslation) {
     val source = result.source.toCaptionSource()
-    updateAll { list ->
-      list.map { caption ->
-        val i = ids.indexOf(caption.id)
-        if (i < 0) caption
-        else caption.copy(vietnamese = result.sentences.getOrNull(i)?.vietnamese, source = source)
+    val updates = HashMap<Long, String?>()
+    sends.forEachIndexed { i, (id, version) ->
+      // A reply for an older text of a card never replaces a newer translation.
+      if (version > (filledVersions[id] ?: 0)) {
+        filledVersions[id] = version
+        updates[id] = result.sentences.getOrNull(i)?.vietnamese
       }
     }
+    if (updates.isEmpty()) return
+    updateAll { list ->
+      list.map { caption ->
+        if (caption.id !in updates) caption
+        else caption.copy(vietnamese = updates[caption.id], source = source)
+      }
+    }
+  }
+
+  /** The newest card of [speaker]: it takes more words until its sentence ends. */
+  private class OpenCard(val speaker: Int, var text: String) {
+    /** Caption id once the card has been shown as a caption; null while it is still interim. */
+    var id: Long? = null
+    /** True when the text changed since it was last sent for translation. */
+    var dirty = false
+    var timer: Job? = null
+  }
+
+  private companion object {
+    /** A card this long takes no more words, so one translation request stays small. */
+    const val MAX_CARD_CHARS = 300
   }
 }
 

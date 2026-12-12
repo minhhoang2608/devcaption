@@ -21,12 +21,14 @@ class SessionRecorder(
   private var sessionId: Long = 0
   private var startedAt: Long = 0
   private val segmentIds = mutableMapOf<Long, Long>()
+  private val storedEnglish = mutableMapOf<Long, String>()
   private val storedVietnamese = mutableMapOf<Long, String>()
   private val savedSpeakers = mutableMapOf<Int, SpeakerInfo>()
 
   /** Creates a new session; resets all state of any previous one. */
   suspend fun start() {
     segmentIds.clear()
+    storedEnglish.clear()
     storedVietnamese.clear()
     savedSpeakers.clear()
     startedAt = clock.millis()
@@ -71,6 +73,11 @@ class SessionRecorder(
           ),
         )
       segmentIds[caption.id] = segmentId
+      storedEnglish[caption.id] = caption.english
+    } else if (storedEnglish[caption.id] != caption.english) {
+      // A live card takes more words after a pause; keep the transcript in step with it.
+      repository.updateSegmentEnglish(segmentId, caption.english)
+      storedEnglish[caption.id] = caption.english
     }
     val vi = caption.vietnamese
     val source = caption.source

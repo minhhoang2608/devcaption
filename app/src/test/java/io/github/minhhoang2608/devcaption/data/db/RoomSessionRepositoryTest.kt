@@ -97,6 +97,18 @@ class RoomSessionRepositoryTest {
   }
 
   @Test
+  fun updateEnglishReplacesTextAndIsSearchable() = runBlocking {
+    val id = repo.startSession(1)
+    val seg = repo.appendSegment(id, seg("We deploy"))
+    repo.updateSegmentEnglish(seg, "We deploy to staging on Friday.")
+    val segment = repo.session(id).first()!!.segments.single()
+    assertEquals("We deploy to staging on Friday.", segment.textEn)
+    assertEquals(listOf(id), repo.sessions("staging").first().map { it.id })
+    assertEquals(1, repo.searchSegments(id, "friday").first().size)
+    repo.updateSegmentEnglish(9999, "x")
+  }
+
+  @Test
   fun renamePersistsAcrossReopen() = runBlocking {
     val name = "reopen-test.db"
     context.deleteDatabase(name)

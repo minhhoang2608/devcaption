@@ -59,6 +59,9 @@ abstract class SessionDao {
     engine: String,
   )
 
+  @Query("UPDATE segment SET textEn = :textEn, textEnFolded = :textEnFolded WHERE id = :segmentId")
+  abstract suspend fun updateEnglish(segmentId: Long, textEn: String, textEnFolded: String)
+
   @Query("SELECT sessionId FROM segment WHERE id = :segmentId")
   abstract suspend fun sessionIdOfSegment(segmentId: Long): Long?
 

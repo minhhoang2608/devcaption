@@ -185,7 +185,8 @@ class RealLiveSessionController(
             LiveSession(
               events,
               liveTranslator,
-              CaptionQueue(rateLimiter),
+              // One request per card, so each card is translated as soon as it is shown.
+              CaptionQueue(rateLimiter, maxSentences = 1),
               scope,
               speakers,
               nowMs = nowMs,

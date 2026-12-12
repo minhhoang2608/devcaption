@@ -29,6 +29,12 @@ interface SessionRepository {
    */
   suspend fun appendSegment(sessionId: Long, segment: TranscriptSegment): Long
 
+  /**
+   * Replaces the English text of a segment (a live card grew after it was saved). Does nothing for
+   * an unknown id.
+   */
+  suspend fun updateSegmentEnglish(segmentId: Long, textEn: String)
+
   /** Sets the Vietnamese text and engine of a segment. Does nothing for an unknown id. */
   suspend fun updateSegmentTranslation(segmentId: Long, textVi: String, engine: CaptionSource)
 

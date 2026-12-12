@@ -96,6 +96,15 @@ class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
     return id
   }
 
+  override suspend fun updateSegmentEnglish(segmentId: Long, textEn: String) {
+    state.value =
+      state.value.let { d ->
+        d.copy(
+          segments = d.segments.map { if (it.id == segmentId) it.copy(textEn = textEn) else it }
+        )
+      }
+  }
+
   override suspend fun updateSegmentTranslation(
     segmentId: Long,
     textVi: String,

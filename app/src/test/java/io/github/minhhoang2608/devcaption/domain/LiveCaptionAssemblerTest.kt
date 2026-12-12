@@ -42,6 +42,21 @@ class LiveCaptionAssemblerTest {
       currentTime
     }
 
+  /** One request per card, as the app runs it. */
+  private fun TestScope.perCard(
+    events: kotlinx.coroutines.flow.Flow<SpeechEvent>,
+    translator: LiveTranslator,
+    speakers: SpeakerDirectory = NoSpeakerDirectory,
+  ) =
+    LiveSession(
+      events,
+      translator,
+      CaptionQueue(FakeRateLimiter(), maxSentences = 1),
+      backgroundScope,
+      speakers,
+      nowMs = { currentTime },
+    )
+
   @Test
   fun interim_updates_single_trailing_caption() = runTest {
     val flow = MutableSharedFlow<SpeechEvent>()
@@ -373,5 +388,120 @@ class LiveCaptionAssemblerTest {
     s.join()
     assertEquals(listOf(listOf("We can merge it")), translator.batches.map { it.sentences })
     assertEquals("vi:We can merge it", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun each_card_is_translated_as_soon_as_its_sentence_ends() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Let's ship it.", 0))
+    runCurrent()
+    assertEquals("vi:Let's ship it.", s.captions.value.single().vietnamese)
+    flow.emit(SpeechEvent.Final("QA agrees.", 0))
+    runCurrent()
+    assertEquals(
+      listOf("vi:Let's ship it.", "vi:QA agrees."),
+      s.captions.value.map { it.vietnamese },
+    )
+    assertEquals(listOf(0L, 0L), translator.batches.map { it.flushAtMs })
+    assertTrue(translator.batches.all { it.sentences.size == 1 })
+  }
+
+  @Test
+  fun words_after_a_pause_join_the_card_and_it_is_translated_again() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Three,", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    assertEquals("vi:Three,", s.captions.value.single().vietnamese)
+    flow.emit(SpeechEvent.Final("specifying rules.", 0))
+    runCurrent()
+    val card = s.captions.value.single()
+    assertEquals("Three, specifying rules.", card.english)
+    assertEquals("vi:Three, specifying rules.", card.vietnamese)
+    assertEquals(
+      listOf(listOf("Three,"), listOf("Three, specifying rules.")),
+      translator.batches.map { it.sentences },
+    )
+  }
+
+  @Test
+  fun a_card_keeps_growing_and_is_resent_four_seconds_after_it_changed() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("What action do you want", 0))
+    advanceTimeBy(4_001)
+    runCurrent()
+    assertEquals("vi:What action do you want", s.captions.value.single().vietnamese)
+    flow.emit(SpeechEvent.Final("Claude to take", 0))
+    advanceTimeBy(3_900)
+    runCurrent()
+    assertEquals(1, s.captions.value.size)
+    assertEquals("What action do you want Claude to take", s.captions.value.single().english)
+    assertEquals("vi:What action do you want", s.captions.value.single().vietnamese)
+    advanceTimeBy(200)
+    runCurrent()
+    assertEquals("vi:What action do you want Claude to take", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun a_late_reply_for_older_text_never_replaces_the_newer_translation() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, gated)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Three,", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    flow.emit(SpeechEvent.Final("specifying rules.", 0))
+    runCurrent()
+    assertEquals(2, gated.batches.size)
+    gated.gates[1].complete(Unit)
+    runCurrent()
+    assertEquals("vi:Three, specifying rules.", s.captions.value.single().vietnamese)
+    gated.gates[0].complete(Unit)
+    runCurrent()
+    assertEquals("vi:Three, specifying rules.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun sentence_end_or_speaker_change_starts_a_new_card() = runTest {
+    val translator = FakeLiveTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Done.", 0))
+    flow.emit(SpeechEvent.Final("Next one", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    flow.emit(SpeechEvent.Final("Sure", 1))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    flow.emit(SpeechEvent.Final("thing.", 0))
+    runCurrent()
+    assertEquals(listOf("Done.", "Next one", "Sure", "thing."), s.captions.value.map { it.english })
+    assertEquals(listOf(0, 0, 1, 0), s.captions.value.map { it.speakerIndex })
+    assertTrue(s.captions.value.none { it.vietnamese == null })
+  }
+
+  @Test
+  fun me_cards_keep_growing_hidden_and_are_never_translated() = runTest {
+    val translator = FakeLiveTranslator()
+    val dir = InMemorySpeakerDirectory(SpeakerLabels("Người %d"))
+    dir.setMe(0, true)
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, translator, dir)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("I will", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    flow.emit(SpeechEvent.Final("check it.", 0))
+    runCurrent()
+    assertTrue(translator.batches.isEmpty())
+    assertTrue(s.captions.value.isEmpty())
+    assertEquals(listOf("I will check it."), s.allCaptions.value.map { it.english })
   }
 }
