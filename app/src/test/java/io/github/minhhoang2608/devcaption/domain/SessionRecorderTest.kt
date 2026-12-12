@@ -115,6 +115,24 @@ class SessionRecorderTest {
   }
 
   @Test
+  fun `a card that grows after a pause updates its segment`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val rec = recorder(repo)
+    val captions = MutableStateFlow(listOf(cap(1, "We deploy")))
+    rec.start()
+    val job = launch { rec.observe(captions) }
+    runCurrent()
+    captions.value =
+      listOf(cap(1, "We deploy to staging.", "Triển khai lên staging.", CaptionSource.Online))
+    runCurrent()
+    val id = repo.sessions("").first().single().id
+    val seg = repo.session(id).first()!!.segments.single()
+    assertEquals("We deploy to staging.", seg.textEn)
+    assertEquals("Triển khai lên staging.", seg.textVi)
+    job.cancel()
+  }
+
+  @Test
   fun `interim captions are not stored`() = runTest {
     val repo = FakeSessionRepository.empty()
     val rec = recorder(repo)

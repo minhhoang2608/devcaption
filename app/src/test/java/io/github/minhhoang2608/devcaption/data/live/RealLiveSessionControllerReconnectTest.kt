@@ -188,7 +188,8 @@ class RealLiveSessionControllerReconnectTest {
     val script =
       listOf(
         FakeSpeechEngine.Step(100, SpeechEvent.Final("First one.", 0)),
-        FakeSpeechEngine.Step(100, SpeechEvent.Final("Second one.", 1)),
+        // Each card is its own request: the second card comes later so the first stays newest.
+        FakeSpeechEngine.Step(3_000, SpeechEvent.Final("Second one.", 1)),
         FakeSpeechEngine.Step(10_000, SpeechEvent.Interim("Still talking")),
       )
     val r = rig(factory = { FakeSpeechEngine(script) }, translate = translate)

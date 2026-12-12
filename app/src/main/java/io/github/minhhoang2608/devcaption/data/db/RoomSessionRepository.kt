@@ -71,6 +71,9 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
       )
     )
 
+  override suspend fun updateSegmentEnglish(segmentId: Long, textEn: String) =
+    dao.updateEnglish(segmentId, textEn, textEn.fold())
+
   override suspend fun updateSegmentTranslation(
     segmentId: Long,
     textVi: String,
