@@ -238,6 +238,7 @@ class AppContainer(
     SessionRecordingObserver(
       liveSessionController.state,
       liveSessionController.allCaptions,
+      liveSessionController.sessionNumber,
       recorderFactory = {
         SessionRecorder(sessionRepository, clock, speakers = speakerDirectory.speakers) { startedAt
           ->

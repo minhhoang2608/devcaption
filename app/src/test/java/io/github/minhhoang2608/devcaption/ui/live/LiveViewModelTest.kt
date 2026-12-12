@@ -217,7 +217,8 @@ class LiveViewModelTest {
       vm.onStartStop(true)
       runCurrent()
       assertEquals(ListenState.Idle, vm.state.value.listen)
-      assertEquals("00:00", vm.state.value.timerLabel)
+      // Stopped: the timer keeps its value so the session can continue.
+      assertEquals("00:03", vm.state.value.timerLabel)
       assertEquals(1, spy.starts)
     }
 

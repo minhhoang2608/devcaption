@@ -1,0 +1,48 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Dừng then Bắt đầu nghe continues the session; "Phiên mới" clears it. One session row in Lịch sử.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+- runFlow: subflows/save-keys.yaml
+- tapOn:
+    id: "tab_live"
+- assertNotVisible:
+    id: "action_new_session"
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- assertNotVisible:
+    id: "action_new_session"
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "Bắt đầu nghe"
+- assertVisible:
+    id: "action_new_session"
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "■ Dừng nghe"
+# The captions of the first run stay on screen.
+- assertVisible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+- assertNotVisible:
+    id: "action_new_session"
+- tapOn:
+    id: "live_start_stop"
+- tapOn:
+    id: "action_new_session"
+- assertNotVisible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+- assertNotVisible:
+    id: "action_new_session"
+- tapOn:
+    id: "action_history"
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible:
+      id: "session_item_2"
+    timeout: 10000
+- assertNotVisible:
+    id: "session_item_3"

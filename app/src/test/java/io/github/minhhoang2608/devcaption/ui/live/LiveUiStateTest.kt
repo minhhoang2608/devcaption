@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
+import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
@@ -29,5 +30,16 @@ class LiveUiStateTest {
     assertTrue(s.showRemainingLlm)
     assertFalse(s.copy(usingOffline = true).showRemainingLlm)
     assertFalse(s.copy(remainingLlmCalls = null).showRemainingLlm)
+  }
+
+  @Test
+  fun showNewSession_onlyWhenStoppedWithCaptions() {
+    val caption = Caption(1, 0, "Hello.", null, null, false)
+    assertTrue(LiveUiState(captions = listOf(caption)).showNewSession)
+    assertFalse(LiveUiState().showNewSession)
+    assertFalse(
+      LiveUiState(listen = ListenState.Listening, captions = listOf(caption)).showNewSession
+    )
+    assertFalse(LiveUiState(listen = ListenState.Paused, captions = listOf(caption)).showNewSession)
   }
 }

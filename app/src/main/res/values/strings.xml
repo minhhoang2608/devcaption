@@ -115,6 +115,7 @@
     <string name="key_other_error_no_code">Lỗi: %1$s</string>
     <string name="live_start">Bắt đầu nghe</string>
     <string name="live_stop">■ Dừng nghe</string>
+    <string name="live_new_session">Phiên mới</string>
     <string name="live_self_speaking">Tôi đang nói</string>
     <string name="live_self_speaking_status">Đang tạm ngừng nghe, thả nút để tiếp tục</string>
     <string name="live_mic_title">Cần quyền micro</string>

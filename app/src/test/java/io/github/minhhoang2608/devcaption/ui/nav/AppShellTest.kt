@@ -17,10 +17,19 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.Caption
+import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -242,6 +251,42 @@ class AppShellTest {
     rule.onNodeWithTag("screen_live").assertDoesNotExist()
   }
 
+  private class StoppedWithCaptions(scope: CoroutineScope) :
+    LiveSessionController by FakeLiveSessionController(scope) {
+    override val state = MutableStateFlow(ListenState.Idle)
+    override val captions = MutableStateFlow(listOf(hello))
+    var newSessions = 0
+
+    override fun newSession() {
+      newSessions++
+      captions.value = emptyList()
+    }
+  }
+
+  @Test
+  fun newSessionIcon_onLiveTabOnlyWhileStoppedWithCaptions() {
+    val live = StoppedWithCaptions(CoroutineScope(Dispatchers.Unconfined))
+    rule.setContent {
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(bothKeys),
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+          liveSessionController = live,
+        )
+      }
+    }
+    rule.onNodeWithTag("action_new_session").assertDoesNotExist()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithContentDescription("Phiên mới").assertIsDisplayed().performClick()
+    assertEquals(1, live.newSessions)
+    rule.onNodeWithTag("action_new_session").assertDoesNotExist()
+    live.captions.value = listOf(hello)
+    live.state.value = ListenState.Listening
+    rule.waitForIdle()
+    rule.onNodeWithTag("action_new_session").assertDoesNotExist()
+  }
+
   @Test
   fun topBarActions_showWithEmptyKeyStore() {
     show(keys = emptyMap())
@@ -249,3 +294,5 @@ class AppShellTest {
     rule.onNodeWithTag("action_history").assertIsDisplayed()
   }
 }
+
+private val hello = Caption(1, 0, "Hello.", "Xin chào.", CaptionSource.Online, false)

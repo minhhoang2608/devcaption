@@ -153,8 +153,17 @@ class RealLiveSessionControllerTest {
     assertEquals(2, r.c.elapsedSeconds.value)
     assertEquals(ListenState.Listening, r.c.state.value)
     r.c.stop()
-    assertEquals(0, r.c.elapsedSeconds.value)
+    // The timer keeps its value: the next start continues the session.
+    assertEquals(2, r.c.elapsedSeconds.value)
     assertEquals(ListenState.Idle, r.c.state.value)
+    advanceTimeBy(3_000)
+    assertEquals(2, r.c.elapsedSeconds.value)
+    r.c.start()
+    advanceTimeBy(1_100)
+    assertEquals(3, r.c.elapsedSeconds.value)
+    r.c.stop()
+    r.c.newSession()
+    assertEquals(0, r.c.elapsedSeconds.value)
   }
 
   @Test
@@ -183,7 +192,7 @@ class RealLiveSessionControllerTest {
     r.c.stop()
     val after = r.speech.frames
     assertEquals(ListenState.Idle, r.c.state.value)
-    assertEquals(0, r.c.elapsedSeconds.value)
+    assertEquals(2, r.c.elapsedSeconds.value)
     assertEquals(0f, r.c.audioLevel.value)
     assertTrue(r.speech.closed)
     assertEquals(1, r.launcher.stopped)
@@ -446,15 +455,34 @@ class RealLiveSessionControllerTest {
   }
 
   @Test
-  fun captionsClearedOnNextStart() = runTest {
+  fun captionsClearedOnlyByNewSession() = runTest {
     val c = scripted()
     c.start()
     advanceTimeBy(1_100)
     runCurrent()
     c.stop()
     assertEquals(1, c.captions.value.size)
+    assertEquals(1, c.sessionNumber.value)
     c.start()
+    assertEquals(1, c.captions.value.size)
+    assertEquals(1, c.sessionNumber.value)
+    c.stop()
+    c.newSession()
     assertTrue(c.captions.value.isEmpty())
+    assertTrue(c.allCaptions.value.isEmpty())
+    c.start()
+    assertEquals(2, c.sessionNumber.value)
+    c.stop()
+  }
+
+  @Test
+  fun newSessionIsIgnoredWhileListening() = runTest {
+    val c = scripted()
+    c.start()
+    advanceTimeBy(1_100)
+    runCurrent()
+    c.newSession()
+    assertEquals(1, c.captions.value.size)
     c.stop()
   }
 
@@ -492,6 +520,7 @@ class RealLiveSessionControllerTest {
     assertEquals(listOf("From A."), c.captions.value.map { it.english })
     assertEquals(1, c.captions.value.single().speakerIndex)
     c.stop()
+    c.newSession()
     c.start()
     assertTrue(c.captions.value.isEmpty())
     runCurrent()
@@ -499,6 +528,57 @@ class RealLiveSessionControllerTest {
     assertEquals("From B.", b.english)
     assertEquals(0, b.speakerIndex)
     assertEquals("Người 1", SpeakerLabels("Người %d").label(b.speakerIndex))
+    c.stop()
+  }
+
+  @Test
+  fun startAfterStopContinuesTheSession() = runTest {
+    val rounds =
+      ArrayDeque(listOf(SpeechEvent.Final("From A.", 1), SpeechEvent.Final("From B.", 0)))
+    val oneFinalPerRun =
+      object : SpeechEngine {
+        override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> =
+          kotlinx.coroutines.flow.flow {
+            emit(rounds.removeFirst())
+            audio.collect {}
+          }
+
+        override fun keepAlive() = Unit
+
+        override fun close() = Unit
+      }
+    val dir =
+      io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory(SpeakerLabels("Người %d"))
+    val c =
+      RealLiveSessionController(
+        FakeAudioSource(),
+        { oneFinalPerRun },
+        FakeLiveTranslator(mapOf("From A." to "Từ A.", "From B." to "Từ B.")),
+        FakeRateLimiter(),
+        RecordingLauncher(),
+        this,
+        FakeUsageCounter(),
+        clockAt(base),
+        FakeSettingsRepository(),
+        { testScheduler.currentTime },
+        speakers = dir,
+      )
+    c.start()
+    runCurrent()
+    dir.rename(1, "Sarah")
+    advanceTimeBy(2_100)
+    c.stop()
+    runCurrent()
+    c.start()
+    advanceTimeBy(1_100)
+    runCurrent()
+    assertEquals(listOf("From A.", "From B."), c.captions.value.map { it.english })
+    assertEquals(listOf("Từ A.", "Từ B."), c.captions.value.map { it.vietnamese })
+    assertEquals(2, c.captions.value.map { it.id }.distinct().size)
+    assertEquals(listOf("From A.", "From B."), c.allCaptions.value.map { it.english })
+    assertEquals("Sarah", dir.displayName(1))
+    assertEquals(3, c.elapsedSeconds.value)
+    assertEquals(1, c.sessionNumber.value)
     c.stop()
   }
 
@@ -546,6 +626,12 @@ class RealLiveSessionControllerTest {
     dir.rename(0, "Sarah")
     c.stop()
     runCurrent()
+    // Continuing the session keeps the names; a new session starts with an empty directory.
+    c.start()
+    runCurrent()
+    assertEquals("Sarah", dir.displayName(0))
+    c.stop()
+    c.newSession()
     c.start()
     runCurrent()
     assertTrue(dir.speakers.value.isEmpty())

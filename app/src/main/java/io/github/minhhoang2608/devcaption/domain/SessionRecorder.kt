@@ -20,6 +20,11 @@ class SessionRecorder(
 ) {
   private var sessionId: Long = 0
   private var startedAt: Long = 0
+
+  // Time recorded by earlier runs of this session, and when the current run began.
+  private var earlierMs: Long = 0
+  private var runStartedAt: Long = 0
+  private var running = false
   private val segmentIds = mutableMapOf<Long, Long>()
   private val storedEnglish = mutableMapOf<Long, String>()
   private val storedVietnamese = mutableMapOf<Long, String>()
@@ -32,9 +37,24 @@ class SessionRecorder(
     storedVietnamese.clear()
     savedSpeakers.clear()
     startedAt = clock.millis()
+    earlierMs = 0
+    runStartedAt = startedAt
+    running = true
     sessionId = repository.startSession(startedAt)
     repository.renameSession(sessionId, titleFor(startedAt))
   }
+
+  /**
+   * Continues the session after [stop]: new segments go to the same session, and the time between
+   * [stop] and this call does not count toward its duration.
+   */
+  fun resume() {
+    if (running) return
+    runStartedAt = clock.millis()
+    running = true
+  }
+
+  private fun elapsedMs() = earlierMs + (if (running) clock.millis() - runStartedAt else 0L)
 
   /**
    * Collects [captions] until cancelled. Interim captions are never stored. Pass the full list
@@ -66,7 +86,7 @@ class SessionRecorder(
             id = 0,
             sessionId = sessionId,
             speakerIndex = caption.speakerIndex,
-            startMs = clock.millis() - startedAt,
+            startMs = elapsedMs(),
             textEn = caption.english,
             textVi = null,
             engine = null,
@@ -87,8 +107,10 @@ class SessionRecorder(
     }
   }
 
-  /** Stores the wall-clock duration since [start]. */
+  /** Stores the duration: wall-clock time since [start], without the time it was stopped. */
   suspend fun stop() {
-    repository.finishSession(sessionId, ((clock.millis() - startedAt) / 1000).toInt())
+    earlierMs = elapsedMs()
+    running = false
+    repository.finishSession(sessionId, (earlierMs / 1000).toInt())
   }
 }
