@@ -10,7 +10,6 @@ import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 data class LiveUiState(
   val listen: ListenState = ListenState.Idle,
   val elapsedSeconds: Int = 0,
-  val audioLevel: Float = 0f,
   val micDenied: Boolean = false,
   val tabVisible: Boolean = true,
   val captions: List<Caption> = emptyList(),
