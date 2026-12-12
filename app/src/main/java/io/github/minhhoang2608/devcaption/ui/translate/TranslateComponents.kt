@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.ProtectedSegments
-import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.ui.theme.BannerAction
@@ -170,13 +169,7 @@ internal fun ResultBox(
     ) {
       val code = remember(state.result) { ProtectedSegments.protectedRanges(state.result) }
       Text(
-        highlighted(
-          state.result,
-          state.highlights,
-          colors,
-          code,
-          MaterialTheme.colorScheme.onSurface,
-        ),
+        withInlineCode(state.result, colors, code, MaterialTheme.colorScheme.onSurface),
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.testTag("translate_result"),
       )
@@ -265,13 +258,12 @@ internal fun ActionPill(
 }
 
 /**
- * [text] with glossary [spans] highlighted and the protected [code] ranges (code, commands, URLs,
- * identifiers kept byte for byte) set as inline code: monospace 12sp on `code-bg`, in [codeFg].
- * Terms are applied last, so they win where both overlap.
+ * [text] with the protected [code] ranges (code, commands, URLs, identifiers kept byte for byte)
+ * set as inline code: monospace 12sp on `code-bg`, in [codeFg]. Kept glossary terms are plain text
+ * like the rest of the result (owner's decision, #319).
  */
-internal fun highlighted(
+internal fun withInlineCode(
   text: String,
-  spans: List<TermSpan>,
   colors: DevCaptionColors,
   code: List<IntRange> = emptyList(),
   codeFg: Color = Color.Unspecified,
@@ -286,11 +278,6 @@ internal fun highlighted(
     )
   for (r in code) {
     if (r.first in 0..r.last && r.last < text.length) addStyle(codeStyle, r.first, r.last + 1)
-  }
-  val style =
-    SpanStyle(background = colors.termBg, color = colors.termFg, fontWeight = FontWeight.SemiBold)
-  for (s in spans) {
-    if (s.start in 0 until s.end && s.end <= text.length) addStyle(style, s.start, s.end)
   }
 }
 
