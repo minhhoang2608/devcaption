@@ -227,6 +227,42 @@ class LiveTranslatorTest {
     assertEquals(LiveWarning.ModelError, r.warning)
   }
 
+  /** Answers like [Online] and reports [reasoning] tokens for each model. */
+  private class Thinking(private val reasoning: Map<String, Int>) : PromptCompletionEngine {
+    val models = mutableListOf<String>()
+
+    override suspend fun complete(prompt: Prompt, model: String): TranslateResult {
+      models += model
+      return TranslateResult(
+        "xin chào",
+        TranslationSource.OPENROUTER,
+        model = model,
+        reasoningTokens = reasoning[model],
+      )
+    }
+  }
+
+  @Test
+  fun aModelThatKeepsThinkingIsSkippedForLaterCards() = runTest {
+    val online = Thinking(mapOf("a" to 633, "b" to 0))
+    val t = translator(online)
+    val first = t.translate(batch("hi"), LiveContext())
+    t.translate(batch("there"), LiveContext())
+    t.translate(batch("again"), LiveContext())
+    assertEquals(listOf("a", "b", "b"), online.models)
+    // The card that showed the thinking is still translated online.
+    assertEquals(LiveSource.Online, first.source)
+    assertEquals(633, first.reasoningTokens)
+  }
+
+  @Test
+  fun everyModelThinkingStillUsesTheFirstOne() = runTest {
+    val online = Thinking(mapOf("a" to 500, "b" to 500))
+    val t = translator(online)
+    repeat(3) { t.translate(batch("hi"), LiveContext()) }
+    assertEquals(listOf("a", "b", "a"), online.models)
+  }
+
   @Test
   fun onlineTranslationHasNoWarning() = runTest {
     val r = translator(Online { _, _ -> "xin chào" }).translate(batch("hi"), LiveContext())
