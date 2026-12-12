@@ -51,6 +51,7 @@ import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
@@ -216,7 +217,7 @@ fun LiveScreen(
             }
             if (state.showOfflineLabel) {
               Text(
-                stringResource(R.string.live_using_offline),
+                offlineText(state.offlineReason),
                 modifier = Modifier.testTag("live_offline_label"),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -279,6 +280,23 @@ private fun PillButton(text: String, fill: Color, onClick: () -> Unit, modifier:
   ) {
     Text(text, fontWeight = FontWeight.Bold)
   }
+}
+
+@Composable
+private fun offlineText(reason: LiveWarning?): String {
+  val res =
+    when (reason) {
+      LiveWarning.PerMinuteLimit -> R.string.live_offline_per_minute
+      LiveWarning.DailyCap -> R.string.live_offline_daily_cap
+      LiveWarning.OfflineOnly -> R.string.live_offline_only
+      LiveWarning.NoKey -> R.string.live_offline_no_key
+      LiveWarning.InvalidKey -> R.string.live_offline_invalid_key
+      LiveWarning.Timeout -> R.string.live_offline_timeout
+      LiveWarning.ModelError -> R.string.live_offline_model_error
+      LiveWarning.OfflinePackMissing -> R.string.live_offline_pack_missing
+      null -> R.string.live_using_offline
+    }
+  return stringResource(res)
 }
 
 @Composable

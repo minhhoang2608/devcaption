@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,6 +28,7 @@ class FakeLiveSessionController(
   private val _selfSpeaking = MutableStateFlow(false)
   private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
   private val _usingOffline = MutableStateFlow(false)
+  private val _offlineReason = MutableStateFlow<LiveWarning?>(null)
   private val _engine = MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
   private val _speechError = MutableStateFlow<SpeechUnavailable?>(null)
   private val _sessionNumber = MutableStateFlow(0)
@@ -50,6 +52,7 @@ class FakeLiveSessionController(
 
   override val connection: StateFlow<ConnectionState> = _connection
   override val usingOffline: StateFlow<Boolean> = _usingOffline
+  override val offlineReason: StateFlow<LiveWarning?> = _offlineReason
 
   /** Scripted drop: Connected → Reconnecting(1), then the attempt counter increments. */
   fun simulateDisconnect() {
@@ -67,8 +70,9 @@ class FakeLiveSessionController(
     _connection.value = ConnectionState.Connected
   }
 
-  fun setUsingOffline(value: Boolean) {
+  fun setUsingOffline(value: Boolean, reason: LiveWarning? = null) {
     _usingOffline.value = value
+    _offlineReason.value = reason.takeIf { value }
   }
 
   override val activeEngine: StateFlow<ActiveSpeechEngine> = _engine
@@ -99,6 +103,7 @@ class FakeLiveSessionController(
     _level.value = LEVEL
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
+    _offlineReason.value = null
     _engine.value = ActiveSpeechEngine.DEEPGRAM
     _speechError.value = null
     launchTicker()
@@ -126,6 +131,7 @@ class FakeLiveSessionController(
     _level.value = 0f
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
+    _offlineReason.value = null
   }
 
   override fun newSession() {

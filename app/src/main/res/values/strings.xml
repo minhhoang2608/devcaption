@@ -132,6 +132,14 @@
     <string name="live_notif_channel">Phiên dịch trực tiếp</string>
     <string name="live_reconnecting">Mất kết nối, đang thử lại</string>
     <string name="live_using_offline">đang dùng offline</string>
+    <string name="live_offline_per_minute">Offline: quá 18 lượt dịch/phút</string>
+    <string name="live_offline_daily_cap">Offline: hết lượt dịch hôm nay</string>
+    <string name="live_offline_only">Offline: đang bật chỉ dùng offline</string>
+    <string name="live_offline_no_key">Offline: chưa có khóa OpenRouter</string>
+    <string name="live_offline_invalid_key">Offline: khóa OpenRouter không hợp lệ</string>
+    <string name="live_offline_timeout">Offline: mô hình phản hồi quá 6 giây</string>
+    <string name="live_offline_model_error">Offline: mô hình lỗi, đang dùng ML Kit</string>
+    <string name="live_offline_pack_missing">Offline: chưa tải gói dịch offline</string>
     <string name="live_engine_deepgram">Deepgram · Nova-3</string>
     <string name="live_llm_remaining">LLM còn %1$d lượt</string>
     <string name="live_using_soniox">Đang dùng Soniox (dự phòng)</string>

@@ -292,6 +292,7 @@ class LiveSession(
 
   private fun fill(sends: List<Pair<Long, Int>>, result: LiveTranslation) {
     val source = result.source.toCaptionSource()
+    val reason = result.warning.takeIf { source == CaptionSource.Offline }
     val updates = HashMap<Long, String?>()
     sends.forEachIndexed { i, (id, version) ->
       // A reply for an older text of a card never replaces a newer translation.
@@ -304,7 +305,7 @@ class LiveSession(
     updateAll { list ->
       list.map { caption ->
         if (caption.id !in updates) caption
-        else caption.copy(vietnamese = updates[caption.id], source = source)
+        else caption.copy(vietnamese = updates[caption.id], source = source, offlineReason = reason)
       }
     }
   }

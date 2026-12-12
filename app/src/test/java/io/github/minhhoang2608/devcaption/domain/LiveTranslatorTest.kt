@@ -122,6 +122,7 @@ class LiveTranslatorTest {
     assertEquals("offline:hi", r.sentences[0].vietnamese)
     assertEquals(0, llm())
     assertEquals(1, usage.lastDays(clock.instant(), 1).single().offlineCalls)
+    assertEquals(LiveWarning.PerMinuteLimit, r.warning)
   }
 
   @Test
@@ -131,6 +132,7 @@ class LiveTranslatorTest {
     val r = translator(online).translate(batch("hi"), LiveContext())
     assertEquals(0, online.prompts.size)
     assertEquals(LiveSource.Offline, r.source)
+    assertEquals(LiveWarning.OfflineOnly, r.warning)
   }
 
   @Test
@@ -150,6 +152,7 @@ class LiveTranslatorTest {
     assertEquals(0, online.prompts.size)
     assertEquals(LiveSource.Offline, r.source)
     assertEquals(0, llm())
+    assertEquals(LiveWarning.DailyCap, r.warning)
   }
 
   @Test
@@ -162,6 +165,7 @@ class LiveTranslatorTest {
     assertEquals(LiveSource.Offline, r.source)
     assertEquals(6_000, currentTime)
     assertEquals(1, llm())
+    assertEquals(LiveWarning.Timeout, r.warning)
   }
 
   @Test
@@ -181,7 +185,31 @@ class LiveTranslatorTest {
       val r = translator(Online { _, _ -> throw e }).translate(batch("hi"), LiveContext())
       assertEquals(LiveSource.Offline, r.source, e.toString())
       assertEquals("offline:hi", r.sentences[0].vietnamese)
+      val expected =
+        when (e) {
+          is InvalidKey -> LiveWarning.InvalidKey
+          is Timeout -> LiveWarning.Timeout
+          else -> LiveWarning.ModelError
+        }
+      assertEquals(expected, r.warning, e.toString())
     }
+  }
+
+  @Test
+  fun noModelLeftGoesOfflineWithModelError() = runTest {
+    availability.markUnavailable("a")
+    availability.markUnavailable("b")
+    val online = Online { _, _ -> "x" }
+    val r = translator(online).translate(batch("hi"), LiveContext())
+    assertEquals(0, online.prompts.size)
+    assertEquals(LiveWarning.ModelError, r.warning)
+  }
+
+  @Test
+  fun onlineTranslationHasNoWarning() = runTest {
+    val r = translator(Online { _, _ -> "xin chào" }).translate(batch("hi"), LiveContext())
+    assertEquals(LiveSource.Online, r.source)
+    assertNull(r.warning)
   }
 
   @Test
@@ -196,6 +224,7 @@ class LiveTranslatorTest {
       translator(Online { _, _ -> throw ModelNotFound() }).translate(batch("hi"), LiveContext())
     assertEquals(LiveSource.Offline, r.source)
     assertTrue("a" in availability.unavailable.first())
+    assertEquals(LiveWarning.ModelError, r.warning)
   }
 
   @Test

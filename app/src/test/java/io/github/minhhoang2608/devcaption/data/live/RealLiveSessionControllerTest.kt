@@ -8,7 +8,11 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveSentence
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
+import io.github.minhhoang2608.devcaption.domain.LiveSource
+import io.github.minhhoang2608.devcaption.domain.LiveTranslation
+import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
@@ -26,6 +30,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -655,6 +660,56 @@ class RealLiveSessionControllerTest {
     runCurrent()
     assertEquals(2, c.allCaptions.value.size)
     assertEquals(listOf(1), c.captions.value.map { it.speakerIndex })
+    c.stop()
+  }
+
+  @Test
+  fun offlineReasonFollowsTheNewestTranslatedCaption() = runTest {
+    val translator = FakeLiveTranslator()
+    translator.enqueue(
+      LiveTranslation(
+        listOf(LiveSentence("One.", "Một.")),
+        LiveSource.Offline,
+        warning = LiveWarning.Timeout,
+      )
+    )
+    val speech =
+      object : SpeechEngine {
+        override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> =
+          kotlinx.coroutines.flow.flow {
+            kotlinx.coroutines.delay(1_000)
+            emit(SpeechEvent.Final("One.", 0))
+            kotlinx.coroutines.delay(4_000)
+            emit(SpeechEvent.Final("Two.", 0))
+            audio.collect {}
+          }
+
+        override fun close() {}
+      }
+    val c =
+      RealLiveSessionController(
+        FakeAudioSource(),
+        { speech },
+        translator,
+        FakeRateLimiter(),
+        RecordingLauncher(),
+        this,
+        FakeUsageCounter(),
+        clockAt(base),
+        FakeSettingsRepository(),
+        { testScheduler.currentTime },
+      )
+    c.start()
+    advanceTimeBy(1_500)
+    runCurrent()
+    assertEquals(LiveWarning.Timeout, c.captions.value.single().offlineReason)
+    assertTrue(c.usingOffline.value)
+    assertEquals(LiveWarning.Timeout, c.offlineReason.value)
+    advanceTimeBy(4_000)
+    runCurrent()
+    assertEquals(listOf("Một.", "vi:Two."), c.captions.value.map { it.vietnamese })
+    assertFalse(c.usingOffline.value)
+    assertNull(c.offlineReason.value)
     c.stop()
   }
 }

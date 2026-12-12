@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.live
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 
@@ -17,6 +18,7 @@ data class LiveUiState(
   val captionSizeEnSp: Int = 14,
   val reconnecting: Boolean = false,
   val usingOffline: Boolean = false,
+  val offlineReason: LiveWarning? = null,
   val activeEngine: ActiveSpeechEngine = ActiveSpeechEngine.DEEPGRAM,
   val speechError: SpeechUnavailable? = null,
   val selfSpeaking: Boolean = false,

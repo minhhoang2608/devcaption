@@ -11,6 +11,7 @@ import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
@@ -42,6 +43,7 @@ private data class NetworkState(
   val offline: Boolean,
   val engine: ActiveSpeechEngine,
   val error: SpeechUnavailable?,
+  val offlineReason: LiveWarning?,
 )
 
 class LiveViewModel(
@@ -73,8 +75,9 @@ class LiveViewModel(
       controller.usingOffline,
       controller.activeEngine,
       controller.speechError,
-    ) { conn, offline, engine, error ->
-      NetworkState(conn is ConnectionState.Reconnecting, offline, engine, error)
+      controller.offlineReason,
+    ) { conn, offline, engine, error, reason ->
+      NetworkState(conn is ConnectionState.Reconnecting, offline, engine, error, reason)
     }
 
   private val withSettings =
@@ -117,6 +120,7 @@ class LiveViewModel(
           speakers = speakers,
           reconnecting = net.reconnecting,
           usingOffline = net.offline,
+          offlineReason = net.offlineReason,
           activeEngine = net.engine,
           speechError = net.error,
           selfSpeaking = self,
