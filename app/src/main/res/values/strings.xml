@@ -101,6 +101,9 @@
     <string name="pref_offline_only_subtitle">Không gửi văn bản lên OpenRouter, chỉ dịch bằng ML Kit trên máy.</string>
     <string name="pref_show_latency">Hiện thời gian dịch</string>
     <string name="pref_show_latency_subtitle">Ghi dưới mỗi thẻ Trực tiếp bản dịch mất bao lâu, để đo tốc độ.</string>
+    <string name="pref_copy_latency">Sao chép log thời gian dịch</string>
+    <string name="pref_copy_latency_done">Đã sao chép %1$d dòng đo gần nhất.</string>
+    <string name="pref_copy_latency_empty">Chưa có số đo nào. Hãy dùng Trực tiếp rồi bấm lại.</string>
     <string name="pack_section_title">Gói dịch offline</string>
     <string name="pack_title">Gói dịch Anh ↔ Việt (ML Kit)</string>
     <string name="pack_not_downloaded">Chưa tải gói dịch offline.</string>

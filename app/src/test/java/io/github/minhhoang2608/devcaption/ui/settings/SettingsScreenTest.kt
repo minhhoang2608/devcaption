@@ -353,4 +353,31 @@ class SettingsScreenTest {
     rule.onNodeWithTag("pref_show_latency").performClick()
     assertEquals(true, toggled)
   }
+
+  @Test
+  fun copyLatencyButton_callsAction_andShowsResult() {
+    var taps = 0
+    showPrefs(PrefsState(), PrefsActions(onCopyLatencyLog = { taps++ }))
+    rule.onNodeWithText("Sao chép log thời gian dịch").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithTag("pref_copy_latency_result").assertDoesNotExist()
+    rule.onNodeWithTag("pref_copy_latency").performClick()
+    assertEquals(1, taps)
+  }
+
+  @Test
+  fun copyLatencyResult_saysCountOrNothingYet() {
+    var prefs by mutableStateOf(PrefsState(latencyCopiedLines = 12))
+    rule.setContent {
+      DevCaptionTheme { SettingsScreen(SettingsUiState(prefs = prefs), { _, _ -> }, {}, {}) }
+    }
+    rule
+      .onNodeWithTag("pref_copy_latency_result")
+      .performScrollTo()
+      .assertTextEquals("Đã sao chép 12 dòng đo gần nhất.")
+    prefs = PrefsState(latencyCopiedLines = 0)
+    rule
+      .onNodeWithTag("pref_copy_latency_result")
+      .performScrollTo()
+      .assertTextEquals("Chưa có số đo nào. Hãy dùng Trực tiếp rồi bấm lại.")
+  }
 }

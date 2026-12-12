@@ -472,4 +472,40 @@ class SettingsViewModelTest {
       assertTrue(repo.settings.first().showLatency)
       assertTrue(vm.state.value.prefs.showLatency)
     }
+
+  private fun TestScope.vmWithLatency(lines: List<String>, copied: MutableList<String>) =
+    SettingsViewModel(
+        store,
+        checker,
+        repo,
+        FakeModelCatalog(models),
+        FakeModelListManager(repo, availability, models.toSet()),
+        availability,
+        pack,
+        dispatcher,
+        latencyLines = { lines },
+        clipboard = { copied += it },
+      )
+      .also { advanceUntilIdle() }
+
+  @Test
+  fun copyLatencyLog_copiesLinesOldestFirst_andReportsCount() =
+    runTest(dispatcher) {
+      val copied = mutableListOf<String>()
+      val vm = vmWithLatency(listOf("10:00:01 card=1", "10:00:02 card=2"), copied)
+      assertNull(vm.state.value.prefs.latencyCopiedLines)
+      vm.onCopyLatencyLog()
+      assertEquals(listOf("10:00:01 card=1\n10:00:02 card=2"), copied)
+      assertEquals(2, vm.state.value.prefs.latencyCopiedLines)
+    }
+
+  @Test
+  fun copyLatencyLog_withNoLines_copiesNothing_andReportsZero() =
+    runTest(dispatcher) {
+      val copied = mutableListOf<String>()
+      val vm = vmWithLatency(emptyList(), copied)
+      vm.onCopyLatencyLog()
+      assertTrue(copied.isEmpty())
+      assertEquals(0, vm.state.value.prefs.latencyCopiedLines)
+    }
 }
