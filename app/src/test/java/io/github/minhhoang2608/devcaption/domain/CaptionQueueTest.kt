@@ -76,6 +76,17 @@ class CaptionQueueTest {
   }
 
   @Test
+  fun `a stop that is not the last flushes and keeps the queue open`() {
+    val q = queue()
+    q.onEvent(Final(100, 0, "a"))
+    val first = q.onEvent(CaptionQueueEvent.Stop(200, last = false)).single()
+    assertEquals(CaptionFlushReason.Stop, first.reason)
+    q.onEvent(Final(300, 0, "b"))
+    assertEquals(listOf("b"), q.onEvent(CaptionQueueEvent.Stop(400)).single().sentences)
+    assertTrue(q.onEvent(Final(500, 0, "c")).isEmpty())
+  }
+
+  @Test
   fun `stop on empty queue emits nothing`() {
     assertTrue(queue().onEvent(CaptionQueueEvent.Stop(0)).isEmpty())
   }

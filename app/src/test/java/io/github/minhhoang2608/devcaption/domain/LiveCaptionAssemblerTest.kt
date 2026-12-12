@@ -453,22 +453,109 @@ class LiveCaptionAssemblerTest {
   }
 
   @Test
-  fun a_late_reply_for_older_text_never_replaces_the_newer_translation() = runTest {
+  fun a_card_that_grows_three_times_during_one_slow_reply_makes_two_requests() = runTest {
     val gated = GatedTranslator()
     val flow = MutableSharedFlow<SpeechEvent>()
     val s = perCard(flow, gated)
     runCurrent()
     flow.emit(SpeechEvent.Final("Three,", 0))
     flow.emit(SpeechEvent.UtteranceEnd)
-    flow.emit(SpeechEvent.Final("specifying rules.", 0))
+    runCurrent()
+    // The card grows at a pause, at another pause and when its sentence ends (it closes).
+    flow.emit(SpeechEvent.Final("specifying", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    flow.emit(SpeechEvent.Final("the rules", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    flow.emit(SpeechEvent.Final("for it.", 0))
+    runCurrent()
+    assertEquals(1, gated.batches.size)
+    gated.gates[0].complete(Unit)
+    runCurrent()
+    assertEquals("vi:Three,", s.captions.value.single().vietnamese)
+    assertEquals(
+      listOf(listOf("Three,"), listOf("Three, specifying the rules for it.")),
+      gated.batches.map { it.sentences },
+    )
+    gated.gates[1].complete(Unit)
+    runCurrent()
+    assertEquals("vi:Three, specifying the rules for it.", s.captions.value.single().vietnamese)
+    assertEquals(2, gated.batches.size)
+  }
+
+  @Test
+  fun a_failed_request_still_sends_the_newest_text_of_its_card() = runTest {
+    val translator =
+      object : LiveTranslator {
+        val batches = mutableListOf<CaptionBatch>()
+        val gate = CompletableDeferred<Unit>()
+
+        override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
+          batches += batch
+          if (batches.size == 1) {
+            gate.await()
+            error("network")
+          }
+          return LiveTranslation(
+            batch.sentences.map { LiveSentence(it, "vi:$it") },
+            LiveSource.Online,
+          )
+        }
+      }
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, translator)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("we can", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("ship it.", 0))
+    runCurrent()
+    assertEquals(1, translator.batches.size)
+    translator.gate.complete(Unit)
+    runCurrent()
+    assertEquals("vi:we can ship it.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun two_different_cards_still_translate_at_the_same_time() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, gated)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Let's ship it.", 0))
+    flow.emit(SpeechEvent.Final("QA agrees.", 1))
     runCurrent()
     assertEquals(2, gated.batches.size)
     gated.gates[1].complete(Unit)
     runCurrent()
-    assertEquals("vi:Three, specifying rules.", s.captions.value.single().vietnamese)
+    assertEquals(listOf(null, "vi:QA agrees."), s.captions.value.map { it.vietnamese })
     gated.gates[0].complete(Unit)
     runCurrent()
-    assertEquals("vi:Three, specifying rules.", s.captions.value.single().vietnamese)
+    assertEquals(
+      listOf("vi:Let's ship it.", "vi:QA agrees."),
+      s.captions.value.map { it.vietnamese },
+    )
+  }
+
+  @Test
+  fun a_card_that_changes_while_its_request_runs_at_stop_is_still_translated() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = perCard(flow, gated)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("we can", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    flow.emit(SpeechEvent.Interim("ship it", 0))
+    runCurrent()
+    s.stop()
+    runCurrent()
+    assertEquals(1, gated.batches.size)
+    gated.gates[0].complete(Unit)
+    runCurrent()
+    assertEquals(listOf("we can", "we can ship it"), gated.batches.map { it.sentences.single() })
+    gated.gates[1].complete(Unit)
+    s.join()
+    assertEquals("vi:we can ship it", s.captions.value.single().vietnamese)
   }
 
   @Test
@@ -564,15 +651,16 @@ class LiveCaptionAssemblerTest {
     flow.emit(SpeechEvent.Final("on Thursday.", 0))
     runCurrent()
     advanceTimeBy(1_301)
-    // The first reply is ready; the second send is still running.
+    // The first reply is ready; the newest text waited for it and is sent now.
     assertEquals(listOf(1), entries.map { it.send })
-    assertEquals(1, entries[0].inflight)
-    advanceTimeBy(200)
+    assertEquals(0, entries[0].inflight)
+    advanceTimeBy(1_500)
     val second = entries.last()
     assertEquals(2, second.send)
     assertEquals(1_500L, second.waitMs)
     assertNull(second.firstMs)
     assertEquals(2, second.sendsLastMin)
     assertEquals(1_500L, s.captions.value.single().latencyMs)
+    assertEquals("vi:we can ship on Thursday.", s.captions.value.single().vietnamese)
   }
 }

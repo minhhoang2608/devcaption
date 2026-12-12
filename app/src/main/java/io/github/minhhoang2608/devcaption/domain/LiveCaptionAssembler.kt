@@ -21,9 +21,11 @@ import kotlinx.coroutines.launch
  * translation as soon as its sentence ends, the speaker pauses (`UtteranceEnd`), [maxOpenMs] pass
  * while it grows, or the session stops; until its first send it is shown at the start of the
  * interim line. When words join a card after it was sent, it is sent again and the newest
- * translation wins. The [CaptionQueue] decides LLM or offline per request, and the Vietnamese text
- * is filled in by caption id, so captions stay in speech order whatever order replies arrive.
- * Interim text is never translated.
+ * translation wins. A card has at most one request at a time: changes made while its request runs
+ * wait, and its newest text is sent once when that reply (or failure) arrives, also after a stop.
+ * The [CaptionQueue] decides LLM or offline per request, and the Vietnamese text is filled in by
+ * caption id, so captions stay in speech order whatever order replies arrive. Interim text is never
+ * translated.
  *
  * Caption ids start at [firstId], so a run that continues a session never reuses an id.
  *
@@ -65,6 +67,10 @@ class LiveSession(
   private var interimText: String? = null
   private var interimSpeaker: Int? = null
   private val sentVersions = HashMap<Long, Int>()
+  // Cards with a request queued or running, and those of them that changed meanwhile.
+  private val inFlight = HashSet<Long>()
+  private val held = HashSet<Long>()
+  private var queueClosed = false
   private val filledVersions = HashMap<Long, Int>()
 
   // Timing for the latency log: when each card showed and each version was sent.
@@ -144,6 +150,13 @@ class LiveSession(
     closeCard()
     renderTrailing()
     meJob.cancel()
+    if (inFlight.isEmpty()) closeQueue()
+    else queueEvents.trySend(CaptionQueueEvent.Stop(nowMs(), last = false))
+  }
+
+  private fun closeQueue() {
+    if (queueClosed) return
+    queueClosed = true
     queueEvents.trySend(CaptionQueueEvent.Stop(nowMs()))
     queueEvents.close()
   }
@@ -239,6 +252,17 @@ class LiveSession(
     if (shown != null && mine && hiddenIds.add(id)) publish()
     // "Tôi" finals stay English and never reach the translator (saves the free-tier budget).
     if (mine) return
+    // One request per card: the newest text goes once the running request answers.
+    if (id in inFlight) {
+      held += id
+      return
+    }
+    enqueue(id, speaker, text)
+  }
+
+  /** Queues [text] as the next version of card [id]. */
+  private fun enqueue(id: Long, speaker: Int, text: String) {
+    inFlight += id
     val version = (sentVersions[id] ?: 0) + 1
     sentVersions[id] = version
     pending.addLast(id to version)
@@ -305,7 +329,25 @@ class LiveSession(
           }
         if (result != null) fill(sends, result)
         sends.forEach { sentAtMs.remove(it) }
+        release(sends)
       }
+  }
+
+  /** The request of each card in [sends] is over: send cards that changed meanwhile once more. */
+  private fun release(sends: List<Pair<Long, Int>>) {
+    var resent = false
+    for ((id, _) in sends) {
+      inFlight -= id
+      if (!held.remove(id)) continue
+      val caption = all.value.firstOrNull { it.id == id } ?: continue
+      if (speakers.isMe(caption.speakerIndex)) continue
+      enqueue(id, caption.speakerIndex, caption.english)
+      resent = true
+    }
+    if (!stopped) return
+    // After a stop no window or pause flushes the queue, so flush the resends now.
+    if (resent) queueEvents.trySend(CaptionQueueEvent.Stop(nowMs(), last = false))
+    if (inFlight.isEmpty()) closeQueue()
   }
 
   private fun fill(sends: List<Pair<Long, Int>>, result: LiveTranslation) {

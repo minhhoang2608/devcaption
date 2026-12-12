@@ -20,7 +20,11 @@ sealed interface CaptionQueueEvent {
 
   data class UtteranceEnd(override val atMs: Long) : CaptionQueueEvent
 
-  data class Stop(override val atMs: Long) : CaptionQueueEvent
+  /**
+   * Flushes the open batch. With [last] the queue closes; without it the session has stopped but
+   * still waits for replies that may send a card's newest text once more.
+   */
+  data class Stop(override val atMs: Long, val last: Boolean = true) : CaptionQueueEvent
 }
 
 enum class CaptionFlushReason(val code: String) {
@@ -82,7 +86,7 @@ class CaptionQueue(
         flush(CaptionFlushReason.UtteranceEnd, event.atMs)?.let(out::add)
       is CaptionQueueEvent.Stop -> {
         flush(CaptionFlushReason.Stop, event.atMs)?.let(out::add)
-        closed = true
+        if (event.last) closed = true
       }
     }
     return out
