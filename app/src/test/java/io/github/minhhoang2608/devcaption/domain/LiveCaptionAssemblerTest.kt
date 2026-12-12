@@ -746,4 +746,120 @@ class LiveCaptionAssemblerTest {
     advanceTimeBy(100)
     assertEquals("Ba, chỉ định quy tắc.", s.captions.value.single().vietnamese)
   }
+
+  /** Answers each draft after its delay with "nháp:" and the text, or no draft when [fails]. */
+  private class DelayedDrafts(private val delays: List<Long>, private val fails: Boolean = false) :
+    DraftTranslator {
+    val asked = mutableListOf<String>()
+
+    override suspend fun draft(english: String): String? {
+      asked += english
+      delay(delays.getOrElse(asked.size - 1) { delays.last() })
+      return if (fails) null else "nháp:$english"
+    }
+  }
+
+  private fun TestScope.withDrafts(
+    events: kotlinx.coroutines.flow.Flow<SpeechEvent>,
+    translator: LiveTranslator,
+    drafts: DraftTranslator,
+  ) =
+    LiveSession(
+      events,
+      translator,
+      CaptionQueue(FakeRateLimiter(), maxSentences = 1),
+      backgroundScope,
+      drafts = drafts,
+      nowMs = { currentTime },
+    )
+
+  @Test
+  fun aSentCardShowsTheDraftUntilTheTranslationArrives() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = withDrafts(flow, gated, DelayedDrafts(listOf(50)))
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Let's ship it.", 0))
+    runCurrent()
+    assertNull(s.captions.value.single().vietnamese)
+    advanceTimeBy(51)
+    val draft = s.captions.value.single()
+    assertEquals("nháp:Let's ship it.", draft.vietnamese)
+    assertTrue(draft.draft)
+    gated.gates[0].complete(Unit)
+    runCurrent()
+    val done = s.captions.value.single()
+    assertEquals("vi:Let's ship it.", done.vietnamese)
+    assertFalse(done.draft)
+  }
+
+  @Test
+  fun aLateDraftNeverReplacesTheTranslation() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = withDrafts(flow, gated, DelayedDrafts(listOf(1_000)))
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Let's ship it.", 0))
+    runCurrent()
+    gated.gates[0].complete(Unit)
+    runCurrent()
+    advanceTimeBy(1_001)
+    val c = s.captions.value.single()
+    assertEquals("vi:Let's ship it.", c.vietnamese)
+    assertFalse(c.draft)
+  }
+
+  @Test
+  fun aDraftOfAGrownCardNeverReplacesTheTranslationOfItsShorterText() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val drafts = DelayedDrafts(listOf(500, 10))
+    val s = withDrafts(flow, gated, drafts)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("we can", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("ship it.", 0))
+    advanceTimeBy(100)
+    gated.gates[0].complete(Unit)
+    runCurrent()
+    advanceTimeBy(1_000)
+    assertEquals(listOf("we can", "we can ship it."), drafts.asked)
+    val c = s.captions.value.single()
+    assertEquals("vi:we can", c.vietnamese)
+    assertFalse(c.draft)
+    gated.gates[1].complete(Unit)
+    runCurrent()
+    assertEquals("vi:we can ship it.", s.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun aStreamedReplyReplacesTheDraftOnlyOnceItIsAsLong() = runTest {
+    val calls = mutableListOf(listOf(100L to "Triển", 100L to "Triển khai đã thất bại rồi."))
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = withDrafts(flow, StreamingTranslator(calls), DelayedDrafts(listOf(10)))
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Deploy failed.", 0))
+    advanceTimeBy(150)
+    assertEquals("nháp:Deploy failed.", s.captions.value.single().vietnamese)
+    assertTrue(s.captions.value.single().draft)
+    advanceTimeBy(100)
+    val c = s.captions.value.single()
+    assertEquals("Triển khai đã thất bại rồi.", c.vietnamese)
+    assertFalse(c.draft)
+  }
+
+  @Test
+  fun noDraftWhenTheOnDeviceEngineFails() = runTest {
+    val gated = GatedTranslator()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = withDrafts(flow, gated, DelayedDrafts(listOf(10), fails = true))
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Let's ship it.", 0))
+    advanceTimeBy(100)
+    assertNull(s.captions.value.single().vietnamese)
+    gated.gates[0].complete(Unit)
+    runCurrent()
+    assertEquals("vi:Let's ship it.", s.captions.value.single().vietnamese)
+  }
 }

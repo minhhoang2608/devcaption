@@ -53,6 +53,7 @@ import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxKeyChecker
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxSpeechEngine
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
+import io.github.minhhoang2608.devcaption.domain.EngineDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.FallbackTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
@@ -69,6 +70,7 @@ import io.github.minhhoang2608.devcaption.domain.LiveTranslator
 import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
+import io.github.minhhoang2608.devcaption.domain.NoDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
@@ -323,7 +325,8 @@ class AppContainer(
       MlKitTranslateEngine(
         if (isE2E) FakeOfflineTranslator() else MlKitOfflineTranslator(),
         offlinePackManager,
-        glossaryRepository::all,
+        // The user's terms first, so their translation of a name wins over keeping it English.
+        { glossaryRepository.all() + SpeechKeyterms.KEEP_ENGLISH_ENTRIES },
       )
     )
   }
@@ -403,6 +406,7 @@ class AppContainer(
       hasKey = keyStore::hasKey,
       speakers = speakerDirectory,
       latencyLog = latencyLog,
+      drafts = if (isE2E) NoDraftTranslator else EngineDraftTranslator(offlineTranslateEngine),
     )
   }
 

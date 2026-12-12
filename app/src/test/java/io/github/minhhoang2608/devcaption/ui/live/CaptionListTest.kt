@@ -26,6 +26,7 @@ import io.github.minhhoang2608.devcaption.ui.theme.DarkSpeakerPalette
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.theme.LightSpeakerPalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,6 +76,20 @@ class CaptionListTest {
     rule.waitForIdle()
     assertEquals(2, rule.onAllNodesWithTag("caption_item").fetchSemanticsNodes().size)
     rule.onNodeWithText("Can we move the release to").assertIsDisplayed()
+  }
+
+  @Test
+  fun draftTranslation_isMutedAndItalic_untilReplaced() {
+    captions = listOf(fin(1, vi = "Bản nháp", source = null).copy(draft = true))
+    show()
+    rule.waitForIdle()
+    rule.onNodeWithTag("caption_draft").assertIsDisplayed()
+    assertEquals(FontStyle.Italic, layout("Bản nháp").layoutInput.style.fontStyle)
+    assertEquals(20.sp, layout("Bản nháp").layoutInput.style.fontSize)
+    captions = listOf(fin(1, vi = "Bản dịch"))
+    rule.waitForIdle()
+    rule.onNodeWithTag("caption_draft").assertDoesNotExist()
+    assertNotEquals(FontStyle.Italic, layout("Bản dịch").layoutInput.style.fontStyle)
   }
 
   @Test

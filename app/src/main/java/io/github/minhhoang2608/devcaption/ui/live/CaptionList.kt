@@ -192,7 +192,19 @@ private fun CaptionItem(
             .testTag("caption_speaker"),
       )
       if (vi != null) {
-        Text(vi, fontSize = viSp.sp, fontWeight = FontWeight.SemiBold)
+        // An instant on-device draft looks provisional until the real translation replaces it.
+        if (caption.draft) {
+          Text(
+            vi,
+            fontSize = viSp.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontStyle = FontStyle.Italic,
+            color = muted,
+            modifier = Modifier.testTag("caption_draft"),
+          )
+        } else {
+          Text(vi, fontSize = viSp.sp, fontWeight = FontWeight.SemiBold)
+        }
       }
       Text(caption.english, fontSize = enSp.sp, color = muted)
       val latency = caption.latencyMs
