@@ -18,8 +18,8 @@ android {
     applicationId = "io.github.minhhoang2608.devcaption"
     minSdk = 26
     targetSdk = 35
-    versionCode = 4
-    versionName = "1.0.0-rc.3"
+    versionCode = 5
+    versionName = "1.0.0-rc.4"
     // E2E build: fake engines, no network. Never put keys here.
     buildConfigField("boolean", "E2E", (findProperty("e2e") == "true").toString())
   }
