@@ -3,10 +3,14 @@ package io.github.minhhoang2608.devcaption.ui.live
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,11 +29,13 @@ import io.github.minhhoang2608.devcaption.ui.theme.DarkSpeakerPalette
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.theme.LightSpeakerPalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -251,5 +257,72 @@ class CaptionListTest {
     captions = listOf(Caption(1, 0, "Can we move", null, null, true))
     rule.setContent { DevCaptionTheme { CaptionList(captions, 20, 14, onSpeakerClick = {}) } }
     assertEquals(0, rule.onAllNodesWithTag("caption_speaker").fetchSemanticsNodes().size)
+  }
+
+  private fun bottomOf(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().bottom
+
+  private fun listBottom() = rule.onRoot().getUnclippedBoundsInRoot().bottom
+
+  private val longVi = List(12) { "Bản dịch dài dòng $it" }.joinToString(" ")
+
+  @Test
+  fun translationLengthensLastCard_listStaysPinnedToBottom() {
+    captions = (1L..30L).map { fin(it) } + fin(31, vi = null, source = null)
+    show()
+    rule.waitForIdle()
+    assertEquals(listBottom().value, bottomOf("Caption 31").value, 1f)
+    captions = captions.dropLast(1) + fin(31, vi = longVi)
+    rule.waitForIdle()
+    rule.onNodeWithText(longVi).assertIsDisplayed()
+    assertEquals(listBottom().value, bottomOf("Caption 31").value, 1f)
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+  }
+
+  @Test
+  fun translationLengthensCardAboveInterim_interimStaysInView() {
+    captions =
+      (1L..29L).map { fin(it) } +
+        fin(30, vi = null, source = null) +
+        Caption(31, 0, "Still typing", null, null, true)
+    show()
+    rule.waitForIdle()
+    captions = (1L..29L).map { fin(it) } + fin(30, vi = longVi) + captions.last()
+    rule.waitForIdle()
+    rule.onNodeWithText("Still typing").assertIsDisplayed()
+    assertEquals(listBottom().value, bottomOf("Still typing").value, 1f)
+  }
+
+  @Test
+  fun interimGrowing_followsWithoutLatestButton() {
+    captions = (1L..30L).map { fin(it) } + Caption(31, 0, "Word", null, null, true)
+    show()
+    rule.waitForIdle()
+    var text = "Word"
+    repeat(20) {
+      text += " word$it"
+      captions = captions.dropLast(1) + Caption(31, 0, text, null, null, true)
+      rule.mainClock.advanceTimeBy(100)
+    }
+    rule.waitForIdle()
+    rule.onNodeWithText(text).assertIsDisplayed()
+    assertEquals(listBottom().value, bottomOf(text).value, 1f)
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+  }
+
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Test
+  fun speakerBar_isDrawnBesideText_transparentWhileSpeakerUnknown() {
+    captions = listOf(fin(1), Caption(2, 0, "Typing", null, null, true))
+    show()
+    rule.waitForIdle()
+    val items = rule.onAllNodesWithTag("caption_item")
+    val known = items[0].captureToImage().toPixelMap()
+    assertEquals(LightSpeakerPalette[0].toArgb(), known[1, known.height / 2].toArgb())
+    val unknown = items[1].captureToImage().toPixelMap()
+    assertNotEquals(LightSpeakerPalette[0].toArgb(), unknown[1, unknown.height / 2].toArgb())
+    // The text starts after the 4 dp bar and a 10 dp gap, as before.
+    val row = items[0].getUnclippedBoundsInRoot()
+    val label = rule.onNodeWithTag("caption_speaker").getUnclippedBoundsInRoot()
+    assertEquals(14f, (label.left - row.left).value, 0.5f)
   }
 }
