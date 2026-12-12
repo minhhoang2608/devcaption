@@ -27,6 +27,10 @@ import kotlinx.coroutines.launch
  * caption id, so captions stay in speech order whatever order replies arrive. Interim text is never
  * translated.
  *
+ * Each send also asks [drafts] for an instant on-device translation, shown as a draft until the
+ * real translation (streamed or whole) replaces it. A draft never replaces a real translation, and
+ * a draft of older text never replaces a newer one.
+ *
  * Caption ids start at [firstId], so a run that continues a session never reuses an id.
  *
  * Every reply that fills a card is timed with [nowMs] and reported to [latencyLog].
@@ -43,6 +47,7 @@ class LiveSession(
   private val maxOpenMs: Long = 4_000,
   firstId: Long = 1,
   private val latencyLog: LatencyLog = NoLatencyLog,
+  private val drafts: DraftTranslator = NoDraftTranslator,
   private val nowMs: () -> Long,
 ) {
   private val all = MutableStateFlow<List<Caption>>(emptyList())
@@ -72,6 +77,7 @@ class LiveSession(
   private val held = HashSet<Long>()
   private var queueClosed = false
   private val filledVersions = HashMap<Long, Int>()
+  private val draftVersions = HashMap<Long, Int>()
 
   // Timing for the latency log: when each card showed and each version was sent.
   private val shownAtMs = HashMap<Long, Long>()
@@ -271,6 +277,31 @@ class LiveSession(
     sentAtMs[id to version] = now
     recentSends.addLast(now)
     queueEvents.trySend(CaptionQueueEvent.Final(nowMs(), speaker, text))
+    requestDraft(id, version, text)
+  }
+
+  /** Asks for an instant draft of version [version] of card [id]; see [showDraft]. */
+  private fun requestDraft(id: Long, version: Int, text: String) {
+    if (drafts === NoDraftTranslator) return
+    scope.launch {
+      val vi = drafts.draft(text) ?: return@launch
+      showDraft(id, version, vi)
+    }
+  }
+
+  /**
+   * Shows [vi] as the draft of card [id] while the card has no real translation of this text or a
+   * newer one, and no newer draft.
+   */
+  private fun showDraft(id: Long, version: Int, vi: String) {
+    if (version <= (filledVersions[id] ?: 0) || version <= (draftVersions[id] ?: 0)) return
+    draftVersions[id] = version
+    updateAll { list ->
+      list.map { c ->
+        if (c.id == id && (c.vietnamese == null || c.draft)) c.copy(vietnamese = vi, draft = true)
+        else c
+      }
+    }
   }
 
   /** Adds [open] to the caption list, before the interim line, and returns its new id. */
@@ -356,8 +387,9 @@ class LiveSession(
     updateAll { list ->
       list.map { c ->
         val text = updates[c.id]
-        if (text != null && text.length >= (c.vietnamese?.length ?: 0)) c.copy(vietnamese = text)
-        else c
+        if (text != null && text.length >= (c.vietnamese?.length ?: 0)) {
+          c.copy(vietnamese = text, draft = false)
+        } else c
       }
     }
   }
@@ -418,13 +450,17 @@ class LiveSession(
     if (updates.isEmpty()) return
     updateAll { list ->
       list.map { caption ->
+        val vi = updates[caption.id]
         if (caption.id !in updates) caption
+        // A reply with no text for this card keeps its draft rather than showing nothing.
+        else if (vi == null && caption.draft) caption
         else
           caption.copy(
-            vietnamese = updates[caption.id],
+            vietnamese = vi,
             source = source,
             offlineReason = reason,
             latencyMs = waits[caption.id],
+            draft = false,
           )
       }
     }

@@ -48,4 +48,15 @@ class SpeechKeytermsTest {
     val terms = SpeechKeyterms.select(listOf(entry(2, "  "), entry(1, "X".repeat(61))))
     assertEquals(SpeechKeyterms.BUILT_IN, terms)
   }
+
+  @Test
+  fun builtInNamesStayEnglishInTheOfflineEngineButPlainWordsAreLeftOut() {
+    val masked =
+      GlossaryApplier.maskForOffline(
+        "Claude Code moves the cursor",
+        SpeechKeyterms.KEEP_ENGLISH_ENTRIES,
+      )
+    assertEquals(listOf("Claude Code"), masked.terms.map { it.replacement })
+    assertTrue(SpeechKeyterms.KEEP_ENGLISH_ENTRIES.all { it.keepEnglish })
+  }
 }
