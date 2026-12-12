@@ -29,6 +29,9 @@ interface SettingsRepository {
   /** "Giữ thuật ngữ": keep common IT terms in English in translations. */
   suspend fun setKeepTerms(keepTerms: Boolean)
 
+  /** Engine for text translation, chosen on the Dịch screen. */
+  suspend fun setTextEngine(engine: TextEngine)
+
   /** Chooses the speech engine for live captions. */
   suspend fun setSpeechSource(source: SpeechSource)
 }

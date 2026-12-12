@@ -12,6 +12,7 @@ import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ModelList
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -32,6 +33,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
           keepTerms = p[KEEP_TERMS] ?: d.keepTerms,
           speechSource =
             SpeechSource.entries.firstOrNull { it.name == p[SPEECH_SOURCE] } ?: d.speechSource,
+          textEngine = TextEngine.entries.firstOrNull { it.name == p[TEXT_ENGINE] } ?: d.textEngine,
         )
       }
 
@@ -102,6 +104,10 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     dataStore.edit { it[KEEP_TERMS] = keepTerms }
   }
 
+  override suspend fun setTextEngine(engine: TextEngine) {
+    dataStore.edit { it[TEXT_ENGINE] = engine.name }
+  }
+
   override suspend fun setSpeechSource(source: SpeechSource) {
     dataStore.edit { it[SPEECH_SOURCE] = source.name }
   }
@@ -118,5 +124,6 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val OFFLINE_ONLY = booleanPreferencesKey("offline_only")
     val KEEP_TERMS = booleanPreferencesKey("keep_terms")
     val SPEECH_SOURCE = stringPreferencesKey("speech_source")
+    val TEXT_ENGINE = stringPreferencesKey("text_engine")
   }
 }

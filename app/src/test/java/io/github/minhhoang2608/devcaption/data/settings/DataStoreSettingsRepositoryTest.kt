@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +98,26 @@ class DataStoreSettingsRepositoryTest {
       assertEquals(source, repo2.settings.first().speechSource)
       scope2.shutdown()
     }
+  }
+
+  @Test
+  fun textEngineDefaultsToOpenRouterAndSurvivesNewInstance() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(TextEngine.OPENROUTER, repo.settings.first().textEngine)
+    repo.setTextEngine(TextEngine.MLKIT)
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(TextEngine.MLKIT, repo2.settings.first().textEngine)
+    scope2.shutdown()
+  }
+
+  @Test
+  fun unknownTextEngineFallsBackToOpenRouter() = runBlocking {
+    val scope = CoroutineScope(Dispatchers.IO + Job())
+    val ds = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "s.preferences_pb") }
+    ds.edit { it[androidx.datastore.preferences.core.stringPreferencesKey("text_engine")] = "FOO" }
+    assertEquals(TextEngine.OPENROUTER, DataStoreSettingsRepository(ds).settings.first().textEngine)
+    scope.shutdown()
   }
 
   @Test

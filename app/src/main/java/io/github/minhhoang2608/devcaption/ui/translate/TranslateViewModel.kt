@@ -11,6 +11,7 @@ import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.Language
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
@@ -58,6 +59,14 @@ class TranslateViewModel(
         .distinctUntilChanged()
         .collect { keep -> _state.update { it.copy(keepTerms = keep) } }
     }
+    viewModelScope.launch {
+      settings.settings
+        .map { it.textEngine to it.offlineOnly }
+        .distinctUntilChanged()
+        .collect { (engine, offline) ->
+          _state.update { it.copy(textEngine = engine, offlineOnly = offline) }
+        }
+    }
   }
 
   private var translateJob: Job? = null
@@ -87,6 +96,13 @@ class TranslateViewModel(
 
   fun onKeepTermsChange(keep: Boolean) {
     viewModelScope.launch { settings.setKeepTerms(keep) }
+  }
+
+  /** Picks the text translation engine; ignored while "Chỉ dùng offline" locks it to ML Kit. */
+  fun onTextEngineChange(engine: TextEngine) {
+    if (_state.value.offlineOnly && engine != TextEngine.MLKIT) return
+    _state.update { it.copy(textEngine = engine) }
+    viewModelScope.launch { settings.setTextEngine(engine) }
   }
 
   private suspend fun refreshUsage() {

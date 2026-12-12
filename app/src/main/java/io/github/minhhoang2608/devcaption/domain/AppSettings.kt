@@ -9,6 +9,8 @@ data class AppSettings(
   val offlineOnly: Boolean = false,
   val keepTerms: Boolean = true,
   val speechSource: SpeechSource = SpeechSource.AUTO,
+  /** Engine picked on the Dịch screen for text translation; live captions ignore it. */
+  val textEngine: TextEngine = TextEngine.OPENROUTER,
 ) {
   init {
     require(models.isNotEmpty()) { "models must not be empty" }
@@ -22,6 +24,15 @@ data class AppSettings(
     const val DEFAULT_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
     val CAPTION_SIZE_RANGE = 16..32
   }
+}
+
+/**
+ * Engine for text translation (Dịch screen, share, text selection). [OPENROUTER] uses the full
+ * fallback chain; [MLKIT] goes straight to ML Kit offline and makes no OpenRouter request.
+ */
+enum class TextEngine {
+  OPENROUTER,
+  MLKIT,
 }
 
 /** English caption size: 70% of the Vietnamese size, rounded half up (16→11, 20→14, 32→22). */

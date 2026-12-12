@@ -49,6 +49,9 @@
     <string name="translate_copy">Sao chép</string>
     <string name="translate_keep_terms_on">Giữ thuật ngữ: bật</string>
     <string name="translate_keep_terms_off">Giữ thuật ngữ: tắt</string>
+    <string name="translate_engine_label">Dịch bằng</string>
+    <string name="translate_engine_openrouter">OpenRouter</string>
+    <string name="translate_engine_mlkit">ML Kit (offline)</string>
     <string name="processtext_open_in_app">Mở trong app</string>
     <string name="translate_copied">Đã sao chép</string>
     <string name="lang_en">English</string>

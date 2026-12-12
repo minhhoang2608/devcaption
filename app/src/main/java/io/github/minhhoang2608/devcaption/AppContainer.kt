@@ -102,6 +102,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -131,7 +132,13 @@ class AppContainer(
    * to history.
    */
   val textTranslationChain: TranslateEngine by lazy {
-    if (isE2E) ProtectedTranslateEngine(FakeTranslateEngine(e2eHooks = true))
+    if (isE2E)
+      ProtectedTranslateEngine(
+        FakeTranslateEngine(
+          e2eHooks = true,
+          textEngine = { settingsRepository.settings.first().textEngine },
+        )
+      )
     else {
       val inputs = TextPromptInputs(settingsRepository, glossaryRepository)
       FallbackTranslateEngine(
