@@ -84,6 +84,7 @@ import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
+import io.github.minhhoang2608.devcaption.domain.SpeechKeyterms
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
@@ -334,7 +335,7 @@ class AppContainer(
       DeepgramSocket(
         httpClient,
         keyStore,
-        keyterms = { glossaryRepository.all().map { it.term }.take(100) },
+        keyterms = { SpeechKeyterms.select(glossaryRepository.all()) },
       )
   }
 
@@ -345,7 +346,7 @@ class AppContainer(
       SonioxSpeechEngine(
         httpClient,
         keyStore,
-        terms = { glossaryRepository.all().map { it.term }.take(100) },
+        terms = { SpeechKeyterms.select(glossaryRepository.all()) },
       )
   }
 
