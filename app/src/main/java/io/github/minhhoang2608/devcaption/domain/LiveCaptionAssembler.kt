@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
  *
  * Caption ids start at [firstId], so a run that continues a session never reuses an id.
  *
+ * Every reply that fills a card is timed with [nowMs] and reported to [latencyLog].
+ *
  * [LiveContext] and [CaptionQueue] are not thread-safe: run everything on a scope with a
  * single-threaded dispatcher.
  */
@@ -38,6 +40,7 @@ class LiveSession(
   private val speakers: SpeakerDirectory = NoSpeakerDirectory,
   private val maxOpenMs: Long = 4_000,
   firstId: Long = 1,
+  private val latencyLog: LatencyLog = NoLatencyLog,
   private val nowMs: () -> Long,
 ) {
   private val all = MutableStateFlow<List<Caption>>(emptyList())
@@ -63,6 +66,13 @@ class LiveSession(
   private var interimSpeaker: Int? = null
   private val sentVersions = HashMap<Long, Int>()
   private val filledVersions = HashMap<Long, Int>()
+
+  // Timing for the latency log: when each card showed and each version was sent.
+  private val shownAtMs = HashMap<Long, Long>()
+  private val sentAtMs = HashMap<Pair<Long, Int>, Long>()
+  private val firstFilled = HashSet<Long>()
+  private val recentSends = ArrayDeque<Long>()
+  private var inflight = 0
 
   /** Why the speech events ended abnormally (e.g. microphone failure); null otherwise. */
   var failure: Exception? = null
@@ -232,6 +242,9 @@ class LiveSession(
     val version = (sentVersions[id] ?: 0) + 1
     sentVersions[id] = version
     pending.addLast(id to version)
+    val now = nowMs()
+    sentAtMs[id to version] = now
+    recentSends.addLast(now)
     queueEvents.trySend(CaptionQueueEvent.Final(nowMs(), speaker, text))
   }
 
@@ -239,6 +252,7 @@ class LiveSession(
   private fun showCard(open: OpenCard, mine: Boolean): Long {
     val id = nextId++
     open.id = id
+    shownAtMs[id] = nowMs()
     if (mine) hiddenIds += id
     val caption = Caption(id, open.speaker, open.text, null, null, isInterim = false)
     updateAll { list ->
@@ -276,6 +290,7 @@ class LiveSession(
     // Batches leave the queue in speech order, so they own the oldest pending sends.
     val sends = List(minOf(batch.sentences.size, pending.size)) { pending.removeFirst() }
     translations.removeAll { it.isCompleted }
+    inflight++
     translations +=
       scope.launch {
         val result =
@@ -285,8 +300,11 @@ class LiveSession(
             throw e
           } catch (e: Exception) {
             null
+          } finally {
+            inflight--
           }
         if (result != null) fill(sends, result)
+        sends.forEach { sentAtMs.remove(it) }
       }
   }
 
@@ -294,18 +312,46 @@ class LiveSession(
     val source = result.source.toCaptionSource()
     val reason = result.warning.takeIf { source == CaptionSource.Offline }
     val updates = HashMap<Long, String?>()
+    val waits = HashMap<Long, Long>()
+    val now = nowMs()
+    while (recentSends.isNotEmpty() && recentSends.first() <= now - 60_000) {
+      recentSends.removeFirst()
+    }
     sends.forEachIndexed { i, (id, version) ->
       // A reply for an older text of a card never replaces a newer translation.
       if (version > (filledVersions[id] ?: 0)) {
         filledVersions[id] = version
         updates[id] = result.sentences.getOrNull(i)?.vietnamese
+        val wait = now - (sentAtMs[id to version] ?: now)
+        waits[id] = wait
+        val first = if (firstFilled.add(id)) now - (shownAtMs[id] ?: now) else null
+        latencyLog.reply(
+          LatencyEntry(
+            cardId = id,
+            send = version,
+            waitMs = wait,
+            firstMs = first,
+            source = source,
+            model = result.model,
+            reason = reason,
+            inflight = inflight,
+            sendsLastMin = recentSends.size,
+            promptTokens = result.promptTokens,
+          )
+        )
       }
     }
     if (updates.isEmpty()) return
     updateAll { list ->
       list.map { caption ->
         if (caption.id !in updates) caption
-        else caption.copy(vietnamese = updates[caption.id], source = source, offlineReason = reason)
+        else
+          caption.copy(
+            vietnamese = updates[caption.id],
+            source = source,
+            offlineReason = reason,
+            latencyMs = waits[caption.id],
+          )
       }
     }
   }

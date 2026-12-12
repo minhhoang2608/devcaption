@@ -461,4 +461,15 @@ class SettingsViewModelTest {
       advanceUntilIdle()
       assertFalse(vm.state.value.toString().contains(sonioxKey))
     }
+
+  @Test
+  fun showLatency_followsRepo() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertFalse(vm.state.value.prefs.showLatency)
+      vm.onShowLatency(true)
+      advanceUntilIdle()
+      assertTrue(repo.settings.first().showLatency)
+      assertTrue(vm.state.value.prefs.showLatency)
+    }
 }

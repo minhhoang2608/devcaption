@@ -34,4 +34,7 @@ interface SettingsRepository {
 
   /** Chooses the speech engine for live captions. */
   suspend fun setSpeechSource(source: SpeechSource)
+
+  /** "Hiện thời gian dịch" on Trực tiếp. */
+  suspend fun setShowLatency(show: Boolean)
 }

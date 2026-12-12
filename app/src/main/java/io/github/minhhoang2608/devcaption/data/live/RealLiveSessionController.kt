@@ -8,12 +8,14 @@ import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.FailoverSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.LatencyLog
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveTranslator
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
+import io.github.minhhoang2608.devcaption.domain.NoLatencyLog
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
@@ -64,6 +66,7 @@ class RealLiveSessionController(
   private val sonioxFactory: () -> SpeechEngine = { UnavailableSpeechEngine },
   private val hasKey: suspend (KeyService) -> Boolean = { true },
   private val speakers: SpeakerDirectory = NoSpeakerDirectory,
+  private val latencyLog: LatencyLog = NoLatencyLog,
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -230,6 +233,7 @@ class RealLiveSessionController(
               scope,
               speakers,
               firstId = firstId,
+              latencyLog = latencyLog,
               nowMs = nowMs,
             )
           this@RealLiveSessionController.live = live

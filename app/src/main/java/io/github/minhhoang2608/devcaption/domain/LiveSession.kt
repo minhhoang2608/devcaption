@@ -24,6 +24,8 @@ data class Caption(
   val speakerKnown: Boolean = !isInterim,
   /** Why the newest translation came offline; null while online or not translated yet. */
   val offlineReason: LiveWarning? = null,
+  /** From the newest send of this card to the reply that filled its Vietnamese text. */
+  val latencyMs: Long? = null,
 )
 
 /** Link state of the online speech engine during a session. */

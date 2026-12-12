@@ -201,6 +201,17 @@ class DataStoreSettingsRepositoryTest {
     assertEquals(listOf("c"), repo2.settings.first().models)
     scope2.shutdown()
   }
+
+  @Test
+  fun showLatencyDefaultsToOffAndSurvivesNewInstance() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(false, repo.settings.first().showLatency)
+    repo.setShowLatency(true)
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(true, repo2.settings.first().showLatency)
+    scope2.shutdown()
+  }
 }
 
 // cancel() alone does not wait: DataStore releases its file only once the Job completes.

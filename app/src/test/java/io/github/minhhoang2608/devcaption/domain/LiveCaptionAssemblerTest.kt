@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine.Step
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
@@ -503,5 +504,75 @@ class LiveCaptionAssemblerTest {
     assertTrue(translator.batches.isEmpty())
     assertTrue(s.captions.value.isEmpty())
     assertEquals(listOf("I will check it."), s.allCaptions.value.map { it.english })
+  }
+
+  private class SlowTranslator(private val ms: Long) : LiveTranslator {
+    override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
+      delay(ms)
+      val sentences = batch.sentences.map { LiveSentence(it, "vi:$it") }
+      return LiveTranslation(sentences, LiveSource.Online, model = "m:free")
+    }
+  }
+
+  private fun TestScope.timed(
+    events: kotlinx.coroutines.flow.Flow<SpeechEvent>,
+    entries: MutableList<LatencyEntry>,
+  ) =
+    LiveSession(
+      events,
+      SlowTranslator(1_500),
+      CaptionQueue(FakeRateLimiter(), maxSentences = 1),
+      backgroundScope,
+      latencyLog = { entries += it },
+      nowMs = { currentTime },
+    )
+
+  @Test
+  fun aFilledReplyIsTimedAndLogged() = runTest {
+    val entries = mutableListOf<LatencyEntry>()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = timed(flow, entries)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Ship it.", 0))
+    runCurrent()
+    advanceTimeBy(1_501)
+    val c = s.captions.value.single()
+    assertEquals("vi:Ship it.", c.vietnamese)
+    assertEquals(1_500L, c.latencyMs)
+    val e = entries.single()
+    assertEquals(c.id, e.cardId)
+    assertEquals(1, e.send)
+    assertEquals(1_500L, e.waitMs)
+    assertEquals(1_500L, e.firstMs)
+    assertEquals(CaptionSource.Online, e.source)
+    assertEquals("m:free", e.model)
+    assertNull(e.reason)
+    assertEquals(0, e.inflight)
+    assertEquals(1, e.sendsLastMin)
+  }
+
+  @Test
+  fun aSecondSendOfACardHasItsOwnWaitAndNoFirstTime() = runTest {
+    val entries = mutableListOf<LatencyEntry>()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = timed(flow, entries)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("we can ship", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    advanceTimeBy(200)
+    flow.emit(SpeechEvent.Final("on Thursday.", 0))
+    runCurrent()
+    advanceTimeBy(1_301)
+    // The first reply is ready; the second send is still running.
+    assertEquals(listOf(1), entries.map { it.send })
+    assertEquals(1, entries[0].inflight)
+    advanceTimeBy(200)
+    val second = entries.last()
+    assertEquals(2, second.send)
+    assertEquals(1_500L, second.waitMs)
+    assertNull(second.firstMs)
+    assertEquals(2, second.sendsLastMin)
+    assertEquals(1_500L, s.captions.value.single().latencyMs)
   }
 }

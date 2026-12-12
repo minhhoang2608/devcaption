@@ -30,6 +30,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -106,6 +107,16 @@ class OpenRouterTranslateEngineTest {
     assertEquals("other/model:free", r.model)
     val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
     assertEquals("other/model:free", body["model"]!!.jsonPrimitive.content)
+  }
+
+  @Test
+  fun reportsPromptTokensWhenTheModelSendsUsage() = runTest {
+    val usage =
+      """{"choices":[{"message":{"content":"Triển khai lỗi."}}],"usage":{"prompt_tokens":412}}"""
+    server.enqueue(MockResponse().setBody(usage))
+    assertEquals(412, engine.translate("Deploy failed.", Direction.EN_VI, "m:free").promptTokens)
+    server.enqueue(ok("x"))
+    assertNull(engine.translate("Deploy failed.", Direction.EN_VI, "m:free").promptTokens)
   }
 
   private fun assertFails(response: MockResponse, check: (TranslateException) -> Unit) = runTest {

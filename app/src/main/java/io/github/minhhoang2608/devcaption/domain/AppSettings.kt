@@ -11,6 +11,8 @@ data class AppSettings(
   val speechSource: SpeechSource = SpeechSource.AUTO,
   /** Engine picked on the Dịch screen for text translation; live captions ignore it. */
   val textEngine: TextEngine = TextEngine.OPENROUTER,
+  /** "Hiện thời gian dịch": show each live card's translation time under it. */
+  val showLatency: Boolean = false,
 ) {
   init {
     require(models.isNotEmpty()) { "models must not be empty" }

@@ -14,6 +14,8 @@ data class TranslateResult(
   val model: String? = null,
   /** Id of the history item this result was saved as; null when it was not saved. */
   val historyId: Long? = null,
+  /** Prompt size the model reported (OpenRouter `usage.prompt_tokens`); null when unknown. */
+  val promptTokens: Int? = null,
 )
 
 /**

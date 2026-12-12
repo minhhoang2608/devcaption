@@ -34,6 +34,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
           speechSource =
             SpeechSource.entries.firstOrNull { it.name == p[SPEECH_SOURCE] } ?: d.speechSource,
           textEngine = TextEngine.entries.firstOrNull { it.name == p[TEXT_ENGINE] } ?: d.textEngine,
+          showLatency = p[SHOW_LATENCY] ?: d.showLatency,
         )
       }
 
@@ -112,6 +113,10 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     dataStore.edit { it[SPEECH_SOURCE] = source.name }
   }
 
+  override suspend fun setShowLatency(show: Boolean) {
+    dataStore.edit { it[SHOW_LATENCY] = show }
+  }
+
   private fun clamp(sp: Int) =
     sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE.first, AppSettings.CAPTION_SIZE_RANGE.last)
 
@@ -125,5 +130,6 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val KEEP_TERMS = booleanPreferencesKey("keep_terms")
     val SPEECH_SOURCE = stringPreferencesKey("speech_source")
     val TEXT_ENGINE = stringPreferencesKey("text_engine")
+    val SHOW_LATENCY = booleanPreferencesKey("show_latency")
   }
 }

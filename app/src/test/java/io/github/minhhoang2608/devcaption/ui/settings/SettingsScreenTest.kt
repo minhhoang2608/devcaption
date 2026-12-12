@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
@@ -341,5 +342,15 @@ class SettingsScreenTest {
       assertEquals(14.dp, b.left - screen.left)
       assertEquals(14.dp, screen.right - b.right)
     }
+  }
+
+  @Test
+  fun showLatencySwitch_reflectsStoredValueAndToggles() {
+    var toggled: Boolean? = null
+    showPrefs(PrefsState(showLatency = false), PrefsActions(onShowLatency = { toggled = it }))
+    rule.onNodeWithTag("pref_show_latency").performScrollTo().assertIsOff()
+    rule.onNodeWithText("Hiện thời gian dịch").assertExists()
+    rule.onNodeWithTag("pref_show_latency").performClick()
+    assertEquals(true, toggled)
   }
 }

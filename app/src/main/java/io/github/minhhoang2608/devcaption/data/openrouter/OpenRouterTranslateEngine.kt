@@ -25,10 +25,12 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -128,16 +130,24 @@ class OpenRouterTranslateEngine(
       in 500..599 -> throw ServerError(code)
       !in 200..299 -> throw ServerError(code)
     }
+    var promptTokens: Int? = null
     val content =
       try {
         val root = Json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+        val usage = root["usage"] as? JsonObject
+        promptTokens = (usage?.get("prompt_tokens") as? JsonPrimitive)?.intOrNull
         val message = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")
         (message?.jsonObject?.get("content") as? JsonPrimitive)?.contentOrNull
       } catch (_: Exception) {
         null
       }
     if (content.isNullOrBlank()) throw EmptyResponse()
-    return TranslateResult(content.trim(), TranslationSource.OPENROUTER, model = model)
+    return TranslateResult(
+      content.trim(),
+      TranslationSource.OPENROUTER,
+      model = model,
+      promptTokens = promptTokens,
+    )
   }
 
   private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->

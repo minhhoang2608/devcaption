@@ -89,6 +89,7 @@ class LiveViewModel(
         captions = captions,
         captionSizeViSp = s.captionSizeViSp,
         captionSizeEnSp = s.captionSizeEnSp,
+        showLatency = s.showLatency,
       )
     }
 
