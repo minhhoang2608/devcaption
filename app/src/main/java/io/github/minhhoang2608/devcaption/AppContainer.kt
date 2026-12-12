@@ -74,6 +74,7 @@ import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
 import io.github.minhhoang2608.devcaption.domain.RealModelListManager
+import io.github.minhhoang2608.devcaption.domain.SentenceStartTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
@@ -119,11 +120,15 @@ class AppContainer(
   val engines: Engines by lazy { if (isE2E) FakeEngines else RealEngines }
 
   /**
-   * Text translation used by the screens: the [textTranslationChain] that also saves every
-   * successful result to history.
+   * Text translation used by the screens: the [textTranslationChain], with a sentence that starts
+   * with a kept term capitalised (#321), that also saves every successful result to history.
    */
   val translateEngine: TranslateEngine by lazy {
-    HistoryRecordingTranslateEngine(textTranslationChain, historyRepository, clock)
+    HistoryRecordingTranslateEngine(
+      SentenceStartTranslateEngine(textTranslationChain, glossaryRepository::all),
+      historyRepository,
+      clock,
+    )
   }
 
   /**

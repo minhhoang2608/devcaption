@@ -17,6 +17,7 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
+import io.github.minhhoang2608.devcaption.domain.SentenceStartTranslateEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -411,7 +412,8 @@ class AppContainerTest {
     for (e2e in listOf(true, false)) {
       val c = AppContainer(context, isE2E = e2e)
       val recording = c.translateEngine as HistoryRecordingTranslateEngine
-      assertSame(c.textTranslationChain, recording.delegate)
+      val sentenceStart = recording.delegate as SentenceStartTranslateEngine
+      assertSame(c.textTranslationChain, sentenceStart.delegate)
       val live = c.liveSessionController as RealLiveSessionController
       if (e2e) assertTrue(live.liveTranslator is FakeLiveTranslator)
       else assertTrue(live.liveTranslator is RealLiveTranslator)
