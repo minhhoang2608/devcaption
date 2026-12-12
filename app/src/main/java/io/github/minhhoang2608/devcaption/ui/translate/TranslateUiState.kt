@@ -1,7 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
 import io.github.minhhoang2608.devcaption.domain.Direction
-import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
@@ -16,7 +15,6 @@ data class TranslateUiState(
   val error: TranslateErrorKind? = null,
   val warning: TranslateWarning? = null,
   val keepTerms: Boolean = true,
-  val highlights: List<TermSpan> = emptyList(),
   /** History item of the shown result; null when there is none to mark as favourite. */
   val historyId: Long? = null,
   val favorite: Boolean = false,

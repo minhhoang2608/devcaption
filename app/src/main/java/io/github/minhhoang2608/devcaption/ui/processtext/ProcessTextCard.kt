@@ -32,7 +32,7 @@ import io.github.minhhoang2608.devcaption.domain.ProtectedSegments
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.translate.ActionPill
 import io.github.minhhoang2608.devcaption.ui.translate.WarningLine
-import io.github.minhhoang2608.devcaption.ui.translate.highlighted
+import io.github.minhhoang2608.devcaption.ui.translate.withInlineCode
 
 @Composable
 fun ProcessTextCard(
@@ -92,7 +92,7 @@ fun ProcessTextCard(
             val text = state.result?.text.orEmpty()
             val code = remember(text) { ProtectedSegments.protectedRanges(text) }
             Text(
-              highlighted(text, emptyList(), colors, code, MaterialTheme.colorScheme.onSurface),
+              withInlineCode(text, colors, code, MaterialTheme.colorScheme.onSurface),
               style = MaterialTheme.typography.bodyMedium,
               modifier =
                 Modifier.verticalScroll(rememberScrollState()).testTag("processtext_result"),

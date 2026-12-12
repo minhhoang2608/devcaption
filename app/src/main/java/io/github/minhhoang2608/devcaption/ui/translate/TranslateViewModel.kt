@@ -7,9 +7,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.domain.Direction
-import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
-import io.github.minhhoang2608.devcaption.domain.GlossaryHighlighter
-import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.Language
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
@@ -36,7 +33,6 @@ class TranslateViewModel(
   private val clipboard: Clipboard,
   private val clock: Clock,
   private val settings: SettingsRepository,
-  private val glossary: GlossaryRepository,
   private val incoming: IncomingTextBus? = null,
   private val history: HistoryRepository? = null,
 ) : ViewModel() {
@@ -45,8 +41,6 @@ class TranslateViewModel(
 
   private val _events = Channel<TranslateEvent>(Channel.BUFFERED)
   val events = _events.receiveAsFlow()
-
-  private var entries: List<GlossaryEntry> = emptyList()
 
   init {
     viewModelScope.launch { refreshUsage() }
@@ -64,12 +58,6 @@ class TranslateViewModel(
         .distinctUntilChanged()
         .collect { keep -> _state.update { it.copy(keepTerms = keep) } }
     }
-    viewModelScope.launch {
-      glossary.observe("").collect { list ->
-        entries = list
-        _state.update { it.copy(highlights = GlossaryHighlighter.spans(it.result, list)) }
-      }
-    }
   }
 
   private var translateJob: Job? = null
@@ -85,7 +73,6 @@ class TranslateViewModel(
       it.copy(
         input = text,
         result = presetText,
-        highlights = GlossaryHighlighter.spans(presetText, entries),
         source = presetResult?.source,
         warning = presetResult?.warning,
         error = null,
@@ -125,7 +112,6 @@ class TranslateViewModel(
           _state.update {
             it.copy(
               result = out.text,
-              highlights = GlossaryHighlighter.spans(out.text, entries),
               source = out.source,
               loading = false,
               error = null,
@@ -151,7 +137,6 @@ class TranslateViewModel(
         direction = if (it.direction == Direction.EN_VI) Direction.VI_EN else Direction.EN_VI,
         input = it.result,
         result = it.input,
-        highlights = GlossaryHighlighter.spans(it.input, entries),
         source = null,
         error = null,
         warning = null,
@@ -195,7 +180,6 @@ class TranslateViewModel(
           container.clipboard,
           container.clock,
           container.settingsRepository,
-          container.glossaryRepository,
           container.incomingTextBus,
           container.historyRepository,
         )

@@ -28,8 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
-import io.github.minhhoang2608.devcaption.domain.TermSpan
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
@@ -187,12 +185,6 @@ class TranslateScreenTest {
 
   private val text = "Cần rollback deploy trước khi merge."
 
-  private fun spans(vararg words: String) =
-    words.map {
-      val i = text.indexOf(it)
-      TermSpan(i, i + it.length, GlossaryEntry(1, it, it))
-    }
-
   private fun resultText() =
     rule
       .onNodeWithTag("translate_result")
@@ -201,27 +193,15 @@ class TranslateScreenTest {
       .getOrNull(SemanticsProperties.Text)!!
       .first()
 
-  private fun assertColours(dark: Boolean, bg: Color, fg: Color) {
-    val words = arrayOf("rollback", "deploy", "merge")
-    show(TranslateUiState(result = text, highlights = spans(*words)), dark = dark)
-    val styles = resultText().spanStyles
-    assertEquals(3, styles.size)
-    styles.forEach {
-      assertEquals(bg, it.item.background)
-      assertEquals(fg, it.item.color)
-    }
-    assertEquals(words.toList(), styles.map { text.substring(it.start, it.end) })
-  }
-
-  @Test fun lightModeColours() = assertColours(false, Color(0xFFFFE1E8), Color(0xFF8A1C3A))
-
-  @Test fun darkModeColours() = assertColours(true, Color(0xFF3A1A25), Color(0xFFFFB3C6))
-
-  @Test
-  fun noSpansNoStyle() {
-    show(TranslateUiState(result = text))
+  /** Kept terms are plain text like the rest of the result (#319), in light and dark mode. */
+  private fun assertTermsArePlain(dark: Boolean) {
+    show(TranslateUiState(result = text, keepTerms = true), dark = dark)
     assertTrue(resultText().spanStyles.isEmpty())
   }
+
+  @Test fun keptTermsArePlainText_light() = assertTermsArePlain(false)
+
+  @Test fun keptTermsArePlainText_dark() = assertTermsArePlain(true)
 
   @Test
   fun toggleShowsStateAndCallsBack() {
@@ -304,19 +284,12 @@ class TranslateScreenTest {
   @Test fun inlineCode_darkUsesCodeBg() = assertCodeSpan(true, Color(0xFF0A1D15))
 
   @Test
-  fun inlineCodeAndTermsBothStyled() {
+  fun inlineCodeStyledButTermsNot() {
     val text = "Cần rollback trước khi chạy `npm ci`."
-    val i = text.indexOf("rollback")
-    show(
-      TranslateUiState(
-        result = text,
-        highlights = listOf(TermSpan(i, i + 8, GlossaryEntry(1, "rollback", "rollback"))),
-      )
-    )
-    val styles = resultText().spanStyles.associate { text.substring(it.start, it.end) to it.item }
-    assertEquals(setOf("rollback", "`npm ci`"), styles.keys)
-    assertEquals(Color(0xFFFFE1E8), styles.getValue("rollback").background)
-    assertEquals(FontFamily.Monospace, styles.getValue("`npm ci`").fontFamily)
+    show(TranslateUiState(result = text))
+    val styles = resultText().spanStyles
+    assertEquals(listOf("`npm ci`"), styles.map { text.substring(it.start, it.end) })
+    assertEquals(FontFamily.Monospace, styles.single().item.fontFamily)
   }
 
   @Test
