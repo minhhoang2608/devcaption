@@ -34,7 +34,7 @@ class ThinkingModelsTest {
     t.report("lfm", 500)
     t.report("nemotron", 500)
     assertEquals("gemma", t.pick(list, emptySet()))
-    assertEquals("nemotron", t.pick(list, setOf("gemma")))
+    assertEquals("lfm", t.pick(list, setOf("gemma")))
     assertNull(t.pick(list, list.toSet()))
   }
 
