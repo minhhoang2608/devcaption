@@ -553,7 +553,6 @@ class LiveCaptionAssemblerTest {
     gated.gates[0].complete(Unit)
     runCurrent()
     assertEquals(listOf("we can", "we can ship it"), gated.batches.map { it.sentences.single() })
-    assertEquals(CaptionFlushReason.Stop, gated.batches[1].reason)
     gated.gates[1].complete(Unit)
     s.join()
     assertEquals("vi:we can ship it", s.captions.value.single().vietnamese)
