@@ -20,10 +20,13 @@ data class LatencyEntry(
   val promptTokens: Int? = null,
   /** Thinking tokens of the online request; null when the model did not report them. */
   val reasoningTokens: Int? = null,
+  /** From this send of the card to the first streamed text; null when nothing streamed. */
+  val firstTextMs: Long? = null,
 ) {
   /** One log line with timings and engine only, never the caption text. */
   fun line(): String =
-    "card=$cardId send=$send wait=${waitMs}ms first=${firstMs?.let { "${it}ms" } ?: "-"} " +
+    "card=$cardId send=$send wait=${waitMs}ms first_token=${firstTextMs.ms()} " +
+      "first=${firstMs.ms()} " +
       "source=${source.name.lowercase()} model=${model ?: "-"} reason=${reason?.name ?: "-"} " +
       "inflight=$inflight sends_last_min=$sendsLastMin prompt_tokens=${promptTokens ?: "-"} " +
       "reasoning_tokens=${reasoningTokens ?: "-"}"
@@ -37,3 +40,5 @@ fun interface LatencyLog {
 object NoLatencyLog : LatencyLog {
   override fun reply(entry: LatencyEntry) = Unit
 }
+
+private fun Long?.ms(): String = this?.let { "${it}ms" } ?: "-"

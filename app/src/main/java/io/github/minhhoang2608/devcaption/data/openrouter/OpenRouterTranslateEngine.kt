@@ -21,11 +21,19 @@ import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -57,6 +65,11 @@ class OpenRouterTranslateEngine(
 
   /** Models that refused a request with thinking turned off; asked the usual way from then on. */
   private val mustThink: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+  /** Same pool as [client]; a streamed reply that has started may take up to 15 s in total. */
+  private val streamingClient: OkHttpClient by lazy {
+    client.newBuilder().callTimeout(STREAM_TOTAL_SECONDS, TimeUnit.SECONDS).build()
+  }
 
   override suspend fun translate(text: String, direction: Direction): TranslateResult =
     translate(text, direction, settings.settings.first().models.first())
@@ -91,6 +104,36 @@ class OpenRouterTranslateEngine(
     model: String,
     turnOffThinking: Boolean,
   ): Reply {
+    val request = request(key, prompt, model, turnOffThinking, stream = false)
+    val response =
+      try {
+        // The 6 s limit is the client's callTimeout (real time, see openRouterClient()). A
+        // coroutine withTimeout would fire at once under runTest's virtual time while the
+        // network call is still pending.
+        client.newCall(request).await()
+      } catch (_: InterruptedIOException) {
+        throw Timeout()
+      } catch (_: IOException) {
+        throw ServerError(0)
+      }
+    return response.use { Reply(it.code, it.readBody()) }
+  }
+
+  private fun Response.readBody(): String =
+    // A body cut off mid-read counts as an empty reply, as before.
+    try {
+      body?.string().orEmpty()
+    } catch (_: IOException) {
+      ""
+    }
+
+  private fun request(
+    key: String,
+    prompt: Prompt,
+    model: String,
+    turnOffThinking: Boolean,
+    stream: Boolean,
+  ): Request {
     val body =
       buildJsonObject {
           put("model", model)
@@ -113,45 +156,142 @@ class OpenRouterTranslateEngine(
           )
           put("temperature", prompt.temperature)
           put("max_tokens", 2048)
-          put("stream", false)
+          put("stream", stream)
           // Thinking only delays a one-sentence translation and can use up max_tokens before any
           // text arrives. Models without reasoning ignore this field.
           if (turnOffThinking) put("reasoning", buildJsonObject { put("effort", "none") })
         }
         .toString()
-    val request =
-      Request.Builder()
-        .url(baseUrl.newBuilder().addPathSegments("chat/completions").build())
-        .header("Authorization", "Bearer $key")
-        .header("X-Title", "DevCaption")
-        .post(body.toRequestBody("application/json".toMediaType()))
-        .build()
+    return Request.Builder()
+      .url(baseUrl.newBuilder().addPathSegments("chat/completions").build())
+      .header("Authorization", "Bearer $key")
+      .header("X-Title", "DevCaption")
+      .post(body.toRequestBody("application/json".toMediaType()))
+      .build()
+  }
 
+  override suspend fun stream(
+    prompt: Prompt,
+    model: String,
+    onText: suspend (String) -> Unit,
+  ): TranslateResult {
+    val key = keyStore.read(KeyService.OPENROUTER)
+    if (key.isNullOrBlank()) throw InvalidKey()
+    val turnOffThinking = model !in mustThink
+    val first = streamOnce(key, prompt, model, turnOffThinking, onText)
+    if (first is Reply && turnOffThinking && first.code == 400 && mentionsReasoning(first.body)) {
+      mustThink += model
+      return streamOnce(key, prompt, model, turnOffThinking = false, onText).orThrow(model)
+    }
+    return first.orThrow(model)
+  }
+
+  private fun Streamed.orThrow(model: String): TranslateResult =
+    when (this) {
+      is Streamed.Done -> result
+      is Reply -> parse(this, model)
+    }
+
+  private suspend fun streamOnce(
+    key: String,
+    prompt: Prompt,
+    model: String,
+    turnOffThinking: Boolean,
+    onText: suspend (String) -> Unit,
+  ): Streamed {
+    val call = streamingClient.newCall(request(key, prompt, model, turnOffThinking, stream = true))
     val response =
       try {
-        // The 6 s limit is the client's callTimeout (real time, see openRouterClient()). A
-        // coroutine withTimeout would fire at once under runTest's virtual time while the
-        // network call is still pending.
-        client.newCall(request).await()
+        // The caller limits the wait for the first text; a reply that has started may take
+        // up to the streaming client's callTimeout in total.
+        call.await()
       } catch (_: InterruptedIOException) {
         throw Timeout()
       } catch (_: IOException) {
         throw ServerError(0)
       }
-    return response.use {
-      // A body cut off mid-read counts as an empty reply, as before.
-      val text =
+    if (!response.isSuccessful) return response.use { Reply(it.code, it.readBody()) }
+    return coroutineScope {
+      // The reply is read on an IO thread; the text so far goes back to the caller's thread.
+      val texts = Channel<String>(Channel.CONFLATED)
+      launch { for (text in texts) onText(text) }
+      // A blocking read does not see coroutine cancellation: cancel the call instead, so a
+      // caller that stops waiting (first-text timeout) gets its thread back at once.
+      val canceller = launch {
         try {
-          it.body?.string().orEmpty()
-        } catch (_: IOException) {
-          ""
+          awaitCancellation()
+        } finally {
+          call.cancel()
         }
-      Reply(it.code, text)
+      }
+      try {
+        Streamed.Done(withContext(Dispatchers.IO) { response.use { readEvents(it, model, texts) } })
+      } catch (_: InterruptedIOException) {
+        throw Timeout()
+      } catch (_: IOException) {
+        throw ServerError(0)
+      } finally {
+        texts.close()
+        canceller.cancel()
+      }
     }
   }
 
+  /** Reads server-sent events until `[DONE]`; only `delta.content` is the translation. */
+  private fun readEvents(
+    response: Response,
+    model: String,
+    texts: Channel<String>,
+  ): TranslateResult {
+    val source = response.body?.source() ?: throw EmptyResponse()
+    val text = StringBuilder()
+    var promptTokens: Int? = null
+    var reasoningTokens: Int? = null
+    while (true) {
+      val line = source.readUtf8Line() ?: break
+      // Lines starting with ':' are keep-alive comments while the model is still busy.
+      if (!line.startsWith("data:")) continue
+      val data = line.removePrefix("data:").trim()
+      if (data == "[DONE]") break
+      val chunk =
+        try {
+          Json.parseToJsonElement(data).jsonObject
+        } catch (_: Exception) {
+          continue
+        }
+      if (chunk["error"] != null) throw ServerError(0)
+      val usage = chunk["usage"] as? JsonObject
+      if (usage != null) {
+        promptTokens = (usage["prompt_tokens"] as? JsonPrimitive)?.intOrNull ?: promptTokens
+        val details = usage["completion_tokens_details"] as? JsonObject
+        reasoningTokens =
+          (details?.get("reasoning_tokens") as? JsonPrimitive)?.intOrNull ?: reasoningTokens
+      }
+      val delta =
+        (chunk["choices"] as? JsonArray)?.firstOrNull()?.jsonObject?.get("delta") as? JsonObject
+      val piece = (delta?.get("content") as? JsonPrimitive)?.contentOrNull
+      if (!piece.isNullOrEmpty()) {
+        text.append(piece)
+        texts.trySend(text.toString())
+      }
+    }
+    if (text.isBlank()) throw EmptyResponse()
+    return TranslateResult(
+      text.toString().trim(),
+      TranslationSource.OPENROUTER,
+      model = model,
+      promptTokens = promptTokens,
+      reasoningTokens = reasoningTokens,
+    )
+  }
+
+  /** How a streamed request ended: the whole reply, or a failed [Reply] (never a 2xx). */
+  private sealed interface Streamed {
+    class Done(val result: TranslateResult) : Streamed
+  }
+
   /** Status and body of one reply. The body is never logged or put in an exception. */
-  private class Reply(val code: Int, val body: String) {
+  private class Reply(val code: Int, val body: String) : Streamed {
     override fun toString() = "Reply(code=$code)"
   }
 
@@ -212,6 +352,8 @@ class OpenRouterTranslateEngine(
  * reasoning is mandatory). The body is only classified, never stored or logged.
  */
 internal fun mentionsReasoning(body: String): Boolean = "reasoning" in body.lowercase()
+
+private const val STREAM_TOTAL_SECONDS = 15L
 
 private val MODEL_GONE_PHRASES =
   listOf("not found", "not a valid", "invalid model", "does not exist", "no endpoints")

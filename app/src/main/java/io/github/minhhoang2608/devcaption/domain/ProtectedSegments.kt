@@ -334,6 +334,20 @@ object ProtectedSegments {
     }
   }
 
+  /**
+   * The readable part of a reply that is still arriving: text after a placeholder that has not
+   * closed yet is cut off, complete placeholders get their originals back, and unknown ones are
+   * left out. Never shows a partial `⟦n⟧`.
+   */
+  fun restorePartial(partial: String, segments: List<String>): String {
+    val open = partial.lastIndexOf(OPEN)
+    val visible =
+      if (open >= 0 && partial.indexOf(CLOSE, open) < 0) partial.substring(0, open) else partial
+    return PLACEHOLDER.replace(visible) { m ->
+      m.groupValues[1].toIntOrNull()?.let { segments.getOrNull(it) } ?: ""
+    }
+  }
+
   /** Puts the originals back. Checks: unknown index, then duplicated, then missing. */
   fun restore(translated: String, segments: List<String>): RestoreResult {
     val matches = PLACEHOLDER.findAll(translated).toList()

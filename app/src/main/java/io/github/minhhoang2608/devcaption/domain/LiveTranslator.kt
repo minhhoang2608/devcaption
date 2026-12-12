@@ -2,9 +2,13 @@ package io.github.minhhoang2608.devcaption.domain
 
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class LiveSource {
   Online,
@@ -46,6 +50,17 @@ data class LiveTranslation(
 /** Translates one caption batch. Never throws (except cancellation). */
 interface LiveTranslator {
   suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation
+
+  /**
+   * Same, and while an online reply streams in, reports the Vietnamese text so far per sentence of
+   * [batch] (null for a sentence with nothing yet) through [onPartial]. The returned translation is
+   * final; a partial text is only for showing early.
+   */
+  suspend fun translate(
+    batch: CaptionBatch,
+    context: LiveContext,
+    onPartial: (List<String?>) -> Unit,
+  ): LiveTranslation = translate(batch, context)
 }
 
 /**
@@ -61,10 +76,20 @@ class RealLiveTranslator(
   private val usageCounter: UsageCounter,
   private val availability: ModelAvailability,
   private val clock: Clock,
+  /** Wait for the first text of the reply. */
   private val timeoutMillis: Long = 6_000,
+  /** Wait for the whole reply once it has started. */
+  private val totalTimeoutMillis: Long = 15_000,
 ) : LiveTranslator {
 
-  override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
+  override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation =
+    translate(batch, context) {}
+
+  override suspend fun translate(
+    batch: CaptionBatch,
+    context: LiveContext,
+    onPartial: (List<String?>) -> Unit,
+  ): LiveTranslation {
     val s = settings.settings.first()
     val warning =
       when {
@@ -78,7 +103,7 @@ class RealLiveTranslator(
           if (model == null) {
             LiveWarning.ModelError
           } else {
-            when (val r = tryOnline(batch, context, s.keepTerms, model)) {
+            when (val r = tryOnline(batch, context, s.keepTerms, model, onPartial)) {
               is Attempt.Done -> return r.translation
               is Attempt.Failed -> r.warning
             }
@@ -99,6 +124,7 @@ class RealLiveTranslator(
     context: LiveContext,
     keepTerms: Boolean,
     model: String,
+    onPartial: (List<String?>) -> Unit,
   ): Attempt {
     val masked = ProtectedSegments.mask(batch.sentences.joinToString("\n"))
     val prompt =
@@ -113,8 +139,12 @@ class RealLiveTranslator(
     usageCounter.record(now)
     val result =
       try {
-        withTimeout(timeoutMillis) { online.complete(prompt, model) }
+        streamWithin(prompt, model) { text ->
+          onPartial(partialLines(ProtectedSegments.restorePartial(text, masked.segments), batch))
+        }
       } catch (e: TimeoutCancellationException) {
+        return Attempt.Failed(LiveWarning.Timeout)
+      } catch (e: FirstTextTimeout) {
         return Attempt.Failed(LiveWarning.Timeout)
       } catch (e: CancellationException) {
         throw e
@@ -156,6 +186,49 @@ class RealLiveTranslator(
       )
     )
   }
+
+  /**
+   * Streams the reply: it fails with [FirstTextTimeout] when no text arrived within
+   * [timeoutMillis], and a reply that has started may run up to [totalTimeoutMillis] in total.
+   */
+  private suspend fun streamWithin(
+    prompt: Prompt,
+    model: String,
+    onText: (String) -> Unit,
+  ): TranslateResult =
+    withTimeout(totalTimeoutMillis) {
+      coroutineScope {
+        val started = CompletableDeferred<Unit>()
+        val reply = async {
+          online.stream(prompt, model) { text ->
+            started.complete(Unit)
+            onText(text)
+          }
+        }
+        reply.invokeOnCompletion { started.complete(Unit) }
+        if (withTimeoutOrNull(timeoutMillis) { started.await() } == null) {
+          reply.cancel()
+          throw FirstTextTimeout()
+        }
+        reply.await()
+      }
+    }
+
+  /** Splits a partial reply into the sentences of [batch], line by line as the final reply. */
+  private fun partialLines(text: String, batch: CaptionBatch): List<String?> {
+    val n = batch.sentences.size
+    if (n == 1) return listOf(text.lines().joinToString(" ") { it.trim() }.trim().ifEmpty { null })
+    val lines = text.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+    return List(n) { i ->
+      when {
+        i < n - 1 -> lines.getOrNull(i)
+        lines.size > n -> lines.drop(i).joinToString(" ")
+        else -> lines.getOrNull(i)
+      }
+    }
+  }
+
+  private class FirstTextTimeout : Exception()
 
   private suspend fun offlineTranslate(
     batch: CaptionBatch,

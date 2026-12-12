@@ -663,4 +663,87 @@ class LiveCaptionAssemblerTest {
     assertEquals(1_500L, s.captions.value.single().latencyMs)
     assertEquals("vi:we can ship on Thursday.", s.captions.value.single().vietnamese)
   }
+
+  /** Each call streams its steps (wait, text so far) and then answers with its last text. */
+  private class StreamingTranslator(private val calls: MutableList<List<Pair<Long, String>>>) :
+    LiveTranslator {
+    override suspend fun translate(batch: CaptionBatch, context: LiveContext) =
+      translate(batch, context) {}
+
+    override suspend fun translate(
+      batch: CaptionBatch,
+      context: LiveContext,
+      onPartial: (List<String?>) -> Unit,
+    ): LiveTranslation {
+      val steps = calls.removeAt(0)
+      for ((wait, text) in steps) {
+        delay(wait)
+        onPartial(listOf(text))
+      }
+      val sentences = listOf(LiveSentence(batch.sentences.single(), steps.last().second))
+      return LiveTranslation(sentences, LiveSource.Online, model = "m:free")
+    }
+  }
+
+  private fun TestScope.streaming(
+    events: kotlinx.coroutines.flow.Flow<SpeechEvent>,
+    translator: LiveTranslator,
+    entries: MutableList<LatencyEntry>,
+  ) =
+    LiveSession(
+      events,
+      translator,
+      CaptionQueue(FakeRateLimiter(), maxSentences = 1),
+      backgroundScope,
+      latencyLog = { entries += it },
+      nowMs = { currentTime },
+    )
+
+  @Test
+  fun aStreamedReplyFillsTheCardInStepsAndLogsTheFirstText() = runTest {
+    val steps =
+      listOf(300L to "Chúng ta", 300L to "Chúng ta có thể", 400L to "Chúng ta có thể ship.")
+    val entries = mutableListOf<LatencyEntry>()
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = streaming(flow, StreamingTranslator(mutableListOf(steps)), entries)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("We can ship.", 0))
+    runCurrent()
+    advanceTimeBy(301)
+    assertEquals("Chúng ta", s.captions.value.single().vietnamese)
+    assertNull(s.captions.value.single().source)
+    advanceTimeBy(300)
+    assertEquals("Chúng ta có thể", s.captions.value.single().vietnamese)
+    advanceTimeBy(400)
+    val c = s.captions.value.single()
+    assertEquals("Chúng ta có thể ship.", c.vietnamese)
+    assertEquals(CaptionSource.Online, c.source)
+    val e = entries.single()
+    assertEquals(300L, e.firstTextMs)
+    assertEquals(1_000L, e.waitMs)
+  }
+
+  @Test
+  fun aStreamingResendNeverShrinksTheTranslationAlreadyShown() = runTest {
+    val calls =
+      mutableListOf(
+        listOf(0L to "Ba,"),
+        listOf(100L to "B", 100L to "Ba, chỉ định", 100L to "Ba, chỉ định quy tắc."),
+      )
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val s = streaming(flow, StreamingTranslator(calls), mutableListOf())
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Three,", 0))
+    flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    assertEquals("Ba,", s.captions.value.single().vietnamese)
+    flow.emit(SpeechEvent.Final("specifying rules.", 0))
+    runCurrent()
+    advanceTimeBy(101)
+    assertEquals("Ba,", s.captions.value.single().vietnamese)
+    advanceTimeBy(100)
+    assertEquals("Ba, chỉ định", s.captions.value.single().vietnamese)
+    advanceTimeBy(100)
+    assertEquals("Ba, chỉ định quy tắc.", s.captions.value.single().vietnamese)
+  }
 }
