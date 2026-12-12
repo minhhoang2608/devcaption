@@ -27,6 +27,7 @@ import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.theme.LightSpeakerPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +77,23 @@ class CaptionListTest {
     rule.waitForIdle()
     assertEquals(2, rule.onAllNodesWithTag("caption_item").fetchSemanticsNodes().size)
     rule.onNodeWithText("Can we move the release to").assertIsDisplayed()
+  }
+
+  @Test
+  fun interimDraft_showsAboveTheEnglish_italicAtTheVietnameseSize() {
+    captions = listOf(Caption(1, 0, "we need to", null, null, true))
+    show()
+    rule.waitForIdle()
+    rule.onNodeWithTag("caption_interim_draft").assertDoesNotExist()
+    captions = listOf(Caption(1, 0, "we need to", "chúng ta cần", null, true, draft = true))
+    rule.waitForIdle()
+    rule.onNodeWithTag("caption_interim_draft").assertIsDisplayed()
+    val vi = layout("chúng ta cần").layoutInput.style
+    assertEquals(FontStyle.Italic, vi.fontStyle)
+    assertEquals(20.sp, vi.fontSize)
+    val viTop = rule.onNodeWithText("chúng ta cần").getUnclippedBoundsInRoot().top
+    val enTop = rule.onNodeWithText("we need to").getUnclippedBoundsInRoot().top
+    assertTrue(viTop < enTop)
   }
 
   @Test

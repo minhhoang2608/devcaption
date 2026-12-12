@@ -24,12 +24,14 @@ import kotlinx.coroutines.launch
  * translation wins. A card has at most one request at a time: changes made while its request runs
  * wait, and its newest text is sent once when that reply (or failure) arrives, also after a stop.
  * The [CaptionQueue] decides LLM or offline per request, and the Vietnamese text is filled in by
- * caption id, so captions stay in speech order whatever order replies arrive. Interim text is never
- * translated.
+ * caption id, so captions stay in speech order whatever order replies arrive. Interim text never
+ * goes to the [translator].
  *
  * Each send also asks [drafts] for an instant on-device translation, shown as a draft until the
  * real translation (streamed or whole) replaces it. A draft never replaces a real translation, and
- * a draft of older text never replaces a newer one.
+ * a draft of older text never replaces a newer one. The interim line gets a draft too, at most one
+ * request at a time and [INTERIM_DRAFT_GAP_MS] apart, always for its newest text; the previous
+ * draft stays until the next one arrives and goes when the line does.
  *
  * Caption ids start at [firstId], so a run that continues a session never reuses an id.
  *
@@ -71,6 +73,10 @@ class LiveSession(
   private var card: OpenCard? = null
   private var interimText: String? = null
   private var interimSpeaker: Int? = null
+  // The draft of the interim line, the text it was asked for, and the job asking for drafts.
+  private var interimVi: String? = null
+  private var interimDraftFor: String? = null
+  private var interimDraftJob: Job? = null
   private val sentVersions = HashMap<Long, Int>()
   // Cards with a request queued or running, and those of them that changed meanwhile.
   private val inFlight = HashSet<Long>()
@@ -156,6 +162,7 @@ class LiveSession(
     interimText = null
     closeCard()
     renderTrailing()
+    interimDraftJob?.cancel()
     meJob.cancel()
     if (inFlight.isEmpty()) closeQueue()
     else queueEvents.trySend(CaptionQueueEvent.Stop(nowMs(), last = false))
@@ -310,7 +317,11 @@ class LiveSession(
     open.id = id
     shownAtMs[id] = nowMs()
     if (mine) hiddenIds += id
-    val caption = Caption(id, open.speaker, open.text, null, null, isInterim = false)
+    // The interim line's draft stays on the card until the card's own draft or translation arrives,
+    // so the Vietnamese does not blink out when the words become a card.
+    val vi = if (mine) null else interimVi
+    val caption =
+      Caption(id, open.speaker, open.text, vi, null, isInterim = false, draft = vi != null)
     updateAll { list ->
       val last = list.lastOrNull()
       if (last != null && last.isInterim) list.dropLast(1) + caption + last else list + caption
@@ -321,7 +332,12 @@ class LiveSession(
   /** Shows the unsent open card and the interim text as the one trailing interim line. */
   private fun renderTrailing() {
     val unsent = card?.takeIf { it.id == null }
-    val text = listOfNotNull(unsent?.text, interimText).joinToString(" ")
+    val text = trailingText()
+    if (text.isBlank()) {
+      interimVi = null
+      interimDraftFor = null
+    }
+    val vi = interimVi
     val speakerIndex = unsent?.speaker ?: interimSpeaker ?: 0
     val known = unsent != null || interimSpeaker != null
     var used = false
@@ -332,14 +348,63 @@ class LiveSession(
       when {
         text.isBlank() -> rest
         last != null && last.isInterim ->
-          rest + last.copy(english = text, speakerIndex = speakerIndex, speakerKnown = known)
+          rest +
+            last.copy(
+              english = text,
+              vietnamese = vi,
+              speakerIndex = speakerIndex,
+              speakerKnown = known,
+              draft = vi != null,
+            )
         else -> {
           used = true
-          rest + Caption(id, speakerIndex, text, null, null, isInterim = true, speakerKnown = known)
+          rest +
+            Caption(
+              id,
+              speakerIndex,
+              text,
+              vi,
+              null,
+              isInterim = true,
+              speakerKnown = known,
+              draft = vi != null,
+            )
         }
       }
     }
     if (used) nextId++
+    requestInterimDraft()
+  }
+
+  /** "Tôi" speech stays English, so the interim line of "Tôi" needs no draft. */
+  private fun trailingIsMine(): Boolean =
+    (card?.takeIf { it.id == null }?.speaker ?: interimSpeaker)?.let(speakers::isMe) == true
+
+  /** The unsent open card and the interim text, as the trailing interim line shows them. */
+  private fun trailingText(): String =
+    listOfNotNull(card?.takeIf { it.id == null }?.text, interimText).joinToString(" ")
+
+  /**
+   * Keeps one job asking for drafts of the interim line: after each answer it waits
+   * [INTERIM_DRAFT_GAP_MS] and asks again only if the line changed, so fast interim text never
+   * piles up on-device work. An answer for a line that has gone in the meantime is dropped.
+   */
+  private fun requestInterimDraft() {
+    if (drafts === NoDraftTranslator || stopped || interimDraftJob?.isActive == true) return
+    interimDraftJob =
+      scope.launch {
+        while (true) {
+          val text = trailingText()
+          if (text.isBlank() || text == interimDraftFor || trailingIsMine()) break
+          interimDraftFor = text
+          val vi = drafts.draft(text)
+          if (vi != null && interimDraftFor == text) {
+            interimVi = vi
+            renderTrailing()
+          }
+          delay(INTERIM_DRAFT_GAP_MS)
+        }
+      }
   }
 
   private fun onBatch(batch: CaptionBatch) {
@@ -478,6 +543,9 @@ class LiveSession(
   private companion object {
     /** A card this long takes no more words, so one translation request stays small. */
     const val MAX_CARD_CHARS = 300
+
+    /** The least time between two drafts of the interim line. */
+    const val INTERIM_DRAFT_GAP_MS = 300L
   }
 }
 
