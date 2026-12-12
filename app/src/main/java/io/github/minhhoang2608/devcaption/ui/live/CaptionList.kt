@@ -195,7 +195,10 @@ private fun CaptionItem(
         Text(vi, fontSize = viSp.sp, fontWeight = FontWeight.SemiBold)
       }
       Text(caption.english, fontSize = enSp.sp, color = muted)
-      if (vi != null && caption.source == CaptionSource.Offline) {
+      val latency = caption.latencyMs
+      val latencyShown = showLatency && vi != null && latency != null
+      // The latency line names the source, so the separate "offline" line would say it twice.
+      if (vi != null && caption.source == CaptionSource.Offline && !latencyShown) {
         Text(
           stringResource(R.string.live_caption_source_offline),
           fontSize = 12.sp,
@@ -203,8 +206,7 @@ private fun CaptionItem(
           modifier = Modifier.testTag("caption_source_offline"),
         )
       }
-      val latency = caption.latencyMs
-      if (showLatency && vi != null && latency != null) {
+      if (latencyShown && latency != null) {
         val engine =
           if (caption.source == CaptionSource.Offline) {
             stringResource(R.string.live_caption_source_offline)
