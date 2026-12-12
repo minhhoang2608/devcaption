@@ -2,7 +2,10 @@
 # scripts/download-latest-apk.ps1). There is no schedule. Install it on a phone to check the work (real
 # Deepgram / OpenRouter / ML Kit; the API keys are typed into the app's Settings, never baked into the build).
 # The APK is an artifact (kept 7 days); scripts/download-latest-apk.ps1 fetches it to the local machine.
-# Signed release APKs (tag v*) are built by a human, see docs/factory-setup.md.
+# It also builds the release build type (not debuggable, so the UI runs faster) as a second artifact,
+# devcaption-release-apk. That APK is signed with the same public debug key (app/debug.keystore), so it
+# installs over the debug APK and keeps the app's data; it is not an official release signature (#341).
+# Release APKs signed with the owner's own keystore (tag v*) are built by a human, see docs/factory-setup.md.
 name: Debug APK
 run-name: Debug APK from dev
 
@@ -47,9 +50,21 @@ jobs:
           ./gradlew assembleDebug --no-daemon
           mkdir -p apk
           cp app/build/outputs/apk/debug/app-debug.apk "apk/devcaption-$(date -u +%Y%m%d)-${GITHUB_SHA::7}.apk"
+      - name: Build release APK (signed with the debug key)
+        if: steps.check.outputs.run == 'true'
+        run: |
+          ./gradlew assembleRelease --no-daemon
+          mkdir -p apk-release
+          cp app/build/outputs/apk/release/app-release.apk "apk-release/devcaption-release-$(date -u +%Y%m%d)-${GITHUB_SHA::7}.apk"
       - uses: actions/upload-artifact@v7
         if: steps.check.outputs.run == 'true'
         with:
           name: devcaption-apk
           path: apk/*.apk
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: steps.check.outputs.run == 'true'
+        with:
+          name: devcaption-release-apk
+          path: apk-release/*.apk
           retention-days: 7
