@@ -4,6 +4,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -60,6 +62,7 @@ class ImageScreenTest {
           snackbarHostState = snackbar,
           onCancel = { calls += "cancel" },
           onSwap = { calls += "swap" },
+          onViewChange = { calls += "view:$it" },
           onCopy = { calls += "copy" },
           onPickAnother = { calls += "pick" },
           onConsent = { calls += "consent:$it" },
@@ -159,5 +162,18 @@ class ImageScreenTest {
     show()
     rule.onNodeWithTag("image_consent_deny").performClick()
     assertEquals(listOf("consent:false"), calls)
+  }
+
+  @Test
+  fun toggleButtonsSwitchViewAndKeepUsageBar() {
+    state.value = done
+    show()
+    rule.onNodeWithTag("image_view_layout").assertIsSelected()
+    rule.onNodeWithTag("image_view_overlay").assertIsNotSelected().performClick()
+    assertEquals(listOf("view:Overlay"), calls)
+    state.value = done.copy(view = ImageView.Overlay)
+    rule.onNodeWithTag("image_view_overlay").assertIsSelected()
+    rule.onNodeWithTag("image_overlay_progress").assertIsDisplayed()
+    rule.onNodeWithText("Hôm nay: 3 lượt").assertIsDisplayed()
   }
 }

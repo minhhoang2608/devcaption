@@ -28,6 +28,17 @@ appId: io.github.minhhoang2608.devcaption
 - assertNotVisible: "Cho phép"
 - assertNotVisible: "Allow"
 - tapOn:
+    id: "image_view_overlay"
+- assertVisible:
+    id: "image_overlay"
+- tapOn:
+    id: "image_piece_0"
+- assertVisible:
+    id: "image_piece_pair"
+- tapOn:
+    id: "image_view_layout"
+- assertVisible: "Bố cục đơn giản"
+- tapOn:
     id: "image_copy"
 - assertVisible: "Đã sao chép"
 - tapOn:

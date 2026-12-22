@@ -53,6 +53,7 @@
     <string name="image_translating">Đang dịch…</string>
     <string name="image_cancel">Huỷ</string>
     <string name="image_view_layout">Theo bố cục</string>
+    <string name="image_view_overlay">Đè lên ảnh</string>
     <string name="image_simple_layout">Bố cục đơn giản</string>
     <string name="image_no_text">Không tìm thấy chữ trong ảnh.</string>
     <string name="image_open_failed">Không mở được ảnh này.</string>

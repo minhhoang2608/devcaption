@@ -1,16 +1,20 @@
 package io.github.minhhoang2608.devcaption.ui.image
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,11 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +90,8 @@ fun ImageRoute(
     onCancel = vm::onCancel,
     onConsent = vm::onConsent,
     onSwap = vm::onSwap,
+    onViewChange = vm::onViewChange,
+    onPieceTap = vm::onPieceTap,
     onCopy = vm::onCopy,
     onPickAnother = vm::onPickAnother,
     onErrorDismiss = vm::onErrorDismiss,
@@ -102,6 +111,8 @@ fun ImageScreen(
   onErrorDismiss: () -> Unit = {},
   onOpenSettings: () -> Unit = {},
   onConsent: (Boolean) -> Unit = {},
+  onViewChange: (ImageView) -> Unit = {},
+  onPieceTap: (Int) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   if (state.showConsentDialog) ImageConsentDialog(onConsent = onConsent, onCancel = onCancel)
@@ -123,7 +134,10 @@ fun ImageScreen(
         when (state.step) {
           ImageStep.Reading -> Progress(R.string.image_reading, onCancel)
           ImageStep.Translating -> Progress(R.string.image_translating, onCancel)
-          ImageStep.Done -> state.result?.let { Result(state, it, onSwap, onCopy, onPickAnother) }
+          ImageStep.Done ->
+            state.result?.let {
+              Result(state, it, onSwap, onViewChange, onPieceTap, onCopy, onPickAnother)
+            }
           ImageStep.NoText -> Message(R.string.image_no_text, "image_no_text", onPickAnother)
           ImageStep.OpenFailed ->
             Message(R.string.image_open_failed, "image_open_failed", onPickAnother)
@@ -174,6 +188,8 @@ private fun Result(
   state: ImageUiState,
   result: ImageTranslation,
   onSwap: () -> Unit,
+  onViewChange: (ImageView) -> Unit,
+  onPieceTap: (Int) -> Unit,
   onCopy: () -> Unit,
   onPickAnother: () -> Unit,
 ) {
@@ -183,15 +199,19 @@ private fun Result(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = Modifier.testTag("image_source"),
   )
-  // "Đè lên ảnh" arrives with the overlay ticket; until then one view mode is shown, selected.
-  ActionPill(
-    stringResource(R.string.image_view_layout),
-    "image_view_layout",
-    Modifier.clickable(role = Role.Button, onClick = {}),
-    selected = true,
-  )
+  ViewToggle(state.view, onViewChange)
   LanguageRow(state.direction, onSwap)
-  if (result.layoutKind == LayoutKind.SIMPLE) {
+  if (state.view == ImageView.Overlay) {
+    val overlay = state.overlay
+    if (overlay == null) {
+      CircularProgressIndicator(
+        Modifier.size(20.dp).testTag("image_overlay_progress"),
+        strokeWidth = 2.dp,
+      )
+    } else {
+      ImageOverlayView(overlay, state.selectedPiece, onPieceTap)
+    }
+  } else if (result.layoutKind == LayoutKind.SIMPLE) {
     Text(
       stringResource(R.string.image_simple_layout),
       style = MaterialTheme.typography.labelMedium,
@@ -215,6 +235,43 @@ private fun Result(
       stringResource(R.string.image_other),
       "image_other",
       Modifier.clickable(role = Role.Button, onClick = onPickAnother),
+    )
+  }
+}
+
+/** Two adjacent buttons; the selected one is on primary-container. */
+@Composable
+private fun ViewToggle(view: ImageView, onViewChange: (ImageView) -> Unit) {
+  val scheme = MaterialTheme.colorScheme
+  Row(
+    Modifier.clip(RoundedCornerShape(99.dp)).border(1.dp, scheme.outline, RoundedCornerShape(99.dp))
+  ) {
+    ToggleButton(R.string.image_view_layout, "image_view_layout", view == ImageView.Layout) {
+      onViewChange(ImageView.Layout)
+    }
+    ToggleButton(R.string.image_view_overlay, "image_view_overlay", view == ImageView.Overlay) {
+      onViewChange(ImageView.Overlay)
+    }
+  }
+}
+
+@Composable
+private fun ToggleButton(label: Int, tag: String, selected: Boolean, onClick: () -> Unit) {
+  val scheme = MaterialTheme.colorScheme
+  Box(
+    Modifier.height(48.dp)
+      .background(if (selected) scheme.primaryContainer else Color.Transparent)
+      .selectable(selected = selected, role = Role.Button, onClick = onClick)
+      .padding(horizontal = 16.dp)
+      .testTag(tag),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      stringResource(label),
+      color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+      fontSize = 13.sp,
+      fontWeight = FontWeight.SemiBold,
+      maxLines = 1,
     )
   }
 }

@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeOverlayLoader
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -13,6 +14,7 @@ import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
+import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
 import io.github.minhhoang2608.devcaption.domain.image.LayoutKind
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
@@ -44,6 +46,7 @@ class ImageViewModelTest {
   private val copied = mutableListOf<String>()
   private val cleaned = mutableListOf<ImageRef>()
   private var cleanup: suspend (ImageRef) -> Unit = { cleaned += it }
+  private val overlay = FakeOverlayLoader()
   private val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
 
   @BeforeEach
@@ -58,7 +61,7 @@ class ImageViewModelTest {
 
   private fun vm(
     scenario: E2eImageScenario = E2eImageScenario.NORMAL,
-    translator: FakeImageTranslator =
+    translator: ImageTranslator =
       FakeImageTranslator(FakeImageSource(scenario), FakeTextRecognizer(scenario)),
     settings: FakeSettingsRepository =
       FakeSettingsRepository(AppSettings(visionAiConsent = VisionAiConsent.ALLOWED)),
@@ -72,6 +75,7 @@ class ImageViewModelTest {
       { cleanup(it) },
       CoroutineScope(dispatcher),
       settings,
+      overlay,
     )
 
   @Test
@@ -286,5 +290,58 @@ class ImageViewModelTest {
       vm.onConsent(false)
       advanceUntilIdle()
       assertEquals(VisionAiConsent.ALLOWED, consent(repo))
+    }
+
+  @Test
+  fun togglingViewsNeverTranslatesAgainAndKeepsUsage() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      var translateCalls = 0
+      val inner =
+        FakeImageTranslator(
+          FakeImageSource(E2eImageScenario.NORMAL),
+          FakeTextRecognizer(E2eImageScenario.NORMAL),
+        )
+      val counting =
+        object : ImageTranslator {
+          override fun translate(ref: ImageRef, direction: Direction?) =
+            inner.translate(ref, direction).also { translateCalls++ }
+        }
+      val vm = vm(translator = counting)
+      advanceUntilIdle()
+      val before = vm.state.value
+      repeat(3) {
+        vm.onViewChange(ImageView.Overlay)
+        advanceUntilIdle()
+        vm.onViewChange(ImageView.Layout)
+        advanceUntilIdle()
+      }
+      val after = vm.state.value
+      assertEquals(before.usage, after.usage)
+      assertEquals(before.result, after.result)
+      assertEquals(ImageStep.Done, after.step)
+      assertEquals(1, translateCalls)
+      assertEquals(1, overlay.calls)
+      assertNotNull(after.overlay)
+    }
+
+  @Test
+  fun pieceTapTogglesSelectionAndNewResultClearsOverlay() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      advanceUntilIdle()
+      vm.onViewChange(ImageView.Overlay)
+      advanceUntilIdle()
+      vm.onPieceTap(0)
+      assertEquals(0, vm.state.value.selectedPiece)
+      vm.onPieceTap(0)
+      assertEquals(null, vm.state.value.selectedPiece)
+      vm.onPieceTap(0)
+      vm.onSwap()
+      advanceUntilIdle()
+      assertEquals(null, vm.state.value.selectedPiece)
+      // Overlay is shown, so it is rebuilt for the swapped result.
+      assertNotNull(vm.state.value.overlay)
+      assertEquals(2, overlay.calls)
+      assertEquals(ImageView.Overlay, vm.state.value.view)
     }
 }

@@ -26,6 +26,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflineTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeOverlayLoader
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
@@ -108,6 +109,8 @@ import io.github.minhhoang2608.devcaption.domain.image.TextRecognizer
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import io.github.minhhoang2608.devcaption.ui.glossary.ContentResolverGlossaryFileIo
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryFileIo
+import io.github.minhhoang2608.devcaption.ui.image.AndroidOverlayLoader
+import io.github.minhhoang2608.devcaption.ui.image.OverlayLoader
 import io.github.minhhoang2608.devcaption.ui.translate.AndroidClipboard
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
@@ -382,6 +385,16 @@ class AppContainer(
         textTranslationChain,
         historyRepository,
         clock,
+      )
+  }
+
+  /** The Fake in E2E, the real bitmap and text measuring otherwise. */
+  val overlayLoader: OverlayLoader by lazy {
+    if (isE2E) FakeOverlayLoader()
+    else
+      AndroidOverlayLoader(
+        imageSource,
+        AndroidOverlayLoader.scaledDensity(appContext.resources.displayMetrics),
       )
   }
 
