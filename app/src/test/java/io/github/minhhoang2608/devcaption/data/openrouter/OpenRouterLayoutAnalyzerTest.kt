@@ -1,0 +1,244 @@
+package io.github.minhhoang2608.devcaption.data.openrouter
+
+import io.github.minhhoang2608.devcaption.data.fake.FakeLoadedImage
+import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.AppSettings
+import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.image.LayoutFailure
+import io.github.minhhoang2608.devcaption.domain.image.LayoutResult
+import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
+import io.github.minhhoang2608.devcaption.domain.image.TextBox
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Base64
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Call
+import okhttp3.EventListener
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+class OpenRouterLayoutAnalyzerTest {
+  private val key = "sk-test-SECRET123456"
+  private val jpeg = byteArrayOf(1, 2, 3, 4, 5)
+  private val clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC)
+  private val lines =
+    listOf(
+      RecognizedLine(1, "foo", TextBox(0, 0, 10, 10)),
+      RecognizedLine(2, "bar", TextBox(0, 10, 10, 20)),
+    )
+  private val image = FakeLoadedImage(100, 100)
+  private val canceled = AtomicInteger()
+  private val limiter = FakeRateLimiter()
+  private val usage = FakeUsageCounter(dailyCap = 1000)
+  private var keys = InMemoryKeyStore(mapOf(KeyService.OPENROUTER to key))
+  private var settings =
+    AppSettings(visionModel = "main/m:free", visionBackupModel = "backup/b:free")
+  private lateinit var server: MockWebServer
+
+  @BeforeEach fun setUp() = run { server = MockWebServer().also { it.start() } }
+
+  @AfterEach fun tearDown() = server.shutdown()
+
+  private fun analyzer(timeout: Long = 20_000): OpenRouterLayoutAnalyzer {
+    val client =
+      OkHttpClient.Builder()
+        .eventListener(
+          object : EventListener() {
+            override fun canceled(call: Call) {
+              canceled.incrementAndGet()
+            }
+          }
+        )
+        .build()
+    return OpenRouterLayoutAnalyzer(
+      client,
+      keys,
+      FakeSettingsRepository(settings),
+      limiter,
+      usage,
+      clock,
+      encoder = { jpeg },
+      baseUrl = server.url("/"),
+      timeoutMillis = timeout,
+    )
+  }
+
+  private fun ok(content: String = "{\"blocks\":[]}") =
+    MockResponse().setBody("""{"choices":[{"message":{"content":${JsonPrimitive(content)}}}]}""")
+
+  private suspend fun analyzeReal(a: OpenRouterLayoutAnalyzer) =
+    withContext(Dispatchers.Default) { a.analyze(image, lines) }
+
+  private suspend fun calls() = usage.usage(clock.instant()).calls
+
+  @Test
+  fun requestBodyShape() = runTest {
+    server.enqueue(ok("```json\n{\"blocks\":[]}\n```"))
+    val r = analyzeReal(analyzer())
+    assertEquals(LayoutResult.Reply("```json\n{\"blocks\":[]}\n```"), r)
+    val req = server.takeRequest()
+    assertEquals("/chat/completions", req.path)
+    assertEquals("Bearer $key", req.getHeader("Authorization"))
+    val body = Json.parseToJsonElement(req.body.readUtf8()).jsonObject
+    assertEquals("main/m:free", body["model"]!!.jsonPrimitive.content)
+    assertEquals(0.0, body["temperature"]!!.jsonPrimitive.content.toDouble(), 0.0)
+    assertFalse("structured_outputs" in body)
+    assertFalse("response_format" in body)
+    val messages = body["messages"]!!.jsonArray
+    assertEquals(
+      OpenRouterLayoutAnalyzer.SYSTEM_PROMPT,
+      messages[0].jsonObject["content"]!!.jsonPrimitive.content,
+    )
+    val content = messages[1].jsonObject["content"]!!.jsonArray
+    assertEquals("text", content[0].jsonObject["type"]!!.jsonPrimitive.content)
+    assertEquals("[1] foo\n[2] bar", content[0].jsonObject["text"]!!.jsonPrimitive.content)
+    assertEquals("image_url", content[1].jsonObject["type"]!!.jsonPrimitive.content)
+    val url = content[1].jsonObject["image_url"]!!.jsonObject["url"]!!.jsonPrimitive.content
+    val prefix = "data:image/jpeg;base64,"
+    assertTrue(url.startsWith(prefix))
+    assertEquals(jpeg.toList(), Base64.getDecoder().decode(url.removePrefix(prefix)).toList())
+  }
+
+  @Test
+  fun systemPromptMatchesDocs() {
+    val doc = java.io.File("../docs/tech-stack.md").readText()
+    assertTrue(doc.contains(OpenRouterLayoutAnalyzer.SYSTEM_PROMPT))
+  }
+
+  @Test
+  fun mainFailsBackupSucceeds() = runTest {
+    server.enqueue(MockResponse().setResponseCode(500))
+    server.enqueue(ok("backup-answer"))
+    assertEquals(LayoutResult.Reply("backup-answer"), analyzeReal(analyzer()))
+    assertEquals(2, server.requestCount)
+    server.takeRequest()
+    val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+    assertEquals("backup/b:free", second["model"]!!.jsonPrimitive.content)
+  }
+
+  @Test
+  fun bothFailIsUnavailableAfterTwoCalls() = runTest {
+    server.enqueue(MockResponse().setResponseCode(500))
+    server.enqueue(MockResponse().setResponseCode(503))
+    assertEquals(LayoutResult.Failed(LayoutFailure.NETWORK), analyzeReal(analyzer()))
+    assertEquals(2, server.requestCount)
+  }
+
+  @Test
+  fun noBackupMeansOneCall() = runTest {
+    settings = AppSettings(visionModel = "main/m:free", visionBackupModel = null)
+    server.enqueue(MockResponse().setResponseCode(500))
+    assertEquals(LayoutResult.Failed(LayoutFailure.NETWORK), analyzeReal(analyzer()))
+    assertEquals(1, server.requestCount)
+  }
+
+  @Test
+  fun rateLimitedTwiceIsRateLimited() = runTest {
+    server.enqueue(MockResponse().setResponseCode(429))
+    server.enqueue(MockResponse().setResponseCode(429))
+    assertEquals(LayoutResult.Failed(LayoutFailure.RATE_LIMITED), analyzeReal(analyzer()))
+    assertEquals(2, server.requestCount)
+  }
+
+  @Test
+  fun unauthorizedDoesNotTryBackup() = runTest {
+    server.enqueue(MockResponse().setResponseCode(401))
+    assertEquals(LayoutResult.Failed(LayoutFailure.OTHER), analyzeReal(analyzer()))
+    assertEquals(1, server.requestCount)
+  }
+
+  @Test
+  fun emptyAnswerTriesBackup() = runTest {
+    server.enqueue(MockResponse().setBody("""{"choices":[]}"""))
+    server.enqueue(ok("x"))
+    assertEquals(LayoutResult.Reply("x"), analyzeReal(analyzer()))
+  }
+
+  @Test
+  fun connectionDropIsNetwork() = runTest {
+    server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+    server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+    assertEquals(LayoutResult.Failed(LayoutFailure.NETWORK), analyzeReal(analyzer()))
+  }
+
+  @Test
+  fun slowerThan20sIsTimeoutAndCancelled() = runTest {
+    server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+    val r = analyzer().analyze(image, lines)
+    assertEquals(LayoutResult.Failed(LayoutFailure.TIMEOUT), r)
+    assertEquals(20_000, testScheduler.currentTime)
+    // The call is cancelled at once, so the server may never see it.
+    val deadline = System.nanoTime() + 5_000_000_000L
+    while (canceled.get() == 0 && System.nanoTime() < deadline) Thread.sleep(10)
+    assertTrue(canceled.get() >= 1)
+  }
+
+  @Test
+  fun eachCallAcquiresLimiterAndCountsOnce() = runTest {
+    server.enqueue(MockResponse().setResponseCode(500))
+    server.enqueue(ok())
+    analyzeReal(analyzer())
+    assertEquals(2, limiter.attempts)
+    assertEquals(2, calls())
+  }
+
+  @Test
+  fun deniedLimiterMakesNoRequest() = runTest {
+    limiter.allow = false
+    assertEquals(LayoutResult.Failed(LayoutFailure.RATE_LIMITED), analyzeReal(analyzer()))
+    assertEquals(0, server.requestCount)
+    assertEquals(0, calls())
+  }
+
+  @Test
+  fun dailyCapReachedMakesNoRequest() = runTest {
+    usage.dailyCap = 0
+    assertEquals(LayoutResult.Failed(LayoutFailure.RATE_LIMITED), analyzeReal(analyzer()))
+    assertEquals(0, server.requestCount)
+  }
+
+  @Test
+  fun missingKeyMakesNoRequestAndNoUsage() = runTest {
+    keys = InMemoryKeyStore()
+    assertTrue(analyzeReal(analyzer()) is LayoutResult.Failed)
+    assertEquals(0, server.requestCount)
+    assertEquals(0, calls())
+    assertEquals(0, limiter.attempts)
+  }
+
+  @Test
+  fun failureAndSourceNeverContainKeyOrImage() = runTest {
+    server.enqueue(MockResponse().setResponseCode(500).setBody(key))
+    server.enqueue(MockResponse().setResponseCode(500).setBody(key))
+    val r = analyzeReal(analyzer())
+    assertFalse(r.toString().contains(key))
+    val banned = Regex("""\bLog\.|println\(|Timber""")
+    listOf("OpenRouterLayoutAnalyzer.kt", "VisionImageEncoder.kt").forEach {
+      val text =
+        java.io
+          .File("src/main/java/io/github/minhhoang2608/devcaption/data/openrouter/$it")
+          .readText()
+      assertFalse(banned.containsMatchIn(text), it)
+    }
+  }
+}
