@@ -364,6 +364,9 @@ class AppContainer(
   }
 
   /** Deletes the temp copy of an image; a no-op until the temp store is wired. */
+  /** Runs temp-file deletes off the main thread, outliving any ViewModel. */
+  val imageCleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
   val imageTempCleanup: suspend (ImageRef) -> Unit = {}
 
   private val e2eDeepgramFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.deepgramFactory() }

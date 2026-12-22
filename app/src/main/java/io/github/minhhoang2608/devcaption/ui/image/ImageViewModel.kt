@@ -15,6 +15,7 @@ import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 class ImageViewModel(
   private val ref: ImageRef,
@@ -30,8 +30,10 @@ class ImageViewModel(
   private val usageCounter: UsageCounter,
   private val clock: Clock,
   private val clipboard: Clipboard,
-  /** Deletes the temp copy of the image; called once when the screen is left. */
+  /** Deletes the temp copy of the image; called once when the ViewModel is cleared. */
   private val cleanup: suspend (ImageRef) -> Unit,
+  /** Outlives the ViewModel, so the delete is not cancelled with [viewModelScope]. */
+  private val cleanupScope: CoroutineScope,
 ) : ViewModel() {
   private val _state = MutableStateFlow(ImageUiState())
   val state: StateFlow<ImageUiState> = _state
@@ -40,7 +42,6 @@ class ImageViewModel(
   val events = _events.receiveAsFlow()
 
   private var job: Job? = null
-  private var cleaned = false
 
   init {
     translate(null)
@@ -120,18 +121,9 @@ class ImageViewModel(
     _state.update { it.copy(error = null) }
   }
 
-  /** The screen left the composition: delete the temp file (once). */
-  fun onLeave() {
-    if (cleaned) return
-    cleaned = true
-    viewModelScope.launch { cleanup(ref) }
-  }
-
   override fun onCleared() {
-    if (cleaned) return
-    cleaned = true
-    // viewModelScope is already cancelled here.
-    runBlocking { cleanup(ref) }
+    // Not on a configuration change: the ViewModel survives it and the file is still needed.
+    cleanupScope.launch { cleanup(ref) }
   }
 
   companion object {
@@ -145,6 +137,7 @@ class ImageViewModel(
             container.clock,
             container.clipboard,
             container.imageTempCleanup,
+            container.imageCleanupScope,
           )
         }
       }

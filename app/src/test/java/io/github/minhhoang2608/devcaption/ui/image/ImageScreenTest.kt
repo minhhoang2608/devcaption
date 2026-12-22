@@ -59,7 +59,6 @@ class ImageScreenTest {
           onSwap = { calls += "swap" },
           onCopy = { calls += "copy" },
           onPickAnother = { calls += "pick" },
-          onLeave = { calls += "leave" },
         )
       }
     }
@@ -116,27 +115,5 @@ class ImageScreenTest {
     show()
     rule.onNodeWithText("Không mở được ảnh này.").assertIsDisplayed()
     rule.onNodeWithTag("image_pick_other").assertIsDisplayed()
-  }
-
-  @Test
-  fun leavingCallsOnLeave() {
-    val shown = mutableStateOf(true)
-    rule.setContent {
-      DevCaptionTheme {
-        if (shown.value)
-          ImageScreen(
-            state = state.value,
-            snackbarHostState = snackbar,
-            onCancel = {},
-            onSwap = {},
-            onCopy = {},
-            onPickAnother = {},
-            onLeave = { calls += "leave" },
-          )
-      }
-    }
-    shown.value = false
-    rule.waitForIdle()
-    assertEquals(listOf("leave"), calls)
   }
 }

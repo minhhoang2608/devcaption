@@ -16,9 +16,11 @@ import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -36,6 +38,7 @@ class ImageViewModelTest {
   private val ref = ImageRef("content://media/1")
   private val copied = mutableListOf<String>()
   private val cleaned = mutableListOf<ImageRef>()
+  private var cleanup: suspend (ImageRef) -> Unit = { cleaned += it }
   private val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
 
   @BeforeEach
@@ -59,7 +62,8 @@ class ImageViewModelTest {
       FakeUsageCounter(),
       clock,
       Clipboard { copied += it },
-      { cleaned += it },
+      { cleanup(it) },
+      CoroutineScope(dispatcher),
     )
 
   @Test
@@ -179,24 +183,30 @@ class ImageViewModelTest {
     }
 
   @Test
-  fun leaveAndClearedCleanUpOnce() =
+  fun notCleanedUntilCleared() =
     kotlinx.coroutines.test.runTest(dispatcher) {
       val vm = vm()
       advanceUntilIdle()
-      vm.onLeave()
-      advanceUntilIdle()
-      vm.onLeave()
+      // A configuration change disposes the composable but keeps the ViewModel.
+      assertEquals(emptyList<ImageRef>(), cleaned)
       clear(vm)
       advanceUntilIdle()
       assertEquals(listOf(ref), cleaned)
     }
 
   @Test
-  fun clearedAloneCleansUp() =
+  fun suspendingCleanupSurvivesViewModelScope() =
     kotlinx.coroutines.test.runTest(dispatcher) {
+      cleanup = {
+        kotlinx.coroutines.delay(100)
+        cleaned += it
+      }
       val vm = vm()
       advanceUntilIdle()
       clear(vm)
+      advanceTimeBy(50)
+      assertEquals(emptyList<ImageRef>(), cleaned)
+      advanceUntilIdle()
       assertEquals(listOf(ref), cleaned)
     }
 

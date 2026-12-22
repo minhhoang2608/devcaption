@@ -21,7 +21,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -86,7 +85,6 @@ fun ImageRoute(
     onPickAnother = vm::onPickAnother,
     onErrorDismiss = vm::onErrorDismiss,
     onOpenSettings = onOpenSettings,
-    onLeave = vm::onLeave,
     modifier = modifier,
   )
 }
@@ -101,11 +99,8 @@ fun ImageScreen(
   onPickAnother: () -> Unit,
   onErrorDismiss: () -> Unit = {},
   onOpenSettings: () -> Unit = {},
-  onLeave: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
-  val leave by rememberUpdatedState(onLeave)
-  DisposableEffect(Unit) { onDispose { leave() } }
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("screen_image"),
     snackbarHost = { SnackbarHost(snackbarHostState) },
