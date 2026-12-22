@@ -8,6 +8,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeOverlayLoader
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.data.fake.LayoutScenario
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TranslateError
@@ -89,6 +90,29 @@ class ImageViewModelTest {
         assertEquals(ImageStep.Done, done.step)
         assertEquals(LayoutKind.SIMPLE, done.result?.layoutKind)
         assertEquals(TranslationSource.OPENROUTER, done.result?.source)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun layoutingStepIsBusyBetweenReadingAndTranslating() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm =
+        vm(
+          translator =
+            FakeImageTranslator(
+              FakeImageSource(),
+              FakeTextRecognizer(),
+              layout = LayoutScenario.CHAT,
+            )
+        )
+      vm.state.test {
+        assertEquals(ImageStep.Reading, awaitItem().step)
+        val layouting = awaitItem()
+        assertEquals(ImageStep.Layouting, layouting.step)
+        assertTrue(layouting.inProgress)
+        assertEquals(ImageStep.Translating, awaitItem().step)
+        assertEquals(LayoutKind.AI, awaitItem().result?.layoutKind)
         cancelAndIgnoreRemainingEvents()
       }
     }

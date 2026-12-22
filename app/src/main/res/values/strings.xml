@@ -50,6 +50,7 @@
     <string name="translate_pick_image">Chọn ảnh</string>
     <string name="image_title">Dịch ảnh</string>
     <string name="image_reading">Đang đọc chữ…</string>
+    <string name="image_layouting">Đang dựng bố cục…</string>
     <string name="image_translating">Đang dịch…</string>
     <string name="image_cancel">Huỷ</string>
     <string name="image_view_layout">Theo bố cục</string>

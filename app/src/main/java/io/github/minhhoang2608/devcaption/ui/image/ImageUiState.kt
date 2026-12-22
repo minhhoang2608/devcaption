@@ -8,6 +8,7 @@ import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
 /** Where the image translation is. */
 enum class ImageStep {
   Reading,
+  Layouting,
   Translating,
   Done,
   NoText,
@@ -37,7 +38,8 @@ data class ImageUiState(
 ) {
   /** Cancel is offered only while work is running. */
   val inProgress: Boolean
-    get() = step == ImageStep.Reading || step == ImageStep.Translating
+    get() =
+      step == ImageStep.Reading || step == ImageStep.Layouting || step == ImageStep.Translating
 }
 
 /** One-off things the screen reacts to. */

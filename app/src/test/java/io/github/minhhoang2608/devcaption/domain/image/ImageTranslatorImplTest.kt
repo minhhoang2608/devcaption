@@ -103,8 +103,24 @@ class ImageTranslatorImplTest {
       FakeModelAvailability(),
     )
 
-  private fun translator(engine: TranslateEngine = chain(), maxTurnChars: Int = 1_500) =
-    ImageTranslatorImpl(source, recognizer, engine, history, clock, maxTurnChars)
+  private fun translator(
+    engine: TranslateEngine = chain(),
+    maxTurnChars: Int = 1_500,
+    imageSettings: AppSettings = AppSettings(),
+    analyzer: LayoutAnalyzer = ThrowingLayoutAnalyzer,
+    layoutTimeoutMillis: Long = 20_000,
+  ) =
+    ImageTranslatorImpl(
+      source,
+      recognizer,
+      engine,
+      history,
+      clock,
+      FakeSettingsRepository(imageSettings),
+      analyzer,
+      maxTurnChars,
+      layoutTimeoutMillis,
+    )
 
   private suspend fun run(
     t: ImageTranslatorImpl,
