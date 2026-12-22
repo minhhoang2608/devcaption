@@ -95,6 +95,7 @@ import io.github.minhhoang2608.devcaption.domain.SpeechKeyterms
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageSource
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
 import io.github.minhhoang2608.devcaption.domain.image.TextRecognizer
@@ -361,6 +362,12 @@ class AppContainer(
   val imageTranslator: ImageTranslator by lazy {
     if (isE2E) FakeImageTranslator(imageSource, textRecognizer) else UnavailableImageTranslator
   }
+
+  /** Deletes the temp copy of an image; a no-op until the temp store is wired. */
+  /** Runs temp-file deletes off the main thread, outliving any ViewModel. */
+  val imageCleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+  val imageTempCleanup: suspend (ImageRef) -> Unit = {}
 
   private val e2eDeepgramFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.deepgramFactory() }
   private val e2eSonioxFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.sonioxFactory() }

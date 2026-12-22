@@ -46,6 +46,16 @@
     <string name="session_counts">LLM %1$d · offline %2$d</string>
     <string name="action_back">Quay lại</string>
     <string name="translate_button">Dịch</string>
+    <string name="image_title">Dịch ảnh</string>
+    <string name="image_reading">Đang đọc chữ…</string>
+    <string name="image_translating">Đang dịch…</string>
+    <string name="image_cancel">Huỷ</string>
+    <string name="image_view_layout">Theo bố cục</string>
+    <string name="image_simple_layout">Bố cục đơn giản</string>
+    <string name="image_no_text">Không tìm thấy chữ trong ảnh.</string>
+    <string name="image_open_failed">Không mở được ảnh này.</string>
+    <string name="image_other">Ảnh khác</string>
+    <string name="image_pick_other">Chọn ảnh khác</string>
     <string name="translate_copy">Sao chép</string>
     <string name="translate_keep_terms_on">Giữ thuật ngữ: bật</string>
     <string name="translate_keep_terms_off">Giữ thuật ngữ: tắt</string>

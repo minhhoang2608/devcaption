@@ -45,6 +45,7 @@ import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
+import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
@@ -88,6 +89,7 @@ fun DevCaptionAppShell(
   val currentTab =
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
+  val onImage = currentRoute == IMAGE_ROUTE
   val onHistory = currentRoute == HISTORY_ROUTE || currentRoute == TRANSCRIPT_ROUTE
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
@@ -100,6 +102,7 @@ fun DevCaptionAppShell(
               Text(
                 stringResource(
                   when {
+                    onImage -> R.string.image_title
                     onStats -> R.string.stats_title
                     onSettings -> R.string.action_settings
                     else -> currentTab.label
@@ -127,7 +130,7 @@ fun DevCaptionAppShell(
             }
           },
           navigationIcon = {
-            if (onSettings) {
+            if (onSettings || onImage) {
               IconButton(
                 onClick = { navController.popBackStack() },
                 modifier = Modifier.testTag("action_back"),
@@ -155,7 +158,7 @@ fun DevCaptionAppShell(
                 }
               }
             }
-            if (!onSettings) {
+            if (!onSettings && !onImage) {
               IconButton(
                 onClick = { navController.navigate(HISTORY_ROUTE) { launchSingleTop = true } },
                 modifier = Modifier.testTag("action_history"),
@@ -179,7 +182,7 @@ fun DevCaptionAppShell(
         )
     },
     bottomBar = {
-      if (!onHistory && !onSettings)
+      if (!onHistory && !onSettings && !onImage)
         NavigationBar {
           TopLevelTab.entries.forEach { tab ->
             NavigationBarItem(
@@ -234,6 +237,22 @@ fun DevCaptionAppShell(
       ) { entry ->
         val sessionId = entry.arguments?.getLong("sessionId") ?: return@composable
         TranscriptRoute(sessionId, sessionRepository, onBack = { navController.popBackStack() })
+      }
+      composable(
+        IMAGE_ROUTE,
+        arguments = listOf(navArgument("uri") { type = NavType.StringType }),
+      ) { entry ->
+        val uri = entry.arguments?.getString("uri") ?: return@composable
+        ImageRoute(
+          uri,
+          onClose = { navController.popBackStack() },
+          onPickAnother = {
+            // The Translate screen (#381) reacts to this flag by opening the picker.
+            navController.previousBackStackEntry?.savedStateHandle?.set(PICK_IMAGE_KEY, true)
+            navController.popBackStack()
+          },
+          onOpenSettings = openSettings,
+        )
       }
       composable(SETTINGS_ROUTE) {
         settingsContent { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
