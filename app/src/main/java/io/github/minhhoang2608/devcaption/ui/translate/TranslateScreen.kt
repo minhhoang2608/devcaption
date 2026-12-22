@@ -1,5 +1,8 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -29,6 +34,9 @@ import io.github.minhhoang2608.devcaption.domain.TextEngine
 fun TranslateRoute(
   onOpenSettings: () -> Unit = {},
   onTopBarChip: (String) -> Unit = {},
+  onOpenImage: (String) -> Unit = {},
+  pickImageRequested: Boolean = false,
+  onPickImageConsumed: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val app = LocalContext.current.applicationContext as DevCaptionApp
@@ -36,6 +44,43 @@ fun TranslateRoute(
   val state by vm.state.collectAsStateWithLifecycle()
   val snackbar = remember { SnackbarHostState() }
   val copied = stringResource(R.string.translate_copied)
+  val container = app.container
+  // The camera Uri must survive process death while the camera app is open.
+  val handler =
+    rememberSaveable(saver = ImageLaunchHandler.saver(container::deleteTempImage)) {
+      ImageLaunchHandler(deleteTemp = container::deleteTempImage)
+    }
+  val openImage by rememberUpdatedState(onOpenImage)
+  fun finish(result: ImageLaunch) {
+    if (result is ImageLaunch.Open) openImage(result.uri)
+  }
+  val capture =
+    rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) {
+      finish(handler.onCaptureResult(it))
+    }
+  val picker =
+    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
+      finish(handler.onPickResult(it?.toString()))
+    }
+  val fixture = container.e2eImageFixtureUri
+  val pickImage: () -> Unit = {
+    if (fixture != null) openImage(fixture)
+    else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+  }
+  val takePhoto: () -> Unit = {
+    if (fixture != null) openImage(fixture)
+    else {
+      val temp = container.tempImageStore.create()
+      handler.onCaptureStarted(temp.uri.toString())
+      capture.launch(temp.uri)
+    }
+  }
+  LaunchedEffect(pickImageRequested) {
+    if (pickImageRequested) {
+      onPickImageConsumed()
+      pickImage()
+    }
+  }
   LaunchedEffect(state.chipSource) { onTopBarChip(state.chipSource.label) }
   LaunchedEffect(vm) {
     vm.events.collect { event ->
@@ -57,6 +102,8 @@ fun TranslateRoute(
     onKeepTermsChange = vm::onKeepTermsChange,
     onToggleFavorite = vm::onToggleFavorite,
     onTextEngineChange = vm::onTextEngineChange,
+    onTakePhoto = takePhoto,
+    onPickImage = pickImage,
     modifier = modifier,
   )
 }
@@ -74,6 +121,8 @@ fun TranslateScreen(
   onKeepTermsChange: (Boolean) -> Unit,
   onToggleFavorite: () -> Unit = {},
   onTextEngineChange: (TextEngine) -> Unit = {},
+  onTakePhoto: () -> Unit = {},
+  onPickImage: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -92,6 +141,7 @@ fun TranslateScreen(
         LanguageRow(state.direction, onSwap)
         EngineSelector(state.effectiveEngine, state.offlineOnly, onTextEngineChange)
         InputField(state, onInputChange, onTranslate)
+        ImageButtons(onTakePhoto, onPickImage)
         ResultBox(state, onCopy, onToggleFavorite, onKeepTermsChange)
       }
       state.usage?.let { UsageBar(it, Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }

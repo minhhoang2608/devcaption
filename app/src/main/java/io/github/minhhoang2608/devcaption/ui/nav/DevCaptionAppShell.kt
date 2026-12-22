@@ -207,11 +207,16 @@ fun DevCaptionAppShell(
       startDestination = TopLevelTab.Translate.route,
       modifier = Modifier.padding(if (onHistory) PaddingValues() else padding),
     ) {
-      composable(TopLevelTab.Translate.route) {
+      composable(TopLevelTab.Translate.route) { entry ->
         KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
+          val handle = entry.savedStateHandle
+          val pickRequested by handle.getStateFlow(PICK_IMAGE_KEY, false).collectAsState()
           TranslateRoute(
             onOpenSettings = openSettings,
             onTopBarChip = { topBarChips[TopLevelTab.Translate.route] = it },
+            onOpenImage = { uri -> navController.navigate(imageRoute(uri)) },
+            pickImageRequested = pickRequested,
+            onPickImageConsumed = { handle[PICK_IMAGE_KEY] = false },
           )
         }
       }

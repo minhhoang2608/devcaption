@@ -44,7 +44,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+// Tall screen: the image buttons (#381) push the result box below the default 470 dp fold.
+@Config(sdk = [34], qualifiers = "w411dp-h1200dp")
 class TranslateScreenTest {
   @get:Rule val rule = createComposeRule()
 
@@ -57,6 +58,8 @@ class TranslateScreenTest {
     onKeep: (Boolean) -> Unit = {},
     onFavorite: () -> Unit = {},
     onSwap: () -> Unit = {},
+    onTakePhoto: () -> Unit = {},
+    onPickImage: () -> Unit = {},
   ) =
     rule.setContent {
       DevCaptionTheme(darkTheme = dark) {
@@ -71,9 +74,23 @@ class TranslateScreenTest {
           onOpenSettings,
           onKeep,
           onFavorite,
+          onTakePhoto = onTakePhoto,
+          onPickImage = onPickImage,
         )
       }
     }
+
+  @Test
+  fun imageButtons_areShownAndCallBack() {
+    var photo = 0
+    var pick = 0
+    show(TranslateUiState(), onTakePhoto = { photo++ }, onPickImage = { pick++ })
+    rule.onNodeWithTag("translate_input").assertExists()
+    rule.onNodeWithTag("translate_take_photo").assertExists().performClick()
+    rule.onNodeWithTag("translate_pick_image").assertExists().performClick()
+    assertEquals(1, photo)
+    assertEquals(1, pick)
+  }
 
   @Test
   fun showsUsageAndSource() {

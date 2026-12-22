@@ -55,4 +55,23 @@ class TempImageStoreTest {
     assertFalse(a.exists())
     assertFalse(b.exists())
   }
+
+  @Test
+  fun deleteByUri_deletesOurFile() {
+    val t = store.create()
+    t.file.writeText("x")
+    assertTrue(store.deleteByUri(t.uri.toString()))
+    assertFalse(t.file.exists())
+  }
+
+  @Test
+  fun deleteByUri_ignoresForeignUris() {
+    val t = store.create()
+    t.file.writeText("x")
+    assertFalse(store.deleteByUri("content://other.provider/images/${t.file.name}"))
+    assertFalse(store.deleteByUri("content://${app.packageName}.fileprovider/exports/a.jpg"))
+    assertFalse(store.deleteByUri("content://${app.packageName}.fileprovider/images/../a"))
+    assertFalse(store.deleteByUri("file:///etc/passwd"))
+    assertTrue(t.file.exists())
+  }
 }

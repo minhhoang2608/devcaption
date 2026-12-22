@@ -29,6 +29,21 @@ class TempImageStore(private val context: Context) {
       false
     }
 
+  /**
+   * Deletes the cache file behind one of our `content://<pkg>.fileprovider/images/<name>` Uris.
+   * Foreign Uris and names that would leave cache/images are ignored.
+   */
+  fun deleteByUri(uri: String): Boolean {
+    val parsed = Uri.parse(uri)
+    if (parsed.scheme != "content" || parsed.authority != "${context.packageName}.fileprovider")
+      return false
+    val segments = parsed.pathSegments
+    if (segments.size != 2 || segments[0] != "images") return false
+    val name = segments[1]
+    if (name.isEmpty() || name == ".." || name == "." || name.contains('/')) return false
+    return delete(File(dir, name))
+  }
+
   /** Removes every temp image. */
   fun clear() {
     dir.listFiles()?.forEach { delete(it) }

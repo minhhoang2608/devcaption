@@ -1,0 +1,34 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# The E2E build opens the fixture image straight away: Maestro cannot drive the system picker.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "translate_input"
+- inputText: "Keep this text"
+- hideKeyboard
+- tapOn:
+    id: "translate_pick_image"
+- extendedWaitUntil:
+    visible:
+      id: "screen_image"
+    timeout: 10000
+- assertVisible: "Phiên đăng nhập đã hết hạn.*"
+- assertVisible: "ERR_SESSION_401"
+- assertVisible: "Bố cục đơn giản"
+- assertNotVisible: "Cho phép"
+- assertNotVisible: "Allow"
+- tapOn:
+    id: "image_copy"
+- assertVisible: "Đã sao chép"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "translate_input"
+    text: "Keep this text"
