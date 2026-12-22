@@ -28,12 +28,39 @@ enum class BlockType {
   UI,
 }
 
+/** Which side of a chat a message sits on. */
+enum class MessageSide {
+  LEFT,
+  RIGHT,
+}
+
+/** Chat message details: [sender] is the display name, the lines hold where it was read. */
+data class MessageInfo(
+  val side: MessageSide,
+  val sender: String,
+  val senderLine: RecognizedLine? = null,
+  val timeLine: RecognizedLine? = null,
+)
+
+/** Position of a table cell. */
+data class TableCell(val table: Int, val row: Int, val col: Int)
+
 /** Lines that belong together, with their [translation] once known. */
 data class ImageBlock(
   val lines: List<RecognizedLine>,
   val type: BlockType = BlockType.PARAGRAPH,
   val translation: String? = null,
+  /** Heading level 1-3, only for [BlockType.HEADING]. */
+  val level: Int? = null,
+  /** List marker such as "•" or "1.", only for [BlockType.LIST_ITEM]. */
+  val marker: String? = null,
+  val message: MessageInfo? = null,
+  val cell: TableCell? = null,
 ) {
+  /** Code is never sent to a translation engine. */
+  val translatable: Boolean
+    get() = type != BlockType.CODE
+
   /** The source text of the block: its lines joined by a newline. */
   val text: String
     get() = lines.joinToString("\n") { it.text }
