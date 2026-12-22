@@ -30,6 +30,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -48,6 +50,7 @@ fun ImageOverlayView(
   var view by remember { mutableStateOf(IntSize.Zero) }
   var zoom by remember { mutableStateOf(ZoomPan()) }
   val density = LocalDensity.current
+  val measurer = rememberTextMeasurer()
   val ratio = content.width.toFloat() / content.height.toFloat()
   Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Box(
@@ -86,7 +89,7 @@ fun ImageOverlayView(
         if (view.width > 0) {
           val k = view.width.toFloat() / content.width
           content.plan.entries.forEach { entry ->
-            Piece(entry, k, density, entry.blockIndex == selectedPiece, onPieceTap)
+            Piece(entry, k, density, measurer, entry.blockIndex == selectedPiece, onPieceTap)
           }
         }
       }
@@ -100,11 +103,13 @@ private fun Piece(
   entry: OverlayEntry,
   k: Float,
   density: Density,
+  measurer: TextMeasurer,
   selected: Boolean,
   onTap: (Int) -> Unit,
 ) {
   val box = entry.box
   val primary = MaterialTheme.colorScheme.primary
+  val fit = remember(entry, k) { screenFit(entry, k, composeTextMeasure(measurer)) }
   Box(
     Modifier.offset { IntOffset((box.left * k).toInt(), (box.top * k).toInt()) }
       .size(with(density) { (box.width * k).toDp() }, with(density) { (box.height * k).toDp() })
@@ -113,12 +118,11 @@ private fun Piece(
       .clickable { onTap(entry.blockIndex) }
       .testTag("image_piece_${entry.blockIndex}")
   ) {
-    // The fit is measured in sp on the image; on screen the box is scaled by [k].
     Text(
-      entry.fit.text,
+      fit.text,
       color = Color(entry.textArgb),
-      fontSize = (entry.fit.sizeSp * k).sp,
-      lineHeight = (entry.fit.sizeSp * k * 1.2f).sp,
+      style = pieceTextStyle(fit.sizeSp),
+      modifier = Modifier.testTag("image_piece_text_${entry.blockIndex}"),
     )
   }
 }

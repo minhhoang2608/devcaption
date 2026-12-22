@@ -1,6 +1,10 @@
 package io.github.minhhoang2608.devcaption.ui.image
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -9,6 +13,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import io.github.minhhoang2608.devcaption.data.fake.FakeOverlayLoader
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
@@ -22,6 +28,8 @@ import io.github.minhhoang2608.devcaption.domain.image.MessageSide
 import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
 import io.github.minhhoang2608.devcaption.domain.image.TableCell
 import io.github.minhhoang2608.devcaption.domain.image.TextBox
+import io.github.minhhoang2608.devcaption.domain.image.overlay.OverlayPlan
+import io.github.minhhoang2608.devcaption.domain.image.overlay.PixelSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -114,5 +122,42 @@ class ImageOverlayViewTest {
     show(simple())
     rule.onNodeWithTag("image_overlay").assertIsDisplayed()
     rule.onNodeWithTag("image_piece_0").assertIsDisplayed()
+  }
+
+  @Test
+  fun pieceTextIsNeverBelowTenSpWhenImageIsShownSmall() {
+    val ai =
+      ImageTranslation(
+        listOf(
+          ImageBlock(
+            listOf(RecognizedLine(1, original, TextBox(0, 0, 3600, 300))),
+            translation = vi,
+          )
+        ),
+        source = TranslationSource.OPENROUTER,
+        direction = Direction.EN_VI,
+      )
+    val pixels =
+      object : PixelSource {
+        override val width = 4000
+        override val height = 3000
+
+        override fun pixel(x: Int, y: Int) = 0xFF20262B.toInt()
+      }
+    val plan = OverlayPlan.build(ai, pixels) { _, _, _ -> 20 }
+    val content = OverlayContent(null, 4000, 3000, plan, 0xFF20262B.toInt())
+    rule.setContent {
+      DevCaptionTheme {
+        val w = with(LocalDensity.current) { 1000.toDp() }
+        ImageOverlayView(content, null, onPieceTap = {}, modifier = Modifier.width(w))
+      }
+    }
+    val results = mutableListOf<TextLayoutResult>()
+    rule.onNodeWithTag("image_piece_text_0", useUnmergedTree = true).performSemanticsAction(
+      SemanticsActions.GetTextLayoutResult
+    ) {
+      it(results)
+    }
+    assertTrue(results.single().layoutInput.style.fontSize.value >= 10f)
   }
 }
