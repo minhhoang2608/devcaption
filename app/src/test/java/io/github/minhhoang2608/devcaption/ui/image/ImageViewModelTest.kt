@@ -9,9 +9,9 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
-import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.LayoutKind
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard

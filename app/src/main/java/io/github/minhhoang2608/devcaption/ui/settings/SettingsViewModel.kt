@@ -244,8 +244,7 @@ class SettingsViewModel(
   private fun PrefsState.withCatalog(): PrefsState =
     copy(
       catalogModels = cachedModels.filter { it !in selectedModels },
-      visionCatalog =
-        cachedVisionModels.filter { it != visionModel && it != visionBackupModel },
+      visionCatalog = cachedVisionModels.filter { it != visionModel && it != visionBackupModel },
     )
 
   fun onModelIdInput(text: String) {
