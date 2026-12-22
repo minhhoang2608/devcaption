@@ -9,6 +9,8 @@ import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageSource
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
+import io.github.minhhoang2608.devcaption.domain.image.LayoutKind
+import io.github.minhhoang2608.devcaption.domain.image.LayoutParser
 import io.github.minhhoang2608.devcaption.domain.image.TextRecognizer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +26,8 @@ class FakeImageTranslator(
   private val translations: Map<String, String> = FIXTURE_TRANSLATIONS,
   /** When set, the flow emits [ImageProgress.Failed] with this after Translating. */
   var failWith: Throwable? = null,
+  /** When set, blocks come from this AI layout fixture (and the result is [LayoutKind.AI]). */
+  private val layout: LayoutScenario? = null,
 ) : ImageTranslator {
   override fun translate(ref: ImageRef, direction: Direction?): Flow<ImageProgress> = flow {
     emit(ImageProgress.Reading)
@@ -35,7 +39,8 @@ class FakeImageTranslator(
         emit(ImageProgress.OpenFailed)
         return@flow
       }
-    val lines = recognizer.recognize(image)
+    val recognized = recognizer.recognize(image)
+    val lines = if (layout != null) layoutLines(layout) else recognized
     if (lines.isEmpty()) {
       emit(ImageProgress.NoText)
       return@flow
@@ -47,22 +52,37 @@ class FakeImageTranslator(
       return@flow
     }
     val blocks =
-      lines.map { line ->
-        val translated =
-          if (line.text == FakeTextRecognizer.CODE_LINE) line.text
-          else translations[line.text] ?: "vi:${line.text}"
-        ImageBlock(listOf(line), translation = translated)
+      if (layout != null) {
+        val parsed = LayoutParser.parse(layoutReply(layout), lines).orEmpty()
+        parsed.map {
+          it.copy(translation = if (it.translatable) translateText(it.text) else it.text)
+        }
+      } else {
+        lines.map { line ->
+          val translated =
+            if (line.text == FakeTextRecognizer.CODE_LINE) line.text else translateText(line.text)
+          ImageBlock(listOf(line), translation = translated)
+        }
       }
     emit(
       ImageProgress.Done(
         ImageTranslation(
           blocks,
+          layoutKind = if (layout != null) LayoutKind.AI else LayoutKind.SIMPLE,
           source = TranslationSource.OPENROUTER,
           direction = direction ?: Direction.EN_VI,
         )
       )
     )
   }
+
+  private fun translateText(text: String) = translations[text] ?: "vi:$text"
+
+  private fun layoutLines(scenario: LayoutScenario) =
+    if (scenario == LayoutScenario.BLOG) LayoutFixtures.BLOG_LINES else LayoutFixtures.CHAT_LINES
+
+  private fun layoutReply(scenario: LayoutScenario) =
+    if (scenario == LayoutScenario.BLOG) LayoutFixtures.BLOG_REPLY else LayoutFixtures.CHAT_REPLY
 
   companion object {
     val FIXTURE_TRANSLATIONS =

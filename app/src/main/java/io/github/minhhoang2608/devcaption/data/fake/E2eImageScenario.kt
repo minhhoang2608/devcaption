@@ -11,7 +11,13 @@ enum class E2eImageScenario {
   EMPTY,
 
   /** The image cannot be opened. */
-  UNOPENABLE;
+  UNOPENABLE,
+
+  /** The AI layout view of a chat screenshot. */
+  CHAT,
+
+  /** The AI layout view of a blog page. */
+  BLOG;
 
   companion object {
     fun fromArg(value: String?): E2eImageScenario =

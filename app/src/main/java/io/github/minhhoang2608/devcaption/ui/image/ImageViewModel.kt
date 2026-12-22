@@ -109,7 +109,7 @@ class ImageViewModel(
 
   fun onCopy() {
     val result = _state.value.result ?: return
-    clipboard.setText(result.plainText())
+    clipboard.setText(copyText(result))
     _events.trySend(ImageEvent.Copied)
   }
 

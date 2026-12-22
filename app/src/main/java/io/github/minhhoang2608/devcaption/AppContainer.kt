@@ -34,6 +34,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.fake.LayoutScenario
 import io.github.minhhoang2608.devcaption.data.fake.seed
 import io.github.minhhoang2608.devcaption.data.glossary.RoomGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.image.AndroidImageSource
@@ -363,7 +364,17 @@ class AppContainer(
 
   /** The Fake in E2E, the real pipeline through the text engine chain otherwise. */
   val imageTranslator: ImageTranslator by lazy {
-    if (isE2E) FakeImageTranslator(imageSource, textRecognizer)
+    if (isE2E)
+      FakeImageTranslator(
+        imageSource,
+        textRecognizer,
+        layout =
+          when (e2eImageScenario) {
+            E2eImageScenario.CHAT -> LayoutScenario.CHAT
+            E2eImageScenario.BLOG -> LayoutScenario.BLOG
+            else -> null
+          },
+      )
     else
       ImageTranslatorImpl(
         imageSource,
