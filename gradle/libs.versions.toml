@@ -24,6 +24,8 @@ okhttp = "4.12.0"
 datastore = "1.1.7"
 navigationCompose = "2.9.0"
 mlkitTranslate = "17.0.3"
+mlkitTextRecognition = "16.0.1"
+exifinterface = "1.3.7"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -52,6 +54,8 @@ androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
+mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 robolectric-android-all34 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll34" }
 robolectric-android-all35 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll35" }

@@ -85,6 +85,8 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.mlkit.translate)
+  implementation(libs.mlkit.text.recognition)
+  implementation(libs.androidx.exifinterface)
   ksp(libs.androidx.room.compiler)
 
   testImplementation(libs.junit.jupiter)
