@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -27,6 +28,8 @@ class MainActivity : ComponentActivity() {
     if (container.isE2E) {
       container.e2eSpeechScenario =
         E2eSpeechScenario.fromArg(intent.getStringExtra(E2E_SPEECH_SCENARIO))
+      container.e2eImageScenario =
+        E2eImageScenario.fromArg(intent.getStringExtra(E2E_IMAGE_SCENARIO))
     }
     if (container.isE2E && intent.getStringExtra(E2E_PREFILL_KEYS) == "true") {
       runBlocking { container.prefillE2eKeys() }
@@ -63,5 +66,6 @@ class MainActivity : ComponentActivity() {
     const val E2E_SHARE_TEXT = "e2e_share_text"
     const val E2E_PREFILL_KEYS = "e2e_prefill_keys"
     const val E2E_SPEECH_SCENARIO = "e2e_speech_scenario"
+    const val E2E_IMAGE_SCENARIO = "e2e_image_scenario"
   }
 }
