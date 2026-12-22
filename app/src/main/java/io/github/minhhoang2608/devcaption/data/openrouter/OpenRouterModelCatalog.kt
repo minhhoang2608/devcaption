@@ -10,6 +10,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
@@ -24,7 +26,7 @@ class OpenRouterModelCatalog(
   private val clock: Clock = Clock.systemUTC(),
 ) : ModelCatalog {
   private val mutex = Mutex()
-  private var cached: List<String>? = null
+  private var cached: List<CatalogModel>? = null
   private var fetchedAt = 0L
 
   override suspend fun freeModels(): List<String> =
@@ -45,16 +47,32 @@ class OpenRouterModelCatalog(
   override suspend fun allModelIds(): Set<String>? =
     mutex.withLock {
       val current = cached
-      if (current != null && clock.millis() - fetchedAt < TTL_MS) return current.toSet()
+      if (current != null && clock.millis() - fetchedAt < TTL_MS)
+        return current.map { it.id }.toSet()
       val fetched = fetch() ?: return null
       cached = fetched
       fetchedAt = clock.millis()
-      fetched.toSet()
+      fetched.map { it.id }.toSet()
     }
 
-  private fun List<String>.filterFree() = filter { it.endsWith(":free") }
+  private fun List<CatalogModel>.filterFree() = filter { it.id.endsWith(":free") }.map { it.id }
 
-  private suspend fun fetch(): List<String>? =
+  override suspend fun freeVisionModels(): List<String> =
+    mutex.withLock {
+      val current = cached
+      val list =
+        if (current != null && clock.millis() - fetchedAt < TTL_MS) current
+        else
+          fetch()?.also {
+            cached = it
+            fetchedAt = clock.millis()
+          } ?: current
+      list?.filter { it.id.endsWith(":free") && it.acceptsImage }?.map { it.id } ?: emptyList()
+    }
+
+  private data class CatalogModel(val id: String, val acceptsImage: Boolean)
+
+  private suspend fun fetch(): List<CatalogModel>? =
     withContext(Dispatchers.IO) {
       val request = Request.Builder().url(baseUrl.resolve("models")!!).get().build()
       try {
@@ -62,7 +80,9 @@ class OpenRouterModelCatalog(
           if (!response.isSuccessful) return@use null
           val data = Json.parseToJsonElement(response.body!!.string()).jsonObject["data"]
           (data as? JsonArray)?.mapNotNull {
-            (it as? JsonObject)?.get("id")?.jsonPrimitive?.content
+            val obj = it as? JsonObject ?: return@mapNotNull null
+            val id = obj["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            CatalogModel(id, acceptsImage(obj))
           }
         }
       } catch (e: IOException) {
@@ -71,6 +91,12 @@ class OpenRouterModelCatalog(
         null // malformed JSON (SerializationException) or wrong shape
       }
     }
+
+  /** True when `architecture.input_modalities` lists "image"; any other shape counts as false. */
+  private fun acceptsImage(model: JsonObject): Boolean =
+    ((model["architecture"] as? JsonObject)?.get("input_modalities") as? JsonArray)?.any {
+      (it as? JsonPrimitive)?.contentOrNull == "image"
+    } ?: false
 
   private companion object {
     const val TTL_MS = 24L * 60 * 60 * 1000

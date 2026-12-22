@@ -37,4 +37,12 @@ interface SettingsRepository {
 
   /** "Hiện thời gian dịch" on Trực tiếp. */
   suspend fun setShowLatency(show: Boolean)
+
+  suspend fun setVisionAiConsent(consent: VisionAiConsent)
+
+  /** Blank is ignored. Setting the current backup as main swaps the two (see [VisionModels]). */
+  suspend fun setVisionModel(id: String)
+
+  /** Null or blank clears the backup. Returns false (no change) when [id] equals the main model. */
+  suspend fun setVisionBackupModel(id: String?): Boolean
 }

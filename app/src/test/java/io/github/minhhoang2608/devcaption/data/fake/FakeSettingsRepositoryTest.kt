@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.data.fake
 import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -82,5 +83,20 @@ class FakeSettingsRepositoryTest {
     assertEquals(false, r.removeModel("x"))
     r.setModels(emptyList())
     assertEquals(listOf("x"), r.settings.first().models)
+  }
+
+  @Test
+  fun visionSettings() = runTest {
+    val r = FakeSettingsRepository()
+    assertEquals(VisionAiConsent.UNSET, r.settings.first().visionAiConsent)
+    r.setVisionAiConsent(VisionAiConsent.DENIED)
+    assertEquals(VisionAiConsent.DENIED, r.settings.first().visionAiConsent)
+    assertEquals(false, r.setVisionBackupModel(AppSettings.DEFAULT_VISION_MODEL))
+    r.setVisionModel(AppSettings.DEFAULT_VISION_BACKUP_MODEL)
+    assertEquals(AppSettings.DEFAULT_VISION_MODEL, r.settings.first().visionBackupModel)
+    assertEquals(true, r.setVisionBackupModel(null))
+    assertEquals(null, r.settings.first().visionBackupModel)
+    r.setVisionModel("")
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, r.settings.first().visionModel)
   }
 }

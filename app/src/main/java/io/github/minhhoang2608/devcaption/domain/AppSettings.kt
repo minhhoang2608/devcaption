@@ -13,9 +13,17 @@ data class AppSettings(
   val textEngine: TextEngine = TextEngine.OPENROUTER,
   /** "Hiện thời gian dịch": show each live card's translation time under it. */
   val showLatency: Boolean = false,
+  /** Consent to send images to the vision AI (OpenRouter); asked once, UNSET until answered. */
+  val visionAiConsent: VisionAiConsent = VisionAiConsent.UNSET,
+  /** OpenRouter model that reads images. */
+  val visionModel: String = DEFAULT_VISION_MODEL,
+  /** Vision model tried when [visionModel] fails; null = none. Never equal to [visionModel]. */
+  val visionBackupModel: String? = DEFAULT_VISION_BACKUP_MODEL,
 ) {
   init {
     require(models.isNotEmpty()) { "models must not be empty" }
+    require(visionModel.isNotBlank()) { "visionModel must not be blank" }
+    require(visionBackupModel != visionModel) { "visionBackupModel must differ from visionModel" }
   }
 
   /** Always derived from the Vietnamese size, so the two can never drift apart. */
@@ -28,8 +36,17 @@ data class AppSettings(
      * a second in the owner's test (#368). A saved list is never changed.
      */
     const val DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
+    const val DEFAULT_VISION_MODEL = "google/gemma-4-31b-it:free"
+    const val DEFAULT_VISION_BACKUP_MODEL = "google/gemma-4-26b-a4b-it:free"
     val CAPTION_SIZE_RANGE = 16..32
   }
+}
+
+/** The user's answer to "send images to the vision AI?". */
+enum class VisionAiConsent {
+  UNSET,
+  ALLOWED,
+  DENIED,
 }
 
 /**

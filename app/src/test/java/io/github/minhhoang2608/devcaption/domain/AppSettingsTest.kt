@@ -36,4 +36,20 @@ class AppSettingsTest {
       AppSettings(models = emptyList())
     }
   }
+
+  @Test
+  fun visionDefaults() {
+    val s = AppSettings()
+    assertEquals(VisionAiConsent.UNSET, s.visionAiConsent)
+    assertEquals("google/gemma-4-31b-it:free", s.visionModel)
+    assertEquals("google/gemma-4-26b-a4b-it:free", s.visionBackupModel)
+  }
+
+  @Test
+  fun visionBackupMustDifferFromMain() {
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+      AppSettings(visionModel = "a", visionBackupModel = "a")
+    }
+    AppSettings(visionModel = "a", visionBackupModel = null)
+  }
 }

@@ -13,6 +13,8 @@ import io.github.minhhoang2608.devcaption.domain.ModelList
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.TextEngine
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
+import io.github.minhhoang2608.devcaption.domain.VisionModels
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -35,8 +37,45 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
             SpeechSource.entries.firstOrNull { it.name == p[SPEECH_SOURCE] } ?: d.speechSource,
           textEngine = TextEngine.entries.firstOrNull { it.name == p[TEXT_ENGINE] } ?: d.textEngine,
           showLatency = p[SHOW_LATENCY] ?: d.showLatency,
+          visionAiConsent =
+            VisionAiConsent.entries.firstOrNull { it.name == p[VISION_CONSENT] }
+              ?: d.visionAiConsent,
+          visionModel = visionPair(p).first,
+          visionBackupModel = visionPair(p).second,
         )
       }
+
+  /** Stored (main, backup); a missing key is the default, a stored "" backup is null. */
+  private fun visionPair(p: Preferences): Pair<String, String?> {
+    val main = p[VISION_MODEL]?.takeIf { it.isNotBlank() } ?: AppSettings.DEFAULT_VISION_MODEL
+    val backup =
+      if (p[VISION_BACKUP] == null) AppSettings.DEFAULT_VISION_BACKUP_MODEL
+      else p[VISION_BACKUP]?.takeIf { it.isNotBlank() }
+    return main to backup?.takeIf { it != main }
+  }
+
+  override suspend fun setVisionAiConsent(consent: VisionAiConsent) {
+    dataStore.edit { it[VISION_CONSENT] = consent.name }
+  }
+
+  override suspend fun setVisionModel(id: String) {
+    dataStore.edit {
+      val (main, backup) = visionPair(it)
+      val r = VisionModels.setMain(main, backup, id) ?: return@edit
+      it[VISION_MODEL] = r.first
+      it[VISION_BACKUP] = r.second.orEmpty()
+    }
+  }
+
+  override suspend fun setVisionBackupModel(id: String?): Boolean {
+    var ok = false
+    dataStore.edit {
+      val r = VisionModels.setBackup(visionPair(it).first, id)
+      ok = r.accepted
+      if (r.accepted) it[VISION_BACKUP] = r.backup.orEmpty()
+    }
+    return ok
+  }
 
   override suspend fun addModel(id: String) {
     dataStore.edit { it.writeModels(ModelList.add(resolveModels(it), id)) }
@@ -131,5 +170,8 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val SPEECH_SOURCE = stringPreferencesKey("speech_source")
     val TEXT_ENGINE = stringPreferencesKey("text_engine")
     val SHOW_LATENCY = booleanPreferencesKey("show_latency")
+    val VISION_CONSENT = stringPreferencesKey("vision_ai_consent")
+    val VISION_MODEL = stringPreferencesKey("vision_model")
+    val VISION_BACKUP = stringPreferencesKey("vision_backup_model")
   }
 }

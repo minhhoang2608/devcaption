@@ -123,4 +123,34 @@ class OpenRouterModelCatalogTest {
     catalog.allModelIds()
     assertEquals(1, server.requestCount)
   }
+
+  private val visionBody =
+    """{"data":[
+      {"id":"v/img:free","architecture":{"input_modalities":["text","image"]}},
+      {"id":"v/text:free","architecture":{"input_modalities":["text"]}},
+      {"id":"v/paid","architecture":{"input_modalities":["text","image"]}},
+      {"id":"v/noarch:free"},
+      {"id":"v/bad:free","architecture":{"input_modalities":"image"}}]}"""
+
+  @Test
+  fun freeVisionModelsKeepsOnlyFreeImageModelsAndFreeModelsIsUnchanged() = runTest {
+    server.enqueue(MockResponse().setBody(visionBody))
+    assertEquals(listOf("v/img:free"), catalog.freeVisionModels())
+    assertEquals(
+      listOf("v/img:free", "v/text:free", "v/noarch:free", "v/bad:free"),
+      catalog.freeModels(),
+    )
+    assertEquals(1, server.requestCount)
+  }
+
+  @Test
+  fun freeVisionModelsFallsBackToStaleCacheAndIsEmptyWithoutOne() = runTest {
+    server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+    assertEquals(emptyList<String>(), catalog.freeVisionModels())
+    server.enqueue(MockResponse().setBody(visionBody))
+    assertEquals(listOf("v/img:free"), catalog.freeVisionModels())
+    clock.now += 25 * hour
+    server.enqueue(MockResponse().setResponseCode(500))
+    assertEquals(listOf("v/img:free"), catalog.freeVisionModels())
+  }
 }

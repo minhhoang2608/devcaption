@@ -5,6 +5,8 @@ import io.github.minhhoang2608.devcaption.domain.ModelList
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.TextEngine
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
+import io.github.minhhoang2608.devcaption.domain.VisionModels
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -63,4 +65,23 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
     state.update { it.copy(speechSource = source) }
 
   override suspend fun setShowLatency(show: Boolean) = state.update { it.copy(showLatency = show) }
+
+  override suspend fun setVisionAiConsent(consent: VisionAiConsent) =
+    state.update { it.copy(visionAiConsent = consent) }
+
+  override suspend fun setVisionModel(id: String) =
+    state.update {
+      val r = VisionModels.setMain(it.visionModel, it.visionBackupModel, id) ?: return@update it
+      it.copy(visionModel = r.first, visionBackupModel = r.second)
+    }
+
+  override suspend fun setVisionBackupModel(id: String?): Boolean {
+    var ok = false
+    state.update {
+      val r = VisionModels.setBackup(it.visionModel, id)
+      ok = r.accepted
+      if (r.accepted) it.copy(visionBackupModel = r.backup) else it
+    }
+    return ok
+  }
 }
