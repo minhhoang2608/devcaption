@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.image
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,6 +11,10 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
@@ -89,6 +94,29 @@ class ImageLayoutViewTest {
   }
 
   @Test
+  fun codeBlockKeepsSourceWhenTranslated() {
+    val blog = done(LayoutScenario.BLOG).blocks
+    show(listOf(blog[5].copy(translation = "vi:x")))
+    rule.onNodeWithTag("image_code_0").assertTextEquals("val x = 1")
+  }
+
+  private fun textStyle(tag: String): TextStyle {
+    val results = mutableListOf<TextLayoutResult>()
+    rule
+      .onNodeWithTag(tag)
+      .fetchSemanticsNode()
+      .config[SemanticsActions.GetTextLayoutResult]
+      .action
+      ?.invoke(results)
+    return results.first().layoutInput.style
+  }
+
+  private fun assertScrollsHorizontally(tag: String) {
+    val config = rule.onNodeWithTag(tag).fetchSemanticsNode().config
+    assertTrue(tag, config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null)
+  }
+
+  @Test
   fun blog_fixture() {
     val blog = done(LayoutScenario.BLOG).blocks
     val ui =
@@ -98,13 +126,20 @@ class ImageLayoutViewTest {
         translation = "Lưu",
       )
     show(blog + ui)
-    rule.onNodeWithTag("image_heading_1_0").assertIsDisplayed()
-    rule.onNodeWithTag("image_heading_2_1").assertIsDisplayed()
-    rule.onNodeWithTag("image_heading_3_2").assertIsDisplayed()
+    // Level 5 in the fixture is clamped to level 3 (15sp).
+    listOf("image_heading_1_0" to 20f, "image_heading_2_1" to 17f, "image_heading_3_2" to 15f)
+      .forEach { (tag, size) ->
+        val style = textStyle(tag)
+        assertEquals(tag, size, style.fontSize.value, 0.01f)
+        assertEquals(tag, FontWeight.Bold, style.fontWeight)
+      }
     rule.onNodeWithText("•").assertIsDisplayed()
     rule.onNodeWithText("2.").assertIsDisplayed()
     rule.onNodeWithTag("image_code_5").assertTextEquals("val x = 1")
+    assertEquals(FontFamily.Monospace, textStyle("image_code_5").fontFamily)
+    assertScrollsHorizontally("image_code_5")
     rule.onNodeWithTag("image_table_0").assertIsDisplayed()
+    assertScrollsHorizontally("image_table_0")
     rule.onNodeWithText("vi:Name").assertIsDisplayed()
     rule.onNodeWithText("vi:Value").assertIsDisplayed()
     val (u, o) = tops("image_ui_${blog.size}", "image_ui_original_${blog.size}")
