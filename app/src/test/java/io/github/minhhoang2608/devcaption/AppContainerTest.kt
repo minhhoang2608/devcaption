@@ -20,6 +20,7 @@ import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
 import io.github.minhhoang2608.devcaption.domain.SentenceStartTranslateEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -455,5 +456,35 @@ class AppContainerTest {
       real.speakerDirectory is io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory
     )
     assertEquals("Người 1", real.speakerDirectory.displayName(0))
+  }
+
+  @Test
+  fun imageFakesAreRegisteredInE2eOnly() {
+    val e2e = AppContainer(context, isE2E = true)
+    e2e.e2eImageScenario = io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario.EMPTY
+    assertTrue(e2e.imageSource is io.github.minhhoang2608.devcaption.data.fake.FakeImageSource)
+    assertTrue(
+      e2e.textRecognizer is io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
+    )
+    assertTrue(
+      e2e.imageTranslator is io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
+    )
+    assertSame(e2e.imageTranslator, e2e.imageTranslator)
+    val events =
+      kotlinx.coroutines.runBlocking {
+        e2e.imageTranslator
+          .translate(io.github.minhhoang2608.devcaption.domain.image.ImageRef("x"))
+          .toList()
+      }
+    assertEquals(
+      io.github.minhhoang2608.devcaption.domain.image.ImageProgress.NoText,
+      events.last(),
+    )
+    val real = AppContainer(context, isE2E = false)
+    assertTrue(real.imageSource !is io.github.minhhoang2608.devcaption.data.fake.FakeImageSource)
+    assertTrue(
+      real.imageTranslator !is io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
+    )
+    e2e.database.close()
   }
 }

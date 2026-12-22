@@ -10,12 +10,15 @@ import io.github.minhhoang2608.devcaption.data.db.RoomHistoryRepository
 import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
+import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryFileIo
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeImageSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
@@ -27,6 +30,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeakerDirectory
+import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeTranslateEngine
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
@@ -91,6 +95,12 @@ import io.github.minhhoang2608.devcaption.domain.SpeechKeyterms
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.image.ImageSource
+import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
+import io.github.minhhoang2608.devcaption.domain.image.TextRecognizer
+import io.github.minhhoang2608.devcaption.domain.image.UnavailableImageSource
+import io.github.minhhoang2608.devcaption.domain.image.UnavailableImageTranslator
+import io.github.minhhoang2608.devcaption.domain.image.UnavailableTextRecognizer
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import io.github.minhhoang2608.devcaption.ui.glossary.ContentResolverGlossaryFileIo
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryFileIo
@@ -333,6 +343,24 @@ class AppContainer(
 
   /** E2E only: which scripted speech behaviour the fakes play. Set from a launch argument. */
   @Volatile var e2eSpeechScenario: E2eSpeechScenario = E2eSpeechScenario.DEFAULT
+
+  /** E2E only: which scripted image behaviour the fakes play. Set from a launch argument. */
+  @Volatile var e2eImageScenario: E2eImageScenario = E2eImageScenario.NORMAL
+
+  /** The Fake of the current scenario in E2E; a placeholder until the real one is wired. */
+  val imageSource: ImageSource by lazy {
+    if (isE2E) FakeImageSource(e2eImageScenario) else UnavailableImageSource
+  }
+
+  /** The Fake of the current scenario in E2E; a placeholder until the real one is wired. */
+  val textRecognizer: TextRecognizer by lazy {
+    if (isE2E) FakeTextRecognizer(e2eImageScenario) else UnavailableTextRecognizer
+  }
+
+  /** The Fake in E2E; a placeholder that fails until the real pipeline is wired. */
+  val imageTranslator: ImageTranslator by lazy {
+    if (isE2E) FakeImageTranslator(imageSource, textRecognizer) else UnavailableImageTranslator
+  }
 
   private val e2eDeepgramFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.deepgramFactory() }
   private val e2eSonioxFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.sonioxFactory() }
