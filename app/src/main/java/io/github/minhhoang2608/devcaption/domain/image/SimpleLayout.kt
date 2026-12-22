@@ -65,7 +65,7 @@ object SimpleLayout {
     return blocks
   }
 
-  private fun isCode(text: String): Boolean {
+  internal fun isCode(text: String): Boolean {
     val ranges = ProtectedSegments.protectedRanges(text)
     if (ranges.isEmpty()) return false
     return text.indices.all { i -> text[i].isWhitespace() || ranges.any { i in it } }
@@ -73,7 +73,7 @@ object SimpleLayout {
 
   private fun sameRow(a: TextBox, b: TextBox): Boolean = sameRowCentres(a, b)
 
-  private fun sameRowCentres(a: TextBox, b: TextBox): Boolean {
+  internal fun sameRowCentres(a: TextBox, b: TextBox): Boolean {
     val centreDiff = abs((a.top + a.bottom) - (b.top + b.bottom)) / 2.0
     return centreDiff < SAME_ROW_FACTOR * max(1, min(a.height, b.height))
   }
@@ -88,7 +88,7 @@ object SimpleLayout {
     return rows.flatMap { r -> r.sortedBy { it.box.left } }
   }
 
-  private fun median(values: List<Int>): Int {
+  internal fun median(values: List<Int>): Int {
     val s = values.sorted()
     return max(1, s[s.size / 2])
   }
