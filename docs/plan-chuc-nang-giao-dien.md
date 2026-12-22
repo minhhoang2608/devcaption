@@ -9,6 +9,7 @@ DevCaption là app Android cá nhân cho dân IT người Việt:
 
 - **Dịch văn bản IT Anh ↔ Việt**: đọc hiểu tài liệu, tin nhắn, ticket bằng tiếng Anh. Giữ nguyên code, log, lệnh, tên biến; áp bảng thuật ngữ; văn phong như kỹ sư Việt Nam trao đổi.
 - **Nghe dịch trực tiếp Anh → Việt**: điện thoại đặt cạnh laptop trong cuộc họp tiếng Anh, nghe qua mic và hiện phụ đề tiếng Việt liên tục, tách theo người nói, lưu transcript.
+- **Dịch ảnh Anh ↔ Việt**: chụp hoặc chọn ảnh, xem bản dịch dựng lại theo bố cục của ảnh hoặc đè lên ảnh.
 
 Một người dùng, không đăng nhập, không máy chủ riêng, không thương mại, ưu tiên miễn phí: OpenRouter (model `:free`), Deepgram (tín dụng tặng 200 $) với Soniox làm nguồn nhận dạng dự phòng khi Deepgram hết hạn mức, ML Kit offline. Chi phí dự kiến 0 đ/tháng, chỉ nạp OpenRouter 10,8 $ một lần để mở 1.000 lượt/ngày.
 
@@ -22,6 +23,7 @@ Một người dùng, không đăng nhập, không máy chủ riêng, không th�
 - Nghe dịch trực tiếp Anh → Việt qua mic, tách người nói, chạy nền.
 - Tự chuyển sang dịch offline khi hết lượt free hoặc mạng chập chờn.
 - Lịch sử, transcript cuộc họp, thống kê lượt đã dùng.
+- Dịch nội dung trong ảnh chụp hoặc ảnh từ thư viện (F-20, sau v1.0).
 
 ### Không làm
 
@@ -30,6 +32,7 @@ Một người dùng, không đăng nhập, không máy chủ riêng, không th�
 - Biên bản họp, hỏi đáp, gợi ý trả lời bằng AI.
 - Bản Windows, iOS; phát hành lên Google Play.
 - Thu âm thanh trực tiếp từ app họp trên điện thoại (Android không cho thu âm cuộc gọi).
+- Dịch chữ viết tay, dịch qua camera theo thời gian thực, dịch nhiều ảnh một lúc, xuất ảnh đã dịch.
 
 ### Việc người làm trước khi bắt đầu (không phải ticket)
 
@@ -189,6 +192,39 @@ Khi key Deepgram hết hạn mức (hết tín dụng 200 $), phụ đề trực
 - AC7: Số giây Soniox được đếm theo ngày UTC và hiện trong Thống kê (F-18). Key Soniox không bao giờ xuất hiện trong log, lỗi hay ảnh chụp màn hình.
 - AC8: _(máy thật)_ Dùng key Deepgram đã hết hạn mức (hoặc cố ý sai) và key Soniox thật: phiên tự chuyển sang Soniox, phụ đề tiếp tục, chất lượng nhận dạng và tách người nói chấp nhận được qua mic.
 
+### C. Dịch ảnh
+
+#### F-20 · Dịch nội dung trong ảnh (M5)
+
+Chụp ảnh hoặc chọn ảnh từ thư viện, app đọc chữ trong ảnh, dịch Anh ↔ Việt rồi hiện theo hai cách xem: **Theo bố cục** (dựng lại bằng giao diện của app, giống cấu trúc ảnh gốc) và **Đè lên ảnh**. Không có danh sách "loại ảnh" cố định: AI xem ảnh và mô tả nó bằng các khối ghép được với nhau, app vẽ từng khối theo kiểu của khối đó. Ảnh blog ra tiêu đề và đoạn văn, ảnh chat ra bong bóng của từng người, ảnh lẫn nhiều kiểu thì ghép nhiều loại khối.
+
+Các loại khối:
+
+| Khối       | Hiện trong "Theo bố cục"                                                                  | Ví dụ ảnh                    |
+| ---------- | ----------------------------------------------------------------------------------------- | ---------------------------- |
+| Tiêu đề    | Chữ lớn, đậm, 3 cấp                                                                       | Blog, tài liệu               |
+| Đoạn văn   | Chữ thường                                                                                | Blog, email, ticket          |
+| Danh sách  | Gạch đầu dòng hoặc đánh số, giữ số gốc                                                    | Tài liệu, release note       |
+| Tin nhắn   | Bong bóng trái/phải như ảnh gốc, tên người gửi, giờ gửi, mỗi người một màu                | Slack, Teams, Messenger, Zalo |
+| Code, log  | Font monospace, giữ nguyên, không dịch                                                    | Terminal, IDE, stack trace   |
+| Bảng       | Hàng và cột, cuộn ngang được                                                              | Bảng cấu hình, so sánh       |
+| Giao diện  | Nhãn, nút, thông báo: bản dịch và chữ gốc cỡ nhỏ bên dưới, theo thứ tự trên màn hình       | Màn hình app, hộp thoại lỗi  |
+
+- AC1: Màn Dịch có nút "Chụp ảnh" và "Chọn ảnh". Chụp bằng app camera của máy, chọn bằng trình chọn ảnh của Android; app không xin thêm quyền nào. Huỷ giữa chừng thì về màn Dịch, nội dung đang nhập giữ nguyên.
+- AC2: Chọn ảnh xong thì tự đọc chữ và dịch, hiện bước đang làm ("Đang đọc chữ…", "Đang dựng bố cục…", "Đang dịch…") và nút Huỷ. Chiều dịch tự nhận theo ngôn ngữ chiếm đa số trong ảnh, đổi được bằng nút ⇄ mà không phải chọn lại ảnh.
+- AC3: "Theo bố cục" (mặc định) dựng ảnh bằng các khối ở bảng trên, đúng thứ tự đọc. Ảnh chat: tin của cùng một người có cùng tên và màu, bong bóng nằm đúng bên trái/phải như ảnh gốc; không đọc được tên thì dùng "Người A", "Người B"…; tin nằm bên phải mà không có tên thì ghi "Tôi". Ảnh blog: tiêu đề và đoạn văn tách riêng, đúng cấp.
+- AC4: "Đè lên ảnh" vẽ bản dịch đúng vị trí từng đoạn chữ gốc, nền che lấy theo màu nền quanh đoạn đó, chữ tự thu nhỏ cho vừa (không dưới 10sp ở mức thu phóng 100%; dài hơn thì cắt bằng "…"). Phóng to, kéo được bằng hai ngón; chạm một đoạn để xem đủ bản gốc và bản dịch.
+- AC5: Đổi qua lại giữa hai cách xem không gọi dịch lại và không tốn thêm lượt.
+- AC6: Chữ hiện ra luôn lấy từ kết quả đọc chữ trên máy. AI xem ảnh chỉ được xếp các dòng đã đọc vào khối, không được thêm, bớt hay sửa chữ. Dòng nào AI bỏ sót vẫn hiện thành đoạn văn ở đúng thứ tự.
+- AC7: F-02, F-03 và F-04 áp dụng như dịch văn bản: code, lệnh, URL, log, tên biến không bị dịch hay sửa so với chữ đọc được từ ảnh; trong "Đè lên ảnh", vùng code để nguyên ảnh gốc.
+- AC8: Lần đầu dịch ảnh, app hỏi một lần: "Gửi ảnh cho AI để dựng đúng bố cục? Model miễn phí có thể lưu lại ảnh." với hai lựa chọn "Cho phép" và "Chỉ đọc trên máy". Đổi lại được bằng công tắc "Dùng AI xem ảnh" trong Cài đặt. Công tắc này tắt, đang bật "Chỉ dùng offline" hoặc đang chọn ML Kit ở màn Dịch → ảnh không bao giờ rời điện thoại.
+- AC9: Không dùng được AI xem ảnh (đã tắt, chưa có key, lỗi, hết lượt, quá 20 giây, trả về sai định dạng) → vẫn có kết quả: chữ được xếp thành đoạn văn theo vị trí, kèm nhãn "Bố cục đơn giản". "Đè lên ảnh" không bị ảnh hưởng.
+- AC10: Dịch chữ dùng chung chuỗi dự phòng F-05 và hiện nguồn dịch như F-01. Mọi lượt gọi, kể cả lượt AI xem ảnh, tính vào giới hạn 18 lượt/phút và hạn mức ngày (F-13, F-18). Một ảnh chụp màn hình thông thường tốn không quá 3 lượt khi không có lỗi.
+- AC11: Ảnh không có chữ → "Không tìm thấy chữ trong ảnh." kèm nút chọn ảnh khác. Ảnh không mở được → "Không mở được ảnh này." Không treo, không thoát app.
+- AC12: Nút "Sao chép" chép toàn bộ bản dịch dạng chữ, theo thứ tự đọc; tin nhắn ghi dạng "Tên: nội dung". Bản dịch được lưu vào Lịch sử (F-08) dạng chữ; ảnh không được lưu và file tạm bị xoá khi rời màn.
+- AC13: Cài đặt có mục "Model xem ảnh", chỉ liệt kê model `:free` nhận được ảnh, có model dự phòng như F-17 AC3.
+- AC14: _(máy thật)_ Ảnh chụp màn hình Slack, một bài blog, một hộp thoại lỗi và một ảnh chụp màn hình laptop bằng camera: đọc đúng chữ, bố cục nhận ra được như ảnh gốc, có kết quả trong 15 giây khi mạng tốt.
+
 ## 4. Màn hình
 
 Điều hướng dưới đáy có ba tab: **Dịch · Trực tiếp · Thuật ngữ**. Thanh trên có hai biểu tượng góc phải: **Lịch sử** (đồng hồ) và **Cài đặt** (bánh răng); Thống kê mở từ Cài đặt. Mockup và token màu ở `design/`.
@@ -196,10 +232,11 @@ Khi key Deepgram hết hạn mức (hết tín dụng 200 $), phụ đề trực
 | Màn hình                    | Tính năng              | Thiết kế                         |
 | --------------------------- | ---------------------- | -------------------------------- |
 | Dịch                        | F-01, F-02, F-03, F-05 | `design/screens/Translate.html`  |
+| Dịch ảnh (mở từ màn Dịch)   | F-20                   | `design/screens/Image.html`      |
 | Trực tiếp                   | F-09 … F-15, F-19      | `design/screens/Live.html`       |
 | Thuật ngữ                   | F-04                   | `design/screens/Glossary.html`   |
 | Lịch sử (bản dịch, phiên)   | F-08, F-16             | theo token chung, như Thuật ngữ  |
-| Cài đặt, Thống kê           | F-17, F-18, F-19       | theo token chung                 |
+| Cài đặt, Thống kê           | F-17 … F-20            | theo token chung                 |
 | Cửa sổ nổi khi bôi đen      | F-06                   | thẻ kết quả của màn Dịch         |
 | Hướng dẫn khi chưa có key   | F-17                   | theo token chung                 |
 
@@ -216,10 +253,11 @@ Mỗi milestone là một bản APK có tiêu chí "xong khi" kiểm tra đượ
 | M2  | v0.2 · Tích hợp    | 03/01/2027 | Dịch được từ bất kỳ app nào và tìm lại bản dịch cũ                    | Bôi đen trong Slack hoặc Chrome ra bản dịch dưới 3 giây               |
 | M3  | v0.3 · Nghe trực tiếp | 10/01/2027 | Phụ đề tiếng Việt chạy liên tục trong cuộc họp, chạy nền           | Chạy nền 60 phút liên tục không lỗi; phụ đề tiếng Việt trễ ≤ 3 giây   |
 | M4  | v1.0 · Phát hành   | 17/01/2027 | Hoàn thiện transcript, ổn định và dùng trong họp thật                 | 3 cuộc họp thật không mất phụ đề; APK v1.0 trên GitHub Releases      |
+| M5  | v1.1 · Dịch ảnh    | 31/01/2027 | Dịch ảnh chụp và ảnh từ thư viện, theo bố cục hoặc đè lên ảnh         | Ảnh chat, blog, hộp thoại lỗi và ảnh chụp laptop đều ra bản dịch đúng bố cục (F-20 AC14) |
 
-Tính năng theo mốc: M1 = F-01…F-05, F-17 · M2 = F-06, F-07, F-08, F-18 · M3 = F-09…F-13 · M4 = F-14, F-15, F-16, F-19.
+Tính năng theo mốc: M1 = F-01…F-05, F-17 · M2 = F-06, F-07, F-08, F-18 · M3 = F-09…F-13 · M4 = F-14, F-15, F-16, F-19 · M5 = F-20.
 
-## 6. Thứ tự ticket gợi ý (T-01 … T-22)
+## 6. Thứ tự ticket gợi ý (T-01 … T-28)
 
 Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). Bảng này là gợi ý thứ tự và phụ thuộc. Cỡ S = 1, M = 3, L = 5 điểm. Ticket đánh dấu **người** là việc đo đạc ở M0, không giao cho agent.
 
@@ -247,6 +285,12 @@ Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). B
 | T-20   | M4  | M  | Tự kết nối lại, màn thống kê sử dụng                     | F-18       | T-15, T-13      |
 | T-22   | M4  | L  | SonioxSocket, chọn nguồn nhận dạng, tự chuyển khi Deepgram hết hạn mức, key Soniox, đếm giây | F-19, F-17, F-18 | T-15, T-09, T-20 |
 | T-21   | M4  | L  | **Người + agent:** dùng trong 3 cuộc họp thật, sửa lỗi, ra v1.0 | –   | T-18, T-19, T-20, T-22 |
+| T-23   | M5  | S  | **Người:** thử các model free nhận ảnh trên khoảng 10 ảnh thật, chọn mặc định và dự phòng | F-20 | – |
+| T-24   | M5  | M  | Đọc chữ bằng ML Kit: dòng chữ và toạ độ, xoay và thu nhỏ ảnh, bản giả cho test | F-20 | – |
+| T-25   | M5  | L  | AI xem ảnh: gửi ảnh, đọc và kiểm tra JSON khối, bố cục đơn giản khi lỗi | F-20 | T-24     |
+| T-26   | M5  | M  | Dịch các khối qua chuỗi dự phòng, gộp lượt, lưu lịch sử   | F-20, F-05 | T-24            |
+| T-27   | M5  | L  | Nút chụp/chọn ảnh, màn Dịch ảnh "Theo bố cục", hỏi đồng ý, mục trong Cài đặt | F-20 | T-25, T-26 |
+| T-28   | M5  | M  | Cách xem "Đè lên ảnh": che nền, co chữ, phóng to, chạm xem gốc | F-20 | T-27            |
 
 ## 7. Quy trình phát hành
 
