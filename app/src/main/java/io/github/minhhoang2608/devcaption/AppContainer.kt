@@ -50,6 +50,7 @@ import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflineTranslator
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateEngine
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateModelStore
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterKeyChecker
+import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterLayoutAnalyzer
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEngine
 import io.github.minhhoang2608.devcaption.data.openrouter.openRouterClient
@@ -70,6 +71,7 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryRepository
 import io.github.minhhoang2608.devcaption.domain.GlossarySeeder
 import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.ImageUploadPolicy
 import io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
@@ -98,6 +100,7 @@ import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechKeyterms
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
@@ -105,6 +108,7 @@ import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageSource
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslatorImpl
+import io.github.minhhoang2608.devcaption.domain.image.LayoutAnalyzer
 import io.github.minhhoang2608.devcaption.domain.image.TextRecognizer
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import io.github.minhhoang2608.devcaption.ui.glossary.ContentResolverGlossaryFileIo
@@ -377,6 +381,10 @@ class AppContainer(
             E2eImageScenario.BLOG -> LayoutScenario.BLOG
             else -> null
           },
+        canSendImage = {
+          val s = settingsRepository.settings.first()
+          ImageUploadPolicy.canSend(s, s.offlineOnly, s.textEngine == TextEngine.MLKIT)
+        },
       )
     else
       ImageTranslatorImpl(
@@ -385,7 +393,21 @@ class AppContainer(
         textTranslationChain,
         historyRepository,
         clock,
+        settingsRepository,
+        layoutAnalyzer,
       )
+  }
+
+  /** The vision layout step; shares the rate limiter and the daily counter with the text chain. */
+  private val layoutAnalyzer: LayoutAnalyzer by lazy {
+    OpenRouterLayoutAnalyzer(
+      openRouterClientFactory(),
+      keyStore,
+      settingsRepository,
+      rateLimiter,
+      usageCounter,
+      clock,
+    )
   }
 
   /** The Fake in E2E, the real bitmap and text measuring otherwise. */

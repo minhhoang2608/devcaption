@@ -133,6 +133,7 @@ fun ImageScreen(
       ) {
         when (state.step) {
           ImageStep.Reading -> Progress(R.string.image_reading, onCancel)
+          ImageStep.Layouting -> Progress(R.string.image_layouting, onCancel)
           ImageStep.Translating -> Progress(R.string.image_translating, onCancel)
           ImageStep.Done ->
             state.result?.let {

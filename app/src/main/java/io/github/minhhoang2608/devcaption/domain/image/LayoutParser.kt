@@ -18,6 +18,8 @@ object LayoutParser {
         return null
       }
     val blocks = (root as? JsonObject)?.get("blocks") as? JsonArray ?: return null
+    // No block at all means the model gave no layout; the caller uses the simple one.
+    if (blocks.isEmpty()) return null
     return LayoutValidator.validate(blocks, lines)
   }
 }

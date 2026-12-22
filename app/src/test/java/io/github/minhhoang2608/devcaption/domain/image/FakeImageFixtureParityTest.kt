@@ -64,6 +64,8 @@ class FakeImageFixtureParityTest {
       engine,
       FakeHistoryRepository(),
       clock,
+      FakeSettingsRepository(AppSettings()),
+      ThrowingLayoutAnalyzer,
     )
   }
 

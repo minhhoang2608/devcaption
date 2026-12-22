@@ -28,6 +28,8 @@ class FakeImageTranslator(
   var failWith: Throwable? = null,
   /** When set, blocks come from this AI layout fixture (and the result is [LayoutKind.AI]). */
   private val layout: LayoutScenario? = null,
+  /** False means the image may not go to the vision AI: the layout fixture is then not used. */
+  private val canSendImage: suspend () -> Boolean = { true },
 ) : ImageTranslator {
   override fun translate(ref: ImageRef, direction: Direction?): Flow<ImageProgress> = flow {
     emit(ImageProgress.Reading)
@@ -40,10 +42,15 @@ class FakeImageTranslator(
         return@flow
       }
     val recognized = recognizer.recognize(image)
-    val lines = if (layout != null) layoutLines(layout) else recognized
+    val useLayout = layout != null && canSendImage()
+    val lines = if (useLayout) layoutLines(layout!!) else recognized
     if (lines.isEmpty()) {
       emit(ImageProgress.NoText)
       return@flow
+    }
+    if (useLayout) {
+      emit(ImageProgress.Layouting)
+      delay(stepDelayMillis)
     }
     emit(ImageProgress.Translating)
     delay(stepDelayMillis)
@@ -52,8 +59,8 @@ class FakeImageTranslator(
       return@flow
     }
     val blocks =
-      if (layout != null) {
-        val parsed = LayoutParser.parse(layoutReply(layout), lines).orEmpty()
+      if (useLayout) {
+        val parsed = LayoutParser.parse(layoutReply(layout!!), lines).orEmpty()
         parsed.map {
           it.copy(translation = if (it.translatable) translateText(it.text) else it.text)
         }
@@ -68,7 +75,7 @@ class FakeImageTranslator(
       ImageProgress.Done(
         ImageTranslation(
           blocks,
-          layoutKind = if (layout != null) LayoutKind.AI else LayoutKind.SIMPLE,
+          layoutKind = if (useLayout) LayoutKind.AI else LayoutKind.SIMPLE,
           source = TranslationSource.OPENROUTER,
           direction = direction ?: Direction.EN_VI,
         )

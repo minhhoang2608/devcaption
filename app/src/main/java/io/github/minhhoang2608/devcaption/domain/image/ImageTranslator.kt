@@ -8,6 +8,9 @@ sealed interface ImageProgress {
   /** The image is being opened and its text read. */
   data object Reading : ImageProgress
 
+  /** A vision model is grouping the lines into blocks. */
+  data object Layouting : ImageProgress
+
   /** The text is being translated. */
   data object Translating : ImageProgress
 

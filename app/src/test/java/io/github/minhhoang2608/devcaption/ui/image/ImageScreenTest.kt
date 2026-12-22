@@ -79,6 +79,14 @@ class ImageScreenTest {
   }
 
   @Test
+  fun layoutingShowsStep() {
+    state.value = ImageUiState(step = ImageStep.Layouting)
+    show()
+    rule.onNodeWithText("Đang dựng bố cục…").assertIsDisplayed()
+    rule.onNodeWithTag("image_cancel").assertIsDisplayed()
+  }
+
+  @Test
   fun translatingShowsStep() {
     state.value = ImageUiState(step = ImageStep.Translating)
     show()

@@ -92,6 +92,7 @@ class ImageViewModel(
       ImageProgress.Reading ->
         // A swap re-translates without reading again: keep showing "Đang dịch…".
         _state.update { if (it.result != null) it else it.copy(step = ImageStep.Reading) }
+      ImageProgress.Layouting -> _state.update { it.copy(step = ImageStep.Layouting, error = null) }
       ImageProgress.Translating ->
         _state.update { it.copy(step = ImageStep.Translating, error = null) }
       is ImageProgress.Done -> {
