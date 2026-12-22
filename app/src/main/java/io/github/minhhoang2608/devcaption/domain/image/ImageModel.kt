@@ -81,4 +81,15 @@ data class ImageTranslation(
 ) {
   /** Translations in reading order (source text where a block has none), for "Sao chép". */
   fun plainText(): String = blocks.joinToString("\n") { it.translation ?: it.text }
+
+  /** Like [plainText], but messages carry their sender ("Lan: …") and code stays as read. */
+  fun copyText(): String =
+    blocks.joinToString("\n") { block ->
+      val body = block.translation ?: block.text
+      when {
+        block.type == BlockType.CODE -> block.text
+        block.type == BlockType.MESSAGE && block.message != null -> "${block.message.sender}: $body"
+        else -> body
+      }
+    }
 }

@@ -17,7 +17,7 @@ data class ChatDetection(val messages: List<ChatMessage>, val leftovers: List<Re
 
 /**
  * Finds chat message headers, messages and sides from text positions only (docs/tech-stack.md § 6).
- * Pure Kotlin. Deciding whether an image is a chat, naming senders and wiring come later.
+ * Pure Kotlin. Deciding whether an image is a chat and naming senders is [ChatLayout].
  */
 object ChatDetector {
   /** A name and its time are one header when they are less than this many line heights apart. */
