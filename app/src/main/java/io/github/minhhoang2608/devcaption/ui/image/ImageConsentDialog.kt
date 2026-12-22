@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.github.minhhoang2608.devcaption.R
@@ -20,7 +22,8 @@ fun ImageConsentDialog(onConsent: (Boolean) -> Unit, onCancel: () -> Unit) {
   AlertDialog(
     onDismissRequest = onCancel,
     properties = DialogProperties(dismissOnClickOutside = false),
-    modifier = Modifier.testTag("image_consent_dialog"),
+    // The dialog is its own window: the shell's testTagsAsResourceId does not reach it.
+    modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("image_consent_dialog"),
     text = { Text(stringResource(R.string.image_consent_text)) },
     confirmButton = {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

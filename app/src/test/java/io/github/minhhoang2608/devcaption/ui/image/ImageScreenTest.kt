@@ -2,7 +2,10 @@ package io.github.minhhoang2608.devcaption.ui.image
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -272,6 +275,15 @@ class ImageScreenTest {
     assertEquals(a, d)
     allow.performClick()
     assertEquals(listOf("consent:true"), calls)
+  }
+
+  @Test
+  fun consentDialog_exposesTestTagsAsResourceIds() {
+    state.value = ImageUiState(showConsentDialog = true)
+    show()
+    rule
+      .onNodeWithTag("image_consent_dialog")
+      .assert(SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true))
   }
 
   @Test
