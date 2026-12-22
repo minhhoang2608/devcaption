@@ -258,4 +258,21 @@ class ImageTranslatorLayoutTest {
       server.shutdown()
     }
   }
+
+  @Test
+  fun exhaustedSharedLimiterSendsNoLayoutRequestAndFallsBackToSimple() = runTest {
+    val server = MockWebServer().also { it.start() }
+    try {
+      server.enqueue(MockResponse().setBody(chatBody()))
+      val exhausted = FakeRateLimiter(allow = false)
+      val r = realRun(server, exhausted)
+      assertEquals(0, server.requestCount)
+      assertTrue(exhausted.attempts >= 1)
+      assertEquals(LayoutKind.SIMPLE, r.layoutKind)
+      assertTrue(r.blocks.isNotEmpty())
+      assertTrue(r.blocks.filter { it.type != BlockType.CODE }.all { it.translation != null })
+    } finally {
+      server.shutdown()
+    }
+  }
 }
