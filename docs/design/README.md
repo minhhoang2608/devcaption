@@ -35,7 +35,7 @@ Các màn chưa có mockup (Lịch sử, Transcript, Cài đặt, Thống kê, c
 - **Code:** nền `code-bg`, bo 8dp, monospace 12sp, cuộn ngang. **Bảng:** viền `outline`, hàng đầu nền `surface-variant`.
 - **Giao diện:** mỗi nhãn một ô viền `outline` bo 8dp, bản dịch 14sp, chữ gốc 12sp màu `muted` bên dưới.
 - **Đè lên ảnh:** ảnh nằm trọn chiều ngang; chữ dịch đen hoặc trắng tuỳ nền để đạt tương phản 4.5:1.
-- Nhãn "Bố cục đơn giản" dùng thanh `stat`. Câu hỏi đồng ý gửi ảnh là hộp thoại Material 3, hai lựa chọn ngang nhau.
+- Nhãn "Bố cục đơn giản" dùng thanh `stat`, hiện cả khi app tự nhận ra ảnh chat; bong bóng vẽ giống hệt khi có AI. Câu hỏi đồng ý gửi ảnh là hộp thoại Material 3, hai lựa chọn ngang nhau.
 
 ## Token
 
