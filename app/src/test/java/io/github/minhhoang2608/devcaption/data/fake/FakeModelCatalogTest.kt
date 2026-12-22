@@ -20,4 +20,12 @@ class FakeModelCatalogTest {
     assertEquals(FakeModelCatalog().freeModels().toSet(), FakeModelCatalog().allModelIds())
     assertEquals(null, FakeModelCatalog(allIds = null).allModelIds())
   }
+
+  @Test
+  fun freeVisionModelsDefaultToTheTwoVisionDefaults() = runTest {
+    assertEquals(
+      listOf(AppSettings.DEFAULT_VISION_MODEL, AppSettings.DEFAULT_VISION_BACKUP_MODEL),
+      FakeModelCatalog().freeVisionModels(),
+    )
+  }
 }

@@ -2,9 +2,11 @@ package io.github.minhhoang2608.devcaption.data.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.TextEngine
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -221,6 +223,65 @@ class DataStoreSettingsRepositoryTest {
     val (repo2, scope2) = open()
     assertEquals(true, repo2.settings.first().showLatency)
     scope2.shutdown()
+  }
+
+  @Test
+  fun visionDefaultsAndConsentRoundTrip() = runBlocking {
+    val (repo, scope) = open()
+    val d = repo.settings.first()
+    assertEquals(VisionAiConsent.UNSET, d.visionAiConsent)
+    assertEquals("google/gemma-4-31b-it:free", d.visionModel)
+    assertEquals("google/gemma-4-26b-a4b-it:free", d.visionBackupModel)
+    for (c in VisionAiConsent.entries) {
+      repo.setVisionAiConsent(c)
+      assertEquals(c, repo.settings.first().visionAiConsent)
+    }
+    scope.shutdown()
+  }
+
+  @Test
+  fun visionModelsSurviveNewInstanceAndClearedBackupIsNull() = runBlocking {
+    val (repo, scope) = open()
+    repo.setVisionAiConsent(VisionAiConsent.ALLOWED)
+    repo.setVisionModel("a/b:free")
+    assertEquals(true, repo.setVisionBackupModel("c/d:free"))
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    val s = repo2.settings.first()
+    assertEquals(VisionAiConsent.ALLOWED, s.visionAiConsent)
+    assertEquals("a/b:free", s.visionModel)
+    assertEquals("c/d:free", s.visionBackupModel)
+    assertEquals(true, repo2.setVisionBackupModel(null))
+    scope2.shutdown()
+    val (repo3, scope3) = open()
+    assertEquals(null, repo3.settings.first().visionBackupModel)
+    scope3.shutdown()
+  }
+
+  @Test
+  fun visionBackupEqualToMainIsRejectedAndMainEqualToBackupSwaps() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(false, repo.setVisionBackupModel(AppSettings.DEFAULT_VISION_MODEL))
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, repo.settings.first().visionBackupModel)
+    repo.setVisionModel(AppSettings.DEFAULT_VISION_BACKUP_MODEL)
+    val s = repo.settings.first()
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, s.visionModel)
+    assertEquals(AppSettings.DEFAULT_VISION_MODEL, s.visionBackupModel)
+    repo.setVisionModel("  ")
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, repo.settings.first().visionModel)
+    scope.shutdown()
+  }
+
+  @Test
+  fun unknownStoredConsentReadsAsUnset() = runBlocking {
+    val scope = CoroutineScope(Dispatchers.IO + Job())
+    val ds = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "s.preferences_pb") }
+    ds.edit { it[stringPreferencesKey("vision_ai_consent")] = "MAYBE" }
+    assertEquals(
+      VisionAiConsent.UNSET,
+      DataStoreSettingsRepository(ds).settings.first().visionAiConsent,
+    )
+    scope.shutdown()
   }
 }
 
