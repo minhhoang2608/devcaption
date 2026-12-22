@@ -2,8 +2,10 @@ package io.github.minhhoang2608.devcaption.ui.image
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -12,6 +14,7 @@ import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.domain.image.ImageBlock
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
+import io.github.minhhoang2608.devcaption.domain.image.LayoutKind
 import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
 import io.github.minhhoang2608.devcaption.domain.image.TextBox
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -115,5 +118,19 @@ class ImageScreenTest {
     show()
     rule.onNodeWithText("Không mở được ảnh này.").assertIsDisplayed()
     rule.onNodeWithTag("image_pick_other").assertIsDisplayed()
+  }
+
+  @Test
+  fun aiLayoutHidesSimpleLabel() {
+    state.value = done.copy(result = done.result!!.copy(layoutKind = LayoutKind.AI))
+    show()
+    rule.onAllNodesWithTag("image_layout_label").assertCountEquals(0)
+  }
+
+  @Test
+  fun simpleLayoutShowsLabel() {
+    state.value = done
+    show()
+    rule.onNodeWithText("Bố cục đơn giản").assertIsDisplayed()
   }
 }

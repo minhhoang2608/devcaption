@@ -43,6 +43,7 @@ import io.github.minhhoang2608.devcaption.domain.image.BlockType
 import io.github.minhhoang2608.devcaption.domain.image.ImageBlock
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
+import io.github.minhhoang2608.devcaption.domain.image.LayoutKind
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.translate.ActionPill
 import io.github.minhhoang2608.devcaption.ui.translate.ErrorBar
@@ -187,16 +188,20 @@ private fun Result(
     selected = true,
   )
   LanguageRow(state.direction, onSwap)
-  Text(
-    stringResource(R.string.image_simple_layout),
-    style = MaterialTheme.typography.labelMedium,
-    modifier =
-      Modifier.fillMaxWidth()
-        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-        .padding(horizontal = 10.dp, vertical = 6.dp)
-        .testTag("image_layout_label"),
-  )
-  result.blocks.forEachIndexed { i, block -> BlockView(block, i) }
+  if (result.layoutKind == LayoutKind.SIMPLE) {
+    Text(
+      stringResource(R.string.image_simple_layout),
+      style = MaterialTheme.typography.labelMedium,
+      modifier =
+        Modifier.fillMaxWidth()
+          .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+          .padding(horizontal = 10.dp, vertical = 6.dp)
+          .testTag("image_layout_label"),
+    )
+    result.blocks.forEachIndexed { i, block -> BlockView(block, i) }
+  } else {
+    LayoutBlocks(result.blocks)
+  }
   Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     ActionPill(
       stringResource(R.string.translate_copy),
