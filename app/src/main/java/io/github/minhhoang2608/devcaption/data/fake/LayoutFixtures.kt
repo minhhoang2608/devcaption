@@ -24,9 +24,9 @@ object LayoutFixtures {
   const val CHAT_REPLY =
     """{"blocks":[
       {"type":"message","side":"left","sender":"A","sender_line":1,"lines":[2],"time_line":3},
-      {"type":"message","side":"right","lines":[4],"time_line":5},
+      {"type":"message","side":"right","sender":"B","lines":[4],"time_line":5},
       {"type":"message","side":"left","sender":"A","sender_line":6,"lines":[7],"time_line":8},
-      {"type":"message","side":"left","sender":"B","lines":[9]}
+      {"type":"message","side":"left","sender":"C","lines":[9]}
     ]}"""
 
   val BLOG_LINES =

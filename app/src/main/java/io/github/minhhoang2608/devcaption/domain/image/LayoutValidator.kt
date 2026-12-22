@@ -66,7 +66,10 @@ object LayoutValidator {
       else -> ImageBlock(content, type)
     }
 
-  /** One name per sender key: the first sender line text seen, else "Người A", "Người B"… */
+  /**
+   * One name per sender key: the first sender line text seen for that key, else "Tôi" for a
+   * right-side message, else "Người A", "Người B"… (only left-side keys take letters).
+   */
   private fun nameSenders(
     blocks: List<ImageBlock>,
     keys: Map<ImageBlock, String?>,
@@ -83,7 +86,7 @@ object LayoutValidator {
       val key = keys[b]
       val name =
         given[key]
-          ?: if (key == null && m.side == MessageSide.RIGHT) ME
+          ?: if (m.side == MessageSide.RIGHT) ME
           else anonymous.getOrPut(key) { ANONYMOUS_PREFIX + ('A' + anonymous.size) }
       b.copy(message = m.copy(sender = name))
     }
