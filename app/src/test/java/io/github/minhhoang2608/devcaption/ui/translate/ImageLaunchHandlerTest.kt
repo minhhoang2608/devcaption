@@ -42,4 +42,20 @@ class ImageLaunchHandlerTest {
     assertEquals(ImageLaunch.Cancelled, handler.onCaptureResult(true))
     assertEquals(emptyList<String>(), deleted)
   }
+
+  @Test
+  fun restoredHandler_opensSavedCameraUri() {
+    handler.onCaptureStarted("content://p.fileprovider/images/a.jpg")
+    val saver = ImageLaunchHandler.saver { deleted += it }
+    val saved = with(saver) { SaverScopeStub.save(handler) }
+    val restored = saver.restore(saved!!)!!
+    assertEquals(
+      ImageLaunch.Open("content://p.fileprovider/images/a.jpg"),
+      restored.onCaptureResult(true),
+    )
+  }
+}
+
+private object SaverScopeStub : androidx.compose.runtime.saveable.SaverScope {
+  override fun canBeSaved(value: Any) = true
 }

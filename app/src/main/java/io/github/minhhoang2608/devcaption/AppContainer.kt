@@ -350,18 +350,18 @@ class AppContainer(
   /** E2E only: which scripted image behaviour the fakes play. Set from a launch argument. */
   @Volatile var e2eImageScenario: E2eImageScenario = E2eImageScenario.NORMAL
 
-  /** The Fake of the current scenario in E2E; a placeholder until the real one is wired. */
+  /** The Fake of the current scenario in E2E, the real implementation otherwise. */
   val imageSource: ImageSource by lazy {
     if (isE2E) FakeImageSource(e2eImageScenario) else AndroidImageSource(appContext.contentResolver)
   }
 
-  /** The Fake of the current scenario in E2E; a placeholder until the real one is wired. */
+  /** The Fake of the current scenario in E2E, the real implementation otherwise. */
   val textRecognizer: TextRecognizer by lazy {
     if (isE2E) FakeTextRecognizer(e2eImageScenario)
     else LazyTextRecognizer { MlKitTextRecognizer() }
   }
 
-  /** The Fake in E2E; a placeholder that fails until the real pipeline is wired. */
+  /** The Fake in E2E, the real pipeline through the text engine chain otherwise. */
   val imageTranslator: ImageTranslator by lazy {
     if (isE2E) FakeImageTranslator(imageSource, textRecognizer)
     else
@@ -385,7 +385,6 @@ class AppContainer(
     if (!isE2E) tempImageStore.deleteByUri(uri)
   }
 
-  /** Deletes the temp copy of an image taken with the camera. */
   /** Runs temp-file deletes off the main thread, outliving any ViewModel. */
   val imageCleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

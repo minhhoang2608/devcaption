@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -44,7 +45,11 @@ fun TranslateRoute(
   val snackbar = remember { SnackbarHostState() }
   val copied = stringResource(R.string.translate_copied)
   val container = app.container
-  val handler = remember { ImageLaunchHandler(deleteTemp = container::deleteTempImage) }
+  // The camera Uri must survive process death while the camera app is open.
+  val handler =
+    rememberSaveable(saver = ImageLaunchHandler.saver(container::deleteTempImage)) {
+      ImageLaunchHandler(deleteTemp = container::deleteTempImage)
+    }
   val openImage by rememberUpdatedState(onOpenImage)
   fun finish(result: ImageLaunch) {
     if (result is ImageLaunch.Open) openImage(result.uri)
