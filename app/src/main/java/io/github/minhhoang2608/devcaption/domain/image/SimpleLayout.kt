@@ -7,14 +7,15 @@ import kotlin.math.min
 
 /**
  * The "Bố cục đơn giản" layout: arranges recognised lines into blocks by position only, with no
- * network or model. Pure Kotlin.
+ * network or model. Pure Kotlin. A chat screenshot becomes message blocks ([ChatLayout]); anything
+ * else is grouped into paragraphs and code.
  */
 object SimpleLayout {
   /** A gap smaller than this share of the median line height keeps lines in one paragraph. */
   private const val GAP_FACTOR = 0.8
 
   /** Left edges may differ by this share of the widest line (or one median height, if larger). */
-  private const val ALIGN_WIDTH_SHARE = 0.02
+  internal const val ALIGN_WIDTH_SHARE = 0.02
 
   /**
    * Lines whose vertical centres differ by less than this share of the smaller height share a row.
@@ -30,9 +31,28 @@ object SimpleLayout {
     val ordered = order(lines.filter { it.text.isNotBlank() })
     if (ordered.isEmpty()) return emptyList()
     val numbered = ordered.mapIndexed { i, l -> l.copy(index = i + 1) }
-    val medianHeight = median(numbered.map { it.box.height })
-    val tolerance =
-      max(medianHeight.toDouble(), ALIGN_WIDTH_SHARE * numbered.maxOf { it.box.width })
+    return ChatLayout.build(numbered, ChatDetector.detect(numbered))
+      ?: paragraphs(numbered, Stats.of(numbered))
+  }
+
+  /** Line-height and alignment numbers of a whole image, shared by every paragraph run. */
+  internal class Stats(val medianHeight: Int, val tolerance: Double) {
+    companion object {
+      fun of(numbered: List<RecognizedLine>) =
+        Stats(
+          median(numbered.map { it.box.height }),
+          max(
+            median(numbered.map { it.box.height }).toDouble(),
+            ALIGN_WIDTH_SHARE * numbered.maxOf { it.box.width },
+          ),
+        )
+    }
+  }
+
+  /** Groups [numbered] lines (reading order) into paragraph and code blocks. */
+  internal fun paragraphs(numbered: List<RecognizedLine>, stats: Stats): List<ImageBlock> {
+    val medianHeight = stats.medianHeight
+    val tolerance = stats.tolerance
 
     val blocks = mutableListOf<ImageBlock>()
     var open = mutableListOf<RecognizedLine>()

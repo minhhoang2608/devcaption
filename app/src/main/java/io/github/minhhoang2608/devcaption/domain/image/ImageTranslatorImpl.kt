@@ -170,7 +170,7 @@ class ImageTranslatorImpl(
       history.add(
         HistoryItem(
           source = result.blocks.joinToString("\n") { it.text },
-          result = result.plainText(),
+          result = result.copyText(),
           direction = result.direction,
           engine = result.source.label,
           createdAt = clock.millis(),

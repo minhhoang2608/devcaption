@@ -27,6 +27,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -123,6 +124,37 @@ class ImageTranslatorLayoutTest {
     assertEquals(LayoutKind.AI, r.layoutKind)
     assertTrue(r.blocks.any { it.type == BlockType.MESSAGE })
     assertTrue(r.blocks.all { it.translation != null })
+  }
+
+  private fun chatLines() =
+    listOf(
+      RecognizedLine(0, "Lan 10:02 AM", TextBox(10, 100, 310, 120)),
+      RecognizedLine(0, "Hi team", TextBox(10, 124, 310, 144)),
+      RecognizedLine(0, "Minh 10:05 AM", TextBox(10, 200, 310, 220)),
+      RecognizedLine(0, "Run npm run build now", TextBox(10, 224, 310, 244)),
+    )
+
+  @Test
+  fun aiOffChat_usesSimpleMessagesWithoutAnalyzerCall() = runTest {
+    val s = allowed.copy(visionAiConsent = VisionAiConsent.DENIED)
+    val history = FakeHistoryRepository()
+    val t =
+      ImageTranslatorImpl(
+        Source(),
+        Recognizer(chatLines()),
+        chain(s),
+        history,
+        clock,
+        FakeSettingsRepository(s),
+        ThrowingLayoutAnalyzer,
+      )
+    val r = done(run(t))
+    assertEquals(LayoutKind.SIMPLE, r.layoutKind)
+    assertEquals(listOf("Lan", "Minh"), r.blocks.map { it.message?.sender })
+    assertTrue(r.blocks.all { it.type == BlockType.MESSAGE && it.translation != null })
+    assertTrue(r.blocks[1].translation!!.contains("npm run build"))
+    assertEquals(r.copyText(), history.observe("", false).first().first().result)
+    assertTrue(r.copyText().startsWith("Lan: "))
   }
 
   @Test
