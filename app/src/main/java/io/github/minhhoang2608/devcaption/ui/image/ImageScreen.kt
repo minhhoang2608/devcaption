@@ -222,7 +222,7 @@ private fun Result(
           .padding(horizontal = 10.dp, vertical = 6.dp)
           .testTag("image_layout_label"),
     )
-    result.blocks.forEachIndexed { i, block -> BlockView(block, i) }
+    SimpleLayoutBlocks(result.blocks)
   } else {
     LayoutBlocks(result.blocks)
   }
@@ -274,6 +274,19 @@ private fun ToggleButton(label: Int, tag: String, selected: Boolean, onClick: ()
       fontWeight = FontWeight.SemiBold,
       maxLines = 1,
     )
+  }
+}
+
+/** The simple layout: chat messages become bubbles, every other block stays a plain block. */
+@Composable
+internal fun SimpleLayoutBlocks(blocks: List<ImageBlock>) {
+  val speakers = senderColors(blocks)
+  groupForDisplay(blocks).forEach { item ->
+    when (item) {
+      is DisplayItem.Run -> MessageRun(item, speakers)
+      is DisplayItem.Table -> TableBlock(item)
+      is DisplayItem.Single -> BlockView(item.block, item.start)
+    }
   }
 }
 
