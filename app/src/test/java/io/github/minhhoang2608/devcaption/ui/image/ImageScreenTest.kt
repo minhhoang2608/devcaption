@@ -2,21 +2,27 @@ package io.github.minhhoang2608.devcaption.ui.image
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
+import io.github.minhhoang2608.devcaption.domain.image.BlockType
 import io.github.minhhoang2608.devcaption.domain.image.ImageBlock
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
 import io.github.minhhoang2608.devcaption.domain.image.LayoutKind
+import io.github.minhhoang2608.devcaption.domain.image.MessageInfo
+import io.github.minhhoang2608.devcaption.domain.image.MessageSide
 import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
 import io.github.minhhoang2608.devcaption.domain.image.TextBox
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -130,6 +136,110 @@ class ImageScreenTest {
     show()
     rule.onNodeWithText("Không mở được ảnh này.").assertIsDisplayed()
     rule.onNodeWithTag("image_pick_other").assertIsDisplayed()
+  }
+
+  private fun msg(sender: String, side: MessageSide, vi: String, time: String? = null) =
+    ImageBlock(
+      listOf(RecognizedLine(1, "en", TextBox(0, 0, 1, 1))),
+      type = BlockType.MESSAGE,
+      translation = vi,
+      message =
+        MessageInfo(
+          side,
+          sender,
+          timeLine = time?.let { RecognizedLine(2, it, TextBox(0, 0, 1, 1)) },
+        ),
+    )
+
+  private fun showSimple(vararg blocks: ImageBlock) {
+    state.value =
+      done.copy(
+        result = done.result!!.copy(blocks = blocks.toList(), layoutKind = LayoutKind.SIMPLE)
+      )
+    show()
+  }
+
+  private fun showBlocks(vararg blocks: ImageBlock) =
+    rule.setContent {
+      DevCaptionTheme {
+        androidx.compose.foundation.layout.Column { SimpleLayoutBlocks(blocks.toList()) }
+      }
+    }
+
+  private fun desc(tag: String) =
+    rule
+      .onNodeWithTag(tag)
+      .fetchSemanticsNode()
+      .config
+      .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)
+      ?.firstOrNull()
+
+  @Test
+  fun simpleLayoutShowsMessagesAsBubbles() {
+    showBlocks(
+      block("#general", "#general"),
+      msg("Lan", MessageSide.LEFT, "Chào cả nhà", "10:02 AM"),
+      msg("Minh", MessageSide.LEFT, "Chào Lan"),
+    )
+    rule.onNodeWithTag("image_msg_time_1").assertIsDisplayed().assertTextEquals("10:02 AM")
+    rule.onAllNodesWithText("10:02 AM").assertCountEquals(1)
+    rule.onAllNodesWithTag("image_msg_time_2").assertCountEquals(0)
+    assertEquals("image_msg_left", desc("image_msg_1"))
+    assertEquals("image_msg_left", desc("image_msg_2"))
+    rule.onNodeWithTag("image_msg_name_1").assertIsDisplayed()
+    rule.onNodeWithTag("image_msg_name_2").assertIsDisplayed()
+    rule.onNodeWithText("Chào cả nhà").assertIsDisplayed()
+    rule.onNodeWithText("Chào Lan").assertIsDisplayed()
+    rule.onAllNodesWithTag("image_block_1").assertCountEquals(0)
+    rule.onAllNodesWithTag("image_block_2").assertCountEquals(0)
+    rule.onAllNodesWithText("Lan").assertCountEquals(1)
+  }
+
+  @Test
+  fun simpleLayoutUnnamedSides() {
+    showSimple(
+      msg("Người A", MessageSide.LEFT, "một"),
+      msg("Tôi", MessageSide.RIGHT, "hai"),
+      msg("Người A", MessageSide.LEFT, "ba"),
+    )
+    assertEquals("image_msg_left", desc("image_msg_0"))
+    assertEquals("image_msg_right", desc("image_msg_1"))
+    assertEquals("image_msg_left", desc("image_msg_2"))
+  }
+
+  @Test
+  fun simpleLayoutNonChatUnchanged() {
+    showSimple(
+      block("Your session has expired.", "Phiên đã hết hạn."),
+      ImageBlock(
+        listOf(RecognizedLine(1, "ERR_1", TextBox(0, 0, 1, 1))),
+        type = BlockType.CODE,
+        translation = "ERR_1",
+      ),
+    )
+    rule.onNodeWithTag("image_block_0").assertIsDisplayed()
+    rule.onNodeWithTag("image_block_1").assertIsDisplayed()
+    rule.onAllNodesWithTag("image_msg_0").assertCountEquals(0)
+  }
+
+  @Test
+  fun simpleLayoutKeepsOtherBlocksInOrder() {
+    showBlocks(
+      block("#general", "kênh"),
+      msg("Lan", MessageSide.LEFT, "tin một"),
+      ImageBlock(
+        listOf(RecognizedLine(1, "ls", TextBox(0, 0, 1, 1))),
+        type = BlockType.CODE,
+        translation = "ls -la",
+      ),
+      msg("Minh", MessageSide.LEFT, "tin hai"),
+    )
+    fun top(tag: String) =
+      rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+    val tops = listOf("image_block_0", "image_msg_1", "image_block_2", "image_msg_3").map(::top)
+    assertEquals(tops.sorted(), tops)
+    rule.onAllNodesWithText("Lan").assertCountEquals(1)
+    rule.onAllNodesWithText("Minh").assertCountEquals(1)
   }
 
   @Test
