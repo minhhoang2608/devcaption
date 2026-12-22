@@ -95,6 +95,53 @@ class LayoutValidatorTest {
     assertEquals(LayoutFixtures.CHAT_LINES.map { it.index }, flat(blocks).sorted())
   }
 
+  private fun senders(json: String) = parse(json).mapNotNull { it.message?.sender }
+
+  @Test
+  fun lettersOnBothSidesGiveNguoiAOnLeftAndToiOnRight() {
+    val json =
+      """{"blocks":[{"type":"message","side":"left","sender":"A","lines":[1]},
+        {"type":"message","side":"right","sender":"B","lines":[2]}]}"""
+    assertEquals(listOf("Người A", "Tôi"), senders(json))
+  }
+
+  @Test
+  fun rightSideWithoutAnyKeyIsToi() {
+    val json = """{"blocks":[{"type":"message","side":"right","lines":[1]}]}"""
+    assertEquals(listOf("Tôi"), senders(json))
+  }
+
+  @Test
+  fun rightSideDoesNotConsumeALetter() {
+    val json =
+      """{"blocks":[{"type":"message","side":"left","sender":"A","lines":[1]},
+        {"type":"message","side":"right","sender":"B","lines":[2]},
+        {"type":"message","side":"left","sender":"C","lines":[3]},
+        {"type":"message","side":"left","sender":"A","lines":[4]}]}"""
+    assertEquals(listOf("Người A", "Tôi", "Người B", "Người A"), senders(json))
+  }
+
+  @Test
+  fun rightSideWithReadableNameKeepsIt() {
+    val json =
+      """{"blocks":[{"type":"message","side":"right","sender":"B","sender_line":1,"lines":[2]},
+        {"type":"message","side":"right","sender":"B","lines":[3]}]}"""
+    assertEquals(listOf("text 1", "text 1"), senders(json))
+  }
+
+  @Test
+  fun copyTextLabelsOwnMessagesToi() {
+    val json =
+      """{"blocks":[{"type":"message","side":"left","sender":"A","lines":[1]},
+        {"type":"message","side":"right","sender":"B","lines":[2]}]}"""
+    val text =
+      parse(json)
+        .filter { it.message != null }
+        .joinToString("\n") { "${it.message!!.sender}: ${it.text}" }
+    assertTrue(text.contains("Tôi: text 2"))
+    assertTrue(text.contains("Người A: text 1"))
+  }
+
   @Test
   fun twoAnonymousKeysGetStableLetters() {
     val blocks =
