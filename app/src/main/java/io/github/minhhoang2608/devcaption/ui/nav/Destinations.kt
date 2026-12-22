@@ -4,6 +4,14 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import io.github.minhhoang2608.devcaption.R
 
+const val IMAGE_ROUTE = "image?uri={uri}"
+
+fun imageRoute(uri: String) =
+  "image?uri=" + java.net.URLEncoder.encode(uri, "UTF-8").replace("+", "%20")
+
+/** SavedStateHandle flag set on the previous screen when the user taps "Ảnh khác". */
+const val PICK_IMAGE_KEY = "pick_image"
+
 const val HISTORY_ROUTE = "history"
 const val TRANSCRIPT_ROUTE = "transcript/{sessionId}"
 

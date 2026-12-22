@@ -1,0 +1,208 @@
+package io.github.minhhoang2608.devcaption.ui.image
+
+import app.cash.turbine.test
+import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
+import io.github.minhhoang2608.devcaption.data.fake.FakeImageSource
+import io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
+import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TranslateError
+import io.github.minhhoang2608.devcaption.domain.TranslationSource
+import io.github.minhhoang2608.devcaption.domain.image.ImageRef
+import io.github.minhhoang2608.devcaption.domain.image.LayoutKind
+import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
+import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImageViewModelTest {
+  private val dispatcher = StandardTestDispatcher()
+  private val ref = ImageRef("content://media/1")
+  private val copied = mutableListOf<String>()
+  private val cleaned = mutableListOf<ImageRef>()
+  private val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
+
+  @BeforeEach
+  fun setUp() {
+    Dispatchers.setMain(dispatcher)
+  }
+
+  @AfterEach
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
+  private fun vm(
+    scenario: E2eImageScenario = E2eImageScenario.NORMAL,
+    translator: FakeImageTranslator =
+      FakeImageTranslator(FakeImageSource(scenario), FakeTextRecognizer(scenario)),
+  ) =
+    ImageViewModel(
+      ref,
+      translator,
+      FakeUsageCounter(),
+      clock,
+      Clipboard { copied += it },
+      { cleaned += it },
+    )
+
+  @Test
+  fun readingThenTranslatingThenDone() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      vm.state.test {
+        assertEquals(ImageStep.Reading, awaitItem().step)
+        assertEquals(ImageStep.Translating, awaitItem().step)
+        val done = awaitItem()
+        assertEquals(ImageStep.Done, done.step)
+        assertEquals(LayoutKind.SIMPLE, done.result?.layoutKind)
+        assertEquals(TranslationSource.OPENROUTER, done.result?.source)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun doneKeepsCodeByteForByteAndTranslatesParagraph() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      advanceUntilIdle()
+      val texts = vm.state.value.result!!.blocks.map { it.translation }
+      assertEquals(
+        listOf("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.", "ERR_SESSION_401"),
+        texts,
+      )
+      assertNotNull(vm.state.value.usage)
+    }
+
+  @Test
+  fun cancelDuringReadingStopsAndCloses() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      runCurrent()
+      assertEquals(ImageStep.Reading, vm.state.value.step)
+      vm.events.test {
+        vm.onCancel()
+        assertEquals(ImageEvent.Close, awaitItem())
+      }
+      advanceUntilIdle()
+      assertEquals(ImageStep.Reading, vm.state.value.step)
+    }
+
+  @Test
+  fun noTextAndOpenFailed() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val empty = vm(E2eImageScenario.EMPTY)
+      val bad = vm(E2eImageScenario.UNOPENABLE)
+      advanceUntilIdle()
+      assertEquals(ImageStep.NoText, empty.state.value.step)
+      assertEquals(ImageStep.OpenFailed, bad.state.value.step)
+    }
+
+  @Test
+  fun failureShowsErrorKind() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val translator =
+        FakeImageTranslator(
+          FakeImageSource(),
+          FakeTextRecognizer(),
+          failWith = TranslateError.NoCredit,
+        )
+      val vm = vm(translator = translator)
+      advanceUntilIdle()
+      assertEquals(ImageStep.Failed, vm.state.value.step)
+      assertEquals(TranslateErrorKind.NO_CREDIT, vm.state.value.error)
+    }
+
+  @Test
+  fun swapRetranslatesWithoutReadingAgain() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      advanceUntilIdle()
+      vm.state.test {
+        assertEquals(ImageStep.Done, awaitItem().step)
+        vm.onSwap()
+        val steps = mutableListOf<ImageStep>()
+        steps += awaitItem().step
+        advanceUntilIdle()
+        while (true) {
+          val item = awaitItem()
+          steps += item.step
+          if (item.step == ImageStep.Done) break
+        }
+        assertTrue(ImageStep.Reading !in steps, "steps: $steps")
+        assertEquals(ImageStep.Translating, steps.first())
+        assertEquals(Direction.VI_EN, vm.state.value.direction)
+        assertEquals(Direction.VI_EN, vm.state.value.result?.direction)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun copyPutsPlainTextOnClipboard() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      advanceUntilIdle()
+      vm.events.test {
+        vm.onCopy()
+        assertEquals(ImageEvent.Copied, awaitItem())
+      }
+      assertEquals(
+        listOf("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.\nERR_SESSION_401"),
+        copied,
+      )
+    }
+
+  @Test
+  fun pickAnotherEmitsEvent() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      vm.events.test {
+        vm.onPickAnother()
+        assertEquals(ImageEvent.PickAnother, awaitItem())
+      }
+    }
+
+  @Test
+  fun leaveAndClearedCleanUpOnce() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      advanceUntilIdle()
+      vm.onLeave()
+      advanceUntilIdle()
+      vm.onLeave()
+      clear(vm)
+      advanceUntilIdle()
+      assertEquals(listOf(ref), cleaned)
+    }
+
+  @Test
+  fun clearedAloneCleansUp() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      advanceUntilIdle()
+      clear(vm)
+      assertEquals(listOf(ref), cleaned)
+    }
+
+  private fun clear(vm: ImageViewModel) {
+    val store = androidx.lifecycle.ViewModelStore()
+    store.put("image", vm)
+    store.clear()
+  }
+}
