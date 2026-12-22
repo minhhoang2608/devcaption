@@ -128,6 +128,18 @@ Camera / Photo Picker ─► ImageLoader (xoay, thu nhỏ) ─► TextRecognizer
 6. Kết quả là một mô hình duy nhất (khối, dòng, toạ độ, bản dịch); hai cách xem chỉ là hai cách vẽ mô hình đó.
 7. Lưu một mục `history` dạng chữ, cộng `usage_day` (lượt xem ảnh cũng tính vào `openRouterCalls`), xoá file tạm. Không ghi ảnh hay chữ trong ảnh vào log.
 
+**Nhận ảnh chat trên máy (F-20 AC15).** `SimpleLayout` chạy thêm bước này trước khi xếp đoạn văn; nhận ra chat thì trả khối tin nhắn, `layoutKind` vẫn là `SIMPLE`. Các ngưỡng dưới đây là bản đầu, thử trên ảnh dựng giả lập, chưa thử với toạ độ ML Kit thật; được chỉnh khi có ảnh thật. `H` là chiều cao dòng trung vị; độ lệch tính theo bề rộng vùng tin nhắn (từ mép trái nhất đến mép phải nhất).
+
+1. **Dòng đầu tin:** tên tối đa 4 từ và giờ gửi ở cuối (`10:02 AM`, `09:12`), hoặc chỉ có giờ, trên cùng một hàng và cách nhau dưới 3 `H`. ML Kit có thể trả tên và giờ thành một dòng hay hai dòng, cả hai đều phải nhận. Dòng nằm giữa ("Hôm nay 09:12") là vạch ngày, không phải dòng đầu tin. Dòng chỉ có giờ nằm gần tin phía trên hơn tin phía dưới (Zalo, WhatsApp) là giờ của tin phía trên.
+2. **Tin:** các dòng liền nhau, khoảng cách dưới 0,8 `H`, mép trái lệch không quá 1 `H`.
+3. **Bên trái:** mép trái lệch không quá 10%. **Bên phải:** mép trái lệch hơn 15%, mép phải cách không quá 25%, và lệch trái nhiều hơn lệch phải ít nhất 10%. Còn lại (chữ nằm giữa, hàng nhiều cột như thanh trạng thái) không phải tin nhắn, giữ thành đoạn văn ở đúng thứ tự.
+4. **Lề trái** lấy theo các tin nằm ngay dưới dòng đầu tin khi có từ hai tin như vậy. Chữ in hoa 1–2 ký tự đứng đầu một hàng có chữ khác (chữ viết tắt trên avatar) không tính vào lề và không thành tin nhắn, nhưng vẫn được giữ thành đoạn văn như AC6. Tin ngắn đứng một mình như "Ok" vẫn là tin nhắn.
+5. **Là chat khi** có ít nhất hai dòng đầu tin và ít nhất một dòng có tên; hoặc mỗi bên có ít nhất hai tin, đổi bên ít nhất hai lần, hàng không phải tin nhắn không nhiều hơn số tin, và dòng cao nhất không quá 1,6 lần dòng thấp nhất (để loại trang có tiêu đề lớn).
+6. **Người gửi:** tin không có dòng đầu tin dùng tên gần nhất cùng bên. Không có tên thì bên trái là "Người A", bên phải là "Tôi". Phần nằm trước dòng đầu tin đầu tiên (tên kênh) là đoạn văn.
+7. Dòng chỉ có code vẫn là khối code như trước, không gộp vào tin nhắn.
+
+Giới hạn đã biết: lịch họp dạng "Tên việc 09:30" kèm mô tả có thể bị nhận nhầm là chat; đoạn chat không tên quá ngắn thì hiện thành đoạn văn; tên nhóm, "Đã xem" và ô nhập có thể hiện thành một bong bóng; ảnh chụp nghiêng có thể không nhận ra.
+
 Yêu cầu gửi model xem ảnh: cùng `/api/v1/chat/completions`, `content` của user message là mảng gồm một phần `text` (danh sách dòng, mỗi dòng `[số] chữ`) và một phần `image_url` (`data:image/jpeg;base64,…`). `temperature` 0. Phần lớn model free nhận ảnh không hỗ trợ `structured_outputs`, nên yêu cầu JSON trong prompt và chấp nhận câu trả lời bọc trong khối ` ```json `.
 
 System message (bản đầu, chỉnh lại sau khi đo ở T-23):
@@ -217,7 +229,7 @@ Giả định họp có 10–15 câu/phút, tức 600–900 lượt/giờ; gộp
 | Android dừng service chạy nền, hao pin              | Trung bình | Foreground service đúng loại, hướng dẫn tắt tối ưu pin, khuyên cắm sạc                          |
 | Dữ liệu họp gửi qua model free có thể bị lưu        | Trung bình | Đọc điều khoản từng model; công tắc "Chỉ dùng offline" cho cuộc họp nhạy cảm                   |
 | Ảnh chat, ảnh công việc gửi qua model free có thể bị lưu | Cao | Hỏi đồng ý lần đầu, công tắc "Dùng AI xem ảnh"; tắt đi thì ảnh không rời máy |
-| Model free nhận ảnh ít, chậm hoặc xếp sai bố cục    | Trung bình | Chữ luôn lấy từ ML Kit; kiểm tra JSON; tự lùi về "Bố cục đơn giản"; vẫn xem được "Đè lên ảnh"   |
+| Model free nhận ảnh ít, chậm hoặc xếp sai bố cục    | Trung bình | Chữ luôn lấy từ ML Kit; kiểm tra JSON; tự lùi về "Bố cục đơn giản", vẫn nhận được ảnh chat; vẫn xem được "Đè lên ảnh"   |
 | Đọc sai chữ khi ảnh mờ, nghiêng hoặc chữ quá nhỏ    | Trung bình | Giữ ảnh tới 2.560 px khi đọc; chạm vào đoạn để đối chiếu bản gốc                                 |
 | Giá hoặc chính sách thay đổi                        | Trung bình | Engine là interface; Soniox đã có sẵn làm nguồn nhận dạng dự phòng (F-19), model khác chỉ cần thêm lớp mới |
 | Deepgram hết hạn mức giữa cuộc họp                  | Trung bình | Tự chuyển sang Soniox trong cùng phiên, nhãn "Đang dùng Soniox (dự phòng)", đếm giây từng nguồn |

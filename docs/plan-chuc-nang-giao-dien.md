@@ -218,12 +218,13 @@ Các loại khối:
 - AC6: Chữ hiện ra luôn lấy từ kết quả đọc chữ trên máy. AI xem ảnh chỉ được xếp các dòng đã đọc vào khối, không được thêm, bớt hay sửa chữ. Dòng nào AI bỏ sót vẫn hiện thành đoạn văn ở đúng thứ tự.
 - AC7: F-02, F-03 và F-04 áp dụng như dịch văn bản: code, lệnh, URL, log, tên biến không bị dịch hay sửa so với chữ đọc được từ ảnh; trong "Đè lên ảnh", vùng code để nguyên ảnh gốc.
 - AC8: Lần đầu dịch ảnh, app hỏi một lần: "Gửi ảnh cho AI để dựng đúng bố cục? Model miễn phí có thể lưu lại ảnh." với hai lựa chọn "Cho phép" và "Chỉ đọc trên máy". Đổi lại được bằng công tắc "Dùng AI xem ảnh" trong Cài đặt. Công tắc này tắt, đang bật "Chỉ dùng offline" hoặc đang chọn ML Kit ở màn Dịch → ảnh không bao giờ rời điện thoại.
-- AC9: Không dùng được AI xem ảnh (đã tắt, chưa có key, lỗi, hết lượt, quá 20 giây, trả về sai định dạng) → vẫn có kết quả: chữ được xếp thành đoạn văn theo vị trí, kèm nhãn "Bố cục đơn giản". "Đè lên ảnh" không bị ảnh hưởng.
+- AC9: Không dùng được AI xem ảnh (đã tắt, chưa có key, lỗi, hết lượt, quá 20 giây, trả về sai định dạng) → vẫn có kết quả, kèm nhãn "Bố cục đơn giản": chữ được xếp thành đoạn văn theo vị trí, riêng ảnh chat thì theo AC15. "Đè lên ảnh" không bị ảnh hưởng.
 - AC10: Dịch chữ dùng chung chuỗi dự phòng F-05 và hiện nguồn dịch như F-01. Mọi lượt gọi, kể cả lượt AI xem ảnh, tính vào giới hạn 18 lượt/phút và hạn mức ngày (F-13, F-18). Một ảnh chụp màn hình thông thường tốn không quá 3 lượt khi không có lỗi.
 - AC11: Ảnh không có chữ → "Không tìm thấy chữ trong ảnh." kèm nút chọn ảnh khác. Ảnh không mở được → "Không mở được ảnh này." Không treo, không thoát app.
 - AC12: Nút "Sao chép" chép toàn bộ bản dịch dạng chữ, theo thứ tự đọc; tin nhắn ghi dạng "Tên: nội dung". Bản dịch được lưu vào Lịch sử (F-08) dạng chữ; ảnh không được lưu và file tạm bị xoá khi rời màn.
 - AC13: Cài đặt có mục "Model xem ảnh", chỉ liệt kê model `:free` nhận được ảnh, có model dự phòng như F-17 AC3.
 - AC14: _(máy thật)_ Ảnh chụp màn hình Slack, một bài blog, một hộp thoại lỗi và một ảnh chụp màn hình laptop bằng camera: đọc đúng chữ, bố cục nhận ra được như ảnh gốc, có kết quả trong 15 giây khi mạng tốt.
+- AC15: Trong "Bố cục đơn giản", app tự nhận ảnh chat ngay trên máy theo vị trí chữ (không gọi AI, không tốn lượt) và hiện bong bóng trái/phải, tên và màu như AC3. Nhận là chat khi có ít nhất hai tin kèm giờ gửi, trong đó có tên người gửi (kiểu Slack, Teams, nhóm Zalo), hoặc khi mỗi bên có ít nhất hai tin (kiểu Messenger). Không đủ dấu hiệu thì giữ dạng đoạn văn. Tin bên trái không đọc được tên thì ghi "Người A", kể cả khi thật ra có nhiều người. Blog, hộp thoại lỗi, bảng, terminal và màn cài đặt không bị dựng thành chat.
 
 ## 4. Màn hình
 
@@ -257,7 +258,7 @@ Mỗi milestone là một bản APK có tiêu chí "xong khi" kiểm tra đượ
 
 Tính năng theo mốc: M1 = F-01…F-05, F-17 · M2 = F-06, F-07, F-08, F-18 · M3 = F-09…F-13 · M4 = F-14, F-15, F-16, F-19 · M5 = F-20.
 
-## 6. Thứ tự ticket gợi ý (T-01 … T-28)
+## 6. Thứ tự ticket gợi ý (T-01 … T-29)
 
 Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). Bảng này là gợi ý thứ tự và phụ thuộc. Cỡ S = 1, M = 3, L = 5 điểm. Ticket đánh dấu **người** là việc đo đạc ở M0, không giao cho agent.
 
@@ -291,6 +292,7 @@ Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). B
 | T-26   | M5  | M  | Dịch các khối qua chuỗi dự phòng, gộp lượt, lưu lịch sử   | F-20, F-05 | T-24            |
 | T-27   | M5  | L  | Nút chụp/chọn ảnh, màn Dịch ảnh "Theo bố cục", hỏi đồng ý, mục trong Cài đặt | F-20 | T-25, T-26 |
 | T-28   | M5  | M  | Cách xem "Đè lên ảnh": che nền, co chữ, phóng to, chạm xem gốc | F-20 | T-27            |
+| T-29   | M5  | M  | Tự nhận ảnh chat trên máy trong bố cục đơn giản (AC15)    | F-20 | T-25            |
 
 ## 7. Quy trình phát hành
 
