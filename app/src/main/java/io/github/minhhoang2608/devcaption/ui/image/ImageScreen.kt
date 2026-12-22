@@ -81,6 +81,7 @@ fun ImageRoute(
     state = state,
     snackbarHostState = snackbar,
     onCancel = vm::onCancel,
+    onConsent = vm::onConsent,
     onSwap = vm::onSwap,
     onCopy = vm::onCopy,
     onPickAnother = vm::onPickAnother,
@@ -100,8 +101,10 @@ fun ImageScreen(
   onPickAnother: () -> Unit,
   onErrorDismiss: () -> Unit = {},
   onOpenSettings: () -> Unit = {},
+  onConsent: (Boolean) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
+  if (state.showConsentDialog) ImageConsentDialog(onConsent = onConsent, onCancel = onCancel)
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("screen_image"),
     snackbarHost = { SnackbarHost(snackbarHostState) },

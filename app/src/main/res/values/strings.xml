@@ -95,6 +95,11 @@
     <string name="pref_model_id_placeholder">vd. openai/gpt-4o-mini</string>
     <string name="pref_model_add">Thêm</string>
     <string name="pref_model_catalog_title">Model miễn phí trên OpenRouter</string>
+    <string name="image_consent_text">Gửi ảnh cho AI để dựng đúng bố cục? Model miễn phí có thể lưu lại ảnh.</string>
+    <string name="image_consent_allow">Cho phép</string>
+    <string name="image_consent_deny">Chỉ đọc trên máy</string>
+    <string name="pref_vision_ai">Dùng AI xem ảnh</string>
+    <string name="pref_vision_models_title">Model xem ảnh</string>
     <string name="pref_model_remove">Xoá</string>
     <string name="pref_model_not_found">Không tìm thấy model này trên OpenRouter.</string>
     <string name="pref_model_unverified">Không kiểm tra được model, thử lại khi có mạng.</string>

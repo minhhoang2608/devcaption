@@ -7,7 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.image.ImageProgress
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
@@ -20,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -34,6 +37,7 @@ class ImageViewModel(
   private val cleanup: suspend (ImageRef) -> Unit,
   /** Outlives the ViewModel, so the delete is not cancelled with [viewModelScope]. */
   private val cleanupScope: CoroutineScope,
+  private val settings: SettingsRepository,
 ) : ViewModel() {
   private val _state = MutableStateFlow(ImageUiState())
   val state: StateFlow<ImageUiState> = _state
@@ -44,7 +48,25 @@ class ImageViewModel(
   private var job: Job? = null
 
   init {
-    translate(null)
+    // The first translation waits for the consent answer, so it already honours the choice.
+    viewModelScope.launch {
+      val consent = settings.settings.first().visionAiConsent
+      if (consent == VisionAiConsent.UNSET) {
+        _state.update { it.copy(showConsentDialog = true) }
+      } else {
+        translate(null)
+      }
+    }
+  }
+
+  /** Saves the answer of the consent dialog, then starts the translation. */
+  fun onConsent(allow: Boolean) {
+    if (!_state.value.showConsentDialog) return
+    _state.update { it.copy(showConsentDialog = false) }
+    viewModelScope.launch {
+      settings.setVisionAiConsent(if (allow) VisionAiConsent.ALLOWED else VisionAiConsent.DENIED)
+      translate(null)
+    }
   }
 
   private fun translate(direction: Direction?) {
@@ -138,6 +160,7 @@ class ImageViewModel(
             container.clipboard,
             container.imageTempCleanup,
             container.imageCleanupScope,
+            container.settingsRepository,
           )
         }
       }

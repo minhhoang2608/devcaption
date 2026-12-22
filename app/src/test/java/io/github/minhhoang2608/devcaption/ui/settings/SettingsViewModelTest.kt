@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import io.github.minhhoang2608.devcaption.domain.ImageUploadPolicy
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -50,6 +52,8 @@ class SettingsViewModelTest {
   private val models = listOf("a:free", "b:free", "c:free", "d:free")
   private val availability = FakeModelAvailability()
 
+  private val visionIds = listOf("v1:free", "v2:free", "v3:free")
+
   private fun TestScope.vm(
     kc: KeyChecker = checker,
     known: Set<String>? = models.toSet() + "openai/gpt-4o-mini",
@@ -58,7 +62,7 @@ class SettingsViewModelTest {
         store,
         kc,
         repo,
-        FakeModelCatalog(models),
+        FakeModelCatalog(models, visionModels = visionIds),
         FakeModelListManager(repo, availability, known),
         availability,
         pack,
@@ -507,5 +511,69 @@ class SettingsViewModelTest {
       vm.onCopyLatencyLog()
       assertTrue(copied.isEmpty())
       assertEquals(0, vm.state.value.prefs.latencyCopiedLines)
+    }
+
+  @Test
+  fun visionAi_followsConsent_andDenyBlocksUpload() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertFalse(vm.state.value.prefs.visionAi)
+      vm.onVisionAi(true)
+      advanceUntilIdle()
+      assertTrue(vm.state.value.prefs.visionAi)
+      assertEquals(VisionAiConsent.ALLOWED, repo.settings.first().visionAiConsent)
+      vm.onVisionAi(false)
+      advanceUntilIdle()
+      assertFalse(vm.state.value.prefs.visionAi)
+      val s = repo.settings.first()
+      assertEquals(VisionAiConsent.DENIED, s.visionAiConsent)
+      assertFalse(ImageUploadPolicy.canSend(s, offlineOnly = false, engineIsMlKit = false))
+    }
+
+  @Test
+  fun visionCatalog_onlyVisionModels_withoutSelected() =
+    runTest(dispatcher) {
+      repo.setVisionModel("v1:free")
+      repo.setVisionBackupModel("v2:free")
+      val vm = vm()
+      assertEquals(listOf("v3:free"), vm.state.value.prefs.visionCatalog)
+      assertFalse(vm.state.value.prefs.visionCatalog.any { it in models })
+    }
+
+  @Test
+  fun visionCatalogAdd_setsBackup_neverMain() =
+    runTest(dispatcher) {
+      repo.setVisionModel("v1:free")
+      repo.setVisionBackupModel(null)
+      val vm = vm()
+      vm.onVisionAddCatalog("v3:free")
+      advanceUntilIdle()
+      val s = repo.settings.first()
+      assertEquals("v1:free", s.visionModel)
+      assertEquals("v3:free", s.visionBackupModel)
+      assertEquals("v3:free", vm.state.value.prefs.visionBackupModel)
+    }
+
+  @Test
+  fun visionMoveUp_swaps_andRemoveBackupClears() =
+    runTest(dispatcher) {
+      repo.setVisionModel("v1:free")
+      repo.setVisionBackupModel("v2:free")
+      val vm = vm()
+      vm.onVisionMoveUp()
+      advanceUntilIdle()
+      assertEquals("v2:free", repo.settings.first().visionModel)
+      assertEquals("v1:free", repo.settings.first().visionBackupModel)
+      vm.onVisionRemoveBackup()
+      advanceUntilIdle()
+      assertNull(repo.settings.first().visionBackupModel)
+      assertNull(vm.state.value.prefs.visionBackupModel)
+    }
+
+  @Test
+  fun visionBackup_equalToMain_isRejected() =
+    runTest(dispatcher) {
+      repo.setVisionModel("v1:free")
+      assertFalse(repo.setVisionBackupModel("v1:free"))
     }
 }

@@ -21,6 +21,8 @@ data class ImageUiState(
   val result: ImageTranslation? = null,
   val usage: UsageToday? = null,
   val error: TranslateErrorKind? = null,
+  /** Asked once, before the first image is sent to an AI model. */
+  val showConsentDialog: Boolean = false,
 ) {
   /** Cancel is offered only while work is running. */
   val inProgress: Boolean

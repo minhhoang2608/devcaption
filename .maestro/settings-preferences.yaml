@@ -38,6 +38,12 @@ appId: io.github.minhhoang2608.devcaption
     id: "pref_offline_only"
 - scrollUntilVisible:
     element:
+      id: "pref_vision_ai"
+- tapOn:
+    id: "pref_vision_ai"
+- assertVisible: "Model xem ảnh"
+- scrollUntilVisible:
+    element:
       id: "pref_daily_cap"
 - tapOn:
     id: "pref_daily_cap"

@@ -81,6 +81,10 @@ fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
       onSpeechSource = vm::onSpeechSource,
       onDownloadPack = vm::onDownloadPack,
       onDeletePack = vm::onDeletePack,
+      onVisionAi = vm::onVisionAi,
+      onVisionMoveUp = vm::onVisionMoveUp,
+      onVisionRemoveBackup = vm::onVisionRemoveBackup,
+      onVisionAddCatalog = vm::onVisionAddCatalog,
     )
   SettingsScreen(state, vm::onInputChange, vm::onSave, vm::onCheck, modifier, actions, onOpenStats)
 }
@@ -112,6 +116,7 @@ fun SettingsScreen(
       KeySection(service, section, onInputChange, onSave, onCheck)
     }
     ModelsSection(state.prefs, prefsActions)
+    VisionSettingsSection(state.prefs, prefsActions)
     CaptionSizeSection(state.prefs, prefsActions)
     LimitsSection(state.prefs, prefsActions)
     SpeechSourceSection(state.prefs, prefsActions)

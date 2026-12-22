@@ -380,4 +380,50 @@ class SettingsScreenTest {
       .performScrollTo()
       .assertTextEquals("Chưa có số đo nào. Hãy dùng Trực tiếp rồi bấm lại.")
   }
+
+  @Test
+  fun visionSection_showsSwitchModelsAndCatalog() {
+    val calls = mutableListOf<String>()
+    state =
+      state.copy(
+        prefs =
+          state.prefs.copy(
+            visionAi = true,
+            visionModel = "v1:free",
+            visionBackupModel = "v2:free",
+            visionCatalog = listOf("v3:free"),
+          )
+      )
+    rule.setContent {
+      DevCaptionTheme {
+        SettingsScreen(
+          state,
+          { _, _ -> },
+          {},
+          {},
+          prefsActions =
+            PrefsActions(
+              onVisionAi = { calls += "ai:$it" },
+              onVisionMoveUp = { calls += "up" },
+              onVisionRemoveBackup = { calls += "remove" },
+              onVisionAddCatalog = { calls += "add:$it" },
+            ),
+        )
+      }
+    }
+    rule.onNodeWithTag("pref_vision_ai").performScrollTo().assertIsOn().performClick()
+    rule.onNodeWithText("Model xem ảnh").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithTag("pref_vision_model_0").performScrollTo().assertTextEquals("v1:free")
+    rule.onNodeWithTag("pref_vision_model_1").performScrollTo().assertTextEquals("v2:free")
+    rule.onNodeWithTag("pref_vision_up_1").performScrollTo().performClick()
+    rule.onNodeWithTag("pref_vision_remove_1").performScrollTo().performClick()
+    rule.onNodeWithTag("pref_vision_catalog_add_0").performScrollTo().performClick()
+    assertEquals(listOf("ai:false", "up", "remove", "add:v3:free"), calls)
+  }
+
+  @Test
+  fun visionSwitch_offWhenNotAllowed() {
+    show()
+    rule.onNodeWithTag("pref_vision_ai").performScrollTo().assertIsOff()
+  }
 }

@@ -4,9 +4,12 @@ import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
+import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
@@ -19,6 +22,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -27,6 +31,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -55,6 +60,8 @@ class ImageViewModelTest {
     scenario: E2eImageScenario = E2eImageScenario.NORMAL,
     translator: FakeImageTranslator =
       FakeImageTranslator(FakeImageSource(scenario), FakeTextRecognizer(scenario)),
+    settings: FakeSettingsRepository =
+      FakeSettingsRepository(AppSettings(visionAiConsent = VisionAiConsent.ALLOWED)),
   ) =
     ImageViewModel(
       ref,
@@ -64,6 +71,7 @@ class ImageViewModelTest {
       Clipboard { copied += it },
       { cleanup(it) },
       CoroutineScope(dispatcher),
+      settings,
     )
 
   @Test
@@ -215,4 +223,68 @@ class ImageViewModelTest {
     store.put("image", vm)
     store.clear()
   }
+
+  private fun unset() = FakeSettingsRepository(AppSettings(visionAiConsent = VisionAiConsent.UNSET))
+
+  private suspend fun consent(r: FakeSettingsRepository) = r.settings.first().visionAiConsent
+
+  @Test
+  fun unsetConsent_showsDialogAndHoldsTranslation() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val repo = unset()
+      val vm = vm(settings = repo)
+      advanceUntilIdle()
+      assertTrue(vm.state.value.showConsentDialog)
+      assertEquals(ImageStep.Reading, vm.state.value.step)
+      assertEquals(VisionAiConsent.UNSET, consent(repo))
+    }
+
+  @Test
+  fun allow_savesAllowed_hidesDialog_andTranslates() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val repo = unset()
+      val vm = vm(settings = repo)
+      advanceUntilIdle()
+      vm.onConsent(true)
+      advanceUntilIdle()
+      assertEquals(VisionAiConsent.ALLOWED, consent(repo))
+      assertFalse(vm.state.value.showConsentDialog)
+      assertEquals(ImageStep.Done, vm.state.value.step)
+    }
+
+  @Test
+  fun deny_savesDenied_andStillTranslates() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val repo = unset()
+      val vm = vm(settings = repo)
+      advanceUntilIdle()
+      vm.onConsent(false)
+      advanceUntilIdle()
+      assertEquals(VisionAiConsent.DENIED, consent(repo))
+      assertFalse(vm.state.value.showConsentDialog)
+      assertEquals(ImageStep.Done, vm.state.value.step)
+    }
+
+  @Test
+  fun storedChoice_neverShowsDialog() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      for (c in listOf(VisionAiConsent.ALLOWED, VisionAiConsent.DENIED)) {
+        val vm = vm(settings = FakeSettingsRepository(AppSettings(visionAiConsent = c)))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.showConsentDialog)
+        assertEquals(ImageStep.Done, vm.state.value.step)
+      }
+    }
+
+  @Test
+  fun secondConsentCall_isIgnored() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val repo = unset()
+      val vm = vm(settings = repo)
+      advanceUntilIdle()
+      vm.onConsent(true)
+      vm.onConsent(false)
+      advanceUntilIdle()
+      assertEquals(VisionAiConsent.ALLOWED, consent(repo))
+    }
 }

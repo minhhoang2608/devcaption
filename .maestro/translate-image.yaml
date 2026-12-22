@@ -19,6 +19,9 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "screen_image"
     timeout: 10000
+# Fresh state has no consent yet: keep the image on the phone.
+- tapOn:
+    id: "image_consent_deny"
 - assertVisible: "Phiên đăng nhập đã hết hạn.*"
 - assertVisible: "ERR_SESSION_401"
 - assertVisible: "Bố cục đơn giản"

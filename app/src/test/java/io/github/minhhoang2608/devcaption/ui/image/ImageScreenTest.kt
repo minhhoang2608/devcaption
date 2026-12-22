@@ -62,6 +62,7 @@ class ImageScreenTest {
           onSwap = { calls += "swap" },
           onCopy = { calls += "copy" },
           onPickAnother = { calls += "pick" },
+          onConsent = { calls += "consent:$it" },
         )
       }
     }
@@ -132,5 +133,31 @@ class ImageScreenTest {
     state.value = done
     show()
     rule.onNodeWithText("Bố cục đơn giản").assertIsDisplayed()
+  }
+
+  @Test
+  fun consentDialog_showsTextAndEqualButtons() {
+    state.value = ImageUiState(showConsentDialog = true)
+    show()
+    rule
+      .onNodeWithText("Gửi ảnh cho AI để dựng đúng bố cục? Model miễn phí có thể lưu lại ảnh.")
+      .assertIsDisplayed()
+    val allow = rule.onNodeWithTag("image_consent_allow").assertIsDisplayed()
+    val deny = rule.onNodeWithTag("image_consent_deny").assertIsDisplayed()
+    rule.onNodeWithText("Cho phép").assertIsDisplayed()
+    rule.onNodeWithText("Chỉ đọc trên máy").assertIsDisplayed()
+    val a = allow.fetchSemanticsNode().size
+    val d = deny.fetchSemanticsNode().size
+    assertEquals(a, d)
+    allow.performClick()
+    assertEquals(listOf("consent:true"), calls)
+  }
+
+  @Test
+  fun consentDialog_denyCallsBack() {
+    state.value = ImageUiState(showConsentDialog = true)
+    show()
+    rule.onNodeWithTag("image_consent_deny").performClick()
+    assertEquals(listOf("consent:false"), calls)
   }
 }
