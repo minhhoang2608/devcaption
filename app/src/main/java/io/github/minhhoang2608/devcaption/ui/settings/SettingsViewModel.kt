@@ -19,6 +19,7 @@ import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +78,12 @@ data class PrefsState(
   val latencyCopiedLines: Int? = null,
   val speechSource: SpeechSource = SpeechSource.AUTO,
   val pack: PackState = PackState.NotDownloaded,
+  /** True only when the user allowed sending images to an AI model. */
+  val visionAi: Boolean = false,
+  val visionModel: String = AppSettings().visionModel,
+  val visionBackupModel: String? = null,
+  /** Free vision models from the catalog that are not selected yet. */
+  val visionCatalog: List<String> = emptyList(),
 )
 
 /** Callbacks of the preferences sections. */
@@ -94,6 +101,10 @@ class PrefsActions(
   val onSpeechSource: (SpeechSource) -> Unit = {},
   val onDownloadPack: () -> Unit = {},
   val onDeletePack: () -> Unit = {},
+  val onVisionAi: (Boolean) -> Unit = {},
+  val onVisionMoveUp: () -> Unit = {},
+  val onVisionRemoveBackup: () -> Unit = {},
+  val onVisionAddCatalog: (String) -> Unit = {},
 )
 
 data class SettingsUiState(
@@ -123,12 +134,21 @@ class SettingsViewModel(
   val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
   private var cachedModels: List<String> = emptyList()
+  private var cachedVisionModels: List<String> = emptyList()
 
   init {
     viewModelScope.launch(dispatcher) {
       cachedModels =
         try {
           modelCatalog.freeModels()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          emptyList()
+        }
+      cachedVisionModels =
+        try {
+          modelCatalog.freeVisionModels()
         } catch (e: kotlinx.coroutines.CancellationException) {
           throw e
         } catch (e: Exception) {
@@ -167,6 +187,9 @@ class SettingsViewModel(
                   offlineOnly = s.offlineOnly,
                   showLatency = s.showLatency,
                   speechSource = s.speechSource,
+                  visionAi = s.visionAiConsent == VisionAiConsent.ALLOWED,
+                  visionModel = s.visionModel,
+                  visionBackupModel = s.visionBackupModel,
                 )
                 .withCatalog()
           )
@@ -219,7 +242,10 @@ class SettingsViewModel(
 
   /** Free catalog models that are not selected yet. */
   private fun PrefsState.withCatalog(): PrefsState =
-    copy(catalogModels = cachedModels.filter { it !in selectedModels })
+    copy(
+      catalogModels = cachedModels.filter { it !in selectedModels },
+      visionCatalog = cachedVisionModels.filter { it != visionModel && it != visionBackupModel },
+    )
 
   fun onModelIdInput(text: String) {
     _state.update { it.copy(prefs = it.prefs.copy(modelIdInput = text, modelAddError = null)) }
@@ -298,6 +324,29 @@ class SettingsViewModel(
 
   fun onSpeechSource(source: SpeechSource) {
     viewModelScope.launch(dispatcher) { settingsRepository.setSpeechSource(source) }
+  }
+
+  fun onVisionAi(on: Boolean) {
+    viewModelScope.launch(dispatcher) {
+      settingsRepository.setVisionAiConsent(
+        if (on) VisionAiConsent.ALLOWED else VisionAiConsent.DENIED
+      )
+    }
+  }
+
+  /** The backup becomes the main vision model (the two swap). */
+  fun onVisionMoveUp() {
+    val backup = _state.value.prefs.visionBackupModel ?: return
+    viewModelScope.launch(dispatcher) { settingsRepository.setVisionModel(backup) }
+  }
+
+  fun onVisionRemoveBackup() {
+    viewModelScope.launch(dispatcher) { settingsRepository.setVisionBackupModel(null) }
+  }
+
+  /** Fills or replaces the backup; the main model is never replaced from the catalog. */
+  fun onVisionAddCatalog(id: String) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setVisionBackupModel(id) }
   }
 
   fun onDownloadPack() {
