@@ -7,6 +7,7 @@ Nguồn thiết kế cho agent (agent trong CI không mở được link artifac
 | Màn hình  | File                       | Tính năng              |
 | --------- | -------------------------- | ---------------------- |
 | Dịch      | `screens/Translate.html`   | F-01, F-02, F-03, F-05 |
+| Dịch ảnh  | `screens/Image.html`       | F-20                   |
 | Trực tiếp | `screens/Live.html`        | F-09 … F-13            |
 | Thuật ngữ | `screens/Glossary.html`    | F-04                   |
 
@@ -24,6 +25,17 @@ Các màn chưa có mockup (Lịch sử, Transcript, Cài đặt, Thống kê, c
   - Sai API key: "API key không hợp lệ, kiểm tra trong Cài đặt."
   - Quá giờ hoặc lỗi mạng: "Lỗi mạng, thử lại sau."
   - Chưa tải gói ML Kit: "Chưa tải gói dịch offline."
+
+## Màn Dịch ảnh (F-20)
+
+- Mở từ nút "Chụp ảnh" hoặc "Chọn ảnh" dưới ô nhập của màn Dịch; thanh trên có nút quay lại, không hiện điều hướng dưới đáy.
+- Chọn cách xem bằng hai nút liền nhau "Theo bố cục" và "Đè lên ảnh", nút đang chọn nền `primary-container`.
+- **Tiêu đề:** cấp 1 là 20sp, cấp 2 là 17sp, cấp 3 là 15sp, đều đậm. **Đoạn văn, danh sách:** 14sp.
+- **Tin nhắn:** bong bóng bo 14dp, rộng tối đa 82% màn. Bên trái nền `surface-variant`, bên phải nền `primary-container`. Tên 12sp đậm theo màu người nói (`speaker-1`, `speaker-2`…), giờ gửi 12sp màu `muted`. Tin liên tiếp của cùng một người chỉ hiện tên một lần.
+- **Code:** nền `code-bg`, bo 8dp, monospace 12sp, cuộn ngang. **Bảng:** viền `outline`, hàng đầu nền `surface-variant`.
+- **Giao diện:** mỗi nhãn một ô viền `outline` bo 8dp, bản dịch 14sp, chữ gốc 12sp màu `muted` bên dưới.
+- **Đè lên ảnh:** ảnh nằm trọn chiều ngang; chữ dịch đen hoặc trắng tuỳ nền để đạt tương phản 4.5:1.
+- Nhãn "Bố cục đơn giản" dùng thanh `stat`. Câu hỏi đồng ý gửi ảnh là hộp thoại Material 3, hai lựa chọn ngang nhau.
 
 ## Token
 
