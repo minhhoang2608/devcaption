@@ -36,6 +36,10 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.data.fake.seed
 import io.github.minhhoang2608.devcaption.data.glossary.RoomGlossaryRepository
+import io.github.minhhoang2608.devcaption.data.image.AndroidImageSource
+import io.github.minhhoang2608.devcaption.data.image.LazyTextRecognizer
+import io.github.minhhoang2608.devcaption.data.image.MlKitTextRecognizer
+import io.github.minhhoang2608.devcaption.data.image.TempImageStore
 import io.github.minhhoang2608.devcaption.data.live.AndroidLatencyLog
 import io.github.minhhoang2608.devcaption.data.live.RealLiveSessionController
 import io.github.minhhoang2608.devcaption.data.mlkit.AndroidWifiStatus
@@ -98,10 +102,8 @@ import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageSource
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
+import io.github.minhhoang2608.devcaption.domain.image.ImageTranslatorImpl
 import io.github.minhhoang2608.devcaption.domain.image.TextRecognizer
-import io.github.minhhoang2608.devcaption.domain.image.UnavailableImageSource
-import io.github.minhhoang2608.devcaption.domain.image.UnavailableImageTranslator
-import io.github.minhhoang2608.devcaption.domain.image.UnavailableTextRecognizer
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import io.github.minhhoang2608.devcaption.ui.glossary.ContentResolverGlossaryFileIo
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryFileIo
@@ -350,24 +352,44 @@ class AppContainer(
 
   /** The Fake of the current scenario in E2E; a placeholder until the real one is wired. */
   val imageSource: ImageSource by lazy {
-    if (isE2E) FakeImageSource(e2eImageScenario) else UnavailableImageSource
+    if (isE2E) FakeImageSource(e2eImageScenario) else AndroidImageSource(appContext.contentResolver)
   }
 
   /** The Fake of the current scenario in E2E; a placeholder until the real one is wired. */
   val textRecognizer: TextRecognizer by lazy {
-    if (isE2E) FakeTextRecognizer(e2eImageScenario) else UnavailableTextRecognizer
+    if (isE2E) FakeTextRecognizer(e2eImageScenario)
+    else LazyTextRecognizer { MlKitTextRecognizer() }
   }
 
   /** The Fake in E2E; a placeholder that fails until the real pipeline is wired. */
   val imageTranslator: ImageTranslator by lazy {
-    if (isE2E) FakeImageTranslator(imageSource, textRecognizer) else UnavailableImageTranslator
+    if (isE2E) FakeImageTranslator(imageSource, textRecognizer)
+    else
+      ImageTranslatorImpl(
+        imageSource,
+        textRecognizer,
+        textTranslationChain,
+        historyRepository,
+        clock,
+      )
   }
 
-  /** Deletes the temp copy of an image; a no-op until the temp store is wired. */
+  /** Camera temp files; the cache/images folder shared through the FileProvider. */
+  val tempImageStore: TempImageStore by lazy { TempImageStore(appContext) }
+
+  /** The Uri the image buttons open in E2E, because Maestro cannot drive the system picker. */
+  val e2eImageFixtureUri: String? = if (isE2E) "e2e://image/fixture" else null
+
+  /** Deletes a camera temp file by its Uri; ignores anything else. Safe off the main thread. */
+  fun deleteTempImage(uri: String) {
+    if (!isE2E) tempImageStore.deleteByUri(uri)
+  }
+
+  /** Deletes the temp copy of an image taken with the camera. */
   /** Runs temp-file deletes off the main thread, outliving any ViewModel. */
   val imageCleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-  val imageTempCleanup: suspend (ImageRef) -> Unit = {}
+  val imageTempCleanup: suspend (ImageRef) -> Unit = { deleteTempImage(it.uri) }
 
   private val e2eDeepgramFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.deepgramFactory() }
   private val e2eSonioxFactory: () -> SpeechEngine by lazy { e2eSpeechScenario.sonioxFactory() }

@@ -26,3 +26,5 @@ The E2E build keeps its Room database on disk (`devcaption-e2e.db`), seeded once
 Flows never use `launchApp: clearState: true`. They start with `runFlow: subflows/reset-state.yaml` (`stopApp`, `clearState`, a short settle wait) and then a plain `launchApp`. With `clearState: true` the new process starts while the old task is still being removed and can be killed by it (logcat: `Killing …: remove task`), so the app never draws a frame. Flows that wait for `screen_translate` keep one bounded `stopApp` + `launchApp` recovery as a backstop only.
 
 Text on a clickable card (for example `session_item_<id>`) lives on child nodes: the card node has the resource id but no text, so `{id: session_item_2, text: …}` never matches. Give the text its own `testTag` (for example `session_title_<id>`) and select that.
+
+Flows that translate a picture (`translate-image.yaml`) tap `translate_pick_image`: in the E2E build the button opens the fixture image straight away (`e2e://image/fixture`), because Maestro cannot drive the system picker or camera.
