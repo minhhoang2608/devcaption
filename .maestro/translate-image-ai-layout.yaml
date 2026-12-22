@@ -14,10 +14,14 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_pick_image"
 - extendedWaitUntil:
     visible:
-      id: "screen_image"
+      id: "image_consent_allow"
     timeout: 10000
 - tapOn:
     id: "image_consent_allow"
+- extendedWaitUntil:
+    visible:
+      id: "screen_image"
+    timeout: 10000
 - extendedWaitUntil:
     visible:
       id: "image_msg_.*"

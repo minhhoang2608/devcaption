@@ -17,11 +17,15 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_pick_image"
 - extendedWaitUntil:
     visible:
-      id: "screen_image"
+      id: "image_consent_deny"
     timeout: 10000
-# Fresh state has no consent yet: keep the image on the phone.
+# Fresh state has no consent yet: keep the image on the phone. The modal hides the screen beneath it.
 - tapOn:
     id: "image_consent_deny"
+- extendedWaitUntil:
+    visible:
+      id: "screen_image"
+    timeout: 10000
 - assertVisible: "Phiên đăng nhập đã hết hạn.*"
 - assertVisible: "ERR_SESSION_401"
 - assertVisible: "Bố cục đơn giản"
