@@ -15,6 +15,12 @@ enum class ImageStep {
   Failed,
 }
 
+/** The two ways to show one [ImageTranslation]. */
+enum class ImageView {
+  Layout,
+  Overlay,
+}
+
 data class ImageUiState(
   val step: ImageStep = ImageStep.Reading,
   val direction: Direction = Direction.EN_VI,
@@ -23,6 +29,11 @@ data class ImageUiState(
   val error: TranslateErrorKind? = null,
   /** Asked once, before the first image is sent to an AI model. */
   val showConsentDialog: Boolean = false,
+  val view: ImageView = ImageView.Layout,
+  /** Picture and plan of the overlay; null until it is first shown (or while it is rebuilt). */
+  val overlay: OverlayContent? = null,
+  /** Block index of the piece the user tapped in the overlay. */
+  val selectedPiece: Int? = null,
 ) {
   /** Cancel is offered only while work is running. */
   val inProgress: Boolean

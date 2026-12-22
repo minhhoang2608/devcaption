@@ -12,6 +12,7 @@ import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.image.ImageProgress
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
+import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
@@ -38,6 +39,7 @@ class ImageViewModel(
   /** Outlives the ViewModel, so the delete is not cancelled with [viewModelScope]. */
   private val cleanupScope: CoroutineScope,
   private val settings: SettingsRepository,
+  private val overlayLoader: OverlayLoader,
 ) : ViewModel() {
   private val _state = MutableStateFlow(ImageUiState())
   val state: StateFlow<ImageUiState> = _state
@@ -46,6 +48,8 @@ class ImageViewModel(
   val events = _events.receiveAsFlow()
 
   private var job: Job? = null
+  private var overlayJob: Job? = null
+  private var loadingFor: ImageTranslation? = null
 
   init {
     // The first translation waits for the consent answer, so it already honours the choice.
@@ -97,8 +101,11 @@ class ImageViewModel(
             result = progress.result,
             direction = progress.result.direction,
             error = null,
+            overlay = null,
+            selectedPiece = null,
           )
         }
+        if (_state.value.view == ImageView.Overlay) loadOverlay()
         _state.update { it.copy(usage = usageCounter.usage(clock.instant())) }
       }
       ImageProgress.NoText -> _state.update { it.copy(step = ImageStep.NoText, result = null) }
@@ -114,9 +121,38 @@ class ImageViewModel(
     }
   }
 
+  /** Switches how the same translation is drawn. Never translates and never touches usage. */
+  fun onViewChange(view: ImageView) {
+    _state.update { it.copy(view = view) }
+    if (view == ImageView.Overlay) loadOverlay()
+  }
+
+  /** Taps a piece of the overlay; tapping the selected piece again clears it. */
+  fun onPieceTap(blockIndex: Int) {
+    _state.update {
+      it.copy(selectedPiece = if (it.selectedPiece == blockIndex) null else blockIndex)
+    }
+  }
+
+  private fun loadOverlay() {
+    val current = _state.value
+    val result = current.result ?: return
+    if (current.overlay != null) return
+    if (overlayJob?.isActive == true && loadingFor === result) return
+    overlayJob?.cancel()
+    loadingFor = result
+    overlayJob =
+      viewModelScope.launch {
+        val content = overlayLoader.load(ref, result)
+        // Drop it when a newer result arrived while the picture was being measured.
+        _state.update { if (it.result === result) it.copy(overlay = content) else it }
+      }
+  }
+
   /** Stops the work and leaves the screen. */
   fun onCancel() {
     job?.cancel()
+    overlayJob?.cancel()
     _events.trySend(ImageEvent.Close)
   }
 
@@ -161,6 +197,7 @@ class ImageViewModel(
             container.imageTempCleanup,
             container.imageCleanupScope,
             container.settingsRepository,
+            container.overlayLoader,
           )
         }
       }
