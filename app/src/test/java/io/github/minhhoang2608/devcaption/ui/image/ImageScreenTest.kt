@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -137,12 +138,17 @@ class ImageScreenTest {
     rule.onNodeWithTag("image_pick_other").assertIsDisplayed()
   }
 
-  private fun msg(sender: String, side: MessageSide, vi: String) =
+  private fun msg(sender: String, side: MessageSide, vi: String, time: String? = null) =
     ImageBlock(
       listOf(RecognizedLine(1, "en", TextBox(0, 0, 1, 1))),
       type = BlockType.MESSAGE,
       translation = vi,
-      message = MessageInfo(side, sender),
+      message =
+        MessageInfo(
+          side,
+          sender,
+          timeLine = time?.let { RecognizedLine(2, it, TextBox(0, 0, 1, 1)) },
+        ),
     )
 
   private fun showSimple(vararg blocks: ImageBlock) {
@@ -172,9 +178,12 @@ class ImageScreenTest {
   fun simpleLayoutShowsMessagesAsBubbles() {
     showBlocks(
       block("#general", "#general"),
-      msg("Lan", MessageSide.LEFT, "Chào cả nhà"),
+      msg("Lan", MessageSide.LEFT, "Chào cả nhà", "10:02 AM"),
       msg("Minh", MessageSide.LEFT, "Chào Lan"),
     )
+    rule.onNodeWithTag("image_msg_time_1").assertIsDisplayed().assertTextEquals("10:02 AM")
+    rule.onAllNodesWithText("10:02 AM").assertCountEquals(1)
+    rule.onAllNodesWithTag("image_msg_time_2").assertCountEquals(0)
     assertEquals("image_msg_left", desc("image_msg_1"))
     assertEquals("image_msg_left", desc("image_msg_2"))
     rule.onNodeWithTag("image_msg_name_1").assertIsDisplayed()
