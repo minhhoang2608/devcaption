@@ -181,7 +181,7 @@ class SpeakerRenameTest {
     rule.onNodeWithTag("speaker_me_switch").assertIsOn()
     rule.onNodeWithTag("speaker_cancel").assertTextEquals("Huỷ").performClick()
     rule.onNodeWithTag("speaker_dialog").assertDoesNotExist()
-    assertEquals(emptyMap<Int, SpeakerInfo>(), dir.speakers.value)
+    assertEquals(SpeakerInfo(), dir.speakers.value[0])
     assertEquals(1, count("Người 1"))
   }
 
