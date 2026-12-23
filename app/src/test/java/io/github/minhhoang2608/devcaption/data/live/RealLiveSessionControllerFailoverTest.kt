@@ -113,4 +113,39 @@ class RealLiveSessionControllerFailoverTest {
     assertEquals(ActiveSpeechEngine.DEEPGRAM, c.activeEngine.value)
     c.stop()
   }
+
+  private suspend fun TestScope.outOfCreditController(): RealLiveSessionController {
+    val c = controller(dgQuota, sxHold) { it != KeyService.SONIOX }
+    c.start()
+    advanceTimeBy(500)
+    runCurrent()
+    assertEquals(SpeechUnavailableCause.OutOfCredit, c.speechError.value?.cause)
+    return c
+  }
+
+  @Test
+  fun clearSpeechErrorForTheEngineServiceClearsTheError() = runTest {
+    val c = outOfCreditController()
+    c.clearSpeechError(KeyService.DEEPGRAM)
+    assertNull(c.speechError.value)
+  }
+
+  @Test
+  fun clearSpeechErrorForOtherServicesKeepsTheError() = runTest {
+    val c = outOfCreditController()
+    c.clearSpeechError(KeyService.SONIOX)
+    c.clearSpeechError(KeyService.OPENROUTER)
+    assertEquals(ActiveSpeechEngine.DEEPGRAM, c.speechError.value?.engine)
+  }
+
+  @Test
+  fun clearSpeechErrorIsANoOpWhileListening() = runTest {
+    val c = controller(sxHold, sxHold)
+    c.start()
+    runCurrent()
+    c.clearSpeechError(KeyService.DEEPGRAM)
+    assertEquals(ListenState.Listening, c.state.value)
+    assertNull(c.speechError.value)
+    c.stop()
+  }
 }
