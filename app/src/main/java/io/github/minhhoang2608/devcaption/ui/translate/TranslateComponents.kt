@@ -224,8 +224,8 @@ internal fun ResultBox(
     Box(
       Modifier.fillMaxWidth()
         .heightIn(min = 96.dp)
-        .background(colors.resultBg, RoundedCornerShape(10.dp))
-        .border(1.dp, colors.resultOutline, RoundedCornerShape(10.dp))
+        .background(colors.surface, RoundedCornerShape(10.dp))
+        .border(0.dp, Color.Transparent, RoundedCornerShape(10.dp))
         .padding(10.dp)
     ) {
       val code = remember(state.result) { ProtectedSegments.protectedRanges(state.result) }

@@ -72,7 +72,7 @@ fun VisionSettingsSection(prefs: PrefsState, actions: PrefsActions) {
           }
         }
       }
-      HorizontalDivider(thickness = 1.dp, color = LocalDevCaptionColors.current.rowDivider)
+      HorizontalDivider(thickness = 1.dp, color = LocalDevCaptionColors.current.divider)
     }
     if (prefs.visionCatalog.isNotEmpty()) {
       Text(
@@ -89,7 +89,7 @@ fun VisionSettingsSection(prefs: PrefsState, actions: PrefsActions) {
             Icon(painterResource(R.drawable.ic_add), stringResource(R.string.pref_model_add))
           }
         }
-        HorizontalDivider(thickness = 1.dp, color = LocalDevCaptionColors.current.rowDivider)
+        HorizontalDivider(thickness = 1.dp, color = LocalDevCaptionColors.current.divider)
       }
     }
   }

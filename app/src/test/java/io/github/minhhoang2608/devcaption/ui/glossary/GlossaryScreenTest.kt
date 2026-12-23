@@ -19,10 +19,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
-import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
-import io.github.minhhoang2608.devcaption.ui.theme.LightTermBg
-import io.github.minhhoang2608.devcaption.ui.theme.LightTermFg
+import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -139,17 +137,17 @@ class GlossaryScreenTest {
   @Test
   fun tagColors_keepEnglishUsesOnPrimaryContainer() {
     val scheme = lightDevCaptionScheme()
-    val colors = DevCaptionColors(LightTermBg, LightTermFg)
+    val colors = lightDevCaptionColors()
     assertEquals(
-      scheme.primaryContainer to Color(0xFF006B44),
+      scheme.primaryContainer to Color(0xFF123F94),
       glossaryTagColors(true, scheme, colors),
     )
-    assertEquals(LightTermBg to LightTermFg, glossaryTagColors(false, scheme, colors))
+    assertEquals(Color(0xFFFFDDE8) to Color(0xFF8A1C46), glossaryTagColors(false, scheme, colors))
   }
 
   @Test
-  fun rowDivider_lightIsEceeed() {
-    assertEquals(Color(0xFFECEEED), DevCaptionColors(LightTermBg, LightTermFg).rowDivider)
+  fun divider_lightIsDce5f2() {
+    assertEquals(Color(0xFFDCE5F2), lightDevCaptionColors().divider)
   }
 
   @Test

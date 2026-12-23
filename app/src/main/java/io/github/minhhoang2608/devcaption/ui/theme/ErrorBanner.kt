@@ -21,8 +21,9 @@ internal data class BannerAction(val label: String, val tag: String, val onClick
 
 /**
  * Full-width error banner at the top of a screen. `docs/design/` has no banner, so it uses the
- * shared tokens: `errorContainer` background, 14sp label text, the 14dp screen inset (`.scr`) with
- * 6dp top and bottom, and an optional filled pill action.
+ * shared tokens: `errorContainer` (alert) background with `onErrorContainer` (on-alert) text, 14sp
+ * label text, the 14dp screen inset (`.scr`) with 6dp top and bottom, and an optional filled pill
+ * action.
  */
 @Composable
 internal fun ErrorBanner(

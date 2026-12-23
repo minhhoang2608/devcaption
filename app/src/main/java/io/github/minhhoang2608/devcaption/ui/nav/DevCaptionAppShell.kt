@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -52,6 +53,7 @@ import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
 import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
 import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
+import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 import kotlinx.coroutines.flow.filterNotNull
@@ -93,7 +95,8 @@ fun DevCaptionAppShell(
   val onHistory = currentRoute == HISTORY_ROUTE || currentRoute == TRANSCRIPT_ROUTE
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
-    modifier = Modifier.semantics { testTagsAsResourceId = true },
+    modifier = Modifier.devCaptionBackground().semantics { testTagsAsResourceId = true },
+    containerColor = Color.Transparent,
     topBar = {
       if (!onHistory)
         TopAppBar(

@@ -118,6 +118,7 @@ fun ImageScreen(
   if (state.showConsentDialog) ImageConsentDialog(onConsent = onConsent, onCancel = onCancel)
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("screen_image"),
+    containerColor = Color.Transparent,
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {

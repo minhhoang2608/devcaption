@@ -299,9 +299,9 @@ class TranslateScreenTest {
     assertEquals(bg, code.item.background)
   }
 
-  @Test fun inlineCode_lightUsesCodeBg() = assertCodeSpan(false, Color(0xFFE9ECEA))
+  @Test fun inlineCode_lightUsesCodeBg() = assertCodeSpan(false, Color(0xFFEEF3FB))
 
-  @Test fun inlineCode_darkUsesCodeBg() = assertCodeSpan(true, Color(0xFF0A1D15))
+  @Test fun inlineCode_darkUsesCodeBg() = assertCodeSpan(true, Color(0xFF101829))
 
   @Test
   fun inlineCodeStyledButTermsNot() {
@@ -376,7 +376,7 @@ class TranslateScreenTest {
     show(TranslateUiState(), onSwap = { swaps++ })
     val glyph = layoutStyle(rule.onNodeWithText("⇄", useUnmergedTree = true))
     assertEquals(18.sp, glyph.fontSize)
-    assertEquals(Color(0xFF00A86B), glyph.color)
+    assertEquals(Color(0xFF1D5BD6), glyph.color)
     rule
       .onNodeWithTag("translate_swap")
       .assertTouchHeightIsEqualTo(48.dp)
