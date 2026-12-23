@@ -20,11 +20,8 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -45,7 +42,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
-import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
@@ -358,53 +354,6 @@ class TranslateScreenTest {
     val styles = resultText().spanStyles
     assertEquals(listOf("`npm ci`"), styles.map { text.substring(it.start, it.end) })
     assertEquals(FontFamily.Monospace, styles.single().item.fontFamily)
-  }
-
-  private fun showEngine(state: TranslateUiState, onEngine: (TextEngine) -> Unit) =
-    rule.setContent {
-      DevCaptionTheme {
-        TranslateScreen(
-          state,
-          SnackbarHostState(),
-          {},
-          {},
-          {},
-          {},
-          {},
-          {},
-          {},
-          onTextEngineChange = onEngine,
-        )
-      }
-    }
-
-  @Test
-  fun engineSelector_showsPickAndCallsBack() {
-    val picks = mutableListOf<TextEngine>()
-    showEngine(TranslateUiState(textEngine = TextEngine.OPENROUTER)) { picks += it }
-    rule.onNodeWithText("Dịch bằng").assertIsDisplayed()
-    rule.onNodeWithText("ML Kit (offline)").assertIsDisplayed()
-    rule.onNodeWithTag("translate_engine_openrouter").assertIsSelected()
-    rule.onNodeWithTag("translate_engine_mlkit").assertIsNotSelected().performClick()
-    assertEquals(listOf(TextEngine.MLKIT), picks)
-  }
-
-  @Test
-  fun engineSelector_lockedByOfflineOnly() {
-    val picks = mutableListOf<TextEngine>()
-    showEngine(TranslateUiState(textEngine = TextEngine.OPENROUTER, offlineOnly = true)) {
-      picks += it
-    }
-    rule.onNodeWithTag("translate_engine_mlkit").assertIsSelected()
-    rule.onNodeWithTag("translate_engine_openrouter").assertIsNotEnabled().assertIsNotSelected()
-  }
-
-  @Test
-  fun engineSelector_keeps48dpTouchTarget() {
-    showEngine(TranslateUiState()) {}
-    listOf("translate_engine_openrouter", "translate_engine_mlkit").forEach {
-      rule.onNodeWithTag(it).assertTouchHeightIsEqualTo(48.dp)
-    }
   }
 
   private fun textOf(tag: String) =

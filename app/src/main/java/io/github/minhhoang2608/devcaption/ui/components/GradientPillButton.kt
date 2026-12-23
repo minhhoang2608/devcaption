@@ -40,6 +40,7 @@ internal fun GradientPillButton(
   @DrawableRes icon: Int? = null,
   enabled: Boolean = true,
   dimmed: Boolean = !enabled,
+  iconModifier: Modifier = Modifier,
 ) {
   val colors = LocalDevCaptionColors.current
   Button(
@@ -64,7 +65,7 @@ internal fun GradientPillButton(
     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
   ) {
     if (icon != null) {
-      Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+      Icon(painterResource(icon), contentDescription = null, modifier = iconModifier.size(20.dp))
       Spacer(Modifier.width(8.dp))
     }
     // The mockups use the body font on buttons, not the heading one.

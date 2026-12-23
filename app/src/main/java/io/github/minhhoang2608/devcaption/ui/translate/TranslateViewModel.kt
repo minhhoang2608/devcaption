@@ -101,6 +101,7 @@ class TranslateViewModel(
         input = text,
         result = presetText,
         source = presetResult?.source,
+        resultEngine = it.effectiveEngine,
         warning = presetResult?.warning,
         limitReached = false,
         error = null,
@@ -122,6 +123,11 @@ class TranslateViewModel(
     if (_state.value.offlineOnly && engine != TextEngine.MLKIT) return
     _state.update { it.copy(textEngine = engine) }
     viewModelScope.launch { settings.setTextEngine(engine) }
+  }
+
+  /** Live captions use the same daily limit, so the count may have changed. */
+  fun onEngineSheetOpened() {
+    viewModelScope.launch { refreshUsage() }
   }
 
   private suspend fun refreshUsage(): UsageToday {
@@ -176,6 +182,7 @@ class TranslateViewModel(
             it.copy(
               result = out.text,
               source = out.source,
+              resultEngine = current.effectiveEngine,
               loading = false,
               error = null,
               warning = out.warning,
@@ -264,6 +271,7 @@ class TranslateViewModel(
         result = item.result,
         direction = item.direction,
         source = TranslationSource.entries.firstOrNull { s -> s.label == item.engine },
+        resultEngine = it.effectiveEngine,
         historyId = item.id,
         favorite = item.favorite,
         error = null,

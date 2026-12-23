@@ -2,19 +2,18 @@ package io.github.minhhoang2608.devcaption.ui.processtext
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.minhhoang2608.devcaption.DevCaptionApp
@@ -42,23 +41,39 @@ class ProcessTextActivity : ComponentActivity() {
     val settings = (application as DevCaptionApp).container.settingsRepository
     val initialMode = settings.themeModeNow()
     val modes = settings.settings.map { it.themeMode }
+    val maxHeight =
+      (resources.configuration.screenHeightDp * MAX_SCREEN_FRACTION)
+        .dp
+        .coerceAtLeast(MinPanelHeight)
     setContent {
       SavedModeTheme(modes, initialMode) {
         val state by vm.state.collectAsStateWithLifecycle()
-        var copied by remember { mutableStateOf(false) }
         LaunchedEffect(vm) {
           vm.events.collect {
             when (it) {
-              ProcessTextEvent.Copied -> copied = true
               ProcessTextEvent.OpenInApp -> openInApp()
             }
           }
         }
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-          ProcessTextCard(state, copied, vm::onCopy, vm::onOpenInApp)
-        }
+        ProcessTextCard(
+          state,
+          vm::onCopy,
+          vm::onOpenInApp,
+          onClose = ::finish,
+          // This window is not under the shell, so it exports the test tags itself.
+          modifier =
+            Modifier.semantics { testTagsAsResourceId = true }
+              .heightIn(max = maxHeight)
+              .padding(12.dp),
+        )
       }
     }
+    // After setContent: creating the decor of a dialog window resets its size.
+    window.setLayout(
+      WindowManager.LayoutParams.MATCH_PARENT,
+      WindowManager.LayoutParams.WRAP_CONTENT,
+    )
+    window.setGravity(Gravity.BOTTOM)
   }
 
   private fun openInApp() {
@@ -72,5 +87,13 @@ class ProcessTextActivity : ComponentActivity() {
         )
     )
     finish()
+  }
+
+  private companion object {
+    /** Keeps the top half free, with the navigation bar below the panel. */
+    const val MAX_SCREEN_FRACTION = 0.44f
+
+    /** In landscape the translation still needs a few lines. */
+    val MinPanelHeight = 240.dp
   }
 }

@@ -50,7 +50,7 @@ import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import kotlinx.coroutines.delay
 
-private const val COPIED_LABEL_MS = 1600L
+internal const val COPIED_LABEL_MS = 1600L
 private val CardShape = RoundedCornerShape(24.dp)
 
 /** Source, translation and its actions (mockup `Translate`). */
