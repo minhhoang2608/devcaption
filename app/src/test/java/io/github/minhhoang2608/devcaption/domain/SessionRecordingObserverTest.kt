@@ -5,10 +5,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -224,5 +226,130 @@ class SessionRecordingObserverTest {
     state.value = ListenState.Idle
     runCurrent()
     assertEquals(2, repo.sessions("").first().map { it.id }.distinct().size)
+  }
+
+  private class Rig(scope: TestScope, val repo: FakeSessionRepository) {
+    val state = MutableStateFlow(ListenState.Idle)
+    val captions = MutableStateFlow(emptyList<Caption>())
+    val number = MutableStateFlow(0)
+    val continued = MutableStateFlow<Long?>(null)
+    val speakers = MutableStateFlow(emptyMap<Int, SpeakerInfo>())
+    val observer =
+      SessionRecordingObserver(
+        state,
+        captions,
+        number,
+        continued,
+        repo,
+        { SessionRecorder(repo, scope.virtualClock(), speakers) { "Phiên $it" } },
+        scope.backgroundScope,
+      )
+
+    init {
+      observer.start()
+    }
+
+    /** Begins a session in the order of the real controller. */
+    fun begin(continuedId: Long? = null) {
+      speakers.value = emptyMap()
+      captions.value = emptyList()
+      continued.value = continuedId
+      number.value += 1
+      state.value = ListenState.Listening
+    }
+  }
+
+  private val waiting = Caption(1, 0, "last words", null, null, false)
+  private val translated = waiting.copy(vietnamese = "lời cuối", source = CaptionSource.Online)
+
+  @Test
+  fun `a translation that arrives after the stop is stored and the duration stays`() = runTest {
+    val r = Rig(this, FakeSessionRepository.empty())
+    val saved = mutableListOf<Int>()
+    backgroundScope.launch {
+      r.observer.savedSessions.collect { saved += r.repo.session(it).first()!!.summary.durationSec }
+    }
+    r.begin()
+    runCurrent()
+    advanceTimeBy(10_000)
+    r.captions.value = listOf(waiting)
+    runCurrent()
+    // Stopped from the notification while paused.
+    r.state.value = ListenState.Paused
+    runCurrent()
+    r.state.value = ListenState.Idle
+    runCurrent()
+    val id = r.repo.sessions("").first().single().id
+    assertNull(r.repo.session(id).first()!!.segments.single().textVi)
+
+    advanceTimeBy(4_000)
+    r.captions.value = listOf(translated)
+    runCurrent()
+    val detail = r.repo.session(id).first()!!
+    assertEquals("lời cuối", detail.segments.single().textVi)
+    assertEquals(CaptionSource.Online, detail.segments.single().engine)
+    assertEquals(10, detail.summary.durationSec)
+    assertEquals(listOf(10), saved)
+  }
+
+  @Test
+  fun `captions of the next session never reach the stopped one`() = runTest {
+    val r = Rig(this, FakeSessionRepository.empty())
+    r.begin()
+    runCurrent()
+    r.captions.value = listOf(waiting)
+    runCurrent()
+    r.state.value = ListenState.Idle
+    runCurrent()
+    val first = r.repo.sessions("").first().single().id
+
+    // Caption ids start at 1 again in every session.
+    r.begin()
+    r.captions.value = listOf(translated.copy(english = "new session"))
+    runCurrent()
+    val second = r.repo.sessions("").first().map { it.id }.single { it != first }
+    val old = r.repo.session(first).first()!!.segments.single()
+    assertEquals("last words", old.textEn)
+    assertNull(old.textVi)
+    assertEquals(listOf("new session"), r.repo.session(second).first()!!.segments.map { it.textEn })
+  }
+
+  @Test
+  fun `continuing another session leaves the stopped one alone`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val older = repo.startSession(1_000)
+    repo.finishSession(older, 30)
+    val r = Rig(this, repo)
+    r.begin()
+    runCurrent()
+    r.captions.value = listOf(waiting)
+    runCurrent()
+    r.state.value = ListenState.Idle
+    runCurrent()
+    val stopped = repo.sessions("").first().map { it.id }.single { it != older }
+
+    r.begin(continuedId = older)
+    r.captions.value = listOf(translated.copy(english = "more"))
+    runCurrent()
+    val old = repo.session(stopped).first()!!.segments.single()
+    assertEquals("last words", old.textEn)
+    assertNull(old.textVi)
+    assertEquals(listOf("more"), repo.session(older).first()!!.segments.map { it.textEn })
+  }
+
+  @Test
+  fun `the next session resetting the speakers keeps the names of the stopped one`() = runTest {
+    val r = Rig(this, FakeSessionRepository.empty())
+    r.begin()
+    runCurrent()
+    r.speakers.value = mapOf(0 to SpeakerInfo("Sarah"))
+    runCurrent()
+    r.state.value = ListenState.Idle
+    runCurrent()
+    val id = r.repo.sessions("").first().single().id
+
+    r.begin()
+    runCurrent()
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah")), r.repo.speakers(id).first())
   }
 }

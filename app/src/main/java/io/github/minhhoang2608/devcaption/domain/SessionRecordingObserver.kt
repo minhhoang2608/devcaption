@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.domain
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -16,6 +18,11 @@ import kotlinx.coroutines.launch
  * returns to Idle. Pausing keeps the same session, and so does listening again while
  * [sessionNumber] is unchanged: the recorder resumes and its segments go to the same session. Does
  * not change the caption list.
+ *
+ * The last sentence is often still being translated when the session stops. The recorder therefore
+ * goes on reading [captions] after the stop, until another session begins; [sessionNumber] must
+ * change before the captions of that session arrive. [scope] must run one coroutine at a time,
+ * because a [SessionRecorder] is not thread-safe.
  */
 class SessionRecordingObserver(
   private val state: StateFlow<ListenState>,
@@ -52,6 +59,8 @@ class SessionRecordingObserver(
           val kept = recorder?.takeIf { number == recordedNumber }
           val r =
             if (kept != null) {
+              // One reader per recorder, or a caption could be stored twice.
+              observing?.cancelAndJoin()
               kept.also { it.resume() }
             } else {
               val continued = continuedSessionId.value
@@ -70,10 +79,9 @@ class SessionRecordingObserver(
             }
           recorder = r
           recordedNumber = number
-          observing = launch { r.observe(captions) }
+          val own = sessionNumber.value
+          observing = launch { r.observe(captions.takeWhile { sessionNumber.value == own }) }
         } else if (now == ListenState.Idle && previous != ListenState.Idle) {
-          observing?.cancel()
-          observing = null
           recorder?.let {
             it.stop()
             val saved = sessions.session(it.sessionId).first()
