@@ -8,11 +8,14 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "tab_live"
 - assertVisible: "Bắt đầu nghe"
-- assertVisible:
+# The timer shows only while listening.
+- assertNotVisible:
     id: "live_timer"
 - tapOn:
     id: "live_start_stop"
 - assertVisible: "■ Dừng nghe"
+- assertVisible:
+    id: "live_timer"
 - assertVisible:
     id: "live_level"
 - assertVisible:

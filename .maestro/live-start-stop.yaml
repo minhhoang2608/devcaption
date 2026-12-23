@@ -8,6 +8,20 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "tab_live"
 - assertVisible: "Bắt đầu nghe"
+- assertVisible: "Đặt điện thoại cạnh loa laptop. Phụ đề tiếng Việt hiện theo từng người nói."
+- scrollUntilVisible:
+    element:
+      id: "live_ready_mic"
+- scrollUntilVisible:
+    element:
+      id: "live_ready_speech"
+- scrollUntilVisible:
+    element:
+      id: "live_ready_translate"
+- scrollUntilVisible:
+    element:
+      id: "live_start_stop"
+    direction: UP
 - tapOn:
     id: "live_start_stop"
 - assertVisible: "■ Dừng nghe"

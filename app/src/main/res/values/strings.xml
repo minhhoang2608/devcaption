@@ -204,6 +204,16 @@
     <string name="live_engine_deepgram">Deepgram · Nova-3</string>
     <string name="live_llm_remaining">LLM còn %1$d lượt</string>
     <string name="live_using_soniox">Đang dùng Soniox (dự phòng)</string>
+    <string name="live_idle_hint">Đặt điện thoại cạnh loa laptop. Phụ đề tiếng Việt hiện theo từng người nói.</string>
+    <string name="live_latest_session">Phiên gần nhất</string>
+    <string name="live_latest_today">Hôm nay, %1$s</string>
+    <string name="live_latest_yesterday">Hôm qua, %1$s</string>
+    <string name="live_continue">Nghe tiếp</string>
+    <string name="live_ready_mic">Micro</string>
+    <string name="live_ready_translate">Dịch online</string>
+    <string name="live_ready_mic_granted">Đã cấp quyền</string>
+    <string name="live_ready_ok">Sẵn sàng</string>
+    <string name="live_ready_calls_left">Còn %1$d lượt</string>
     <string name="live_ready_mic_missing">Cần quyền micro</string>
     <string name="live_ready_key_missing">Chưa có key</string>
     <string name="live_ready_daily_cap">Đã hết lượt dịch hôm nay</string>

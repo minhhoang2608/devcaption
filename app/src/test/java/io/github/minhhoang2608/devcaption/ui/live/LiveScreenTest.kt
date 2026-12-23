@@ -53,13 +53,13 @@ class LiveScreenTest {
     show(LiveUiState())
     rule.onNodeWithText("Bắt đầu nghe").assertIsDisplayed().performClick()
     rule.onNodeWithTag("live_level").assertDoesNotExist()
-    rule.onNodeWithTag("live_captions_slot").assertExists()
+    rule.onNodeWithTag("live_captions_slot").assertDoesNotExist()
     assertEquals(1, taps)
   }
 
   @Test
   fun content_hasDesignPadding_14dpHorizontal_12dpVertical() {
-    show(LiveUiState())
+    show(LiveUiState(listen = ListenState.Listening))
     val screen = rule.onNodeWithTag("screen_live").getUnclippedBoundsInRoot()
     val slot = rule.onNodeWithTag("live_captions_slot").getUnclippedBoundsInRoot()
     assertEquals(14.dp, slot.left - screen.left)

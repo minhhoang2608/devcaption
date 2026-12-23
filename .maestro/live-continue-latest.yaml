@@ -1,0 +1,56 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Nghe tiếp goes on with the newest saved session (the seeded "Sprint planning", 25 minutes):
+# no new row in Lịch sử, and the new captions are in its transcript.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_live"
+- assertVisible: "Bắt đầu nghe"
+- scrollUntilVisible:
+    element:
+      id: "live_continue"
+    centerElement: true
+- assertVisible: "Phiên gần nhất"
+- assertVisible:
+    id: "live_latest_title"
+    text: "Sprint planning"
+- tapOn:
+    id: "live_continue"
+- assertVisible: "■ Dừng nghe"
+- extendedWaitUntil:
+    visible:
+      id: "live_timer"
+      text: "● 25:.*"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "Bắt đầu nghe"
+- tapOn:
+    id: "tab_history"
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible:
+      id: "session_item_1"
+    timeout: 10000
+- assertNotVisible:
+    id: "session_item_2"
+- tapOn:
+    id: "session_item_1"
+- assertVisible:
+    id: "screen_transcript"
+- assertVisible: "Let's prepare a rollback plan for the release."
+- scrollUntilVisible:
+    element: "Can we move the release to Thursday?"
