@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -13,20 +16,29 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,14 +58,16 @@ class AppShellTest {
   private fun show(
     keys: Map<KeyService, String> = bothKeys,
     windowInsets: WindowInsets = WindowInsets(0.dp),
+    history: FakeHistoryRepository = FakeHistoryRepository(),
+    sessions: FakeSessionRepository = FakeSessionRepository(),
   ) =
     rule.setContent {
       DevCaptionTheme {
         DevCaptionAppShell(
           windowInsets = windowInsets,
           keyStore = InMemoryKeyStore(keys),
-          historyRepository = FakeHistoryRepository(),
-          sessionRepository = FakeSessionRepository(),
+          historyRepository = history,
+          sessionRepository = sessions,
         )
       }
     }
@@ -330,13 +344,126 @@ class AppShellTest {
   }
 
   @Test
-  fun translateInput_keptAfterTabSwitch() {
+  fun settings_and_stats_showBack_noTabBar() {
+    rule.setContent {
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(bothKeys),
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+          settingsContent = { open ->
+            Box(Modifier.fillMaxSize().testTag("screen_settings").clickable { open() })
+          },
+          statsContent = { Box(Modifier.fillMaxSize().testTag("screen_usage_stats")) },
+        )
+      }
+    }
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("screen_settings").assertIsDisplayed()
+    assertBackAndNoTabBar()
+    rule.onNodeWithTag("screen_settings").performClick()
+    rule.onNodeWithTag("screen_usage_stats").assertIsDisplayed()
+    assertBackAndNoTabBar()
+  }
+
+  @Test
+  fun image_showsBack_noTabBar_andBackKeepsInput() {
+    useFakeContainer()
     show()
     rule.onNodeWithTag("translate_input").performTextInput("keep me")
+    rule.onNodeWithTag("translate_pick_image").performScrollTo().performClick()
+    rule.waitForTag("image_consent_deny")
+    rule.onNodeWithTag("image_consent_deny").performClick()
+    rule.waitForTag("screen_image")
+    assertBackAndNoTabBar()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("tab_translate").assertIsDisplayed()
+    rule.onNodeWithTag("translate_input").assertTextContains("keep me")
+  }
+
+  @Test
+  fun translateInputAndResult_keptAfterTabSwitch() {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("translate_input").performTextInput("The deployment failed on staging.")
+    rule.onNodeWithTag("translate_button").performScrollTo().performClick()
+    rule.waitForTag("translate_result")
+    rule
+      .onNodeWithTag("translate_result")
+      .assertTextContains("Triển khai thất bại trên staging.", substring = true)
     rule.onNodeWithTag("tab_live").performClick()
     rule.onNodeWithTag("screen_live").assertIsDisplayed()
+    rule.onNodeWithTag("translate_result").assertDoesNotExist()
     rule.onNodeWithTag("tab_translate").performClick()
-    rule.onNodeWithText("keep me").assertIsDisplayed()
+    rule
+      .onNodeWithTag("translate_input")
+      .assertTextContains("The deployment failed on staging.", substring = true)
+    rule
+      .onNodeWithTag("translate_result")
+      .assertTextContains("Triển khai thất bại trên staging.", substring = true)
+  }
+
+  @Test
+  fun scrolledGlossary_openSettings_back_keepsTabAndScroll() {
+    useFakeContainer(extraTerms = 60)
+    show()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    val before = scrollTo("glossary_list", "glossary_row_")
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("glossary_list").assertDoesNotExist()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("screen_glossary").assertIsDisplayed()
+    rule.onNodeWithTag("tab_glossary").assertIsDisplayed()
+    assertEquals(before, visibleRows("glossary_row_"))
+  }
+
+  @Test
+  fun glossaryScroll_keptAfterTabSwitch() {
+    useFakeContainer(extraTerms = 60)
+    show()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    val before = scrollTo("glossary_list", "glossary_row_")
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("glossary_list").assertDoesNotExist()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    assertEquals(before, visibleRows("glossary_row_"))
+  }
+
+  @Test
+  fun scrolledHistory_openTranscript_back_keepsScroll() {
+    show(sessions = manySessions())
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    val before = scrollTo("sessions_list", "session_item_")
+    rule.onNodeWithTag(before.keys.elementAt(1)).performClick()
+    rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("screen_history").assertIsDisplayed()
+    assertEquals(before, visibleRows("session_item_"))
+  }
+
+  @Test
+  fun scrolledTranslations_openSettings_back_keepsQueryAndScroll() {
+    val items =
+      (1L..60L).map {
+        HistoryItem(
+          id = it,
+          source = "keep $it",
+          result = "giữ $it",
+          direction = Direction.EN_VI,
+          engine = "OpenRouter",
+          createdAt = it,
+        )
+      }
+    show(history = FakeHistoryRepository(items))
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_search").performTextInput("keep")
+    val before = scrollTo("history_list", "history_item_")
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("history_list").assertDoesNotExist()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("history_search").assertTextContains("keep")
+    assertEquals(before, visibleRows("history_item_"))
   }
 
   @Test
@@ -349,4 +476,54 @@ class AppShellTest {
     rule.onNodeWithTag("tab_history").performClick()
     rule.onNodeWithText("zzq").assertIsDisplayed()
   }
+
+  /** Every engine and repository of the app is a Fake: no network, no seeding in the background. */
+  private fun useFakeContainer(extraTerms: Int = 0) {
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    app.container = AppContainer(app, isE2E = true)
+    runBlocking {
+      repeat(extraTerms) {
+        app.container.glossaryRepository.add(GlossaryEntry(0, "term %02d".format(it), "từ $it"))
+      }
+    }
+  }
+
+  private fun manySessions(): FakeSessionRepository {
+    val start = FakeSessionRepository.FIXTURE_START_MILLIS
+    val sessions =
+      (1L..60L).map { FakeSessionRepository.Stored(it, "Họp $it", start + it * 60_000, 600) }
+    return FakeSessionRepository(FakeSessionRepository.Data(sessions, emptyList()))
+  }
+
+  private fun assertBackAndNoTabBar() {
+    rule.onNodeWithTag("action_back").assertIsDisplayed()
+    listOf("tab_translate", "tab_live", "tab_history", "tab_glossary").forEach {
+      rule.onNodeWithTag(it).assertDoesNotExist()
+    }
+  }
+
+  /** Scrolls [list] to item 30 and returns the rows on screen with their positions. */
+  private fun scrollTo(list: String, rowPrefix: String): Map<String, Float> {
+    rule.waitForTag(list)
+    rule.waitUntil(5_000) { visibleRows(rowPrefix).isNotEmpty() }
+    val top = visibleRows(rowPrefix)
+    rule.onNodeWithTag(list).performScrollToIndex(30)
+    rule.waitForIdle()
+    val scrolled = visibleRows(rowPrefix)
+    assertTrue("the list did not scroll", top.keys.first() !in scrolled)
+    return scrolled
+  }
+
+  private fun visibleRows(prefix: String): Map<String, Float> =
+    rule
+      .onAllNodes(
+        SemanticsMatcher("test tag starts with $prefix") {
+          it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+        }
+      )
+      .fetchSemanticsNodes()
+      .associate { it.config[SemanticsProperties.TestTag] to it.boundsInRoot.top }
+
+  private fun ComposeContentTestRule.waitForTag(tag: String) =
+    waitUntil(5_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 }
