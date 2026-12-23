@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -290,6 +291,10 @@ class AppShellTest {
           settingsContent = { _ -> Box(Modifier.fillMaxSize().testTag("screen_settings")) },
         )
       }
+    }
+    // The gate reads the offline settings from storage before it asks for a key.
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("screen_no_key").fetchSemanticsNodes().isNotEmpty()
     }
     rule.onNodeWithTag("screen_no_key").assertIsDisplayed()
     rule.onNodeWithText("Mở Cài đặt").assertIsDisplayed()
