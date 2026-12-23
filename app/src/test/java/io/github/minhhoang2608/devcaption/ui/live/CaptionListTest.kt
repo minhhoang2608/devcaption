@@ -131,6 +131,17 @@ class CaptionListTest {
   }
 
   @Test
+  fun maxSize_vi32_en22_notOverriddenByThemeBody() {
+    captions = listOf(fin(1))
+    viSp = 32
+    enSp = 22
+    show()
+    rule.waitForIdle()
+    assertEquals(32.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
+    assertEquals(22.sp, layout("Caption 1").layoutInput.style.fontSize)
+  }
+
+  @Test
   fun pending_showsEnglishOnly() {
     captions = listOf(fin(1, vi = null, source = null))
     show()

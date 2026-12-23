@@ -118,7 +118,7 @@ class ProcessTextCardTest {
     val text = "[VI] Run `kubectl get pods` to list them."
     show(done.copy(result = TranslateResult(text, TranslationSource.OPENROUTER)))
     val layout = resultLayout()
-    assertEquals(14.sp, layout.layoutInput.style.fontSize)
+    assertEquals(15.sp, layout.layoutInput.style.fontSize)
     val code = layout.layoutInput.text.spanStyles.single()
     assertEquals("`kubectl get pods`", text.substring(code.start, code.end))
     assertEquals(FontFamily.Monospace, code.item.fontFamily)
