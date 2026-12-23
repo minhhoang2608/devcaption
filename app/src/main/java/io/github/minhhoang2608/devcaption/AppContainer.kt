@@ -70,6 +70,7 @@ import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxKeyChecker
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxSpeechEngine
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
+import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.AppVersionInfo
 import io.github.minhhoang2608.devcaption.domain.EngineDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.Engines
@@ -314,8 +315,11 @@ class AppContainer(
   }
 
   val settingsRepository: SettingsRepository by lazy {
-    if (isE2E) FakeSettingsRepository()
-    else DataStoreSettingsRepository(appContext.settingsDataStore)
+    val stored = DataStoreSettingsRepository(appContext.settingsDataStore)
+    // The colour mode is on disk in E2E too, so a flow can restart the app and still see it.
+    if (isE2E)
+      FakeSettingsRepository(AppSettings(themeMode = stored.themeModeNow()), stored::setThemeMode)
+    else stored
   }
 
   /** Network clients; Fakes in E2E mode. */

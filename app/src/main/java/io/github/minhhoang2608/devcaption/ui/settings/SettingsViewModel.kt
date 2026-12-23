@@ -21,6 +21,7 @@ import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.domain.ThemeMode
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.keyStatus
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
@@ -67,6 +68,7 @@ enum class ModelAddError {
 
 /** Preferences and offline-pack sections of Cài đặt. */
 data class PrefsState(
+  val themeMode: ThemeMode = ThemeMode.AUTO,
   /** Saved models in try order; the first one is the main model. */
   val selectedModels: List<String> = emptyList(),
   /** `:free` models from OpenRouter that are not selected yet. */
@@ -94,6 +96,7 @@ data class PrefsState(
 
 /** Callbacks of the preferences sections. */
 class PrefsActions(
+  val onThemeMode: (ThemeMode) -> Unit = {},
   val onModelIdInput: (String) -> Unit = {},
   val onAddTypedModel: () -> Unit = {},
   val onAddCatalogModel: (String) -> Unit = {},
@@ -161,6 +164,7 @@ class SettingsViewModel(
           cur.copy(
             prefs =
               p.copy(
+                  themeMode = s.themeMode,
                   selectedModels = s.models,
                   captionViSp = s.captionSizeViSp,
                   captionEnSp = s.captionSizeEnSp,
@@ -325,6 +329,10 @@ class SettingsViewModel(
 
   fun onRemoveModel(id: String) {
     viewModelScope.launch(dispatcher) { settingsRepository.removeModel(id) }
+  }
+
+  fun onThemeMode(mode: ThemeMode) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setThemeMode(mode) }
   }
 
   fun onCaptionSize(sp: Int) {

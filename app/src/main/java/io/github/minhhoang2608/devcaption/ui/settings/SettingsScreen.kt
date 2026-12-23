@@ -70,6 +70,7 @@ fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
   LaunchedEffect(vm) { vm.loadCatalog() }
   val actions =
     PrefsActions(
+      onThemeMode = vm::onThemeMode,
       onModelIdInput = vm::onModelIdInput,
       onAddTypedModel = vm::onAddTypedModel,
       onAddCatalogModel = vm::onAddCatalogModel,
@@ -114,6 +115,7 @@ fun SettingsScreen(
         .padding(horizontal = 14.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(24.dp),
   ) {
+    AppearanceSection(state.prefs.themeMode, prefsActions.onThemeMode)
     state.keys.forEach { (service, section) ->
       KeySection(service, section, onInputChange, onSave, onCheck)
     }

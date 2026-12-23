@@ -56,9 +56,9 @@ class SettingsScreenTest {
   @Test
   fun saveKey_showsMaskedOnly() {
     show(onSave = { s -> update(s) { it.copy(input = "", masked = maskedOf(fullKey)) } })
-    rule.onNodeWithTag("key_input_openrouter").performTextInput(fullKey)
+    rule.onNodeWithTag("key_input_openrouter").performScrollTo().performTextInput(fullKey)
     rule.onNodeWithTag("key_save_openrouter").performClick()
-    rule.onNodeWithTag("key_masked_openrouter").assertIsDisplayed()
+    rule.onNodeWithTag("key_masked_openrouter").performScrollTo().assertIsDisplayed()
     rule.onNodeWithText("Đã lưu: sk-…abcd").assertIsDisplayed()
     rule.onNodeWithText(fullKey).assertDoesNotExist()
   }
@@ -81,7 +81,7 @@ class SettingsScreenTest {
     update(KeyService.OPENROUTER) { it.copy(masked = "sk-…abcd", result = CheckUi.Valid) }
     update(KeyService.DEEPGRAM) { it.copy(masked = "dg-…abcd", result = CheckUi.Invalid) }
     show()
-    rule.onNodeWithText("Hợp lệ").assertIsDisplayed()
+    rule.onNodeWithText("Hợp lệ").performScrollTo().assertIsDisplayed()
     rule.onNodeWithText("API key không hợp lệ").assertExists()
     update(KeyService.OPENROUTER) { it.copy(result = CheckUi.NoNetwork) }
     rule.onNodeWithText("Không có mạng").assertExists()
@@ -93,7 +93,7 @@ class SettingsScreenTest {
   fun checking_showsProgress_andDisablesButton() {
     update(KeyService.OPENROUTER) { it.copy(masked = "sk-…abcd", checking = true) }
     show()
-    rule.onNodeWithTag("key_check_progress_openrouter").assertIsDisplayed()
+    rule.onNodeWithTag("key_check_progress_openrouter").performScrollTo().assertIsDisplayed()
     rule.onNodeWithTag("key_check_openrouter").assertIsNotEnabled()
     rule.onNodeWithTag("key_check_progress_deepgram").assertDoesNotExist()
   }
@@ -329,7 +329,7 @@ class SettingsScreenTest {
       PrefsState(selectedModels = listOf("a:free", "b:free"), catalogModels = listOf("c:free"))
     )
     val screen = rule.onNodeWithTag("screen_settings").getUnclippedBoundsInRoot()
-    val title = rule.onNodeWithText("OpenRouter").getUnclippedBoundsInRoot()
+    val title = rule.onNodeWithText("Giao diện").getUnclippedBoundsInRoot()
     assertEquals(12.dp, title.top - screen.top)
     assertEquals(14.dp, title.left - screen.left)
     val cap = rule.onNodeWithTag("pref_daily_cap").performScrollTo().getUnclippedBoundsInRoot()

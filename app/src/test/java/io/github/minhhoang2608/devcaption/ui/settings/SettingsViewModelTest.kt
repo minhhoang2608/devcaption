@@ -20,6 +20,7 @@ import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.domain.ThemeMode
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -333,6 +334,19 @@ class SettingsViewModelTest {
     assertEquals("999", formatDailyCap(999))
     assertEquals("1.234.567", formatDailyCap(1234567))
   }
+
+  @Test
+  fun themeMode_defaultsToAuto_andSelectionUpdatesRepository() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertEquals(ThemeMode.AUTO, vm.state.value.prefs.themeMode)
+      listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.AUTO).forEach {
+        vm.onThemeMode(it)
+        advanceUntilIdle()
+        assertEquals(it, repo.settings.first().themeMode)
+        assertEquals(it, vm.state.value.prefs.themeMode)
+      }
+    }
 
   @Test
   fun offlineOnly_followsRepo() =

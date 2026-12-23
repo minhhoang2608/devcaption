@@ -12,7 +12,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
+/** Keeps settings in memory. [saveThemeMode] lets the E2E build keep the mode over a restart. */
+class FakeSettingsRepository(
+  initial: AppSettings = AppSettings(),
+  private val saveThemeMode: suspend (ThemeMode) -> Unit = {},
+) : SettingsRepository {
   private val state = MutableStateFlow(initial)
   override val settings: Flow<AppSettings> = state
 
@@ -67,7 +71,10 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
   override suspend fun setShowLatency(show: Boolean) = state.update { it.copy(showLatency = show) }
 
-  override suspend fun setThemeMode(mode: ThemeMode) = state.update { it.copy(themeMode = mode) }
+  override suspend fun setThemeMode(mode: ThemeMode) {
+    state.update { it.copy(themeMode = mode) }
+    saveThemeMode(mode)
+  }
 
   override fun themeModeNow(): ThemeMode = state.value.themeMode
 

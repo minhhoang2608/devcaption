@@ -5,6 +5,9 @@ appId: io.github.minhhoang2608.devcaption
     id: "action_settings"
 - assertVisible:
     id: "screen_settings"
+- scrollUntilVisible:
+    element:
+      id: "key_input_openrouter"
 - tapOn:
     id: "key_input_openrouter"
 - inputText: "sk-test-abcd"

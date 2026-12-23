@@ -19,7 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.MainActivity
-import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.SavedModeTheme
+import kotlinx.coroutines.flow.map
 
 /**
  * Entry of the "DevCaption" item in the text-selection menu. It never returns a result, so the
@@ -38,8 +39,11 @@ class ProcessTextActivity : ComponentActivity() {
       return
     }
     vm.start(text)
+    val settings = (application as DevCaptionApp).container.settingsRepository
+    val initialMode = settings.themeModeNow()
+    val modes = settings.settings.map { it.themeMode }
     setContent {
-      DevCaptionTheme {
+      SavedModeTheme(modes, initialMode) {
         val state by vm.state.collectAsStateWithLifecycle()
         var copied by remember { mutableStateOf(false) }
         LaunchedEffect(vm) {

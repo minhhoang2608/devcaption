@@ -1,27 +1,56 @@
 package io.github.minhhoang2608.devcaption
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
-import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.SavedModeTheme
+import io.github.minhhoang2608.devcaption.ui.theme.darkDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.isDark
+import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.parseIncoming
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     installSplashScreen()
     super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
+    val settings = (application as DevCaptionApp).container.settingsRepository
+    val initialMode = settings.themeModeNow()
+    applyColorMode(initialMode.isDark(isSystemDark()))
     if (savedInstanceState == null) prefillKeysForE2e()
     if (savedInstanceState == null) handleIncoming(intent)
-    setContent { DevCaptionTheme { DevCaptionAppShell() } }
+    val modes = settings.settings.map { it.themeMode }
+    setContent { SavedModeTheme(modes, initialMode, ::applyColorMode) { DevCaptionAppShell() } }
+  }
+
+  private fun isSystemDark() =
+    resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+      Configuration.UI_MODE_NIGHT_YES
+
+  /**
+   * The parts outside Compose. Resources follow the phone, so the bar icons and the background
+   * behind the first frame are set here to match the mode of the app.
+   */
+  private fun applyColorMode(dark: Boolean) {
+    enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+      navigationBarStyle = SystemBarStyle.auto(LIGHT_NAV_SCRIM, DARK_NAV_SCRIM) { dark },
+    )
+    val colors = if (dark) darkDevCaptionColors() else lightDevCaptionColors()
+    window.setBackgroundDrawable(ColorDrawable(colors.bgMid.toArgb()))
   }
 
   /** E2E only: an in-memory write that must finish before the key gate first looks. */
@@ -65,6 +94,10 @@ class MainActivity : ComponentActivity() {
   }
 
   companion object {
+    /** The defaults of enableEdgeToEdge(), for phones with three navigation buttons. */
+    private val LIGHT_NAV_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+    private val DARK_NAV_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
     const val E2E_SHARE_TEXT = "e2e_share_text"
     const val E2E_PREFILL_KEYS = "e2e_prefill_keys"
     const val E2E_SPEECH_SCENARIO = "e2e_speech_scenario"
