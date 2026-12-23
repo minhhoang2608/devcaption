@@ -12,6 +12,7 @@ import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
+import io.github.minhhoang2608.devcaption.domain.MicPermission
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.ReadinessChecker
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -74,9 +76,12 @@ class LiveViewModel(
   private val sessions: SessionRepository? = null,
   /** Ids of sessions that were stopped and stored with at least one caption. */
   savedSessions: Flow<Long> = emptyFlow(),
+  private val micPermission: MicPermission = MicPermission { true },
 ) : ViewModel() {
   private val settingsRepository = settings
-  private val micDenied = MutableStateFlow(false)
+
+  /** Read again on every resume; the answer to the last question is in the settings. */
+  private val micGranted = MutableStateFlow(micPermission.isGranted())
   private val tabVisible = MutableStateFlow(true)
   private val idleRefreshes = MutableStateFlow(0)
 
@@ -95,12 +100,8 @@ class LiveViewModel(
   val audioLevel: StateFlow<Float> = controller.audioLevel
 
   private val base =
-    combine(controller.state, controller.elapsedSeconds, micDenied, tabVisible) {
-      listen,
-      elapsed,
-      denied,
-      visible ->
-      LiveUiState(listen, elapsed, denied, visible)
+    combine(controller.state, controller.elapsedSeconds, tabVisible) { listen, elapsed, visible ->
+      LiveUiState(listen, elapsed, tabVisible = visible)
     }
 
   private val network =
@@ -115,11 +116,14 @@ class LiveViewModel(
     }
 
   private val withSettings =
-    combine(base, controller.captions, settings.settings.onStart { emit(AppSettings()) }) {
-      ui,
-      captions,
-      s ->
+    combine(
+      base,
+      controller.captions,
+      settings.settings.onStart { emit(AppSettings()) },
+      micGranted,
+    ) { ui, captions, s, granted ->
       ui.copy(
+        micDenied = s.micDenied && !granted,
         captions = captions,
         captionSizeViSp = s.captionSizeViSp,
         captionSizeEnSp = s.captionSizeEnSp,
@@ -255,18 +259,23 @@ class LiveViewModel(
   }
 
   fun onPermissionResult(granted: Boolean) {
-    if (granted) {
-      micDenied.value = false
-      onMicGranted()
-    } else {
-      micDenied.value = true
-    }
+    micGranted.value = granted
+    viewModelScope.launch { settingsRepository.setMicDenied(!granted) }
+    if (granted) onMicGranted()
     refreshIdle()
   }
 
-  /** On resume: a grant made in system settings clears the explanation; never auto-starts. */
-  fun onPermissionChecked(granted: Boolean) {
-    if (granted) micDenied.update { false }
+  /**
+   * A grant made in system settings opens the normal screen, but never starts listening. It also
+   * clears the old answer: after an "Only this time" grant ends, the app asks again.
+   */
+  private fun refreshMic() {
+    val granted = micPermission.isGranted()
+    micGranted.value = granted
+    if (!granted) return
+    viewModelScope.launch {
+      if (settingsRepository.settings.first().micDenied) settingsRepository.setMicDenied(false)
+    }
   }
 
   /** Press-and-hold "Tôi đang nói": only meaningful while listening. */
@@ -290,7 +299,10 @@ class LiveViewModel(
 
   fun onVisibilityChanged(visible: Boolean) {
     tabVisible.value = visible
-    if (visible) refreshIdle()
+    if (visible) {
+      refreshMic()
+      refreshIdle()
+    }
   }
 
   companion object {
@@ -306,6 +318,7 @@ class LiveViewModel(
           container.readinessChecker,
           container.sessionRepository,
           container.sessionRecordingObserver.savedSessions,
+          container.micPermission,
         )
       }
     }
