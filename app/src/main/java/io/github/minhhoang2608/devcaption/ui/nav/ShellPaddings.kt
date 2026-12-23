@@ -38,7 +38,8 @@ class ShellPaddings {
     if (latest != copy) latest = copy
   }
 
-  fun of(route: String): PaddingValues = byChrome[shellChrome(route)] ?: latest
+  fun of(route: String, listening: Boolean = false): PaddingValues =
+    byChrome[shellChrome(route, listening)] ?: latest
 }
 
 /**
@@ -46,7 +47,12 @@ class ShellPaddings {
  * system bars, so they are consumed: a screen with its own top bar must not add them again.
  */
 @Composable
-fun ShellPage(route: String, paddings: ShellPaddings, content: @Composable () -> Unit) {
-  val padding = paddings.of(route)
+fun ShellPage(
+  route: String,
+  paddings: ShellPaddings,
+  listening: Boolean = false,
+  content: @Composable () -> Unit,
+) {
+  val padding = paddings.of(route, listening)
   Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content() }
 }

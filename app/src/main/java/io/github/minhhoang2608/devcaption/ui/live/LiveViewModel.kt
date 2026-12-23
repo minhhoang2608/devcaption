@@ -90,7 +90,7 @@ class LiveViewModel(
 
   /**
    * The microphone level, kept out of [state]: the recorder reports it every 100 ms, and only the
-   * level bar reads it, so a new level does not rebuild the whole screen state.
+   * level ring reads it, so a new level does not rebuild the whole screen state.
    */
   val audioLevel: StateFlow<Float> = controller.audioLevel
 
