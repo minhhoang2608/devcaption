@@ -123,6 +123,7 @@ class ImageProcessingCardTest {
           state = screen.value,
           snackbarHostState = snackbar,
           onCancel = {},
+          onSwap = {},
           onCopy = {},
           onPickAnother = {},
         )

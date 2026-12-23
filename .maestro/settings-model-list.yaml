@@ -39,29 +39,18 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible:
     id: "screen_settings_models"
 - assertVisible: "Model dịch"
-- assertVisible: "Đang dùng"
-# By ID.
-- tapOn:
-    id: "model_add_open"
-- assertVisible:
-    id: "model_sheet"
+- scrollUntilVisible:
+    element:
+      id: "pref_model_id_input"
 - tapOn:
     id: "pref_model_id_input"
 - inputText: "openai/gpt-4o-mini"
 - hideKeyboard
 - tapOn:
     id: "pref_model_add"
-- extendedWaitUntil:
-    notVisible:
-      id: "model_sheet"
-    timeout: 10000
 - assertVisible:
     id: "pref_model_1"
 - assertVisible: "openai/gpt-4o-mini"
-- assertVisible: "Dự phòng"
-# An unknown ID and one that is already there keep the sheet open.
-- tapOn:
-    id: "model_add_open"
 - tapOn:
     id: "pref_model_id_input"
 - inputText: "foo/khong-co"
@@ -70,40 +59,11 @@ appId: io.github.minhhoang2608.devcaption
     id: "pref_model_add"
 - assertVisible: "Không tìm thấy model này trên OpenRouter."
 - tapOn:
-    id: "pref_model_id_input"
-- eraseText: 20
-- inputText: "openai/gpt-4o-mini"
-- hideKeyboard
-- tapOn:
-    id: "pref_model_add"
-- assertVisible: "Model này đã có trong danh sách."
-# From the free list.
-- scrollUntilVisible:
-    element:
-      id: "pref_catalog_add_0"
-- tapOn:
-    id: "pref_catalog_add_0"
-- extendedWaitUntil:
-    notVisible:
-      id: "model_sheet"
-    timeout: 10000
+    id: "pref_model_down_0"
 - assertVisible:
-    id: "pref_model_2"
-# Order and delete.
+    id: "pref_model_remove_1"
 - tapOn:
-    id: "pref_model_menu_0"
-- tapOn: "Xuống dưới"
-- tapOn:
-    id: "pref_model_menu_1"
-- tapOn: "Xoá"
-- assertNotVisible:
-    id: "pref_model_2"
-- tapOn:
-    id: "pref_model_menu_1"
-- tapOn: "Lên trên"
-- tapOn:
-    id: "pref_model_menu_1"
-- tapOn: "Xoá"
+    id: "pref_model_remove_1"
 - assertNotVisible:
     id: "pref_model_1"
 - tapOn:

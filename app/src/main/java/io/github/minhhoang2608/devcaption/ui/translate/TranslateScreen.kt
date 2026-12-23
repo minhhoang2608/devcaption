@@ -17,11 +17,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -32,9 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.domain.TranslationSource
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 
 @Composable
 fun TranslateRoute(
@@ -43,7 +39,6 @@ fun TranslateRoute(
   onOpenImage: (String) -> Unit = {},
   pickImageRequested: Boolean = false,
   onPickImageConsumed: () -> Unit = {},
-  engineSheetRequests: Flow<Unit> = emptyFlow(),
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -89,21 +84,7 @@ fun TranslateRoute(
       pickImage()
     }
   }
-  val chipLabel =
-    stringResource(
-      when (state.chipSource) {
-        TranslationSource.OPENROUTER -> R.string.translate_engine_openrouter
-        TranslationSource.MLKIT -> R.string.translate_engine_mlkit_short
-      }
-    )
-  LaunchedEffect(chipLabel) { onTopBarChip(chipLabel) }
-  var engineSheetOpen by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(engineSheetRequests) {
-    engineSheetRequests.collect {
-      vm.onEngineSheetOpened()
-      engineSheetOpen = true
-    }
-  }
+  LaunchedEffect(state.chipSource) { onTopBarChip(state.chipSource.label) }
   LaunchedEffect(vm) {
     vm.events.collect { event ->
       when (event) {
@@ -125,6 +106,7 @@ fun TranslateRoute(
     onOpenSettings = vm::onOpenSettings,
     onKeepTermsChange = vm::onKeepTermsChange,
     onToggleFavorite = vm::onToggleFavorite,
+    onTextEngineChange = vm::onTextEngineChange,
     onTakePhoto = takePhoto,
     onPickImage = pickImage,
     onClear = vm::onClear,
@@ -133,15 +115,6 @@ fun TranslateRoute(
     onOpenRecent = vm::openRecent,
     modifier = modifier,
   )
-  if (engineSheetOpen) {
-    EngineSheet(
-      state.effectiveEngine,
-      state.offlineOnly,
-      state.usageRemaining,
-      onPick = vm::onTextEngineChange,
-      onDismiss = { engineSheetOpen = false },
-    )
-  }
 }
 
 @Composable
@@ -156,6 +129,7 @@ fun TranslateScreen(
   onOpenSettings: () -> Unit,
   onKeepTermsChange: (Boolean) -> Unit,
   onToggleFavorite: () -> Unit = {},
+  onTextEngineChange: (TextEngine) -> Unit = {},
   onTakePhoto: () -> Unit = {},
   onPickImage: () -> Unit = {},
   onClear: () -> Unit = {},
@@ -180,6 +154,8 @@ fun TranslateScreen(
           .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        // Stays until the "Dịch bằng" sheet (#448) opens from the source chip.
+        EngineSelector(state.effectiveEngine, state.offlineOnly, onTextEngineChange)
         TranslateInputCard(
           state,
           onInputChange,

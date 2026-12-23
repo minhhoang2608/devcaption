@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionContains
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -41,11 +40,9 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
-import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
-import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
@@ -56,7 +53,6 @@ import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import java.time.Duration
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -68,7 +64,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -246,8 +241,7 @@ class AppShellTest {
     rule
       .onNodeWithTag("top_chip_translate")
       .assertIsDisplayed()
-      .assertHasClickAction()
-      .assertTextEquals("OpenRouter")
+      .assertTextEquals("OpenRouter · free")
     rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
   }
 
@@ -431,8 +425,8 @@ class AppShellTest {
     rule.onNodeWithTag("screen_settings").assertExists()
   }
 
-  private fun openSettings(savedKeys: Boolean = true) {
-    useFakeContainer(savedKeys = savedKeys)
+  private fun openSettings() {
+    useFakeContainer()
     show()
     rule.onNodeWithTag("action_settings").performClick()
     rule.onNodeWithTag("screen_settings").assertIsDisplayed()
@@ -455,35 +449,6 @@ class AppShellTest {
         rule.onNodeWithTag("action_back").performClick()
         rule.onNodeWithTag("screen_settings").assertIsDisplayed()
       }
-  }
-
-  @Test
-  fun keyRow_savesThenChecksInItsSheet_andOpeningSettingsChecksNothing() {
-    openSettings(savedKeys = false)
-    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
-    val checker = app.container.keyChecker as FakeKeyChecker
-    val key = "sk-or-v1-secret-7788"
-    fun row() = rule.onNodeWithTag("key_row_openrouter").performScrollTo()
-    fun press(tag: String) {
-      rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
-      rule.waitForIdle()
-    }
-
-    row().assertTextEquals("OpenRouter", "Chưa có").performClick()
-    rule.onNodeWithTag("key_input_openrouter").performTextInput(key)
-    press("key_save_openrouter")
-    rule.onNodeWithTag("key_sheet").assertDoesNotExist()
-    row().assertTextEquals("OpenRouter", "sk-…7788", "Chưa kiểm tra")
-    assertEquals(key, runBlocking { app.container.keyStore.read(KeyService.OPENROUTER) })
-    assertEquals(emptyList<KeyService>(), checker.checked)
-
-    row().performClick()
-    rule.onNodeWithTag("key_sheet_saved_openrouter").assertTextEquals("Đã lưu: sk-…7788")
-    press("key_check_openrouter")
-    assertEquals(listOf(KeyService.OPENROUTER), checker.checked)
-    rule.onNodeWithTag("key_sheet_status_openrouter").assertTextEquals("Hợp lệ")
-    row().assertTextEquals("OpenRouter", "sk-…7788", "Hợp lệ")
-    rule.onAllNodes(hasText(key, substring = true)).assertCountEquals(0)
   }
 
   @Test
@@ -517,39 +482,14 @@ class AppShellTest {
     openSettings()
     rule.onNodeWithTag("settings_models").performScrollTo().assertTextContains("1 model")
     rule.onNodeWithTag("settings_models").performClick()
-    rule.onNodeWithTag("model_add_open").performScrollTo().performClick()
     rule.waitForTag("pref_catalog_add_0")
-    // Through semantics: a tap may miss the window of the sheet in Robolectric.
-    rule
-      .onNodeWithTag("pref_catalog_add_0")
-      .performScrollTo()
-      .performSemanticsAction(SemanticsActions.OnClick)
+    rule.onNodeWithTag("pref_catalog_add_0").performScrollTo().performClick()
     rule.waitForTag("pref_model_1")
-    rule.onNodeWithTag("model_sheet").assertDoesNotExist()
     rule.onNodeWithTag("action_back").performClick()
     rule
       .onNodeWithTag("settings_models")
       .performScrollTo()
       .assertTextContains("2 model, tự chuyển khi lỗi")
-  }
-
-  @Test
-  fun visionModels_haveTheirOwnListAndMenu() {
-    openSettings()
-    rule.onNodeWithTag("settings_vision_models").performScrollTo().performClick()
-    val main = AppSettings.DEFAULT_VISION_MODEL
-    val backup = AppSettings.DEFAULT_VISION_BACKUP_MODEL
-    rule.onNodeWithTag("pref_vision_model_0").assertTextEquals("1", main, "Đang dùng")
-    rule.onNodeWithTag("pref_vision_model_1").assertTextEquals("2", backup, "Dự phòng")
-    rule.onNodeWithTag("pref_vision_model_menu_0").performScrollTo().performClick()
-    rule.onNodeWithTag("pref_vision_model_remove_0").performClick()
-    rule.waitUntil(5_000) {
-      rule.onAllNodesWithTag("pref_vision_model_1").fetchSemanticsNodes().isEmpty()
-    }
-    rule.onNodeWithTag("pref_vision_model_0").assertTextEquals("1", backup, "Đang dùng")
-    rule.onNodeWithTag("action_back").performClick()
-    rule.onNodeWithTag("settings_vision_models").performScrollTo().assertTextContains("1 model")
-    rule.onNodeWithTag("settings_models").performScrollTo().assertTextContains("1 model")
   }
 
   @Test
@@ -715,25 +655,6 @@ class AppShellTest {
     rule.onNodeWithTag("action_back").performClick()
     rule.onNodeWithTag("tab_translate").assertIsDisplayed()
     rule.onNodeWithTag("translate_input").assertTextContains("keep me")
-  }
-
-  @Test
-  @Config(qualifiers = "w400dp-h800dp")
-  fun imageResult_putsSourceAndSwapInTheTopBar_untilTheScreenCloses() {
-    useFakeContainer()
-    show()
-    rule.onNodeWithTag("translate_pick_image").performScrollTo().performClick()
-    rule.waitForTag("image_consent_deny")
-    rule.onNodeWithTag("image_swap").assertDoesNotExist()
-    rule.onNodeWithTag("image_consent_deny").performClick()
-    waitForImageResult()
-    val inTopBar = hasAnyAncestor(hasTestTag("top_bar"))
-    rule.onNode(hasTestTag("image_source") and inTopBar).assertTextEquals("OpenRouter · free")
-    rule.onNode(hasTestTag("image_swap") and inTopBar).assertIsDisplayed().performClick()
-    waitForImageResult()
-    rule.onNodeWithTag("action_back").performClick()
-    rule.onNodeWithTag("image_swap").assertDoesNotExist()
-    rule.onNodeWithTag("image_source").assertDoesNotExist()
   }
 
   @Test
@@ -915,12 +836,12 @@ class AppShellTest {
   private fun app() = ApplicationProvider.getApplicationContext<DevCaptionApp>()
 
   /** Every engine and repository of the app is a Fake: no network, no seeding in the background. */
-  private fun useFakeContainer(extraTerms: Int = 0, savedKeys: Boolean = true) {
+  private fun useFakeContainer(extraTerms: Int = 0) {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     app.container = AppContainer(app, isE2E = true)
     runBlocking {
       // The session controller reads its own key store: without a key it stops listening at once.
-      if (savedKeys) app.container.prefillE2eKeys()
+      app.container.prefillE2eKeys()
       repeat(extraTerms) {
         app.container.glossaryRepository.add(GlossaryEntry(0, "term %02d".format(it), "từ $it"))
       }
@@ -965,13 +886,6 @@ class AppShellTest {
       )
       .fetchSemanticsNodes()
       .associate { it.config[SemanticsProperties.TestTag] to it.boundsInRoot.top }
-
-  /** The fake translator waits on the main looper, whose clock only moves when a test moves it. */
-  private fun waitForImageResult() =
-    rule.waitUntil(5_000) {
-      ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
-      rule.onAllNodesWithTag("image_result_card").fetchSemanticsNodes().isNotEmpty()
-    }
 
   private fun ComposeContentTestRule.waitForTag(tag: String) =
     waitUntil(5_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }

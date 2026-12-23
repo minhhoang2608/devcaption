@@ -39,22 +39,10 @@ appId: io.github.minhhoang2608.devcaption
     id: "image_view_overlay"
 - assertVisible:
     id: "image_overlay"
-- assertVisible: "Chạm vào một đoạn để xem chữ gốc. Chụm hai ngón để phóng to."
 - tapOn:
     id: "image_piece_0"
 - assertVisible:
     id: "image_piece_pair"
-- assertVisible: "Your session has expired.*"
-- tapOn: "Sao chép đoạn này"
-- assertVisible: "Đã sao chép"
-- extendedWaitUntil:
-    notVisible:
-      id: "image_piece_pair"
-    timeout: 10000
-# Let this message go, so the one after "Sao chép" below is a new one.
-- extendedWaitUntil:
-    notVisible: "Đã sao chép"
-    timeout: 10000
 - tapOn:
     id: "image_view_layout"
 - assertVisible: "Bố cục đơn giản"

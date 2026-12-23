@@ -9,9 +9,6 @@ import kotlinx.coroutines.flow.map
 sealed interface AddResult {
   data object Added : AddResult
 
-  /** The id is already in this list, so nothing changed. */
-  data object AlreadyInList : AddResult
-
   /** The id is not in OpenRouter's list. */
   data object NotFound : AddResult
 
@@ -46,8 +43,7 @@ interface ModelListManager {
 
   /**
    * Appends [id], picked from the free list or typed. The vision list holds two models, so there it
-   * fills or replaces the backup. An id already in the list changes nothing and gives
-   * [AddResult.AlreadyInList].
+   * fills or replaces the backup. An id already in the list changes nothing.
    */
   suspend fun add(id: String, kind: ModelListKind = ModelListKind.TRANSLATE): AddResult
 
@@ -80,11 +76,11 @@ class RealModelListManager(
   override suspend fun add(id: String, kind: ModelListKind): AddResult {
     val trimmed = id.trim()
     if (trimmed.isEmpty()) return AddResult.NotFound
-    if (trimmed in ids(kind)) return AddResult.AlreadyInList
     val ids = catalog.allModelIds() ?: return AddResult.Unverified
     if (trimmed !in ids) return AddResult.NotFound
     when (kind) {
       ModelListKind.TRANSLATE -> settings.addModel(trimmed)
+      // Refuses the main model by itself, so adding it again changes nothing.
       ModelListKind.VISION -> settings.setVisionBackupModel(trimmed)
     }
     availability.clear(trimmed)

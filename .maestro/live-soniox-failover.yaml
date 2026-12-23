@@ -18,22 +18,19 @@ appId: io.github.minhhoang2608.devcaption
     id: "screen_settings"
 - scrollUntilVisible:
     element:
-      id: "key_row_soniox"
-- tapOn:
-    id: "key_row_soniox"
+      id: "key_input_soniox"
 - tapOn:
     id: "key_input_soniox"
 - inputText: "sk-soniox-e2e-7788"
 - tapOn:
     id: "key_save_soniox"
-# Saving closes the sheet and the keyboard.
-- extendedWaitUntil:
-    notVisible:
-      id: "key_sheet"
-    timeout: 10000
+# The app hides the keyboard on save; hideKeyboard would press BACK and leave Cài đặt.
 - assertVisible:
-    id: "key_masked_soniox"
-    text: "sk-…7788"
+    id: "screen_settings"
+- scrollUntilVisible:
+    element:
+      id: "key_masked_soniox"
+- assertVisible: "Đã lưu: sk-…7788"
 - assertNotVisible: "sk-soniox-e2e-7788"
 - tapOn:
     id: "action_back"

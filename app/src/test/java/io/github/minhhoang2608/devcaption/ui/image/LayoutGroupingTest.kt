@@ -54,10 +54,4 @@ class LayoutGroupingTest {
     val colors = senderColors(listOf(msg("Sarah"), msg("Tôi"), msg("Sarah"), msg("Bob")))
     assertEquals(mapOf("Sarah" to 0, "Tôi" to 1, "Bob" to 2), colors)
   }
-
-  @Test
-  fun rightSideTakesNoColorFromTheLeft() {
-    val colors = senderColors(listOf(msg("Tôi", MessageSide.RIGHT), msg("Lan"), msg("Minh")))
-    assertEquals(mapOf("Lan" to 0, "Minh" to 1), colors)
-  }
 }

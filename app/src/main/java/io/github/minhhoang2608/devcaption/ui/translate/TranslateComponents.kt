@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +21,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -40,6 +43,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionColors
@@ -114,11 +119,107 @@ internal fun WarningLine(warning: TranslateWarning) {
   )
 }
 
+@Composable
+internal fun LanguageRow(direction: Direction, onSwap: () -> Unit) {
+  val en = stringResource(R.string.lang_en)
+  val vi = stringResource(R.string.lang_vi)
+  val (from, to) = if (direction == Direction.EN_VI) en to vi else vi to en
+  Row(
+    Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    LanguageChip(from, Modifier.weight(1f))
+    // Design `em`: a bare ⇄ glyph (18sp, primary), no button chrome, still a 48dp touch target.
+    Box(
+      Modifier.testTag("translate_swap")
+        .minimumInteractiveComponentSize()
+        .clickable(role = Role.Button, onClick = onSwap),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        stringResource(R.string.translate_swap_cd),
+        color = MaterialTheme.colorScheme.primary,
+        fontSize = 18.sp,
+      )
+    }
+    LanguageChip(to, Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun LanguageChip(label: String, modifier: Modifier) {
+  Box(
+    modifier
+      .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+      .padding(7.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+  }
+}
+
+/**
+ * "Dịch bằng" with one pill per engine (#320). [locked] ("Chỉ dùng offline" in Cài đặt) keeps ML
+ * Kit selected and disables the OpenRouter pill.
+ */
+@Composable
+internal fun EngineSelector(engine: TextEngine, locked: Boolean, onChange: (TextEngine) -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().selectableGroup().testTag("translate_engine"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Text(
+      stringResource(R.string.translate_engine_label),
+      style = MaterialTheme.typography.labelMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    EngineOption(
+      stringResource(R.string.translate_engine_openrouter),
+      "translate_engine_openrouter",
+      selected = engine == TextEngine.OPENROUTER,
+      enabled = !locked,
+      onClick = { onChange(TextEngine.OPENROUTER) },
+    )
+    EngineOption(
+      stringResource(R.string.translate_engine_mlkit),
+      "translate_engine_mlkit",
+      selected = engine == TextEngine.MLKIT,
+      enabled = true,
+      onClick = { onChange(TextEngine.MLKIT) },
+    )
+  }
+}
+
+@Composable
+private fun EngineOption(
+  label: String,
+  tag: String,
+  selected: Boolean,
+  enabled: Boolean,
+  onClick: () -> Unit,
+) {
+  ActionPill(
+    label,
+    tag,
+    Modifier.selectable(
+      selected = selected,
+      enabled = enabled,
+      role = Role.RadioButton,
+      onClick = onClick,
+    ),
+    modifier = if (enabled) Modifier else Modifier.alpha(DISABLED_ALPHA),
+    selected = selected,
+  )
+}
+
 internal const val DISABLED_ALPHA = 0.38f
 
 /**
  * Outlined result action from the design (`.btns span`): 1dp outline, 99dp radius, 12sp SemiBold,
- * at least 32dp tall, inside a 48dp touch target.
+ * at least 32dp tall, inside a 48dp touch target. [selected] fills it with `primaryContainer`, the
+ * design's "on" colour (as in the bottom navigation).
  */
 @Composable
 internal fun ActionPill(
@@ -126,6 +227,7 @@ internal fun ActionPill(
   tag: String,
   interaction: Modifier,
   modifier: Modifier = Modifier,
+  selected: Boolean = false,
 ) {
   val shape = RoundedCornerShape(99.dp)
   val scheme = MaterialTheme.colorScheme
@@ -135,6 +237,7 @@ internal fun ActionPill(
       .minimumInteractiveComponentSize()
       .heightIn(min = 32.dp)
       .clip(shape)
+      .background(if (selected) scheme.primaryContainer else Color.Transparent)
       .border(1.dp, scheme.outline, shape)
       .then(interaction)
       .padding(horizontal = 10.dp),
@@ -142,7 +245,7 @@ internal fun ActionPill(
   ) {
     Text(
       label,
-      color = scheme.onSurface,
+      color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
       fontSize = 12.sp,
       fontWeight = FontWeight.SemiBold,
       maxLines = 1,
