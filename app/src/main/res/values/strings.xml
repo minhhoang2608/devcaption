@@ -258,6 +258,14 @@
     <string name="live_speech_no_key">Chưa có API key %1$s, nhập key trong Cài đặt.</string>
     <string name="live_speech_invalid">API key %1$s không hợp lệ, kiểm tra trong Cài đặt.</string>
     <string name="live_speech_out_of_credit">Hết credit %1$s.</string>
+    <string name="key_entry_title_openrouter">Thêm API key OpenRouter để dịch hay hơn</string>
+    <string name="key_entry_title_deepgram">Thêm API key Deepgram để bắt đầu nghe</string>
+    <string name="key_entry_private">Key được mã hoá và chỉ nằm trên điện thoại này.</string>
+    <string name="key_entry_account">Tạo tài khoản %1$s miễn phí</string>
+    <string name="key_entry_steps">Mở trang tài khoản, sao chép API key rồi quay lại đây.</string>
+    <string name="key_entry_open_page">Mở trang %1$s</string>
+    <string name="key_entry_label">API key</string>
+    <string name="key_entry_save">Lưu và kiểm tra</string>
     <string name="no_key_title">Cần API key %1$s</string>
     <string name="no_key_step_create">1. Tạo tài khoản %1$s miễn phí.</string>
     <string name="no_key_step_copy">2. Sao chép API key từ trang tài khoản.</string>
