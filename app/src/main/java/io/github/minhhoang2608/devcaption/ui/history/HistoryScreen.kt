@@ -52,6 +52,8 @@ import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.groupByDay
+import io.github.minhhoang2608.devcaption.ui.components.EmptyState
+import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.components.Segment
 import io.github.minhhoang2608.devcaption.ui.components.SegmentedSelector
 import io.github.minhhoang2608.devcaption.ui.components.UndoBar
@@ -70,6 +72,8 @@ fun HistoryRoute(
   sessionRepository: SessionRepository,
   onOpenItem: (HistoryItem) -> Unit,
   onOpenSession: (Long) -> Unit,
+  onTryTranslate: () -> Unit,
+  onStartListening: () -> Unit,
   clock: Clock = (LocalContext.current.applicationContext as DevCaptionApp).container.clock,
 ) {
   val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(repository, clock))
@@ -88,11 +92,13 @@ fun HistoryRoute(
     onUndo = vm::onUndo,
     selectedTab = tab,
     onTabChange = { tab = it },
+    onTryTranslate = onTryTranslate,
     sessionsContent = {
       SessionList(
         state = sessionsState,
         onQueryChange = sessionsVm::onQueryChange,
         onOpen = onOpenSession,
+        onStartListening = onStartListening,
       )
     },
   )
@@ -110,6 +116,7 @@ fun HistoryScreen(
   modifier: Modifier = Modifier,
   selectedTab: HistoryTab = HistoryTab.Translations,
   onTabChange: (HistoryTab) -> Unit = {},
+  onTryTranslate: () -> Unit = {},
   zone: ZoneId = ZoneId.systemDefault(),
   sessionsContent: @Composable () -> Unit = {},
 ) {
@@ -156,6 +163,7 @@ fun HistoryScreen(
               onToggleFavorite,
               onOpen,
               onDelete,
+              onTryTranslate,
             )
           HistoryTab.Sessions -> sessionsContent()
         }
@@ -194,7 +202,23 @@ private fun TranslationList(
   onToggleFavorite: (Long, Boolean) -> Unit,
   onOpen: (HistoryItem) -> Unit,
   onDelete: (HistoryItem) -> Unit,
+  onTryTranslate: () -> Unit,
 ) {
+  if (state.nothingSaved) {
+    EmptyState(
+      R.drawable.ic_tab_history,
+      stringResource(R.string.history_empty_title),
+      stringResource(R.string.history_empty_body),
+      Modifier.testTag("history_empty"),
+    ) {
+      GradientPillButton(
+        stringResource(R.string.history_empty_action),
+        onTryTranslate,
+        Modifier.testTag("history_empty_action"),
+      )
+    }
+    return
+  }
   val today =
     remember(state.nowMillis, zone) {
       Instant.ofEpochMilli(state.nowMillis).atZone(zone).toLocalDate()
