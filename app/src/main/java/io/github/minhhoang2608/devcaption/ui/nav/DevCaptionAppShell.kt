@@ -102,6 +102,9 @@ fun DevCaptionAppShell(
       glossaryCsvOpen = false
       // Lịch sử switches the tab itself, which keeps its own search and scroll.
       if (it.saved != null) return@collect
+      // Opening Dịch again from Dịch would replace its back stack entry and stop the screen's
+      // updates.
+      if (navController.currentDestination?.route == TopLevelTab.Translate.route) return@collect
       // Translate is the start destination: pop everything above it (other tab, History, Settings).
       if (!navController.popBackStack(TopLevelTab.Translate.route, inclusive = false)) {
         navController.navigate(TopLevelTab.Translate.route) { launchSingleTop = true }

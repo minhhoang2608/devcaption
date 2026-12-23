@@ -30,7 +30,6 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
-import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -133,14 +132,9 @@ class EngineSheetTest {
     chip.performClick()
     waitForTag("translate_engine_mlkit")
     rule.onNodeWithTag("translate_engine_openrouter").assertIsSelected()
-    diag("open")
     rule.onNodeWithTag("translate_engine_mlkit").performClick()
     rule.waitUntil(5_000) { count("translate_engine_sheet") == 0 }
-    diag("closed")
-    // The settings are a file here, so its first value may still arrive after the tap.
-    rule.waitUntil(5_000) {
-      runCatching { rule.onNodeWithTag("top_chip_translate").assertTextEquals("ML Kit") }.isSuccess
-    }
+    rule.onNodeWithTag("top_chip_translate").assertTextEquals("ML Kit")
 
     rule.onNodeWithTag("translate_button").performScrollTo().performClick()
     waitForTag("translate_source")
@@ -149,24 +143,6 @@ class EngineSheetTest {
       "ML Kit · offline",
       source.config.getOrNull(SemanticsProperties.Text)?.single()?.text,
     )
-  }
-
-  private fun diag(step: String) {
-    rule.waitForIdle()
-    val out = java.io.FileOutputStream(java.io.FileDescriptor.out)
-    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
-    val engine =
-      kotlinx.coroutines.runBlocking {
-        app.container.settingsRepository.settings.first().textEngine
-      }
-    val tags =
-      listOf("top_chip_translate", "translate_engine_sheet", "translate_engine_mlkit").map { t ->
-        t to
-          rule.onAllNodesWithTag(t).fetchSemanticsNodes().map {
-            "${it.boundsInRoot} ${it.config.getOrNull(SemanticsProperties.Text)} sel=${it.config.getOrNull(SemanticsProperties.Selected)}"
-          }
-      }
-    out.write("DIAG $step engine=$engine $tags\n".toByteArray())
   }
 
   private fun count(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().size
