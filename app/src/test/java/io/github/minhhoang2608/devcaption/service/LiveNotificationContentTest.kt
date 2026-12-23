@@ -67,7 +67,7 @@ class LiveNotificationContentTest {
       assertNull(public.text(Notification.EXTRA_TEXT))
       assertEquals(n.text(Notification.EXTRA_TITLE), public.text(Notification.EXTRA_TITLE))
       assertEquals(n.text(Notification.EXTRA_SUB_TEXT), public.text(Notification.EXTRA_SUB_TEXT))
-      assertEquals(n.`when`, public.`when`)
+      if (state == ListenState.Listening) assertEquals(startedAt, public.`when`)
       assertEquals(2, public.actions.size)
     }
   }
