@@ -21,6 +21,8 @@ Flows that test the speech failover launch with `arguments: {e2e_speech_scenario
 
 Flows that open Dịch must launch with keys (`e2e_prefill_keys` or `save-keys`), and should wait for the first screen with `extendedWaitUntil` because a cold start after `clearState` can be slow on the CI emulator.
 
+The E2E database starts with one saved session. `arguments: {e2e_empty_sessions: "true"}` removes the saved sessions at launch, for the empty Phiên họp part (`history-empty.yaml`). Ignored outside the E2E build.
+
 Flows that open a top-bar action first (for example `action_settings`) should also launch with keys and wait for `screen_translate` before tapping.
 
 The E2E build keeps its Room database on disk (`devcaption-e2e.db`), seeded once with the "Sprint planning" fixture. `clearState` wipes it, so flows start clean, but a plain `launchApp` after `stopApp` keeps the data (see `live-session-history.yaml`). The key store is still in memory, so relaunch with `e2e_prefill_keys`.
