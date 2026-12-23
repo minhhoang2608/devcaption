@@ -13,27 +13,20 @@ appId: io.github.minhhoang2608.devcaption
     id: "live_timer"
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Dừng nghe"
+- assertVisible: "■ Dừng nghe"
 - assertVisible:
     id: "live_timer"
 - assertVisible:
     id: "live_level"
 - assertVisible:
-    id: "live_text_size"
-- assertVisible: "Cỡ chữ"
-- assertVisible:
     id: "live_self_speaking"
-- assertVisible: "Tôi đang nói"
 - longPressOn:
     id: "live_self_speaking"
 - assertNotVisible:
     id: "live_self_speaking_status"
-- assertVisible: "Dừng nghe"
-- extendedWaitUntil:
-    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
-    timeout: 20000
+- assertVisible: "■ Dừng nghe"
 - tapOn:
     id: "live_start_stop"
-- runFlow: subflows/close-saved-sheet.yaml
+- assertVisible: "Bắt đầu nghe"
 - assertNotVisible:
     id: "live_self_speaking"

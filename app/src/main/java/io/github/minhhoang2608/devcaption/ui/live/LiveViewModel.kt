@@ -31,8 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -59,7 +58,6 @@ private data class NetworkState(
 private data class IdleInfo(
   val readiness: List<ReadinessRow> = emptyList(),
   val latestSession: SessionSummary? = null,
-  val savedSession: SessionSummary? = null,
   val nowMillis: Long = 0,
 )
 
@@ -71,17 +69,12 @@ class LiveViewModel(
   clock: Clock = Clock.systemUTC(),
   rateLimiter: RateLimiter? = null,
   private val readiness: ReadinessChecker? = null,
-  private val sessions: SessionRepository? = null,
-  /** Ids of sessions that were stopped and stored with at least one caption. */
-  savedSessions: Flow<Long> = emptyFlow(),
+  sessions: SessionRepository? = null,
 ) : ViewModel() {
   private val settingsRepository = settings
   private val micDenied = MutableStateFlow(false)
   private val tabVisible = MutableStateFlow(true)
   private val idleRefreshes = MutableStateFlow(0)
-
-  /** The session of the "Đã lưu phiên" sheet; null while the sheet is closed. */
-  private val savedId = MutableStateFlow<Long?>(null)
 
   /** What a granted microphone permission starts. */
   private var onMicGranted: () -> Unit = controller::start
@@ -90,7 +83,7 @@ class LiveViewModel(
 
   /**
    * The microphone level, kept out of [state]: the recorder reports it every 100 ms, and only the
-   * level ring reads it, so a new level does not rebuild the whole screen state.
+   * level bar reads it, so a new level does not rebuild the whole screen state.
    */
   val audioLevel: StateFlow<Float> = controller.audioLevel
 
@@ -151,20 +144,13 @@ class LiveViewModel(
       daily to window
     }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private val savedSession: Flow<SessionSummary?> =
-    savedId.flatMapLatest { id ->
-      if (id == null || sessions == null) flowOf(null) else sessions.session(id).map { it?.summary }
-    }
-
   private val idle =
     combine(
         readiness?.rows ?: flowOf(emptyList<ReadinessRow>()),
         sessions?.latestSession ?: flowOf<SessionSummary?>(null),
-        savedSession,
         idleRefreshes,
-      ) { rows, latest, saved, _ ->
-        IdleInfo(rows, latest, saved, clock.millis())
+      ) { rows, latest, _ ->
+        IdleInfo(rows, latest, clock.millis())
       }
       .onStart { emit(IdleInfo()) }
 
@@ -191,7 +177,6 @@ class LiveViewModel(
         ui.copy(
           readiness = info.readiness,
           latestSession = info.latestSession,
-          savedSession = info.savedSession,
           nowMillis = info.nowMillis,
         )
       }
@@ -200,15 +185,7 @@ class LiveViewModel(
   init {
     // A session that just ended used calls, so the rows are read again.
     viewModelScope.launch {
-      controller.state.collect {
-        if (it == ListenState.Idle) refreshIdle() else savedId.value = null
-      }
-    }
-    viewModelScope.launch {
-      savedSessions.collect {
-        // Listening may already go on by the time the old session is stored.
-        if (controller.state.value == ListenState.Idle) savedId.value = it
-      }
+      controller.state.filter { it == ListenState.Idle }.collect { refreshIdle() }
     }
   }
 
@@ -226,21 +203,8 @@ class LiveViewModel(
   }
 
   /** "Nghe tiếp": goes on with the stored session [sessionId]. */
-  fun onContinue(sessionId: Long, hasPermission: Boolean) {
-    onSavedSessionClosed()
+  fun onContinue(sessionId: Long, hasPermission: Boolean) =
     withMic(hasPermission) { controller.continueSession(sessionId) }
-  }
-
-  /** "Tên phiên" in the "Đã lưu phiên" sheet; a blank name keeps the old one. */
-  fun onRenameSession(sessionId: Long, title: String) {
-    val trimmed = title.trim()
-    if (sessions == null || trimmed.isEmpty()) return
-    viewModelScope.launch { sessions.renameSession(sessionId, trimmed) }
-  }
-
-  fun onSavedSessionClosed() {
-    savedId.value = null
-  }
 
   /** The microphone row: only asks for the permission, listening does not start. */
   fun onFixMic() = requestMic {}
@@ -305,7 +269,6 @@ class LiveViewModel(
           container.rateLimiter,
           container.readinessChecker,
           container.sessionRepository,
-          container.sessionRecordingObserver.savedSessions,
         )
       }
     }

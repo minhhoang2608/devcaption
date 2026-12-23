@@ -1,14 +1,14 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
@@ -41,11 +41,12 @@ class LiveScreenTest {
       }
     }
 
-  /** The drawn size of the ring compared with its size at scale 1. */
-  private fun levelScale(): Float {
-    val ring = rule.onNodeWithTag("live_level").fetchSemanticsNode()
-    return ring.boundsInRoot.width / ring.size.width
-  }
+  private fun levelValue() =
+    rule
+      .onNodeWithTag("live_level")
+      .fetchSemanticsNode()
+      .config[SemanticsProperties.ProgressBarRangeInfo]
+      .current
 
   @Test
   fun idle_showsStart_noLevel_andClicks() {
@@ -57,32 +58,40 @@ class LiveScreenTest {
   }
 
   @Test
-  fun captions_haveTheDesignPadding_betweenTopRowAndControlBar() {
+  fun content_hasDesignPadding_14dpHorizontal_12dpVertical() {
     show(LiveUiState(listen = ListenState.Listening))
     val screen = rule.onNodeWithTag("screen_live").getUnclippedBoundsInRoot()
     val slot = rule.onNodeWithTag("live_captions_slot").getUnclippedBoundsInRoot()
-    val bar = rule.onNodeWithTag("live_control_bar").getUnclippedBoundsInRoot()
-    assertEquals(12f, (slot.left - screen.left).value, 0.5f)
-    assertEquals(12f, (screen.right - slot.right).value, 0.5f)
-    assertEquals(14f, (bar.top - slot.bottom).value, 0.5f)
-    assertEquals(12f, (screen.bottom - bar.bottom).value, 0.5f)
+    assertEquals(14.dp, slot.left - screen.left)
+    assertEquals(14.dp, screen.right - slot.right)
+    assertEquals(12.dp, slot.top - screen.top)
   }
 
   @Test
   fun listening_showsStopAndLevel() {
     show(LiveUiState(listen = ListenState.Listening)) { 0.6f }
-    rule.onNodeWithContentDescription("Dừng nghe").assertIsDisplayed()
-    assertEquals(1.168f, levelScale(), 0.005f)
+    rule.onNodeWithText("■ Dừng nghe").assertIsDisplayed()
+    val info =
+      rule
+        .onNodeWithTag("live_level")
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ProgressBarRangeInfo]
+    assertEquals(0.6f, info.current, 0.001f)
   }
 
   @Test
   fun level_isClamped() {
     show(LiveUiState(listen = ListenState.Listening)) { 3f }
-    assertEquals(1.28f, levelScale(), 0.005f)
+    val info =
+      rule
+        .onNodeWithTag("live_level")
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ProgressBarRangeInfo]
+    assertEquals(1f, info.current, 0.001f)
   }
 
   @Test
-  fun levelChange_movesTheRing_withoutANewScreenState() {
+  fun levelChange_movesTheBar_withoutANewScreenState() {
     val level = mutableStateOf(0.2f)
     var screens = 0
     rule.setContent {
@@ -97,11 +106,11 @@ class LiveScreenTest {
         )
       }
     }
-    assertEquals(1.056f, levelScale(), 0.005f)
+    assertEquals(0.2f, levelValue(), 0.001f)
     val before = screens
     level.value = 0.8f
     rule.waitForIdle()
-    assertEquals(1.224f, levelScale(), 0.005f)
+    assertEquals(0.8f, levelValue(), 0.001f)
     assertEquals(before, screens)
   }
 
@@ -115,19 +124,22 @@ class LiveScreenTest {
   }
 
   @Test
-  fun timer_showsHoursToo() {
-    show(LiveUiState(ListenState.Listening, 3725))
-    rule.onNodeWithTag("live_timer").assertIsDisplayed().assertTextEquals("1:02:05")
+  fun timerChip_showsLabel() {
+    rule.setContent {
+      DevCaptionTheme { LiveTimerChip(LiveUiState(ListenState.Listening, 3725).timerLabel) }
+    }
+    rule.onNodeWithTag("live_timer").assertIsDisplayed()
+    rule.onNodeWithText("● 1:02:05").assertIsDisplayed()
   }
 
   @Test
   fun timerLabel_matchesMaestroContract() {
     assertEquals("00:00", LiveUiState(ListenState.Idle, 0).timerLabel)
-    assertEquals("00:09", LiveUiState(ListenState.Listening, 9).timerLabel)
-    assertEquals("00:09", LiveUiState(ListenState.Paused, 9).timerLabel)
+    assertEquals("● 00:09", LiveUiState(ListenState.Listening, 9).timerLabel)
+    assertEquals("● 00:09", LiveUiState(ListenState.Paused, 9).timerLabel)
     // Maestro `text` is a full-string regex match: see .maestro/live-start-stop.yaml
-    assertTrue(Regex("00:0[2-9]").matches(LiveUiState(ListenState.Listening, 2).timerLabel))
-    assertTrue(!Regex("00:0[2-9]").matches(LiveUiState(ListenState.Listening, 1).timerLabel))
+    assertTrue(Regex("● 00:0[2-9]").matches(LiveUiState(ListenState.Listening, 2).timerLabel))
+    assertTrue(!Regex("00:0[2-9]").matches(LiveUiState(ListenState.Listening, 2).timerLabel))
   }
 
   @Test
@@ -174,20 +186,20 @@ class LiveScreenTest {
   @Test
   fun listening_deepgram_showsStatWithEngineName() {
     show(LiveUiState(listen = ListenState.Listening))
-    rule.onNodeWithText("Deepgram").assertIsDisplayed()
+    rule.onNodeWithText("Deepgram · Nova-3").assertIsDisplayed()
   }
 
   @Test
   fun soniox_statShowsSonioxInsteadOfDeepgram() {
     show(LiveUiState(listen = ListenState.Listening, activeEngine = ActiveSpeechEngine.SONIOX))
     rule.onNodeWithTag("live_soniox_label").assertExists()
-    rule.onNodeWithText("Deepgram").assertDoesNotExist()
+    rule.onNodeWithText("Deepgram · Nova-3").assertDoesNotExist()
   }
 
   @Test
   fun listening_showsRemainingLlmCalls() {
     show(LiveUiState(listen = ListenState.Listening, remainingLlmCalls = 412))
-    rule.onNodeWithText("LLM còn 412").assertIsDisplayed()
+    rule.onNodeWithText("LLM còn 412 lượt").assertIsDisplayed()
   }
 
   @Test

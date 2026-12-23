@@ -34,18 +34,12 @@ data class LiveUiState(
   val readiness: List<ReadinessRow> = emptyList(),
   /** "Phiên gần nhất"; null when no session is saved. */
   val latestSession: SessionSummary? = null,
-  /** The session that was just stopped, for the "Đã lưu phiên" sheet; null hides the sheet. */
-  val savedSession: SessionSummary? = null,
   /** When the idle screen was last refreshed; decides what "Hôm nay" is. */
   val nowMillis: Long = 0,
 ) {
   /** The shared Vietnamese caption size (16–32 sp), the same value Cài đặt edits. */
   val captionTextSizeSp: Int
     get() = captionSizeViSp
-
-  /** A speech error stays readable: the sheet never opens over it. */
-  val showSavedSession: Boolean
-    get() = savedSession != null && listen == ListenState.Idle && speechError == null
 
   /** Level for the ring: flat while the user is speaking. */
   val ringLevel: Float
@@ -84,8 +78,11 @@ data class LiveUiState(
   val keepScreenOn: Boolean
     get() = tabVisible && listen != ListenState.Idle
 
+  val showLevel: Boolean
+    get() = listen != ListenState.Idle
+
   val timerLabel: String
-    get() = formatElapsed(elapsedSeconds)
+    get() = (if (listen != ListenState.Idle) "● " else "") + formatElapsed(elapsedSeconds)
 }
 
 /** Seconds with one decimal and a Vietnamese decimal comma: 1834 ms → "1,8". */

@@ -60,6 +60,8 @@ import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
 import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
+import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
+import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
 import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
 import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
@@ -116,9 +118,7 @@ fun DevCaptionAppShell(
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
   val onImage = currentRoute == IMAGE_ROUTE
-  val listenState by liveSessionController.state.collectAsState()
-  val listening = listenState != ListenState.Idle
-  val chrome = shellChrome(currentRoute, listening)
+  val chrome = shellChrome(currentRoute)
   val onTab = chrome.isTab
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
@@ -149,6 +149,14 @@ fun DevCaptionAppShell(
                 topBarChips[currentRoute]?.let {
                   Spacer(Modifier.width(8.dp))
                   TopBarChip(it, "top_chip_translate")
+                }
+              }
+              if (currentRoute == TopLevelTab.Live.route) {
+                val listen by liveSessionController.state.collectAsState()
+                val elapsed by liveSessionController.elapsedSeconds.collectAsState()
+                if (listen != ListenState.Idle) {
+                  Spacer(Modifier.width(8.dp))
+                  LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
                 }
               }
             }
@@ -224,12 +232,9 @@ fun DevCaptionAppShell(
         }
       }
       composable(TopLevelTab.Live.route) {
-        ShellPage(TopLevelTab.Live.route, paddings, listening) {
+        ShellPage(TopLevelTab.Live.route, paddings) {
           KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
-            LiveRoute(
-              onOpenSettings = openSettings,
-              onOpenSession = { navController.navigate(transcriptRoute(it)) },
-            )
+            LiveRoute(onOpenSettings = openSettings)
           }
         }
       }
