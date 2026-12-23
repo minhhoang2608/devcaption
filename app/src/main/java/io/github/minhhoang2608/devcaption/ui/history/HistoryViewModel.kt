@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +25,8 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
   ViewModel() {
   private val query = MutableStateFlow("")
   private val favoritesOnly = MutableStateFlow(false)
+  private val deleted = MutableStateFlow<HistoryItem?>(null)
+  private var undoTimer: Job? = null
 
   val state: StateFlow<HistoryUiState> =
     combine(query, favoritesOnly) { q, f -> q to f }
@@ -30,6 +35,7 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
           HistoryUiState(query = q, favoritesOnly = f, items = it, nowMillis = clock.millis())
         }
       }
+      .combine(deleted) { state, item -> state.copy(deleted = item) }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 
   fun onQueryChange(value: String) {
@@ -44,11 +50,29 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
     viewModelScope.launch { repository.setFavorite(id, favorite) }
   }
 
-  fun onDelete(id: Long) {
-    viewModelScope.launch { repository.delete(id) }
+  /** Deletes [item] and offers to restore it for [UNDO_MILLIS]; only the last one is offered. */
+  fun onDelete(item: HistoryItem) {
+    viewModelScope.launch {
+      repository.delete(item.id)
+      undoTimer?.cancel()
+      deleted.value = item
+      undoTimer = launch {
+        delay(UNDO_MILLIS)
+        deleted.value = null
+      }
+    }
+  }
+
+  fun onUndo() {
+    val item = deleted.value ?: return
+    undoTimer?.cancel()
+    deleted.value = null
+    viewModelScope.launch { repository.restore(item) }
   }
 
   companion object {
+    const val UNDO_MILLIS = 5_000L
+
     fun factory(repository: HistoryRepository, clock: Clock): ViewModelProvider.Factory =
       viewModelFactory {
         initializer { HistoryViewModel(repository, clock) }

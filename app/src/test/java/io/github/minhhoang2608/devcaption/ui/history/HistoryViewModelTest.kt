@@ -10,14 +10,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -106,12 +111,74 @@ class HistoryViewModelTest {
       collect()
       val a = repo.add(item("alpha", 1))
       val b = repo.add(item("beta", 2))
-      vm.onDelete(a)
+      vm.onDelete(item("alpha", 1).copy(id = a))
       assertEquals(listOf(b), ids())
       val c = repo.add(item("alpha two", 3))
       vm.onQueryChange("alpha")
       assertEquals(listOf(c), ids())
-      vm.onDelete(c)
+      vm.onDelete(item("alpha two", 3).copy(id = c))
       assertEquals(emptyList<Long>(), ids())
+    }
+
+  private fun TestScope.advance(millis: Long) {
+    advanceTimeBy(millis)
+    runCurrent()
+  }
+
+  private fun TestScope.addTwo(): Pair<HistoryItem, HistoryItem> {
+    collect()
+    backgroundScope.launch {
+      repo.add(item("one", 1).copy(favorite = true))
+      repo.add(item("two", 2))
+    }
+    runCurrent()
+    val (newest, oldest) = vm.state.value.items
+    return oldest to newest
+  }
+
+  @Test
+  fun undoIsOfferedForFiveSeconds() =
+    runTest(dispatcher) {
+      val (a, b) = addTwo()
+      vm.onDelete(a)
+      runCurrent()
+      assertEquals(listOf(b), vm.state.value.items)
+      assertEquals(a, vm.state.value.deleted)
+      advance(4_999)
+      assertEquals(a, vm.state.value.deleted)
+      advance(1)
+      assertNull(vm.state.value.deleted)
+      vm.onUndo()
+      runCurrent()
+      assertEquals(listOf(b), vm.state.value.items)
+    }
+
+  @Test
+  fun undoRestoresTheSameItemWithItsFavorite() =
+    runTest(dispatcher) {
+      val (a, b) = addTwo()
+      vm.onDelete(a)
+      advance(4_000)
+      vm.onUndo()
+      runCurrent()
+      assertNull(vm.state.value.deleted)
+      assertEquals(listOf(b, a), vm.state.value.items)
+      assertTrue(vm.state.value.items.last().favorite)
+      advance(5_000)
+      assertEquals(listOf(b, a), vm.state.value.items)
+    }
+
+  @Test
+  fun secondDeleteReplacesTheFirstAndRestartsTheTime() =
+    runTest(dispatcher) {
+      val (a, b) = addTwo()
+      vm.onDelete(a)
+      advance(3_000)
+      vm.onDelete(b)
+      advance(4_999)
+      assertEquals(b, vm.state.value.deleted)
+      vm.onUndo()
+      runCurrent()
+      assertEquals(listOf(b), vm.state.value.items)
     }
 }

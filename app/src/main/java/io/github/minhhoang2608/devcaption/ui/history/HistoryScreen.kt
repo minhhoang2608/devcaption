@@ -1,6 +1,10 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,6 +55,7 @@ import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.groupByDay
 import io.github.minhhoang2608.devcaption.ui.components.Segment
 import io.github.minhhoang2608.devcaption.ui.components.SegmentedSelector
+import io.github.minhhoang2608.devcaption.ui.components.UndoBar
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
@@ -79,6 +85,8 @@ fun HistoryRoute(
     onFavoritesOnlyChange = vm::onFavoritesOnlyChange,
     onToggleFavorite = vm::onToggleFavorite,
     onOpen = onOpenItem,
+    onDelete = vm::onDelete,
+    onUndo = vm::onUndo,
     selectedTab = tab,
     onTabChange = { tab = it },
     sessionsContent = {
@@ -99,6 +107,8 @@ fun HistoryScreen(
   onFavoritesOnlyChange: (Boolean) -> Unit,
   onToggleFavorite: (Long, Boolean) -> Unit,
   onOpen: (HistoryItem) -> Unit,
+  onDelete: (HistoryItem) -> Unit,
+  onUndo: () -> Unit,
   modifier: Modifier = Modifier,
   selectedTab: HistoryTab = HistoryTab.Translations,
   onTabChange: (HistoryTab) -> Unit = {},
@@ -109,6 +119,7 @@ fun HistoryScreen(
     modifier = modifier.semantics { testTagsAsResourceId = true }.testTag("screen_history"),
     containerColor = Color.Transparent,
     contentWindowInsets = WindowInsets(0),
+    snackbarHost = { DeletedMessage(visible = state.deleted != null, onUndo) },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
       SegmentedSelector(
@@ -146,11 +157,33 @@ fun HistoryScreen(
               onFavoritesOnlyChange,
               onToggleFavorite,
               onOpen,
+              onDelete,
             )
           HistoryTab.Sessions -> sessionsContent()
         }
       }
     }
+  }
+}
+
+@Composable
+private fun DeletedMessage(visible: Boolean, onUndo: () -> Unit) {
+  val motion = LocalMotion.current
+  val rise = with(LocalDensity.current) { MotionTokens.UndoRise.roundToPx() }
+  AnimatedVisibility(
+    visible,
+    enter =
+      fadeIn(motion.enter(MotionTokens.UNDO_MS)) +
+        slideInVertically(motion.enter(MotionTokens.UNDO_MS)) { rise },
+    exit = fadeOut(motion.enter(MotionTokens.UNDO_MS)),
+  ) {
+    UndoBar(
+      stringResource(R.string.history_deleted),
+      stringResource(R.string.history_undo),
+      onUndo,
+      actionTestTag = "history_undo",
+      modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+    )
   }
 }
 
@@ -162,6 +195,7 @@ private fun TranslationList(
   onFavoritesOnlyChange: (Boolean) -> Unit,
   onToggleFavorite: (Long, Boolean) -> Unit,
   onOpen: (HistoryItem) -> Unit,
+  onDelete: (HistoryItem) -> Unit,
 ) {
   val today =
     remember(state.nowMillis, zone) {
@@ -213,6 +247,7 @@ private fun TranslationList(
           endsCard = !flat || index == groups.lastIndex,
           onToggleFavorite,
           onOpen,
+          onDelete,
         )
       }
     }
@@ -229,22 +264,27 @@ private fun LazyListScope.rows(
   endsCard: Boolean,
   onToggleFavorite: (Long, Boolean) -> Unit,
   onOpen: (HistoryItem) -> Unit,
+  onDelete: (HistoryItem) -> Unit,
 ) {
   itemsIndexed(group.items, key = { _, item -> item.id }, contentType = { _, _ -> "row" }) {
     index,
     item ->
     val time = SessionFormat.startTime(item.createdAt, zone)
-    HistoryRow(
-      item,
-      query,
-      time =
-        if (showDay && group.day != HistoryDay.Today) "${historyDayLabel(group.day, today)}, $time"
-        else time,
-      first = startsCard && index == 0,
-      last = endsCard && index == group.items.lastIndex,
-      onOpen = { onOpen(item) },
-      onToggleFavorite = onToggleFavorite,
-    )
+    SwipeToDelete(onDelete = { onDelete(item) }) {
+      HistoryRow(
+        item,
+        query,
+        time =
+          if (showDay && group.day != HistoryDay.Today)
+            "${historyDayLabel(group.day, today)}, $time"
+          else time,
+        first = startsCard && index == 0,
+        last = endsCard && index == group.items.lastIndex,
+        onOpen = { onOpen(item) },
+        onToggleFavorite = onToggleFavorite,
+        onDelete = { onDelete(item) },
+      )
+    }
   }
 }
 
