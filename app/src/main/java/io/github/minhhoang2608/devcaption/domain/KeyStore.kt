@@ -1,5 +1,8 @@
 package io.github.minhhoang2608.devcaption.domain
 
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+
 enum class KeyService {
   OPENROUTER,
   DEEPGRAM,
@@ -18,6 +21,17 @@ interface KeyStore {
   suspend fun read(service: KeyService): String?
 
   suspend fun delete(service: KeyService)
+}
+
+/** Wraps a [KeyStore] and announces on [saves] the service of every key that was saved. */
+class ObservableKeyStore(val delegate: KeyStore) : KeyStore by delegate {
+  private val _saves = MutableSharedFlow<KeyService>(extraBufferCapacity = 8)
+  val saves: SharedFlow<KeyService> = _saves
+
+  override suspend fun save(service: KeyService, key: String) {
+    delegate.save(service, key)
+    _saves.emit(service)
+  }
 }
 
 /** First 3 characters, "…", last 4 characters. Keys shorter than 8 characters give "…" only. */

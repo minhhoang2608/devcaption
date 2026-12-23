@@ -41,3 +41,6 @@ appId: io.github.minhhoang2608.devcaption
       id: "live_start_stop"
     timeout: 10000
 - assertVisible: "Bắt đầu nghe"
+# The speech row says the same as the bar did; it is not "Sẵn sàng".
+- assertVisible: "Hết credit"
+- assertNotVisible: "Sẵn sàng"

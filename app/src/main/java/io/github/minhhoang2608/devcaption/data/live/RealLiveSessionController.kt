@@ -161,6 +161,14 @@ class RealLiveSessionController(
     keepAliveJob = null
   }
 
+  override fun clearSpeechError(service: KeyService) {
+    val error = _speechError.value ?: return
+    if (_state.value != ListenState.Idle) return
+    val engineService =
+      if (error.engine == ActiveSpeechEngine.SONIOX) KeyService.SONIOX else KeyService.DEEPGRAM
+    if (engineService == service) _speechError.value = null
+  }
+
   override fun start() {
     if (_state.value != ListenState.Idle) return
     beginSession(null)

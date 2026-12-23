@@ -93,6 +93,7 @@ import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.NoDraftTranslator
+import io.github.minhhoang2608.devcaption.domain.ObservableKeyStore
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
@@ -141,6 +142,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -304,10 +306,19 @@ class AppContainer(
   }
 
   /** Keystore-encrypted keys and DataStore settings in normal builds; Fakes in E2E. */
-  val keyStore: KeyStore by lazy {
-    if (isE2E) InMemoryKeyStore()
-    else AndroidKeyStore(appContext.secureKeysDataStore, AndroidKeystoreCipher())
+  private val observableKeyStore: ObservableKeyStore by lazy {
+    ObservableKeyStore(
+      if (isE2E) InMemoryKeyStore()
+      else AndroidKeyStore(appContext.secureKeysDataStore, AndroidKeystoreCipher())
+    )
   }
+
+  val keyStore: KeyStore
+    get() = observableKeyStore
+
+  /** The service of every key saved in Cài đặt. */
+  val keySaves: Flow<KeyService>
+    get() = observableKeyStore.saves
 
   /** E2E only: saves dummy keys so a flow can skip Cài đặt. Does nothing in normal builds. */
   suspend fun prefillE2eKeys() {

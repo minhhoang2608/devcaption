@@ -8,6 +8,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
+import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
@@ -371,6 +372,7 @@ class LiveViewModelTest {
     readiness: FakeReadinessChecker = FakeReadinessChecker(),
     sessions: FakeSessionRepository = FakeSessionRepository(),
     counter: FakeUsageCounter? = null,
+    keySaves: MutableSharedFlow<KeyService> = MutableSharedFlow(),
   ): Pair<LiveViewModel, Spy> {
     val spy = Spy(FakeLiveSessionController(backgroundScope))
     return LiveViewModel(
@@ -380,6 +382,7 @@ class LiveViewModelTest {
       clock = clock,
       readiness = readiness,
       sessions = sessions,
+      keySaves = keySaves,
     ) to spy
   }
 
@@ -608,6 +611,42 @@ class LiveViewModelTest {
         assertFalse(vm.state.value.showNoCredit)
         assertTrue(vm.state.value.showSpeechError)
       }
+    }
+
+  private val deepgramNoCredit =
+    SpeechUnavailable(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.OutOfCredit)
+
+  @Test
+  fun speechRow_saysOutOfCredit_untilANewSessionStarts() =
+    runTest(dispatcher) {
+      val (vm, spy) = idleVm()
+      runCurrent()
+      fake(spy).failSpeech(deepgramNoCredit)
+      runCurrent()
+      val row = vm.state.value.readiness[1]
+      assertFalse(row.ready)
+      assertEquals(ReadinessReason.OUT_OF_CREDIT, row.reason)
+      vm.onStartStop(true)
+      runCurrent()
+      assertTrue(vm.state.value.readiness[1].ready)
+      assertEquals(null, vm.state.value.speechError)
+    }
+
+  @Test
+  fun savingTheKey_clearsTheErrorAndTheRow_onlyForThatService() =
+    runTest(dispatcher) {
+      val saves = MutableSharedFlow<KeyService>()
+      val (vm, spy) = idleVm(keySaves = saves)
+      runCurrent()
+      fake(spy).failSpeech(deepgramNoCredit)
+      runCurrent()
+      saves.emit(KeyService.OPENROUTER)
+      runCurrent()
+      assertEquals(ReadinessReason.OUT_OF_CREDIT, vm.state.value.readiness[1].reason)
+      saves.emit(KeyService.DEEPGRAM)
+      runCurrent()
+      assertEquals(null, vm.state.value.speechError)
+      assertTrue(vm.state.value.readiness[1].ready)
     }
 
   @Test

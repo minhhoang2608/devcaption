@@ -12,4 +12,5 @@ val ReadinessReason.textRes: Int
       ReadinessReason.MIC_PERMISSION_MISSING -> R.string.live_ready_mic_missing
       ReadinessReason.KEY_MISSING -> R.string.live_ready_key_missing
       ReadinessReason.DAILY_CAP_REACHED -> R.string.live_ready_daily_cap
+      ReadinessReason.OUT_OF_CREDIT -> R.string.live_ready_out_of_credit
     }

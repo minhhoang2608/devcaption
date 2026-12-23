@@ -108,7 +108,7 @@ class ReadinessNoNetworkTest {
   @Test
   fun reasonsAreShortVietnameseTexts() {
     assertEquals(
-      listOf("Cần quyền micro", "Chưa có key", "Đã hết lượt dịch hôm nay"),
+      listOf("Cần quyền micro", "Chưa có key", "Đã hết lượt dịch hôm nay", "Hết credit"),
       ReadinessReason.entries.map { app.getString(it.textRes) },
     )
   }
