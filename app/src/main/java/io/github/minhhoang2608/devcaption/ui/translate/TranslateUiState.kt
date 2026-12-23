@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
@@ -23,7 +24,33 @@ data class TranslateUiState(
   /** History item of the shown result; null when there is none to mark as favourite. */
   val historyId: Long? = null,
   val favorite: Boolean = false,
+  /** The 3 newest saved translations. */
+  val recent: List<HistoryItem> = emptyList(),
+  val dailyCap: Int = 1000,
 ) {
+  val preferredEngine: TextEngine
+    get() = effectiveEngine
+
+  val sourceLabel: String?
+    get() = source?.label
+
+  val shareText: String?
+    get() = result.ifEmpty { null }
+
+  val usageUsed: Int
+    get() = usage?.calls ?: 0
+
+  val usageRemaining: Int
+    get() = usage?.remaining ?: dailyCap
+
+  val usageProgress: Float
+    get() =
+      if (usage == null || dailyCap <= 0) 0f
+      else (usage.calls.toFloat() / dailyCap).coerceIn(0f, 1f)
+
+  val showRecent: Boolean
+    get() = input.isEmpty() && recent.isNotEmpty()
+
   /** The engine text translation will use: ML Kit whenever "Chỉ dùng offline" is on. */
   val effectiveEngine: TextEngine
     get() = if (offlineOnly) TextEngine.MLKIT else textEngine
@@ -46,4 +73,6 @@ sealed interface TranslateEvent {
   data object Copied : TranslateEvent
 
   data object OpenSettings : TranslateEvent
+
+  data object ClipboardEmpty : TranslateEvent
 }
