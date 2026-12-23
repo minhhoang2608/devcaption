@@ -15,12 +15,19 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.nav.TopLevelTab
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -71,20 +78,32 @@ class TouchTargetAndLabelsTest {
 
   @Test fun liveIdle() = audit { BusyLiveIdle() }
 
-  @Test fun live() = audit("live_start_stop" to string(R.string.live_stop)) { BusyLive() }
+  @Test
+  fun live() =
+    audit(
+      "live_minimise" to string(R.string.live_minimise),
+      "live_start_stop" to string(R.string.live_stop),
+    ) {
+      BusyLive()
+    }
+
+  @Test fun liveCaptions() = audit { BusyLiveCaptions() }
+
+  @Test fun keyEntry_openRouter() = audit { BusyKeyEntry(KeyService.OPENROUTER) }
+
+  @Test fun keyEntry_deepgram() = audit { BusyKeyEntry(KeyService.DEEPGRAM) }
 
   @Test
   fun historyTranslations() =
     audit("history_star_1" to string(R.string.history_favorite)) { BusyHistory() }
 
-  @Test
-  fun historySessions() =
-    audit("session_rename_1" to string(R.string.session_rename)) { BusySessions() }
+  @Test fun historySessions() = audit { BusySessions() }
 
   @Test
   fun transcript() =
     audit(
       "action_back" to string(R.string.action_back),
+      "transcript_rename" to string(R.string.session_rename),
       "transcript_export" to string(R.string.transcript_export),
     ) {
       BusyTranscript()
@@ -124,24 +143,40 @@ class TouchTargetAndLabelsTest {
 
   @Test fun shell_at200Percent() = auditShell(2f)
 
-  /** Tab bar, gear and the "no key" guide, then the back button of Cài đặt. */
+  /** A session whose state only the test changes. */
+  private class StillSession(
+    override val state: MutableStateFlow<ListenState> = MutableStateFlow(ListenState.Idle),
+    override val elapsedSeconds: StateFlow<Int> = MutableStateFlow(3725),
+  ) : LiveSessionController by FakeLiveSessionController(MainScope())
+
+  /**
+   * Tab bar, gear and the page that asks for a key, the same with the bar of a running session,
+   * then the back button of Cài đặt.
+   */
   private fun auditShell(fontScale: Float) {
+    val session = StillSession()
     rule.showAt(fontScale) {
       DevCaptionAppShell(
         keyStore = InMemoryKeyStore(),
         historyRepository = FakeHistoryRepository(),
         sessionRepository = FakeSessionRepository(),
+        liveSessionController = session,
         settingsContent = { _ -> Box(Modifier.fillMaxSize().testTag("screen_settings")) },
       )
     }
     assertIconLabel("action_settings", string(R.string.action_settings))
-    // The key gate reads the keys and the offline settings before it shows the guide.
+    // The key gate reads the keys and the offline settings before it shows the page.
     rule.waitUntil(5_000) {
       rule.onAllNodesWithTag("screen_no_key").fetchSemanticsNodes().isNotEmpty()
     }
     val expected =
-      TopLevelTab.entries.map { it.testTag } + "action_settings" + "no_key_open_settings"
+      TopLevelTab.entries.map { it.testTag } +
+        listOf("action_settings", "key_entry_open_page", "key_entry_input", "key_entry_save")
     assertEquals(emptySet<String>(), expected.toSet() - rule.auditControls())
+
+    session.state.value = ListenState.Listening
+    rule.waitForIdle()
+    assertEquals(emptySet<String>(), expected.toSet() + "listening_bar" - rule.auditControls())
 
     rule.onNodeWithTag("action_settings").performClick()
     assertIconLabel("action_back", string(R.string.action_back))

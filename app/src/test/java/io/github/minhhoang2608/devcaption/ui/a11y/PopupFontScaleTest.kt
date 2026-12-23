@@ -32,9 +32,9 @@ class PopupFontScaleTest {
   @Test
   @Config(qualifiers = "w320dp-h640dp")
   fun renameDialog_saveIsReachable() {
-    rule.setContent { DevCaptionTheme { BusySessions() } }
-    rule.onNodeWithTag("session_rename_1").performClick()
-    check("session_rename_field", "session_rename_save")
+    rule.setContent { DevCaptionTheme { BusyTranscript() } }
+    rule.onNodeWithTag("transcript_rename").performClick()
+    check("session_rename_field", "session_rename_cancel", "session_rename_save")
   }
 
   @Test
@@ -47,7 +47,7 @@ class PopupFontScaleTest {
   }
 
   @Test
-  fun exportMenu_formatsAreReachable() {
+  fun exportSheet_formatsAreReachable() {
     rule.setContent { DevCaptionTheme { BusyTranscript() } }
     rule.onNodeWithTag("transcript_export").performClick()
     check("transcript_export_txt", "transcript_export_md")
