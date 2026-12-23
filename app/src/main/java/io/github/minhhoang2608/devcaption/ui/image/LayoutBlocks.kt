@@ -215,10 +215,11 @@ private fun MessageRun(run: DisplayItem.Run, senders: Map<String, Int>) {
         val name = info.sender.takeIf { k == 0 }
         val time = msg.message?.timeLine?.text
         Column(
-          Modifier.widthIn(max = maxBubble)
+          // The tag is outside the padding, so its bounds are those of the bubble.
+          Modifier.testTag("image_msg_$i")
+            .widthIn(max = maxBubble)
             .background(look.background, RoundedCornerShape(18.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
-            .testTag("image_msg_$i")
         ) {
           if (name != null || time != null) BubbleHeader(name, time, look.label, i)
           BodyText(msg.translation ?: msg.text, "image_msg_text_$i")
