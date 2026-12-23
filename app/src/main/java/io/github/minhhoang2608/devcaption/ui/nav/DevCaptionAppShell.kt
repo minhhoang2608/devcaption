@@ -74,6 +74,7 @@ import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
 import io.github.minhhoang2608.devcaption.ui.translate.EngineChip
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
+import io.github.minhhoang2608.devcaption.ui.translate.TranslateEngineSheetHost
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -117,7 +118,7 @@ fun DevCaptionAppShell(
   }
   val paddings = remember { ShellPaddings() }
   val topBarChips = remember { mutableStateMapOf<String, String>() }
-  // Taps on the source chip; one is dropped while the key entry covers Dịch.
+  // Taps on the source chip; the sheet sits outside the key gate, so none is dropped.
   val engineSheetRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
   // By back stack entry: the old image screen is still leaving when the next one opens.
   val imageBars = remember { mutableStateMapOf<String, ImageTopBar>() }
@@ -235,6 +236,14 @@ fun DevCaptionAppShell(
     ) {
       composable(TopLevelTab.Translate.route) { entry ->
         ShellPage(TopLevelTab.Translate.route, paddings) {
+          TranslateEngineSheetHost(
+            engineSheetRequests,
+            onChipLabel = {
+              // Only refresh a chip that is shown: a new user without a key sees none.
+              if (TopLevelTab.Translate.route in topBarChips)
+                topBarChips[TopLevelTab.Translate.route] = it
+            },
+          )
           KeyGate(setOf(KeyService.OPENROUTER), keyStore) {
             val handle = entry.savedStateHandle
             val pickRequested by handle.getStateFlow(PICK_IMAGE_KEY, false).collectAsState()
@@ -244,7 +253,6 @@ fun DevCaptionAppShell(
               onOpenImage = { uri -> navController.navigate(imageRoute(uri)) },
               pickImageRequested = pickRequested,
               onPickImageConsumed = { handle[PICK_IMAGE_KEY] = false },
-              engineSheetRequests = engineSheetRequests,
             )
           }
         }
