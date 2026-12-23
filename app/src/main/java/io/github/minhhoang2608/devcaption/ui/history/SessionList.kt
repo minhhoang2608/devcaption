@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.domain.highlightRanges
+import io.github.minhhoang2608.devcaption.ui.components.EmptyState
+import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.live.sessionTime
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import java.time.ZoneId
@@ -40,7 +42,24 @@ fun SessionList(
   onOpen: (Long) -> Unit,
   modifier: Modifier = Modifier,
   zone: ZoneId = ZoneId.systemDefault(),
+  onStartListening: () -> Unit = {},
 ) {
+  if (state.nothingSaved) {
+    EmptyState(
+      R.drawable.ic_tab_live,
+      stringResource(R.string.sessions_empty_title),
+      stringResource(R.string.sessions_empty_body),
+      modifier.testTag("sessions_empty"),
+    ) {
+      GradientPillButton(
+        stringResource(R.string.live_start),
+        onStartListening,
+        Modifier.testTag("sessions_empty_action"),
+        icon = R.drawable.ic_tab_live,
+      )
+    }
+    return
+  }
   Column(modifier.fillMaxSize()) {
     HistorySearchField(
       state.query,
