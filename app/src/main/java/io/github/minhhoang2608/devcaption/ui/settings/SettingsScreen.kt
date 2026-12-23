@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.ui.nav.SettingsSubScreen
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun SettingsRoute(onOpen: (SettingsSubScreen) -> Unit = {}, modifier: Modifier = Modifier) {
@@ -43,7 +45,8 @@ fun SettingsRoute(onOpen: (SettingsSubScreen) -> Unit = {}, modifier: Modifier =
   // Also after coming back from a sub-screen.
   LaunchedEffect(vm) { vm.refreshCallsToday() }
   LaunchedEffect(vm) {
-    vm.events.collect { event ->
+    // The latest event replaces the snackbar, so repeated taps don't queue them.
+    vm.events.collectLatest { event ->
       when (event) {
         SettingsEvent.VersionCopied -> snackbar.showSnackbar(copied)
       }

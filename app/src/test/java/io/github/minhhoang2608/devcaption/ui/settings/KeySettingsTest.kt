@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -269,7 +270,8 @@ class KeySettingsTest {
     }
   }
 
-  private fun texts(tag: String): List<TextLayoutResult> =
+  /** The texts in [tag], or [tag] itself, with their layouts. */
+  private fun texts(tag: String): List<Pair<SemanticsNode, TextLayoutResult>> =
     rule
       .onAllNodes(
         SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
@@ -280,15 +282,24 @@ class KeySettingsTest {
       .map { node ->
         val out = mutableListOf<TextLayoutResult>()
         node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
-        out.single()
+        node to out.single()
       }
 
   private fun assertReadable(tag: String) {
+    val box = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+    val boxTop = box.positionInRoot.y
     val texts = texts(tag)
     assertTrue("$tag has text", texts.isNotEmpty())
-    texts.forEach {
-      assertFalse("$tag is cut", it.hasVisualOverflow)
-      assertTrue("$tag longest word", it.multiParagraph.minIntrinsicWidth <= it.size.width)
+    texts.forEach { (node, layout) ->
+      // Not hasVisualOverflow: this action lays the text out again at the full available width, so
+      // it reports an overflow for every text that is narrower than its row.
+      val text = layout.multiParagraph
+      assertFalse("$tag drops lines", text.didExceedMaxLines)
+      assertTrue("$tag text height", text.height <= node.size.height + 1f)
+      assertTrue("$tag longest word", text.minIntrinsicWidth <= node.size.width)
+      val top = node.positionInRoot.y
+      assertTrue("$tag text starts inside", top >= boxTop - 1f)
+      assertTrue("$tag text ends inside", top + node.size.height <= boxTop + box.size.height + 1f)
     }
   }
 
@@ -307,7 +318,7 @@ class KeySettingsTest {
         rule.onNodeWithTag(tag).assertHeightIsAtLeast(48.dp)
         assertReadable(tag)
       }
-      fun labelColour() = texts("key_status_openrouter").single().layoutInput.style.color
+      fun labelColour() = texts("key_status_openrouter").single().second.layoutInput.style.color
       val expected =
         mapOf(
           KeyStatus.VALID to colors.onSuccess,

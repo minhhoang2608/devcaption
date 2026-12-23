@@ -331,6 +331,32 @@ class AppShellTest {
   }
 
   @Test
+  fun settingsAndItsSubScreens_startBelowTheTopBar() {
+    useFakeContainer()
+    show(windowInsets = WindowInsets(top = 24.dp))
+    rule.onNodeWithTag("action_settings").performClick()
+    fun assertStartsBelowTopBar(screen: String) {
+      rule.waitForIdle()
+      val bar = rule.onNodeWithTag("top_bar").fetchSemanticsNode().boundsInRoot
+      assertTrue("top bar has a height", bar.height > 0f)
+      // Position, not clipped bounds: the exact edge the content is laid out at.
+      assertEquals(screen, bar.bottom, topOf(screen), 0.5f)
+    }
+    assertStartsBelowTopBar("screen_settings")
+    listOf(
+        "settings_models" to "screen_settings_models",
+        "settings_pack" to "screen_settings_pack",
+        "settings_vision_models" to "screen_settings_vision_models",
+        "settings_stats" to "screen_usage_stats",
+      )
+      .forEach { (row, screen) ->
+        rule.onNodeWithTag(row).performScrollTo().performClick()
+        assertStartsBelowTopBar(screen)
+        rule.onNodeWithTag("action_back").performClick()
+      }
+  }
+
+  @Test
   fun modelAddedInTheSubScreen_isCountedInSettings() {
     openSettings()
     rule.onNodeWithTag("settings_models").performScrollTo().assertTextContains("1 model")
@@ -368,6 +394,20 @@ class AppShellTest {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     val clip = app.getSystemService(ClipboardManager::class.java).primaryClip
     assertEquals(line, clip?.getItemAt(0)?.text?.toString())
+  }
+
+  @Test
+  fun repeatedVersionTaps_doNotQueueSnackbars() {
+    openSettings()
+    rule.onNodeWithTag("settings_version").performScrollTo()
+    // The action itself: a touch would hit the snackbar, which covers the line once it shows.
+    repeat(3) {
+      rule.onNodeWithTag("settings_version").performSemanticsAction(SemanticsActions.OnClick)
+    }
+    rule.onNodeWithText("Đã sao chép").assertIsDisplayed()
+    // One short snackbar takes 4 s; three queued ones would take 12 s.
+    rule.mainClock.advanceTimeBy(6_000)
+    rule.onNodeWithText("Đã sao chép").assertDoesNotExist()
   }
 
   @Test
@@ -577,6 +617,49 @@ class AppShellTest {
     assertEquals(before, visibleRows("history_item_"))
   }
 
+  // At the end of a list there is nothing left to scroll, so a taller screen would move the rows.
+  @Test
+  fun lastGlossaryRow_openSettings_back_staysInPlace() {
+    useFakeContainer(extraTerms = 60)
+    show()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    val before = scrollTo("glossary_list", "glossary_row_", index = 65)
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("glossary_list").assertDoesNotExist()
+    rule.onNodeWithTag("action_back").performClick()
+    assertEquals(before, visibleRows("glossary_row_"))
+  }
+
+  @Test
+  fun lastSession_openTranscript_back_staysInPlace() {
+    show(sessions = manySessions())
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    val before = scrollTo("sessions_list", "session_item_", index = 59)
+    rule.onNodeWithTag(before.keys.last()).performClick()
+    rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
+    rule.onNodeWithTag("action_back").performClick()
+    assertEquals(before, visibleRows("session_item_"))
+  }
+
+  @Test
+  fun translateScrolledToTheEnd_openSettings_back_staysInPlace() {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("translate_input").performTextInput("The deployment failed on staging.")
+    rule.onNodeWithTag("translate_button").performScrollTo().performClick()
+    rule.waitForTag("translate_keep_terms")
+    val start = topOf("translate_input")
+    rule.onNodeWithTag("translate_keep_terms").performScrollTo()
+    rule.waitForIdle()
+    val before = topOf("translate_input")
+    assertTrue("Dịch did not scroll", before < start)
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("translate_input").assertDoesNotExist()
+    rule.onNodeWithTag("action_back").performClick()
+    assertEquals(before, topOf("translate_input"), 0.5f)
+  }
+
   @Test
   fun sessionsSearchQuery_keptAfterTabSwitch() {
     show()
@@ -613,17 +696,20 @@ class AppShellTest {
     }
   }
 
-  /** Scrolls [list] to item 30 and returns the rows on screen with their positions. */
-  private fun scrollTo(list: String, rowPrefix: String): Map<String, Float> {
+  /** Scrolls [list] to item [index] and returns the rows on screen with their positions. */
+  private fun scrollTo(list: String, rowPrefix: String, index: Int = 30): Map<String, Float> {
     rule.waitForTag(list)
     rule.waitUntil(5_000) { visibleRows(rowPrefix).isNotEmpty() }
     val top = visibleRows(rowPrefix)
-    rule.onNodeWithTag(list).performScrollToIndex(30)
+    rule.onNodeWithTag(list).performScrollToIndex(index)
     rule.waitForIdle()
     val scrolled = visibleRows(rowPrefix)
     assertTrue("the list did not scroll", top.keys.first() !in scrolled)
     return scrolled
   }
+
+  private fun topOf(tag: String): Float =
+    rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
   private fun visibleRows(prefix: String): Map<String, Float> =
     rule
