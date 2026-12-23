@@ -249,19 +249,6 @@ class KeyGateViewModelTest {
   }
 
   @Test
-  fun input_isKeptAfterAnError_andForgottenOnceTheKeyIsSaved() {
-    checker.result = KeyCheckResult.Invalid
-    val vm = vm(translate)
-    vm.input = typed
-    vm.saveAndCheck(or, vm.input)
-    vm.refresh()
-    assertEquals(typed, vm.input)
-    checker.result = KeyCheckResult.Valid
-    vm.saveAndCheck(or, vm.input)
-    assertEquals("", vm.input)
-  }
-
-  @Test
   fun typedKey_neverShowsInAnyStateText() {
     val seen = mutableListOf<String>()
     val slow = CompletableDeferred<KeyCheckResult>()

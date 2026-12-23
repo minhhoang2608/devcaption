@@ -100,10 +100,6 @@
     <string name="translate_engine_label">Dịch bằng</string>
     <string name="translate_engine_openrouter">OpenRouter</string>
     <string name="translate_engine_mlkit">ML Kit (offline)</string>
-    <string name="translate_engine_mlkit_short">ML Kit</string>
-    <string name="translate_engine_openrouter_info">Hiểu ngữ cảnh IT. Hôm nay còn %1$d lượt.</string>
-    <string name="translate_engine_mlkit_info">Dịch ngay trên máy, không cần mạng.</string>
-    <string name="processtext_close">Đóng</string>
     <string name="processtext_open_in_app">Mở trong app</string>
     <string name="translate_clipboard_empty">Clipboard không có chữ</string>
     <string name="translate_copied">Đã sao chép</string>
@@ -150,11 +146,6 @@
     <string name="settings_no_key">Chưa có key</string>
     <string name="settings_key_saved">Đã lưu: %1$s</string>
     <string name="pref_models_title">Model dịch</string>
-    <string name="settings_models_order">Dùng model số 1 trước, lỗi thì tự chuyển xuống dưới.</string>
-    <string name="settings_model_active">Đang dùng</string>
-    <string name="settings_model_backup">Dự phòng</string>
-    <string name="settings_model_menu">Lên, xuống hoặc xoá %1$s</string>
-    <string name="settings_model_add">Thêm model</string>
     <string name="pref_model_id_label">Thêm model theo ID</string>
     <string name="pref_model_id_placeholder">vd. openai/gpt-4o-mini</string>
     <string name="pref_model_add">Thêm</string>
@@ -169,7 +160,6 @@
     <string name="pref_model_remove">Xoá</string>
     <string name="pref_model_not_found">Không tìm thấy model này trên OpenRouter.</string>
     <string name="pref_model_unverified">Không kiểm tra được model, thử lại khi có mạng.</string>
-    <string name="pref_model_duplicate">Model này đã có trong danh sách.</string>
     <string name="pref_model_unavailable">Không còn trên OpenRouter</string>
     <string name="pref_move_up">Lên trên</string>
     <string name="pref_move_down">Xuống dưới</string>
@@ -196,7 +186,6 @@
     <string name="pack_wifi_required">Cần kết nối Wi‑Fi để tải gói dịch.</string>
     <string name="pack_failed">Tải gói thất bại, thử lại sau.</string>
     <string name="pack_download">Tải về (~30 MB, chỉ Wi‑Fi)</string>
-    <string name="pack_note">Khoảng 30 MB, chỉ tải qua Wi-Fi</string>
     <string name="pack_delete">Xoá</string>
     <string name="key_valid">Hợp lệ</string>
     <string name="key_status_missing">Chưa có</string>
@@ -266,14 +255,10 @@
     <string name="live_speech_no_key">Chưa có API key %1$s, nhập key trong Cài đặt.</string>
     <string name="live_speech_invalid">API key %1$s không hợp lệ, kiểm tra trong Cài đặt.</string>
     <string name="live_speech_out_of_credit">Hết credit %1$s.</string>
-    <string name="key_entry_title_openrouter">Thêm API key OpenRouter để dịch hay hơn</string>
-    <string name="key_entry_title_deepgram">Thêm API key Deepgram để bắt đầu nghe</string>
-    <string name="key_entry_private">Key được mã hoá và chỉ nằm trên điện thoại này.</string>
-    <string name="key_entry_account">Tạo tài khoản %1$s miễn phí</string>
-    <string name="key_entry_steps">Mở trang tài khoản, sao chép API key rồi quay lại đây.</string>
-    <string name="key_entry_open_page">Mở trang %1$s</string>
-    <string name="key_entry_label">API key</string>
-    <string name="key_entry_save">Lưu và kiểm tra</string>
+    <string name="no_key_title">Cần API key %1$s</string>
+    <string name="no_key_step_create">1. Tạo tài khoản %1$s miễn phí.</string>
+    <string name="no_key_step_copy">2. Sao chép API key từ trang tài khoản.</string>
+    <string name="no_key_step_paste">3. Dán key vào Cài đặt.</string>
     <string name="no_key_service_openrouter">OpenRouter</string>
     <string name="no_key_service_deepgram">Deepgram</string>
     <string name="no_key_open_settings">Mở Cài đặt</string>

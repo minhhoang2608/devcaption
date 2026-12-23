@@ -5,8 +5,10 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,7 +56,6 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
-import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
@@ -69,13 +71,12 @@ import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsViewModel
 import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
+import io.github.minhhoang2608.devcaption.ui.settings.VisionModelListRoute
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
-import io.github.minhhoang2608.devcaption.ui.translate.EngineChip
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -106,9 +107,6 @@ fun DevCaptionAppShell(
       glossaryCsvOpen = false
       // Lịch sử switches the tab itself, which keeps its own search and scroll.
       if (it.saved != null) return@collect
-      // Opening Dịch again from Dịch would replace its back stack entry and stop the screen's
-      // updates.
-      if (navController.currentDestination?.route == TopLevelTab.Translate.route) return@collect
       // Translate is the start destination: pop everything above it (other tab, History, Settings).
       if (!navController.popBackStack(TopLevelTab.Translate.route, inclusive = false)) {
         navController.navigate(TopLevelTab.Translate.route) { launchSingleTop = true }
@@ -117,8 +115,6 @@ fun DevCaptionAppShell(
   }
   val paddings = remember { ShellPaddings() }
   val topBarChips = remember { mutableStateMapOf<String, String>() }
-  // Taps on the source chip; one is dropped while the key entry covers Dịch.
-  val engineSheetRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
   // By back stack entry: the old image screen is still leaving when the next one opens.
   val imageBars = remember { mutableStateMapOf<String, ImageTopBar>() }
   val backStackEntry by navController.currentBackStackEntryAsState()
@@ -166,6 +162,12 @@ fun DevCaptionAppShell(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("top_bar_title"),
               )
+              if (currentRoute == TopLevelTab.Translate.route) {
+                topBarChips[currentRoute]?.let {
+                  Spacer(Modifier.width(8.dp))
+                  TopBarChip(it, "top_chip_translate")
+                }
+              }
             }
           },
           navigationIcon = {
@@ -182,11 +184,6 @@ fun DevCaptionAppShell(
             }
           },
           actions = {
-            if (currentRoute == TopLevelTab.Translate.route) {
-              topBarChips[currentRoute]?.let {
-                EngineChip(it, onClick = { engineSheetRequests.tryEmit(Unit) })
-              }
-            }
             if (onImage) imageBars[backStackEntry?.id]?.let { ImageTopBarActions(it) }
             if (currentRoute == TopLevelTab.Glossary.route) {
               IconButton(
@@ -235,7 +232,7 @@ fun DevCaptionAppShell(
     ) {
       composable(TopLevelTab.Translate.route) { entry ->
         ShellPage(TopLevelTab.Translate.route, paddings) {
-          KeyGate(setOf(KeyService.OPENROUTER), keyStore) {
+          KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
             val handle = entry.savedStateHandle
             val pickRequested by handle.getStateFlow(PICK_IMAGE_KEY, false).collectAsState()
             TranslateRoute(
@@ -244,15 +241,13 @@ fun DevCaptionAppShell(
               onOpenImage = { uri -> navController.navigate(imageRoute(uri)) },
               pickImageRequested = pickRequested,
               onPickImageConsumed = { handle[PICK_IMAGE_KEY] = false },
-              engineSheetRequests = engineSheetRequests,
             )
           }
         }
       }
       composable(TopLevelTab.Live.route) {
         ShellPage(TopLevelTab.Live.route, paddings, listening) {
-          // Without an OpenRouter key the captions are translated offline.
-          KeyGate(setOf(KeyService.DEEPGRAM), keyStore) {
+          KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
             LiveRoute(
               onOpenSettings = openSettings,
               onOpenSession = { navController.navigate(transcriptRoute(it)) },
@@ -320,12 +315,12 @@ fun DevCaptionAppShell(
       composable(STATS_ROUTE) { ShellPage(STATS_ROUTE, paddings) { statsContent() } }
       composable(SettingsSubScreen.Models.route) { entry ->
         ShellPage(SettingsSubScreen.Models.route, paddings) {
-          ModelListRoute(rememberSettingsViewModel(entry, navController), ModelListKind.TRANSLATE)
+          ModelListRoute(rememberSettingsViewModel(entry, navController))
         }
       }
       composable(SettingsSubScreen.VisionModels.route) { entry ->
         ShellPage(SettingsSubScreen.VisionModels.route, paddings) {
-          ModelListRoute(rememberSettingsViewModel(entry, navController), ModelListKind.VISION)
+          VisionModelListRoute(rememberSettingsViewModel(entry, navController))
         }
       }
       composable(SettingsSubScreen.OfflinePack.route) { entry ->

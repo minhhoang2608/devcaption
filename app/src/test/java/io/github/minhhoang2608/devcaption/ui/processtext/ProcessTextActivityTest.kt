@@ -1,20 +1,12 @@
 package io.github.minhhoang2608.devcaption.ui.processtext
 
 import android.content.Intent
-import android.view.Gravity
-import android.view.WindowManager
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.MainActivity
 import io.github.minhhoang2608.devcaption.domain.ThemeMode
@@ -29,7 +21,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -90,51 +81,18 @@ class ProcessTextActivityTest {
       ActivityScenario.launch<ProcessTextActivity>(intent("hello there")).use {
         val layouts = mutableListOf<TextLayoutResult>()
         rule
-          .onNodeWithTag("processtext_title")
+          .onNodeWithTag("processtext_source_text")
           .fetchSemanticsNode()
           .config[SemanticsActions.GetTextLayoutResult]
           .action!!
           .invoke(layouts)
-        assertEquals(darkDevCaptionScheme().onSurface, layouts.single().layoutInput.style.color)
+        assertEquals(
+          darkDevCaptionScheme().onSurfaceVariant,
+          layouts.single().layoutInput.style.color,
+        )
       }
     } finally {
       runBlocking { settings.setThemeMode(ThemeMode.AUTO) }
-    }
-  }
-
-  @Test
-  @Config(qualifiers = "w360dp-h800dp")
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun panelSitsAtTheBottom_andLeavesTheTopHalfFree() {
-    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
-    app.container = AppContainer(app, isE2E = true)
-    val long = (1..200).joinToString(" ") { "The build is flaky on CI." }
-    ActivityScenario.launch<ProcessTextActivity>(intent(long)).use { scenario ->
-      scenario.onActivity {
-        val attrs = it.window.attributes
-        assertEquals(Gravity.BOTTOM, attrs.gravity and Gravity.VERTICAL_GRAVITY_MASK)
-        assertEquals(WindowManager.LayoutParams.MATCH_PARENT, attrs.width)
-        // Only as tall as the panel, so a tap above it is outside and closes it.
-        assertEquals(WindowManager.LayoutParams.WRAP_CONTENT, attrs.height)
-      }
-      rule.waitUntil(5_000) {
-        rule.onAllNodesWithTag("processtext_result").fetchSemanticsNodes().isNotEmpty()
-      }
-      val card = rule.onNodeWithTag("processtext_card").getUnclippedBoundsInRoot()
-      val height = card.bottom - card.top
-      assertTrue("the panel is $height", height > 200.dp && height < 400.dp)
-      rule.onNodeWithTag("processtext_copy").assertIsDisplayed()
-    }
-  }
-
-  @Test
-  fun closeFinishes() {
-    ActivityScenario.launch<ProcessTextActivity>(intent("hello there")).use { scenario ->
-      lateinit var activity: ProcessTextActivity
-      scenario.onActivity { activity = it }
-      rule.onNodeWithTag("processtext_close").performClick()
-      rule.waitForIdle()
-      assertTrue(activity.isFinishing)
     }
   }
 }

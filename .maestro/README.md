@@ -10,8 +10,8 @@ maestro test .maestro             # all flows, as CI's e2e.yml does
 ```
 
 `subflows/save-keys.yaml` saves dummy OpenRouter and Deepgram keys through Cài đặt. Flows that need the
-Dịch or Trực tiếp screens run it right after `launchApp`, because those screens ask for the missing key
-until it exists. It lives in a subfolder so `maestro test .maestro` does not run it on its own.
+Dịch or Trực tiếp screens run it right after `launchApp`, because those screens show the no-key guide
+until the keys exist. It lives in a subfolder so `maestro test .maestro` does not run it on its own.
 
 Stopping a live session that has captions opens the "Đã lưu phiên" sheet over the screen. Wait for a caption before stopping, so the sheet always comes, then run `subflows/close-saved-sheet.yaml`.
 
@@ -28,7 +28,5 @@ The E2E build keeps its Room database on disk (`devcaption-e2e.db`), seeded once
 Flows never use `launchApp: clearState: true`. They start with `runFlow: subflows/reset-state.yaml` (`stopApp`, `clearState`, a short settle wait) and then a plain `launchApp`. With `clearState: true` the new process starts while the old task is still being removed and can be killed by it (logcat: `Killing …: remove task`), so the app never draws a frame. Flows that wait for `screen_translate` keep one bounded `stopApp` + `launchApp` recovery as a backstop only.
 
 Text on a clickable card (for example `session_item_<id>`) lives on child nodes: the card node has the resource id but no text, so `{id: session_item_2, text: …}` never matches. Give the text its own `testTag` (for example `session_title_<id>`) and select that.
-
-`arguments: {e2e_share_text: "…"}` stands in for "Share → DevCaption" and `{e2e_process_text: "…"}` for "DevCaption" in the text-selection menu, because Maestro cannot do either in another app. Ignored outside the E2E build.
 
 Flows that translate a picture (`translate-image.yaml`) tap `translate_pick_image`: in the E2E build the button opens the fixture image straight away (`e2e://image/fixture`), because Maestro cannot drive the system picker or camera. The steps "Đang đọc chữ…" … "Đang dịch…" last under a second there, so the flows do not wait for them; `ImageProcessingCardTest` covers them. `arguments: {e2e_image_scenario: "EMPTY"}` gives an image without text (`translate-image-no-text.yaml`).
