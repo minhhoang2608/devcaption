@@ -40,6 +40,14 @@ interface SettingsRepository {
 
   suspend fun setVisionAiConsent(consent: VisionAiConsent)
 
+  suspend fun setThemeMode(mode: ThemeMode)
+
+  /**
+   * Blocking read of the stored mode, for use before the first Compose frame. Call once in
+   * `onCreate`, never inside composition.
+   */
+  fun themeModeNow(): ThemeMode
+
   /** Blank is ignored. Setting the current backup as main swaps the two (see [VisionModels]). */
   suspend fun setVisionModel(id: String)
 

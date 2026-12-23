@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.domain.ModelList
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.TextEngine
+import io.github.minhhoang2608.devcaption.domain.ThemeMode
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.VisionModels
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +66,10 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
     state.update { it.copy(speechSource = source) }
 
   override suspend fun setShowLatency(show: Boolean) = state.update { it.copy(showLatency = show) }
+
+  override suspend fun setThemeMode(mode: ThemeMode) = state.update { it.copy(themeMode = mode) }
+
+  override fun themeModeNow(): ThemeMode = state.value.themeMode
 
   override suspend fun setVisionAiConsent(consent: VisionAiConsent) =
     state.update { it.copy(visionAiConsent = consent) }

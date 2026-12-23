@@ -19,6 +19,8 @@ data class AppSettings(
   val visionModel: String = DEFAULT_VISION_MODEL,
   /** Vision model tried when [visionModel] fails; null = none. Never equal to [visionModel]. */
   val visionBackupModel: String? = DEFAULT_VISION_BACKUP_MODEL,
+  /** Saved colour mode; [ThemeMode.AUTO] follows the system. */
+  val themeMode: ThemeMode = ThemeMode.AUTO,
 ) {
   init {
     require(models.isNotEmpty()) { "models must not be empty" }
@@ -40,6 +42,13 @@ data class AppSettings(
     const val DEFAULT_VISION_BACKUP_MODEL = "google/gemma-4-26b-a4b-it:free"
     val CAPTION_SIZE_RANGE = 16..32
   }
+}
+
+/** Colour mode picked by the user: follow the system, or force light or dark. */
+enum class ThemeMode {
+  AUTO,
+  LIGHT,
+  DARK,
 }
 
 /** The user's answer to "send images to the vision AI?". */
