@@ -112,6 +112,18 @@ class GlossaryViewModelTest {
     }
 
   @Test
+  fun prefilledTerm_isStoredWithTheChosenKind() =
+    runTest(dispatcher) {
+      collect()
+      vm.onEvent(GlossaryEvent.AddTermClicked("foobar"))
+      vm.onEvent(GlossaryEvent.KeepEnglishChanged(false))
+      vm.onEvent(GlossaryEvent.Save)
+      advanceUntilIdle()
+      val saved = repo.all().single { it.term == "foobar" }
+      assertEquals(GlossaryEntry(saved.id, "foobar", "", keepEnglish = false), saved)
+    }
+
+  @Test
   fun save_newEntry_isStoredAndEditorCloses() =
     runTest(dispatcher) {
       collect()

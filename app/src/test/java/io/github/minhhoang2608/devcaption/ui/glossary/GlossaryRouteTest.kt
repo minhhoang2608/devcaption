@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.glossary
 import android.os.Looper
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
@@ -101,6 +103,35 @@ class GlossaryRouteTest {
     rule.onNodeWithText("Thêm “foobar”").assertIsDisplayed().performClick()
     settle()
     rule.onNodeWithTag("editor_term").assertTextContains("foobar")
+  }
+
+  @Test
+  fun prefilledTerm_isSavedWithTheChosenKind() {
+    rule.setContent { DevCaptionTheme { GlossaryRoute() } }
+    search("foobar")
+    rule.onNodeWithTag("glossary_add_query").performClick()
+    settle()
+    rule.onNodeWithTag("editor_translate_vi").performScrollTo().performClick()
+    rule.onNodeWithTag("editor_translate_vi").assertIsSelected()
+    rule.onNodeWithTag("editor_save").assertIsDisplayed().performClick()
+    settle()
+    rule.onNodeWithTag("editor_save").assertDoesNotExist()
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    val saved =
+      runBlocking { app.container.glossaryRepository.all() }.single { it.term == "foobar" }
+    assertEquals(false, saved.keepEnglish)
+    rule.onNodeWithTag("glossary_row_${saved.id}").assertIsDisplayed()
+  }
+
+  @Test
+  fun entryTap_opensTheEditorWithItsValues() {
+    rule.setContent { DevCaptionTheme { GlossaryRoute() } }
+    settle()
+    row("backlog").performClick()
+    settle()
+    rule.onNodeWithText("Sửa thuật ngữ").assertIsDisplayed()
+    rule.onNodeWithTag("editor_term").assertTextContains("backlog")
+    rule.onNodeWithTag("editor_translation").assertTextContains("danh sách tồn đọng")
   }
 
   private fun rowCount() = rule.onAllNodes(hasTestTag("glossary_row_3")).fetchSemanticsNodes().size

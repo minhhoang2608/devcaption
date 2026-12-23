@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -123,6 +124,26 @@ class AppShellTest {
       .assertContentDescriptionContains("Tìm trong", substring = true)
     rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
     rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
+  }
+
+  @Test
+  fun glossaryMenu_opensTheCsvSheetWithTheRealCount() {
+    useFakeContainer(extraTerms = 1)
+    show()
+    rule.onNodeWithContentDescription("Nhập hoặc xuất CSV").assertDoesNotExist()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    rule.onNodeWithText("Bảng thuật ngữ").assertDoesNotExist()
+    rule
+      .onNodeWithContentDescription("Nhập hoặc xuất CSV")
+      .assertIsDisplayed()
+      .assertHeightIsAtLeast(48.dp)
+      .performClick()
+    rule.onNodeWithText("Bảng thuật ngữ").assertIsDisplayed()
+    rule.onNodeWithText("Nhập CSV").assertIsDisplayed()
+    rule.onNodeWithTag("glossary_export").assertTextEquals("Xuất CSV", "7 thuật ngữ")
+    // Picking an action closes the sheet.
+    rule.onNodeWithTag("glossary_import").performClick()
+    rule.onNodeWithText("Bảng thuật ngữ").assertDoesNotExist()
   }
 
   @Test
