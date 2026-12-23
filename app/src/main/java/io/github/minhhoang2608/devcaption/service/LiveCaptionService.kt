@@ -16,14 +16,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 /** Foreground service (type microphone) that keeps the live session alive in the background. */
 class LiveCaptionService : Service() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private val container
+    get() = (application as DevCaptionApp).container
+
   private val controller: LiveSessionController
-    get() = (application as DevCaptionApp).container.liveSessionController
+    get() = container.liveSessionController
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -44,7 +49,7 @@ class LiveCaptionService : Service() {
       ServiceCompat.startForeground(
         this,
         NOTIFICATION_ID,
-        buildLiveNotification(this, controller.state.value),
+        buildLiveNotification(this, controller.notificationContent(container.clock)),
         ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
       )
     } catch (e: RuntimeException) {
@@ -55,12 +60,7 @@ class LiveCaptionService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
-    when (intent?.action) {
-      ACTION_STOP -> controller.stop()
-      ACTION_TOGGLE_PAUSE ->
-        if (controller.state.value == ListenState.Paused) controller.resume()
-        else controller.pause()
-    }
+    handleLiveAction(intent?.action, controller)
     observeState()
     return START_NOT_STICKY
   }
@@ -78,16 +78,27 @@ class LiveCaptionService : Service() {
             ServiceCompat.STOP_FOREGROUND_REMOVE,
           )
           stopSelf()
-        } else {
-          NotificationManagerCompat.from(this@LiveCaptionService).apply {
-            // POST_NOTIFICATIONS denial is the expected failure here; the service keeps running.
-            runCatching {
-              @Suppress("MissingPermission")
-              notify(NOTIFICATION_ID, buildLiveNotification(this@LiveCaptionService, state))
-            }
-          }
         }
       }
+    }
+    scope.launch {
+      // Android drops notifications posted too often, so captions that arrive in between are
+      // skipped and only the newest content is posted.
+      controller.notificationUpdates(container.clock).conflate().collect { content ->
+        post(content)
+        delay(MIN_UPDATE_INTERVAL_MS)
+      }
+    }
+  }
+
+  private fun post(content: LiveNotificationContent) {
+    // Never after the end: that would bring the removed notification back.
+    if (content.state == ListenState.Idle || controller.state.value == ListenState.Idle) return
+    // POST_NOTIFICATIONS denial is the expected failure here; the service keeps running.
+    runCatching {
+      @Suppress("MissingPermission")
+      NotificationManagerCompat.from(this)
+        .notify(NOTIFICATION_ID, buildLiveNotification(this, content))
     }
   }
 
@@ -101,5 +112,6 @@ class LiveCaptionService : Service() {
     const val ACTION_STOP = "io.github.minhhoang2608.devcaption.action.STOP"
     const val ACTION_TOGGLE_PAUSE = "io.github.minhhoang2608.devcaption.action.TOGGLE_PAUSE"
     const val NOTIFICATION_ID = 58
+    private const val MIN_UPDATE_INTERVAL_MS = 500L
   }
 }

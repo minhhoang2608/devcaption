@@ -27,9 +27,14 @@ appId: io.github.minhhoang2608.devcaption
     id: "tab_history"
 - tapOn:
     id: "history_tab_sessions"
+# Row 1 is the seeded session, rows 2 and 3 are the two runs above.
 - extendedWaitUntil:
     visible:
-      id: "session_item_2"
+      id: "session_item_3"
     timeout: 10000
+- assertVisible:
+    id: "session_item_2"
+- assertVisible:
+    id: "session_item_1"
 - assertNotVisible:
-    id: "session_item_3"
+    id: "session_item_4"
