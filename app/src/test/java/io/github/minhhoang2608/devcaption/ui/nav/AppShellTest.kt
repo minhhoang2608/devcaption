@@ -426,6 +426,10 @@ class AppShellTest {
         )
       }
     }
+    // The gate reads the offline settings from storage before it asks for a key.
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("screen_no_key").fetchSemanticsNodes().isNotEmpty()
+    }
     rule.onNodeWithTag("screen_no_key").assertIsDisplayed()
     rule.onNodeWithText("Mở Cài đặt").assertIsDisplayed()
     rule.onNodeWithTag("screen_translate").assertDoesNotExist()
