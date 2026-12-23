@@ -465,11 +465,11 @@ class AppContainer(
     if (!isE2E) tempImageStore.deleteByUri(uri)
   }
 
-  /** Runs temp-file deletes off the main thread, outliving any ViewModel. */
   /** Outlives any ViewModel: the offline pack download must not stop when Cài đặt closes. */
   val offlinePackScope: CoroutineScope
     get() = appScope
 
+  /** Runs temp-file deletes off the main thread, outliving any ViewModel. */
   val imageCleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   val imageTempCleanup: suspend (ImageRef) -> Unit = { deleteTempImage(it.uri) }
