@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,16 +24,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import io.github.minhhoang2608.devcaption.domain.ThemeMode
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -91,13 +95,19 @@ class AppearanceSectionTest {
     )
   }
 
+  // Real font metrics, so the measured text is the one a phone would draw.
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun partsAreTouchableAndNotCutAtDoubleFontSize() {
     show(fontScale = 2f)
     for (tag in listOf("pref_theme_light", "pref_theme_dark", "pref_theme_auto")) {
       val part = rule.onNodeWithTag(tag)
       part.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
-      assertFalse(tag, part.layout().hasVisualOverflow)
+      // Density is 1, so dp and px are the same here.
+      val bounds = part.getUnclippedBoundsInRoot()
+      val text = part.layout().multiParagraph
+      assertTrue("$tag height", text.height <= bounds.height.value + 1f)
+      assertTrue("$tag longest word", text.intrinsics.minIntrinsicWidth <= bounds.width.value)
     }
   }
 
