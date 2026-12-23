@@ -207,9 +207,7 @@ fun DevCaptionAppShell(
         }
       }
       composable(TopLevelTab.Glossary.route) {
-        ShellPage(TopLevelTab.Glossary.route, paddings) {
-          GlossaryRoute()
-        }
+        ShellPage(TopLevelTab.Glossary.route, paddings) { GlossaryRoute() }
       }
       composable(TopLevelTab.History.route) {
         ShellPage(TopLevelTab.History.route, paddings) {
