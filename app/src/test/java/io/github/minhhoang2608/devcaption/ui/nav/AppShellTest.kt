@@ -573,39 +573,61 @@ class AppShellTest {
     )
   }
 
-  private fun diag(scrollTo: String) {
+  private fun diag(name: String, touch: Boolean, clear: Boolean) {
     useFakeContainer()
-    show()
+    if (touch)
+      androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    lateinit var fm: androidx.compose.ui.focus.FocusManager
+    lateinit var im: androidx.compose.ui.input.InputModeManager
+    lateinit var view: android.view.View
+    rule.setContent {
+      fm = androidx.compose.ui.platform.LocalFocusManager.current
+      im = androidx.compose.ui.platform.LocalInputModeManager.current
+      view = androidx.compose.ui.platform.LocalView.current
+      DevCaptionTheme {
+        DevCaptionAppShell(
+          keyStore = InMemoryKeyStore(bothKeys),
+          historyRepository = FakeHistoryRepository(),
+          sessionRepository = FakeSessionRepository(),
+        )
+      }
+    }
+    fun focus(at: String) =
+      out(
+        "$name $at mode=${im.inputMode} viewTouch=${view.isInTouchMode} " +
+          rule
+            .onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .map {
+              it.config.getOrNull(SemanticsProperties.TestTag) ?: it.config.toString().take(80)
+            }
+      )
     rule.onNodeWithTag("translate_input").performTextInput("The deployment failed on staging.")
     rule.onNodeWithTag("translate_button").performScrollTo().performClick()
     rule.waitForTag("translate_keep_terms")
+    rule.onNodeWithTag("translate_keep_terms").performScrollTo()
     rule.waitForIdle()
-    dump("$scrollTo start")
-    rule.onNodeWithTag(scrollTo).performScrollTo()
+    dump("$name before")
+    focus("before")
+    if (clear) rule.runOnIdle { fm.clearFocus(true) }
     rule.waitForIdle()
-    dump("$scrollTo before")
-    rule.mainClock.autoAdvance = false
+    focus("cleared")
     rule.onNodeWithTag("action_settings").performClick()
-    repeat(8) {
-      rule.mainClock.advanceTimeByFrame()
-      runCatching { dump("$scrollTo out$it") }
-    }
-    rule.mainClock.autoAdvance = true
     rule.waitForIdle()
-    rule.mainClock.autoAdvance = false
+    focus("settings")
     rule.onNodeWithTag("action_back").performClick()
-    repeat(8) {
-      rule.mainClock.advanceTimeByFrame()
-      runCatching { dump("$scrollTo in$it") }.onFailure { e -> out("in$it none") }
-    }
-    rule.mainClock.autoAdvance = true
     rule.waitForIdle()
-    dump("$scrollTo after")
+    focus("after")
+    dump("$name after")
   }
 
-  @Test fun diagEnd() = diag("translate_keep_terms")
+  @Test fun diagPlain() = diag("plain", touch = false, clear = false)
 
-  @Test fun diagMid() = diag("translate_result")
+  @Test fun diagTouch() = diag("touch", touch = true, clear = false)
+
+  @Test fun diagClear() = diag("clear", touch = false, clear = true)
+
+  @Test fun diagBoth() = diag("both", touch = true, clear = true)
 
   private fun topOf(tag: String): Float =
     rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
