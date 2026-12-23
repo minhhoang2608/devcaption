@@ -203,4 +203,58 @@ class ReconnectingSpeechEngineTest {
     assertEquals(listOf("kept"), made[1].frames)
     job.cancel()
   }
+
+  @Test
+  fun realDeepgramSocketReconnectsAfterServerClosesNormally() =
+    kotlinx.coroutines.runBlocking {
+      val server = okhttp3.mockwebserver.MockWebServer().also { it.start() }
+      try {
+        val second = java.util.concurrent.CompletableFuture<okhttp3.WebSocket>()
+        val first =
+          object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+              webSocket.close(1000, null) // the server ends the stream while audio is still running
+            }
+          }
+        val again =
+          object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+              second.complete(webSocket)
+            }
+          }
+        server.enqueue(okhttp3.mockwebserver.MockResponse().withWebSocketUpgrade(first))
+        server.enqueue(okhttp3.mockwebserver.MockResponse().withWebSocketUpgrade(again))
+        val keys =
+          io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore(
+            mapOf(KeyService.DEEPGRAM to "dg-test-key")
+          )
+        val engine =
+          ReconnectingSpeechEngine(
+            {
+              io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket(
+                okhttp3.OkHttpClient(),
+                keys,
+                server.url("/v1/listen"),
+              )
+            },
+            backoffMs = listOf(50),
+          )
+        val out = java.util.concurrent.LinkedBlockingQueue<SpeechEvent>()
+        val job =
+          launch(kotlinx.coroutines.Dispatchers.IO) {
+            engine.events(flow { awaitCancellation() }).collect { out.add(it) }
+          }
+        val ws = second.get(10, java.util.concurrent.TimeUnit.SECONDS)
+        ws.send(
+          io.github.minhhoang2608.devcaption.data.deepgram.results(true, "Back again", listOf(0))
+        )
+        val event = out.poll(10, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(SpeechEvent.Final("Back again", 0), event)
+        assertEquals(2, server.requestCount)
+        engine.close()
+        job.cancel()
+      } finally {
+        server.shutdown()
+      }
+    }
 }

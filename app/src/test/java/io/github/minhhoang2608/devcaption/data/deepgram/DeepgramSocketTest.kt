@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -31,10 +32,14 @@ import okio.ByteString
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Timeout(30)
@@ -385,8 +390,56 @@ class DeepgramSocketTest {
     s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
       awaitConnected()
       serverSocketFuture.get(5, TimeUnit.SECONDS).close(1000, null)
+      assertEquals(SpeechFailureKind.Network, (awaitItem() as SpeechEvent.Failed).kind)
       awaitComplete()
     }
     s.keepAlive()
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = [1000, 1001])
+  fun serverNormalCloseWhileAudioRunsYieldsRetryableFailure(code: Int) = runTest {
+    enqueueUpgrade()
+    socket().events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(code, null)
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertEquals(SpeechFailureKind.Network, failed.kind)
+      assertTrue(failed.retryable)
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun closeCalledThenServerCloses1000YieldsNoFailure() = runTest {
+    enqueueUpgrade()
+    val s = socket(interval = never)
+    s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      s.close()
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(1000, null)
+      // Any Failed here would make awaitComplete throw on the unexpected item.
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun audioCompletedThenServerCloses1000EndsCleanly() = runTest {
+    enqueueUpgrade()
+    socket().events(flowOf(ByteArray(3200))).test(timeout = 10.seconds) {
+      assertTrue(next() is ByteString)
+      assertEquals("""{"type":"CloseStream"}""", next())
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(1000, null)
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun closeFailureMapsNormalCodesByWhetherTheCloseWasAskedFor() {
+    val s = socket()
+    for (code in listOf(1000, 1001, 1005)) {
+      assertNull(s.closeFailure(code, unexpected = false), "$code expected")
+      assertNotNull(s.closeFailure(code, unexpected = true), "$code unexpected")
+    }
   }
 }

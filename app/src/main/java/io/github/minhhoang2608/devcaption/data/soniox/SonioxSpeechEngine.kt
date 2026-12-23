@@ -67,6 +67,9 @@ class SonioxSpeechEngine(
       val startMessage = startMessage(terms())
       val assembler = SonioxTranscriptAssembler()
       val done = AtomicBoolean(false)
+      // Set once our audio ended; a normal close before that was not asked for by the app.
+      val audioDone = AtomicBoolean(false)
+      fun unexpected() = !audioDone.get() && !closed
       fun finish(failure: SpeechEvent.Failed?) {
         if (!done.compareAndSet(false, true)) return
         if (failure != null) trySend(failure)
@@ -89,11 +92,11 @@ class SonioxSpeechEngine(
 
           override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             webSocket.close(code.takeIf { it in 1000..4999 && it != 1005 } ?: 1000, null)
-            finish(closeFailure(code))
+            finish(closeFailure(code, unexpected()))
           }
 
           override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            finish(closeFailure(code))
+            finish(closeFailure(code, unexpected()))
           }
 
           override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -120,6 +123,7 @@ class SonioxSpeechEngine(
             ws.send(it.toByteString())
             frames.incrementAndGet()
           }
+          audioDone.set(true)
           ws.send("") // end of audio; keep reading until `finished`
         } catch (e: kotlinx.coroutines.CancellationException) {
           throw e
@@ -154,11 +158,11 @@ class SonioxSpeechEngine(
     }
   }
 
-  private fun closeFailure(code: Int): SpeechEvent.Failed? =
+  internal fun closeFailure(code: Int, unexpected: Boolean): SpeechEvent.Failed? =
     when (code) {
       1000,
       1001,
-      1005 -> null
+      1005 -> if (unexpected) SpeechEvent.Failed("Soniox closed the connection ($code)") else null
       1008 ->
         SpeechEvent.Failed("Soniox rejected the request (1008)", SpeechFailureKind.AuthRejected)
       else -> SpeechEvent.Failed("Soniox connection closed abnormally ($code)")
