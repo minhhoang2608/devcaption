@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -52,6 +55,8 @@ import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
 import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
 import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
+import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
+import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
@@ -168,10 +173,18 @@ fun DevCaptionAppShell(
         FloatingTabBar(selected = currentTab, onSelect = { navController.switchTab(it) })
     },
   ) { padding ->
+    val motion = LocalMotion.current
+    val slidePx = with(LocalDensity.current) { MotionTokens.SubScreenSlide.roundToPx() }
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.move(pop: Boolean) =
+      navMove(initialState.destination.route, targetState.destination.route, pop)
     NavHost(
       navController = navController,
       startDestination = TopLevelTab.Translate.route,
       modifier = Modifier.padding(padding),
+      enterTransition = { navEnter(move(pop = false), motion, slidePx) },
+      exitTransition = { navExit(move(pop = false), motion, slidePx) },
+      popEnterTransition = { navEnter(move(pop = true), motion, slidePx) },
+      popExitTransition = { navExit(move(pop = true), motion, slidePx) },
     ) {
       composable(TopLevelTab.Translate.route) { entry ->
         KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {

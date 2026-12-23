@@ -1,8 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.components
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -34,14 +32,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
+import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
 
 /** One choice of a [SegmentedSelector]. */
 data class Segment<T>(val value: T, val label: String, val testTag: String)
 
-/** "Đổi ô chọn" in docs/design/README.md § Chuyển động. */
-private const val SLIDE_MS = 260
-private val SlideEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val ThumbRadius = 22.dp
 
 /**
@@ -60,7 +57,11 @@ fun <T> SegmentedSelector(
   val scheme = MaterialTheme.colorScheme
   val index = segments.indexOfFirst { it.value == selected }.coerceAtLeast(0)
   val position by
-    animateFloatAsState(index.toFloat(), tween(SLIDE_MS, easing = SlideEasing), label = "thumb")
+    animateFloatAsState(
+      index.toFloat(),
+      LocalMotion.current.move(MotionTokens.SELECT_MS),
+      label = "thumb",
+    )
   Row(
     modifier
       .fillMaxWidth()
