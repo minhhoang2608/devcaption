@@ -6,4 +6,6 @@ data class HistoryUiState(
   val query: String = "",
   val favoritesOnly: Boolean = false,
   val items: List<HistoryItem> = emptyList(),
+  /** When [items] were read; decides what "Hôm nay" is. */
+  val nowMillis: Long = 0,
 )

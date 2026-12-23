@@ -83,6 +83,8 @@ fun DevCaptionAppShell(
   val navController = rememberNavController()
   LaunchedEffect(incomingTextBus, navController) {
     incomingTextBus.pending.filterNotNull().collect {
+      // Lịch sử switches the tab itself, which keeps its own search and scroll.
+      if (it.saved != null) return@collect
       // Translate is the start destination: pop everything above it (other tab, History, Settings).
       if (!navController.popBackStack(TopLevelTab.Translate.route, inclusive = false)) {
         navController.navigate(TopLevelTab.Translate.route) { launchSingleTop = true }
@@ -211,6 +213,10 @@ fun DevCaptionAppShell(
         HistoryRoute(
           historyRepository,
           sessionRepository,
+          onOpenItem = {
+            incomingTextBus.publishSaved(it)
+            navController.switchTab(TopLevelTab.Translate)
+          },
           onOpenSession = { navController.navigate(transcriptRoute(it)) },
         )
       }

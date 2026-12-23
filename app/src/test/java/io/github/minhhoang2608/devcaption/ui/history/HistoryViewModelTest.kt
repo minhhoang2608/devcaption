@@ -3,6 +3,9 @@ package io.github.minhhoang2608.devcaption.ui.history
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.launchIn
@@ -27,7 +30,7 @@ class HistoryViewModelTest {
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(dispatcher)
-    vm = HistoryViewModel(repo)
+    vm = HistoryViewModel(repo, Clock.fixed(Instant.ofEpochMilli(1234), ZoneOffset.UTC))
   }
 
   @AfterEach
@@ -80,10 +83,21 @@ class HistoryViewModelTest {
       val a = repo.add(item("one", 1))
       repo.add(item("two", 2))
       vm.onToggleFavorite(a, true)
-      vm.onToggleFavoritesOnly()
+      vm.onFavoritesOnlyChange(true)
       assertEquals(listOf(a), ids())
+      assertEquals(true, vm.state.value.favoritesOnly)
       vm.onToggleFavorite(a, false)
       assertEquals(emptyList<Long>(), ids())
+      vm.onFavoritesOnlyChange(false)
+      assertEquals(2, ids().size)
+    }
+
+  @Test
+  fun stateCarriesTheClockTimeForTheDayGroups() =
+    runTest(dispatcher) {
+      collect()
+      advanceUntilIdle()
+      assertEquals(1234L, vm.state.value.nowMillis)
     }
 
   @Test

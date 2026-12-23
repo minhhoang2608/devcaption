@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -38,6 +39,7 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -464,6 +466,38 @@ class AppShellTest {
     rule.onNodeWithTag("action_back").performClick()
     rule.onNodeWithTag("history_search").assertTextContains("keep")
     assertEquals(before, visibleRows("history_item_"))
+  }
+
+  @Test
+  fun historyRow_opensInTranslateWithoutEngineCall_andHistoryKeepsItsSearch() {
+    useFakeContainer()
+    val saved =
+      HistoryItem(
+        id = 1,
+        source = "We will roll out later.",
+        result = "bản dịch đã lưu",
+        direction = Direction.EN_VI,
+        engine = "OpenRouter · free",
+        createdAt = 1,
+      )
+    show(history = FakeHistoryRepository(listOf(saved)))
+    rule.onNodeWithTag("translate_input").performTextInput("typed before")
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_search").performTextInput("ban dich")
+    rule.waitForTag("history_item_1")
+    rule.onNodeWithTag("history_item_1").performScrollTo().performClick()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_translate").assertIsSelected()
+    rule.onNodeWithTag("translate_input").assertTextEquals("We will roll out later.")
+    // A new translation would give the fake engine's text and be saved in the app's own history.
+    rule.onNodeWithTag("translate_result").assertTextEquals("bản dịch đã lưu")
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    assertTrue(
+      runBlocking { app.container.historyRepository.observe("", favoritesOnly = false).first() }
+        .isEmpty()
+    )
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_search").assertTextContains("ban dich")
   }
 
   @Test

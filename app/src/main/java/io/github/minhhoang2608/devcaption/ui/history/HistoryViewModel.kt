@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,14 +18,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class HistoryViewModel(private val repository: HistoryRepository) : ViewModel() {
+class HistoryViewModel(private val repository: HistoryRepository, private val clock: Clock) :
+  ViewModel() {
   private val query = MutableStateFlow("")
   private val favoritesOnly = MutableStateFlow(false)
 
   val state: StateFlow<HistoryUiState> =
     combine(query, favoritesOnly) { q, f -> q to f }
       .flatMapLatest { (q, f) ->
-        repository.observe(q, f).map { HistoryUiState(query = q, favoritesOnly = f, items = it) }
+        repository.observe(q, f).map {
+          HistoryUiState(query = q, favoritesOnly = f, items = it, nowMillis = clock.millis())
+        }
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 
@@ -32,8 +36,8 @@ class HistoryViewModel(private val repository: HistoryRepository) : ViewModel() 
     query.value = value
   }
 
-  fun onToggleFavoritesOnly() {
-    favoritesOnly.value = !favoritesOnly.value
+  fun onFavoritesOnlyChange(value: Boolean) {
+    favoritesOnly.value = value
   }
 
   fun onToggleFavorite(id: Long, favorite: Boolean) {
@@ -45,8 +49,9 @@ class HistoryViewModel(private val repository: HistoryRepository) : ViewModel() 
   }
 
   companion object {
-    fun factory(repository: HistoryRepository): ViewModelProvider.Factory = viewModelFactory {
-      initializer { HistoryViewModel(repository) }
-    }
+    fun factory(repository: HistoryRepository, clock: Clock): ViewModelProvider.Factory =
+      viewModelFactory {
+        initializer { HistoryViewModel(repository, clock) }
+      }
   }
 }

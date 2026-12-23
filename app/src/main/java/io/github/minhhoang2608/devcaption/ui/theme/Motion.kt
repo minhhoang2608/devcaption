@@ -31,6 +31,9 @@ object MotionTokens {
   const val SUB_SCREEN_OPEN_MS = 240
   const val SUB_SCREEN_BACK_MS = 180
 
+  /** The favourite or copy icon pops once. */
+  const val POP_MS = 280
+
   /** How far a sub-screen slides in from the right. */
   val SubScreenSlide = 28.dp
 
