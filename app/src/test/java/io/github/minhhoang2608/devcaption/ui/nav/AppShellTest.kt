@@ -54,6 +54,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -192,7 +193,9 @@ class AppShellTest {
     }
   }
 
+  // Legacy graphics can't tell whether a tap is inside the rounded sheet.
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun stoppedSession_isNamedInTheSheet_andOpensItsTranscript() {
     useFakeContainer()
     val container = app().container
@@ -627,7 +630,12 @@ class AppShellTest {
     assertTrue("Dịch did not scroll", before < start)
     rule.onNodeWithTag("action_settings").performClick()
     rule.onNodeWithTag("translate_input").assertDoesNotExist()
+    // Checked while the screen fades in. Without a touch screen (the mode of this test) Compose
+    // then
+    // focuses the first control and scrolls to it, which is not what is tested here.
+    rule.mainClock.autoAdvance = false
     rule.onNodeWithTag("action_back").performClick()
+    repeat(6) { rule.mainClock.advanceTimeByFrame() }
     assertEquals(before, topOf("translate_input"), 0.5f)
   }
 

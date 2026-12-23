@@ -60,6 +60,8 @@ import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
+// Legacy graphics can't tell whether a tap is inside the rounded sheet.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SavedSessionSheetTest {
   @get:Rule val rule = createComposeRule()
 
@@ -263,7 +265,6 @@ class SavedSessionSheetTest {
       }
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun doubleFont_cutsNoText_andStacksTheButtons() {
     showContent(fontScale = 2f)
     val texts = textLayouts()
