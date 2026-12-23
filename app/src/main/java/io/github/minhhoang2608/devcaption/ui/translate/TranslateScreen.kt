@@ -34,7 +34,6 @@ import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
 fun TranslateRoute(
@@ -43,7 +42,6 @@ fun TranslateRoute(
   onOpenImage: (String) -> Unit = {},
   pickImageRequested: Boolean = false,
   onPickImageConsumed: () -> Unit = {},
-  engineSheetRequests: Flow<Unit> = emptyFlow(),
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -89,21 +87,8 @@ fun TranslateRoute(
       pickImage()
     }
   }
-  val chipLabel =
-    stringResource(
-      when (state.chipSource) {
-        TranslationSource.OPENROUTER -> R.string.translate_engine_openrouter
-        TranslationSource.MLKIT -> R.string.translate_engine_mlkit_short
-      }
-    )
+  val chipLabel = chipLabel(state)
   LaunchedEffect(chipLabel) { onTopBarChip(chipLabel) }
-  var engineSheetOpen by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(engineSheetRequests) {
-    engineSheetRequests.collect {
-      vm.onEngineSheetOpened()
-      engineSheetOpen = true
-    }
-  }
   LaunchedEffect(vm) {
     vm.events.collect { event ->
       when (event) {
@@ -133,13 +118,42 @@ fun TranslateRoute(
     onOpenRecent = vm::openRecent,
     modifier = modifier,
   )
-  if (engineSheetOpen) {
+}
+
+@Composable
+private fun chipLabel(state: TranslateUiState): String =
+  stringResource(
+    when (state.chipSource) {
+      TranslationSource.OPENROUTER -> R.string.translate_engine_openrouter
+      TranslationSource.MLKIT -> R.string.translate_engine_mlkit_short
+    }
+  )
+
+/**
+ * The engine sheet of the source chip. It lives outside the key gate so the chip still works while
+ * the key entry covers Dịch (picking OpenRouter without a key, then switching back to ML Kit).
+ */
+@Composable
+fun TranslateEngineSheetHost(engineSheetRequests: Flow<Unit>, onChipLabel: (String) -> Unit) {
+  val app = LocalContext.current.applicationContext as DevCaptionApp
+  val vm: TranslateViewModel = viewModel(factory = TranslateViewModel.factory(app.container))
+  val state by vm.state.collectAsStateWithLifecycle()
+  val label = chipLabel(state)
+  LaunchedEffect(label) { onChipLabel(label) }
+  var open by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(engineSheetRequests) {
+    engineSheetRequests.collect {
+      vm.onEngineSheetOpened()
+      open = true
+    }
+  }
+  if (open) {
     EngineSheet(
       state.effectiveEngine,
       state.offlineOnly,
       state.usageRemaining,
       onPick = vm::onTextEngineChange,
-      onDismiss = { engineSheetOpen = false },
+      onDismiss = { open = false },
     )
   }
 }

@@ -30,6 +30,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -143,6 +144,53 @@ class EngineSheetTest {
       "ML Kit · offline",
       source.config.getOrNull(SemanticsProperties.Text)?.single()?.text,
     )
+  }
+
+  private fun noKeyShell(mlKit: Boolean, pack: Boolean): AppContainer {
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    val container = AppContainer(app, isE2E = true)
+    app.container = container
+    runBlocking {
+      if (mlKit) container.settingsRepository.setTextEngine(TextEngine.MLKIT)
+      if (pack) container.offlinePackManager.download()
+    }
+    rule.setContent { DevCaptionTheme { DevCaptionAppShell(keyStore = InMemoryKeyStore()) } }
+    return container
+  }
+
+  @Test
+  fun chip_switchesBackToMlKit_withoutKey() {
+    noKeyShell(mlKit = true, pack = true)
+    waitForTag("top_chip_translate")
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("top_chip_translate").assertTextEquals("ML Kit").performClick()
+    waitForTag("translate_engine_openrouter")
+    rule.onNodeWithTag("translate_engine_mlkit").assertIsSelected()
+    rule.onNodeWithTag("translate_engine_openrouter").performClick()
+    rule.waitUntil(5_000) { count("screen_no_key") > 0 }
+    rule.onNodeWithTag("screen_translate").assertDoesNotExist()
+    rule.onNodeWithTag("top_chip_translate").assertTextEquals("OpenRouter").performClick()
+    waitForTag("translate_engine_sheet")
+    rule.onNodeWithTag("translate_engine_openrouter").assertIsSelected()
+    rule.onNodeWithTag("translate_engine_mlkit").performClick()
+    rule.waitUntil(5_000) { count("screen_translate") > 0 }
+    rule.onNodeWithTag("translate_engine_sheet").assertDoesNotExist()
+    rule.onNodeWithTag("top_chip_translate").assertTextEquals("ML Kit")
+  }
+
+  @Test
+  fun chip_whileGated_mlKitWithoutPack_staysOnKeyEntry() {
+    noKeyShell(mlKit = true, pack = false)
+    waitForTag("screen_no_key")
+    rule.onNodeWithTag("screen_translate").assertDoesNotExist()
+  }
+
+  @Test
+  fun newUserWithoutKey_hasNoChip() {
+    noKeyShell(mlKit = false, pack = false)
+    waitForTag("screen_no_key")
+    rule.waitForIdle()
+    assertEquals(0, count("top_chip_translate"))
   }
 
   private fun count(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().size
