@@ -6,16 +6,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -240,6 +249,19 @@ class GlossaryScreenTest {
   }
 
   @Test
+  fun searchField_hasADescriptionOnlyWhileEmpty() {
+    var query by mutableStateOf("")
+    rule.setContent { DevCaptionTheme { GlossarySearchField(query, 150, { query = it }) } }
+    rule.onNodeWithTag("glossary_search").assertContentDescriptionEquals("Tìm trong 150 thuật ngữ")
+    rule.onNodeWithTag("glossary_search").performTextInput("api")
+    // TalkBack must read the typed text, not the hint.
+    rule
+      .onNodeWithTag("glossary_search")
+      .assertTextEquals("api")
+      .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+  }
+
+  @Test
   fun filterChips_showTheSelection_andSendChanges() {
     show(three.copy(filter = GlossaryFilter.KEEP_EN))
     rule.onNodeWithTag("glossary_filter_all").assertTextEquals("Tất cả").assertIsNotSelected()
@@ -295,10 +317,14 @@ class GlossaryScreenTest {
         "glossary_filter_translate_vi",
         "glossary_import",
         "glossary_export",
-        "glossary_delete_1",
         "glossary_add",
       )
       .forEach { rule.onNodeWithTag(it).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
+    // An IconButton draws 40 dp; Material enlarges only its touch area.
+    rule
+      .onNodeWithTag("glossary_delete_1")
+      .assertTouchHeightIsEqualTo(48.dp)
+      .assertTouchWidthIsEqualTo(48.dp)
   }
 
   @Test
