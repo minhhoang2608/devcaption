@@ -22,6 +22,9 @@ object MotionTokens {
   const val SUB_SCREEN_OPEN_MS = 240
   const val SUB_SCREEN_BACK_MS = 180
 
+  /** The favourite or copy icon pops once. */
+  const val POP_MS = 280
+
   /** One step of the image translation lights up. */
   const val STEP_FADE_MS = 200
 

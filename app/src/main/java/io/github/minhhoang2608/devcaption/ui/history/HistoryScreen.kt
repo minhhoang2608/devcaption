@@ -1,60 +1,73 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
-import android.text.format.DateUtils
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.HistoryDay
+import io.github.minhhoang2608.devcaption.domain.HistoryDayGroup
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.groupByDay
+import io.github.minhhoang2608.devcaption.ui.components.Segment
+import io.github.minhhoang2608.devcaption.ui.components.SegmentedSelector
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
+import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
+import io.github.minhhoang2608.devcaption.ui.theme.PillShape
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 fun HistoryRoute(
   repository: HistoryRepository,
   sessionRepository: SessionRepository,
+  onOpenItem: (HistoryItem) -> Unit,
   onOpenSession: (Long) -> Unit,
+  clock: Clock = (LocalContext.current.applicationContext as DevCaptionApp).container.clock,
 ) {
-  val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(repository))
+  val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(repository, clock))
   val state by vm.state.collectAsStateWithLifecycle()
   val sessionsVm: SessionsViewModel =
     viewModel(factory = SessionsViewModel.factory(sessionRepository))
@@ -63,9 +76,9 @@ fun HistoryRoute(
   HistoryScreen(
     state = state,
     onQueryChange = vm::onQueryChange,
-    onToggleFavoritesOnly = vm::onToggleFavoritesOnly,
+    onFavoritesOnlyChange = vm::onFavoritesOnlyChange,
     onToggleFavorite = vm::onToggleFavorite,
-    onDelete = vm::onDelete,
+    onOpen = onOpenItem,
     selectedTab = tab,
     onTabChange = { tab = it },
     sessionsContent = {
@@ -79,17 +92,17 @@ fun HistoryRoute(
   )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
   state: HistoryUiState,
   onQueryChange: (String) -> Unit,
-  onToggleFavoritesOnly: () -> Unit,
+  onFavoritesOnlyChange: (Boolean) -> Unit,
   onToggleFavorite: (Long, Boolean) -> Unit,
-  onDelete: (Long) -> Unit,
+  onOpen: (HistoryItem) -> Unit,
   modifier: Modifier = Modifier,
   selectedTab: HistoryTab = HistoryTab.Translations,
   onTabChange: (HistoryTab) -> Unit = {},
+  zone: ZoneId = ZoneId.systemDefault(),
   sessionsContent: @Composable () -> Unit = {},
 ) {
   Scaffold(
@@ -98,46 +111,43 @@ fun HistoryScreen(
     contentWindowInsets = WindowInsets(0),
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
-      TabRow(selectedTabIndex = selectedTab.ordinal) {
-        Tab(
-          selected = selectedTab == HistoryTab.Translations,
-          onClick = { onTabChange(HistoryTab.Translations) },
-          text = { Text(stringResource(R.string.history_tab_translations)) },
-          modifier = Modifier.testTag("history_tab_translations"),
-        )
-        Tab(
-          selected = selectedTab == HistoryTab.Sessions,
-          onClick = { onTabChange(HistoryTab.Sessions) },
-          text = { Text(stringResource(R.string.history_tab_sessions)) },
-          modifier = Modifier.testTag("history_tab_sessions"),
-        )
-      }
-      if (selectedTab == HistoryTab.Sessions) {
-        sessionsContent()
-        return@Column
-      }
-      OutlinedTextField(
-        value = state.query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.history_search)) },
-        singleLine = true,
-        shape = RoundedCornerShape(10.dp),
-        modifier =
-          Modifier.fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp)
-            .testTag("history_search"),
+      SegmentedSelector(
+        label = stringResource(R.string.history_title),
+        segments =
+          listOf(
+            Segment(
+              HistoryTab.Translations,
+              stringResource(R.string.history_tab_translations),
+              "history_tab_translations",
+            ),
+            Segment(
+              HistoryTab.Sessions,
+              stringResource(R.string.history_tab_sessions),
+              "history_tab_sessions",
+            ),
+          ),
+        selected = selectedTab,
+        onSelect = onTabChange,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        containerColor = LocalDevCaptionColors.current.surface,
       )
-      FilterChip(
-        selected = state.favoritesOnly,
-        onClick = onToggleFavoritesOnly,
-        label = { Text(stringResource(R.string.history_favorites_only)) },
-        modifier =
-          Modifier.padding(horizontal = 14.dp, vertical = 8.dp).testTag("history_filter_favorites"),
-      )
-      LazyColumn(Modifier.fillMaxSize().testTag("history_list")) {
-        items(state.items, key = { it.id }) { item ->
-          HistoryRow(item, onToggleFavorite, onDelete)
-          RowDivider(Modifier.testTag("history_divider_${item.id}"))
+      Crossfade(
+        selectedTab,
+        Modifier.weight(1f).fillMaxWidth(),
+        animationSpec = LocalMotion.current.enter(MotionTokens.CONTENT_FADE_MS),
+        label = "history part",
+      ) { tab ->
+        when (tab) {
+          HistoryTab.Translations ->
+            TranslationList(
+              state,
+              zone,
+              onQueryChange,
+              onFavoritesOnlyChange,
+              onToggleFavorite,
+              onOpen,
+            )
+          HistoryTab.Sessions -> sessionsContent()
         }
       }
     }
@@ -145,51 +155,126 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryRow(
-  item: HistoryItem,
+private fun TranslationList(
+  state: HistoryUiState,
+  zone: ZoneId,
+  onQueryChange: (String) -> Unit,
+  onFavoritesOnlyChange: (Boolean) -> Unit,
   onToggleFavorite: (Long, Boolean) -> Unit,
-  onDelete: (Long) -> Unit,
+  onOpen: (HistoryItem) -> Unit,
 ) {
-  val muted = MaterialTheme.colorScheme.onSurfaceVariant
-  val direction = if (item.direction == Direction.EN_VI) "EN → VI" else "VI → EN"
-  val time =
-    DateUtils.formatDateTime(
-      LocalContext.current,
-      item.createdAt,
-      DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
+  val today =
+    remember(state.nowMillis, zone) {
+      Instant.ofEpochMilli(state.nowMillis).atZone(zone).toLocalDate()
+    }
+  val groups =
+    remember(state.items, state.nowMillis, zone) { groupByDay(state.items, state.nowMillis, zone) }
+  Column(Modifier.fillMaxSize()) {
+    HistorySearchField(
+      state.query,
+      onQueryChange,
+      Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("history_search"),
     )
-  Row(
-    Modifier.fillMaxWidth().padding(start = 14.dp).testTag("history_item_${item.id}"),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Column(
-      Modifier.weight(1f).padding(vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
+    Row(
+      Modifier.padding(horizontal = 16.dp, vertical = 8.dp).selectableGroup(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Text(item.result, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-      Text(item.source, fontSize = 12.sp, color = muted)
-      Text("$direction · ${item.engine} · $time", fontSize = 12.sp, color = muted)
-    }
-    IconButton(
-      onClick = { onToggleFavorite(item.id, !item.favorite) },
-      modifier = Modifier.testTag("history_star_${item.id}"),
-    ) {
-      Icon(
-        painterResource(if (item.favorite) R.drawable.ic_star else R.drawable.ic_star_outline),
+      FilterPill(
+        stringResource(R.string.history_filter_all),
+        selected = !state.favoritesOnly,
+        onClick = { onFavoritesOnlyChange(false) },
+        modifier = Modifier.testTag("history_filter_all"),
+      )
+      FilterPill(
         stringResource(R.string.history_favorite),
-        tint = if (item.favorite) MaterialTheme.colorScheme.primary else muted,
+        selected = state.favoritesOnly,
+        onClick = { onFavoritesOnlyChange(true) },
+        modifier = Modifier.testTag("history_filter_favorites"),
       )
     }
-    IconButton(
-      onClick = { onDelete(item.id) },
-      modifier = Modifier.testTag("history_delete_${item.id}"),
+    LazyColumn(
+      Modifier.fillMaxSize().testTag("history_list"),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
     ) {
-      Icon(
-        painterResource(R.drawable.ic_delete),
-        stringResource(R.string.history_delete),
-        tint = muted,
-      )
+      // Search results and favourites are one card without day headers, as in the mockups.
+      val flat = state.query.isNotBlank() || state.favoritesOnly
+      groups.forEachIndexed { index, group ->
+        if (!flat)
+          item(key = "day_${group.day}", contentType = "day") {
+            HistoryDayHeader(historyDayLabel(group.day, today))
+          }
+        rows(
+          group,
+          state.query,
+          today,
+          zone,
+          showDay = flat,
+          startsCard = !flat || index == 0,
+          endsCard = !flat || index == groups.lastIndex,
+          onToggleFavorite,
+          onOpen,
+        )
+      }
     }
+  }
+}
+
+private fun LazyListScope.rows(
+  group: HistoryDayGroup,
+  query: String,
+  today: LocalDate,
+  zone: ZoneId,
+  showDay: Boolean,
+  startsCard: Boolean,
+  endsCard: Boolean,
+  onToggleFavorite: (Long, Boolean) -> Unit,
+  onOpen: (HistoryItem) -> Unit,
+) {
+  itemsIndexed(group.items, key = { _, item -> item.id }, contentType = { _, _ -> "row" }) {
+    index,
+    item ->
+    val time = SessionFormat.startTime(item.createdAt, zone)
+    HistoryRow(
+      item,
+      query,
+      time =
+        if (showDay && group.day != HistoryDay.Today) "${historyDayLabel(group.day, today)}, $time"
+        else time,
+      first = startsCard && index == 0,
+      last = endsCard && index == group.items.lastIndex,
+      onOpen = { onOpen(item) },
+      onToggleFavorite = onToggleFavorite,
+    )
+  }
+}
+
+/** A pill inside a 48dp touch target. */
+@Composable
+private fun FilterPill(
+  label: String,
+  selected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val scheme = MaterialTheme.colorScheme
+  Box(
+    modifier
+      .clip(PillShape)
+      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+      .heightIn(min = 48.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      label,
+      style = MaterialTheme.typography.labelMedium,
+      color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+      modifier =
+        Modifier.background(
+            if (selected) scheme.primaryContainer else LocalDevCaptionColors.current.surface,
+            PillShape,
+          )
+          .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
   }
 }
 
