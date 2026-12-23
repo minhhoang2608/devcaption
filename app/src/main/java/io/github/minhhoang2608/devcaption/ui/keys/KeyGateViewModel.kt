@@ -55,8 +55,8 @@ sealed interface KeyGateState {
 
 /**
  * Tells whether every key a screen needs is saved, and saves a key typed on that screen. While
- * [translatesOffline] is true the OpenRouter key is not needed. Call [refresh] after returning from
- * Cài đặt.
+ * [translatesOffline] is true the OpenRouter key is not needed. When [anyOf] is not empty, one
+ * saved key of it is enough too. Call [refresh] after returning from Cài đặt.
  */
 class KeyGateViewModel(
   private val keyStore: KeyStore,
@@ -64,6 +64,7 @@ class KeyGateViewModel(
   private val keyChecker: KeyChecker,
   private val keyCheckHistory: KeyCheckHistory,
   translatesOffline: Flow<Boolean>,
+  private val anyOf: List<KeyService> = emptyList(),
 ) : ViewModel() {
   /** The last [saveAndCheck]. Not a data class, so it never prints the typed key. */
   private sealed interface Attempt {
@@ -126,7 +127,9 @@ class KeyGateViewModel(
   }
 
   private suspend fun loadUnsaved() {
-    val left = required.filterNot { keyStore.hasKey(it) }.toSet()
+    var left = required.filterNot { keyStore.hasKey(it) }.toSet()
+    // One saved key of [anyOf] is enough; otherwise the first one is asked for.
+    if (anyOf.isNotEmpty() && anyOf.none { keyStore.hasKey(it) }) left = left + anyOf.first()
     // Another key is asked for now, or none.
     if (left != unsaved.value) input = ""
     unsaved.value = left

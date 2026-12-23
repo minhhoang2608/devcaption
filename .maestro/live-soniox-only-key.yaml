@@ -1,0 +1,45 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# "Chỉ Soniox" with a Soniox key: Trực tiếp opens without a Deepgram key.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible:
+      id: "screen_no_key"
+    timeout: 20000
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+- scrollUntilVisible:
+    element:
+      id: "key_row_soniox"
+- tapOn:
+    id: "key_row_soniox"
+- tapOn:
+    id: "key_input_soniox"
+- inputText: "sx-test-abcd"
+- tapOn:
+    id: "key_save_soniox"
+- extendedWaitUntil:
+    notVisible:
+      id: "key_sheet"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "settings_speech_source"
+- tapOn:
+    id: "settings_speech_source"
+- tapOn:
+    id: "pref_speech_source_soniox"
+- pressKey: back
+- tapOn:
+    id: "tab_live"
+- extendedWaitUntil:
+    visible:
+      id: "live_start_stop"
+    timeout: 10000
+- assertNotVisible:
+    id: "screen_no_key"

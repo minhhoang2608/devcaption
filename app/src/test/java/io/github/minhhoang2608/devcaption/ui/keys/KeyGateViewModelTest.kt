@@ -55,7 +55,8 @@ class KeyGateViewModelTest {
     store: KeyStore = this.store,
     checker: KeyChecker = this.checker,
     offline: Flow<Boolean> = translatesOffline(settings, pack),
-  ) = KeyGateViewModel(store, required, checker, history, offline)
+    anyOf: List<KeyService> = emptyList(),
+  ) = KeyGateViewModel(store, required, checker, history, offline, anyOf)
 
   @Test
   fun noKeys_missingOpenRouter() {
@@ -72,6 +73,60 @@ class KeyGateViewModelTest {
   fun live_onlyOpenRouter_missingDeepgram() {
     val vm = vm(live, InMemoryKeyStore(mapOf(or to "sk-1234567")))
     assertEquals(KeyGateState.Missing(setOf(dg)), vm.state.value)
+  }
+
+  private val sx = KeyService.SONIOX
+  private val speech = listOf(dg, sx)
+
+  @Test
+  fun sonioxOnly_withSonioxKey_isReady_withoutDeepgram() {
+    val vm = vm(setOf(sx), InMemoryKeyStore(mapOf(sx to "sx-1234567")))
+    assertEquals(KeyGateState.Ready, vm.state.value)
+  }
+
+  @Test
+  fun sonioxOnly_noKey_missingSoniox() {
+    assertEquals(KeyGateState.Missing(setOf(sx)), vm(setOf(sx)).state.value)
+  }
+
+  @Test
+  fun deepgramOnly_withOnlySonioxKey_stillMissingDeepgram() {
+    val vm = vm(setOf(dg), InMemoryKeyStore(mapOf(sx to "sx-1234567")))
+    assertEquals(KeyGateState.Missing(setOf(dg)), vm.state.value)
+  }
+
+  @Test
+  fun auto_noSpeechKey_asksForDeepgram() {
+    assertEquals(KeyGateState.Missing(setOf(dg)), vm(emptySet(), anyOf = speech).state.value)
+  }
+
+  @Test
+  fun auto_withOnlySonioxKey_isReady() {
+    val vm = vm(emptySet(), InMemoryKeyStore(mapOf(sx to "sx-1234567")), anyOf = speech)
+    assertEquals(KeyGateState.Ready, vm.state.value)
+  }
+
+  @Test
+  fun auto_withDeepgramKey_isReady() {
+    val vm = vm(emptySet(), InMemoryKeyStore(mapOf(dg to "dg-1234567")), anyOf = speech)
+    assertEquals(KeyGateState.Ready, vm.state.value)
+  }
+
+  @Test
+  fun auto_savingSonioxInSettings_thenRefresh_isReady() = runTest {
+    val vm = vm(emptySet(), anyOf = speech)
+    assertEquals(KeyGateState.Missing(setOf(dg)), vm.state.value)
+    store.save(sx, "sx-1234567")
+    vm.refresh()
+    assertEquals(KeyGateState.Ready, vm.state.value)
+  }
+
+  @Test
+  fun validSonioxKey_isStored_andLiveIsReady() = runTest {
+    val vm = vm(setOf(sx))
+    vm.saveAndCheck(sx, typed)
+    assertEquals(KeyGateState.Ready, vm.state.value)
+    assertEquals(typed, store.read(sx))
   }
 
   @Test

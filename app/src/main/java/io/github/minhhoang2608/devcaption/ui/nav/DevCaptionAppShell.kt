@@ -62,6 +62,7 @@ import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
 import io.github.minhhoang2608.devcaption.ui.image.ImageTopBar
 import io.github.minhhoang2608.devcaption.ui.image.ImageTopBarActions
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
+import io.github.minhhoang2608.devcaption.ui.keys.liveKeyRequirement
 import io.github.minhhoang2608.devcaption.ui.live.ListeningBar
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
 import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
@@ -78,6 +79,7 @@ import io.github.minhhoang2608.devcaption.ui.translate.TranslateEngineSheetHost
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -260,12 +262,23 @@ fun DevCaptionAppShell(
       composable(TopLevelTab.Live.route) {
         ShellPage(TopLevelTab.Live.route, paddings, listening) {
           // Without an OpenRouter key the captions are translated offline.
-          KeyGate(setOf(KeyService.DEEPGRAM), keyStore) {
-            LiveRoute(
-              onOpenSettings = openSettings,
-              onOpenSession = { navController.navigate(transcriptRoute(it)) },
-              onMinimise = minimise,
-            )
+          val settingsFlow =
+            (LocalContext.current.applicationContext as DevCaptionApp)
+              .container
+              .settingsRepository
+              .settings
+          val source by
+            remember(settingsFlow) { settingsFlow.map { it.speechSource } }.collectAsState(null)
+          // Nothing until the settings load, as the gate does while loading.
+          source?.let { speechSource ->
+            val need = liveKeyRequirement(speechSource)
+            KeyGate(need.required, keyStore, anyOf = need.anyOf) {
+              LiveRoute(
+                onOpenSettings = openSettings,
+                onOpenSession = { navController.navigate(transcriptRoute(it)) },
+                onMinimise = minimise,
+              )
+            }
           }
         }
       }
