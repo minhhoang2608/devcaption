@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption
 import android.content.Context
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.RealKeyChecker
+import io.github.minhhoang2608.devcaption.data.audio.AndroidMicPermission
 import io.github.minhhoang2608.devcaption.data.audio.AudioRecordSource
 import io.github.minhhoang2608.devcaption.data.audio.AudioSource
 import io.github.minhhoang2608.devcaption.data.db.AppDatabase
@@ -28,6 +29,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflineTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeOverlayLoader
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
+import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeakerDirectory
@@ -87,8 +89,10 @@ import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.ProtectedModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
+import io.github.minhhoang2608.devcaption.domain.ReadinessChecker
 import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
 import io.github.minhhoang2608.devcaption.domain.RealModelListManager
+import io.github.minhhoang2608.devcaption.domain.RealReadinessChecker
 import io.github.minhhoang2608.devcaption.domain.RecentLatencyLog
 import io.github.minhhoang2608.devcaption.domain.SentenceStartTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
@@ -465,6 +469,19 @@ class AppContainer(
 
   val audioSource: AudioSource by lazy {
     if (isE2E) FakeAudioSource() else @Suppress("MissingPermission") AudioRecordSource()
+  }
+
+  /** The rows shown on Trực tiếp before listening; local data only, no network client. */
+  val readinessChecker: ReadinessChecker by lazy {
+    if (isE2E) FakeReadinessChecker()
+    else
+      RealReadinessChecker(
+        AndroidMicPermission(appContext),
+        keyStore,
+        settingsRepository,
+        usageCounter,
+        clock,
+      )
   }
 
   /** One LLM call per caption batch with ML Kit as the fallback; the Fake in E2E. */

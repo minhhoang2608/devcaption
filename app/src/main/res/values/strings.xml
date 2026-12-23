@@ -169,6 +169,9 @@
     <string name="live_engine_deepgram">Deepgram · Nova-3</string>
     <string name="live_llm_remaining">LLM còn %1$d lượt</string>
     <string name="live_using_soniox">Đang dùng Soniox (dự phòng)</string>
+    <string name="live_ready_mic_missing">Cần quyền micro</string>
+    <string name="live_ready_key_missing">Chưa có key</string>
+    <string name="live_ready_daily_cap">Đã hết lượt dịch hôm nay</string>
     <string name="live_speech_no_key">Chưa có API key %1$s, nhập key trong Cài đặt.</string>
     <string name="live_speech_invalid">API key %1$s không hợp lệ, kiểm tra trong Cài đặt.</string>
     <string name="live_speech_out_of_credit">Hết credit %1$s.</string>
