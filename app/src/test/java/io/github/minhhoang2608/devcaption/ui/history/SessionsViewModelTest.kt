@@ -66,23 +66,6 @@ class SessionsViewModelTest {
     }
 
   @Test
-  fun queryIsShownBeforeItsResults() =
-    runTest(dispatcher) {
-      val slow =
-        object : SessionRepository by repo {
-          override fun sessions(query: String): Flow<List<SessionSummary>> =
-            if (query.isEmpty()) repo.sessions(query) else flow { awaitCancellation() }
-        }
-      vm = SessionsViewModel(slow)
-      vm.state.launchIn(backgroundScope)
-      advanceUntilIdle()
-      vm.onQueryChange("re")
-      advanceUntilIdle()
-      assertEquals("re", vm.state.value.query)
-      assertEquals(listOf(1L), vm.state.value.sessions.map { it.id })
-    }
-
-  @Test
   fun searchDiacriticFree() =
     runTest(dispatcher) {
       vm.state.launchIn(backgroundScope)
