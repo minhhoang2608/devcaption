@@ -71,6 +71,7 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.liveSessionController,
   settingsContent: @Composable (onOpenStats: () -> Unit) -> Unit = { SettingsRoute(it) },
   statsContent: @Composable () -> Unit = { UsageStatsRoute() },
+  /** Top-bar window insets; an injection point for tests (Robolectric reports zero insets). */
   windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
   incomingTextBus: IncomingTextBus =
     (LocalContext.current.applicationContext as DevCaptionApp).container.incomingTextBus,
@@ -102,6 +103,7 @@ fun DevCaptionAppShell(
     topBar = {
       if (!onTranscript)
         TopAppBar(
+          modifier = Modifier.testTag("top_bar"),
           windowInsets = windowInsets,
           title = {
             Row(verticalAlignment = Alignment.CenterVertically) {

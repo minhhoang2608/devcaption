@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.nav
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
@@ -25,6 +27,7 @@ import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,10 +42,14 @@ class AppShellTest {
   private val bothKeys =
     mapOf(KeyService.OPENROUTER to "sk-or-1234", KeyService.DEEPGRAM to "dg-key-1234")
 
-  private fun show(keys: Map<KeyService, String> = bothKeys) =
+  private fun show(
+    keys: Map<KeyService, String> = bothKeys,
+    windowInsets: WindowInsets = WindowInsets(0.dp),
+  ) =
     rule.setContent {
       DevCaptionTheme {
         DevCaptionAppShell(
+          windowInsets = windowInsets,
           keyStore = InMemoryKeyStore(keys),
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
@@ -158,14 +165,29 @@ class AppShellTest {
   }
 
   @Test
-  fun titleTop_isIdenticalOnAllTabs() {
-    show()
-    val tops =
-      listOf("tab_translate", "tab_live", "tab_history", "tab_glossary").map { tag ->
-        rule.onNodeWithTag(tag).performClick()
-        rule.onNodeWithTag("top_bar_title").fetchSemanticsNode().boundsInRoot.top
-      }
-    assertEquals(1, tops.distinct().size)
+  fun titleTop_isIdenticalOnAllTabs_andContentStartsAtTopBarBottom() {
+    show(windowInsets = WindowInsets(top = 24.dp))
+    val density = rule.density
+    val minTop = with(density) { 24.dp.toPx() }
+    val rows =
+      listOf(
+          "tab_translate" to "screen_translate",
+          "tab_live" to "screen_live",
+          "tab_history" to "screen_history",
+          "tab_glossary" to "screen_glossary",
+        )
+        .map { (tab, screen) ->
+          rule.onNodeWithTag(tab).performClick()
+          rule.waitForIdle()
+          val title = rule.onNodeWithTag("top_bar_title").fetchSemanticsNode().boundsInRoot.top
+          val barBottom = rule.onNodeWithTag("top_bar").fetchSemanticsNode().boundsInRoot.bottom
+          val contentTop = rule.onNodeWithTag(screen).fetchSemanticsNode().boundsInRoot.top
+          Triple(title, barBottom, contentTop)
+        }
+    assertEquals(1, rows.map { it.first }.distinct().size)
+    assertTrue(rows.first().first >= minTop)
+    // Content starts exactly at the top bar's bottom edge: no second status-bar inset below it.
+    rows.forEach { assertEquals(it.second, it.third, 0.5f) }
   }
 
   @Test
