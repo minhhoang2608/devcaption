@@ -28,11 +28,18 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_input"
 - inputText: "Keep this text"
 - hideKeyboard
+# Lịch sử has a search field only when something is saved.
+- tapOn:
+    id: "translate_button"
+- extendedWaitUntil:
+    visible:
+      id: "translate_result"
+    timeout: 10000
 - tapOn:
     id: "tab_history"
 - extendedWaitUntil:
     visible:
-      id: "screen_history"
+      id: "history_search"
     timeout: 10000
 - tapOn:
     id: "history_search"

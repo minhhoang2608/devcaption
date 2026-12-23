@@ -7,4 +7,6 @@ data class SessionsUiState(
   val sessions: List<SessionSummary> = emptyList(),
   /** When [sessions] were read; decides what "Hôm nay" is. */
   val nowMillis: Long = 0,
+  /** Nothing is stored at all. False while loading, searching or filtering. */
+  val nothingSaved: Boolean = false,
 )

@@ -10,4 +10,6 @@ data class HistoryUiState(
   val nowMillis: Long = 0,
   /** The last deleted item while it can still be restored. */
   val deleted: HistoryItem? = null,
+  /** Nothing is stored at all. False while loading, searching or filtering. */
+  val nothingSaved: Boolean = false,
 )

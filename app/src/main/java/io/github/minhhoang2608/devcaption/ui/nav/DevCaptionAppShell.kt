@@ -279,6 +279,8 @@ fun DevCaptionAppShell(
               navController.switchTab(TopLevelTab.Translate)
             },
             onOpenSession = { navController.navigate(transcriptRoute(it)) },
+            onTryTranslate = { navController.switchTab(TopLevelTab.Translate) },
+            onStartListening = { navController.switchTab(TopLevelTab.Live) },
           )
         }
       }
