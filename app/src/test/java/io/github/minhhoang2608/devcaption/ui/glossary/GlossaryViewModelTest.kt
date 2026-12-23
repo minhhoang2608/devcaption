@@ -363,6 +363,18 @@ class GlossaryViewModelTest {
       )
     }
 
+  @Test
+  fun import_invalidUtf8_failsAndKeepsGlossary() =
+    runTest(dispatcher) {
+      val effects = effects()
+      val before = repo.all()
+      fileIo.failWith = java.nio.charset.MalformedInputException(1)
+      vm.onEvent(GlossaryEvent.ImportFilePicked("f"))
+      settle()
+      assertEquals(listOf(GlossaryEffect.ImportFailed), effects.toList())
+      assertEquals(before, repo.all())
+    }
+
   private fun TestScope.filterBy(f: GlossaryFilter): List<String> {
     vm.onEvent(GlossaryEvent.FilterChanged(f))
     runCurrent()
