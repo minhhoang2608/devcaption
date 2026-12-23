@@ -87,8 +87,7 @@ fun LiveRoute(
     },
     onSelfSpeaking = vm::onSelfSpeaking,
     onSpeakerEdited = vm::onSpeakerEdited,
-    // The caption size is a setting; the session goes on while Cài đặt is open.
-    onTextSize = onOpenSettings,
+    onCaptionSize = vm::onCaptionSize,
     onMinimise = onMinimise,
     // Read only inside the level ring, so a new level recomposes the ring alone.
     audioLevel = { level },
@@ -120,7 +119,7 @@ fun LiveScreen(
   onRenameSession: (Long, String) -> Unit = { _, _ -> },
   onSavedSessionClosed: () -> Unit = {},
   onOpenSession: (Long) -> Unit = {},
-  onTextSize: () -> Unit = {},
+  onCaptionSize: (Int) -> Unit = {},
   onMinimise: () -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -154,16 +153,27 @@ fun LiveScreen(
     }
     val content = Modifier.weight(1f)
     when {
-      running ->
+      running -> {
+        // Kept here, so the sheet goes away with the session.
+        var textSizeOpen by rememberSaveable { mutableStateOf(false) }
         LiveRunningContent(
           state,
           onStop = onStartStop,
-          onTextSize = onTextSize,
+          onTextSize = { textSizeOpen = true },
           onSelfSpeaking = onSelfSpeaking,
           onSpeakerClick = { editing = it },
           audioLevel = audioLevel,
           modifier = content,
         )
+        if (textSizeOpen) {
+          TextSizeSheet(
+            state.captionSizeViSp,
+            state.captionSizeEnSp,
+            onCaptionSize,
+            onDismiss = { textSizeOpen = false },
+          )
+        }
+      }
       state.micDenied -> MicPermissionScreen(onOpenSystemSettings, content)
       else -> LiveIdleScreen(state, onStartStop, onFix, onContinue, content)
     }
@@ -178,9 +188,9 @@ private fun SpeakerEditDialog(
   onSave: (Int, String, Boolean) -> Unit,
 ) {
   val info = speakers[index]
-  val title = info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
+  val label = info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
   SpeakerDialog(
-    title = title,
+    currentLabel = label,
     initialName = info?.name.orEmpty(),
     initialMe = info?.isMe ?: false,
     onDismiss = onDismiss,

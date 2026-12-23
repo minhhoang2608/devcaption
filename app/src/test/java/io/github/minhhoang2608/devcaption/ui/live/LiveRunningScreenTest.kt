@@ -63,7 +63,6 @@ class LiveRunningScreenTest {
   private var state by mutableStateOf(listening)
   private var level by mutableFloatStateOf(0f)
   private var stops = 0
-  private var textSizes = 0
   private var minimised = 0
 
   /** The density is 1, so pixels are dp. */
@@ -78,7 +77,6 @@ class LiveRunningScreenTest {
               onOpenSettings = {},
               onOpenSystemSettings = {},
               audioLevel = { level },
-              onTextSize = { textSizes++ },
               onMinimise = { minimised++ },
             )
           }
@@ -157,7 +155,6 @@ class LiveRunningScreenTest {
       .assertTextEquals("Cỡ chữ")
       .assertWidthIsEqualTo(104.dp)
       .assertHeightIsAtLeast(64.dp)
-      .performClick()
     rule
       .onNodeWithTag("live_start_stop")
       .assert(button)
@@ -172,8 +169,9 @@ class LiveRunningScreenTest {
       .assertTextEquals("Tôi đang nói")
       .assertWidthIsAtLeast(48.dp)
       .assertHeightIsAtLeast(64.dp)
-    assertEquals(1, textSizes)
     assertEquals(1, stops)
+    rule.onNodeWithTag("live_text_size").performClick()
+    rule.onNodeWithTag("live_text_size_sheet").assertIsDisplayed()
   }
 
   @Test
@@ -340,9 +338,9 @@ class LiveRunningScreenTest {
     rule.onNodeWithTag("live_minimise").assertIsDisplayed().performClick()
     assertEquals(1, minimised)
     rule.onNodeWithTag("live_self_speaking").assertIsDisplayed()
-    rule.onNodeWithTag("live_text_size").assertIsDisplayed().performClick()
     rule.onNodeWithTag("live_start_stop").assertIsDisplayed().performClick()
-    assertEquals(1, textSizes)
     assertEquals(1, stops)
+    rule.onNodeWithTag("live_text_size").assertIsDisplayed().performClick()
+    rule.onNodeWithTag("live_text_size_sheet").assertIsDisplayed()
   }
 }
