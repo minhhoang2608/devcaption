@@ -1,7 +1,9 @@
 package io.github.minhhoang2608.devcaption.ui.a11y
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
@@ -43,7 +45,7 @@ class LiveFontScaleTest {
   @Test
   fun listening_controlBar() {
     val audited = audit(LiveUiState(listen = ListenState.Listening))
-    assertTrue(audited.containsAll(listOf("live_start_stop", "live_text_size")))
+    assertTrue(audited.containsAll(listOf("live_minimise", "live_start_stop", "live_text_size")))
     // Press and hold, so it has no click action and the sweep does not see it.
     rule.checkControl(hasTestTag("live_self_speaking"), "live_self_speaking")
   }
@@ -52,8 +54,17 @@ class LiveFontScaleTest {
   fun busyListening_speakerNameAndHeldSelfSpeakingButton() {
     rule.showAt(2f) { BusyLive() }
     val audited = rule.auditControls()
-    assertTrue(audited.containsAll(listOf("live_start_stop", "caption_speaker")))
+    assertTrue(audited.containsAll(listOf("live_minimise", "live_start_stop", "caption_speaker")))
     rule.checkControl(hasTestTag("live_self_speaking"), "live_self_speaking")
+  }
+
+  // Tall enough for every caption, see BusyLiveCaptions.
+  @Test
+  @Config(qualifiers = "w360dp-h1600dp")
+  fun captionCards_everySpeakerName() {
+    rule.showAt(2f) { BusyLiveCaptions() }
+    rule.onAllNodesWithTag("caption_speaker").assertCountEquals(3)
+    assertTrue("caption_speaker" in rule.auditControls())
   }
 
   @Test

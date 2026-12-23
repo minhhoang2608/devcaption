@@ -22,6 +22,7 @@ import io.github.minhhoang2608.devcaption.domain.ReadinessKind
 import io.github.minhhoang2608.devcaption.domain.ReadinessReason
 import io.github.minhhoang2608.devcaption.domain.ReadinessRow
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryScreen
@@ -33,6 +34,7 @@ import io.github.minhhoang2608.devcaption.ui.history.SessionList
 import io.github.minhhoang2608.devcaption.ui.history.SessionsUiState
 import io.github.minhhoang2608.devcaption.ui.history.TranscriptScreen
 import io.github.minhhoang2608.devcaption.ui.history.TranscriptUiState
+import io.github.minhhoang2608.devcaption.ui.keys.KeyEntryScreen
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
 import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
 import io.github.minhhoang2608.devcaption.ui.settings.KeySectionState
@@ -135,6 +137,35 @@ internal fun BusyLive() =
     {},
   )
 
+/**
+ * Trực tiếp with older sentences above the newest one. Two of them are from the same speaker. They
+ * must fit on the screen, because the list goes back to its end after a scroll that is not a drag.
+ */
+@Composable
+internal fun BusyLiveCaptions() =
+  LiveScreen(
+    LiveUiState(
+      listen = ListenState.Listening,
+      elapsedSeconds = 3725,
+      captions =
+        listOf(
+          Caption(1, 0, "Hello.", "Xin chào.", CaptionSource.Online, false),
+          Caption(2, 1, "Any news?", "Có gì mới?", CaptionSource.Offline, false),
+          Caption(3, 0, "It works.", "Chạy rồi.", CaptionSource.Online, false),
+        ),
+      speakers = mapOf(1 to SpeakerInfo("Minh")),
+      remainingLlmCalls = 12,
+    ),
+    {},
+    {},
+    {},
+  )
+
+/** The page that asks for a missing key, after a check that failed. */
+@Composable
+internal fun BusyKeyEntry(service: KeyService) =
+  KeyEntryScreen(service, "sk-new", {}, {}, error = "API key không hợp lệ")
+
 private const val START = 1_700_000_000_000
 
 @Composable
@@ -170,9 +201,7 @@ internal fun BusySessions() =
     {},
     {},
     selectedTab = HistoryTab.Sessions,
-    sessionsContent = {
-      SessionList(SessionsUiState(sessions = listOf(sprint)), {}, { _, _ -> }, {})
-    },
+    sessionsContent = { SessionList(SessionsUiState(sessions = listOf(sprint)), {}, {}) },
   )
 
 @Composable
@@ -183,6 +212,7 @@ internal fun BusyTranscript() =
       summary = sprint,
       segments = FakeSessionRepository.FIXTURE.segments,
     ),
+    {},
     {},
     {},
     {},
