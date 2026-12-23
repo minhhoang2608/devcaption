@@ -429,7 +429,7 @@ class ImageViewModelTest {
     }
 
   @Test
-  fun pieceTapTogglesSelectionAndNewResultClearsOverlay() =
+  fun pieceTapOpensOnePiece_andNewResultClearsOverlay() =
     kotlinx.coroutines.test.runTest(dispatcher) {
       val vm = vm()
       advanceUntilIdle()
@@ -437,7 +437,10 @@ class ImageViewModelTest {
       advanceUntilIdle()
       vm.onPieceTap(0)
       assertEquals(0, vm.state.value.selectedPiece)
-      vm.onPieceTap(0)
+      vm.onPieceClose()
+      assertEquals(null, vm.state.value.selectedPiece)
+      // The sheet can report its end twice: that must not open it again.
+      vm.onPieceClose()
       assertEquals(null, vm.state.value.selectedPiece)
       vm.onPieceTap(0)
       vm.onSwap()
@@ -447,5 +450,20 @@ class ImageViewModelTest {
       assertNotNull(vm.state.value.overlay)
       assertEquals(2, overlay.calls)
       assertEquals(ImageView.Overlay, vm.state.value.view)
+    }
+
+  @Test
+  fun pieceCopy_copiesOnlyThatPiece() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = vm()
+      advanceUntilIdle()
+      vm.onPieceCopy()
+      assertEquals(emptyList<String>(), copied)
+      vm.onPieceTap(0)
+      vm.events.test {
+        vm.onPieceCopy()
+        assertEquals(ImageEvent.Copied, awaitItem())
+      }
+      assertEquals(listOf("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục."), copied)
     }
 }

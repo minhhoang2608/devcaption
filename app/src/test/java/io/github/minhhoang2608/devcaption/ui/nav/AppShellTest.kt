@@ -382,6 +382,25 @@ class AppShellTest {
   }
 
   @Test
+  @Config(qualifiers = "w400dp-h800dp")
+  fun imageResult_putsSourceAndSwapInTheTopBar_untilTheScreenCloses() {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("translate_pick_image").performScrollTo().performClick()
+    rule.waitForTag("image_consent_deny")
+    rule.onNodeWithTag("image_swap").assertDoesNotExist()
+    rule.onNodeWithTag("image_consent_deny").performClick()
+    rule.waitForTag("image_result_card")
+    val inTopBar = hasAnyAncestor(hasTestTag("top_bar"))
+    rule.onNode(hasTestTag("image_source") and inTopBar).assertTextEquals("OpenRouter · free")
+    rule.onNode(hasTestTag("image_swap") and inTopBar).assertIsDisplayed().performClick()
+    rule.waitForTag("image_result_card")
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("image_swap").assertDoesNotExist()
+    rule.onNodeWithTag("image_source").assertDoesNotExist()
+  }
+
+  @Test
   fun translateInputAndResult_keptAfterTabSwitch() {
     useFakeContainer()
     show()

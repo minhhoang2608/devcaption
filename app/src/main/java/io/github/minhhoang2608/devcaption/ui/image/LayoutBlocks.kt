@@ -9,40 +9,47 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.minhhoang2608.devcaption.domain.ProtectedSegments
 import io.github.minhhoang2608.devcaption.domain.image.BlockType
 import io.github.minhhoang2608.devcaption.domain.image.ImageBlock
 import io.github.minhhoang2608.devcaption.domain.image.MessageSide
+import io.github.minhhoang2608.devcaption.ui.theme.BodyFontFamily
+import io.github.minhhoang2608.devcaption.ui.theme.CodeTextStyle
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
-import io.github.minhhoang2608.devcaption.ui.translate.withInlineCode
+
+private val SmallBlockShape = RoundedCornerShape(12.dp)
+private val SmallTextStyle =
+  TextStyle(fontFamily = BodyFontFamily, fontSize = 12.sp, lineHeight = 17.4.sp)
 
 /** Draws the blocks as the page looked: headings, lists, chat bubbles, code, tables, UI labels. */
 @Composable
 fun LayoutBlocks(blocks: List<ImageBlock>) {
-  val speakers = senderColors(blocks)
+  val senders = senderColors(blocks)
   groupForDisplay(blocks).forEach { item ->
     when (item) {
-      is DisplayItem.Run -> MessageRun(item, speakers)
+      is DisplayItem.Run -> MessageRun(item, senders)
       is DisplayItem.Table -> TableBlock(item)
       is DisplayItem.Single -> SingleBlock(item.block, item.start)
     }
@@ -56,24 +63,21 @@ private fun SingleBlock(block: ImageBlock, i: Int) {
     BlockType.LIST_ITEM -> ListItemBlock(block, i)
     BlockType.CODE -> CodeBlock(block, i)
     BlockType.UI -> UiLabelBlock(block, i)
-    else -> ParagraphBlock(block, i, "image_block_$i")
+    else -> BodyText(block.translation ?: block.text, "image_block_$i")
   }
 }
 
 @Composable
-private fun BodyText(text: String, tag: String, size: Float = 14f, bold: Boolean = false) {
-  val colors = LocalDevCaptionColors.current
-  val code = remember(text) { ProtectedSegments.protectedRanges(text) }
-  Text(
-    withInlineCode(text, colors, code, MaterialTheme.colorScheme.onSurface),
-    fontSize = size.sp,
-    fontWeight = if (bold) FontWeight.Bold else null,
-    modifier = Modifier.testTag(tag),
+private fun BodyText(text: String, tag: String) =
+  CodeAwareText(
+    text,
+    MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.3.sp),
+    MaterialTheme.colorScheme.onSurface,
+    Modifier.testTag(tag),
   )
-}
 
 @Composable
-internal fun HeadingBlock(block: ImageBlock, i: Int) {
+private fun HeadingBlock(block: ImageBlock, i: Int) {
   val level = (block.level ?: 1).coerceIn(1, 3)
   val size =
     when (level) {
@@ -81,88 +85,85 @@ internal fun HeadingBlock(block: ImageBlock, i: Int) {
       2 -> 17f
       else -> 15f
     }
-  BodyText(block.translation ?: block.text, "image_heading_${level}_$i", size, bold = true)
+  CodeAwareText(
+    block.translation ?: block.text,
+    MaterialTheme.typography.bodyMedium.copy(
+      fontSize = size.sp,
+      lineHeight = (size * 1.3f).sp,
+      fontWeight = FontWeight.Bold,
+    ),
+    MaterialTheme.colorScheme.onSurface,
+    Modifier.semantics { heading() }.testTag("image_heading_${level}_$i"),
+  )
 }
 
 @Composable
-internal fun ParagraphBlock(block: ImageBlock, i: Int, tag: String = "image_block_$i") {
-  Box(Modifier.fillMaxWidth()) { BodyText(block.translation ?: block.text, tag) }
-}
-
-@Composable
-internal fun ListItemBlock(block: ImageBlock, i: Int) {
-  Row(Modifier.fillMaxWidth()) {
-    Text(
-      block.marker.orEmpty(),
-      fontSize = 14.sp,
-      modifier = Modifier.width(18.dp).testTag("image_marker_$i"),
-    )
+private fun ListItemBlock(block: ImageBlock, i: Int) {
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Box(Modifier.widthIn(min = 14.dp)) { BodyText(block.marker.orEmpty(), "image_marker_$i") }
     BodyText(block.translation ?: block.text, "image_block_$i")
   }
 }
 
+/** Always the text as it was read, never a translation. */
 @Composable
-internal fun CodeBlock(block: ImageBlock, i: Int) {
+private fun CodeBlock(block: ImageBlock, i: Int) {
   Text(
     block.text,
-    fontFamily = FontFamily.Monospace,
-    fontSize = 12.sp,
+    style = CodeTextStyle.copy(fontSize = 12.sp),
+    color = MaterialTheme.colorScheme.onSurface,
     softWrap = false,
     modifier =
       Modifier.fillMaxWidth()
-        .background(LocalDevCaptionColors.current.codeBg, RoundedCornerShape(8.dp))
+        .clip(SmallBlockShape)
+        .background(LocalDevCaptionColors.current.codeBg)
         .horizontalScroll(rememberScrollState())
-        .padding(10.dp)
+        .padding(12.dp)
         .testTag("image_code_$i"),
   )
 }
 
 @Composable
-internal fun UiLabelBlock(block: ImageBlock, i: Int) {
+private fun UiLabelBlock(block: ImageBlock, i: Int) {
   Column(
     Modifier.fillMaxWidth()
-      .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-      .padding(horizontal = 10.dp, vertical = 6.dp)
+      .background(LocalDevCaptionColors.current.codeBg, SmallBlockShape)
+      .padding(horizontal = 12.dp, vertical = 8.dp)
   ) {
-    Text(
-      block.translation ?: block.text,
-      fontSize = 14.sp,
-      modifier = Modifier.testTag("image_ui_$i"),
-    )
+    BodyText(block.translation ?: block.text, "image_ui_$i")
     Text(
       block.text,
-      fontSize = 12.sp,
+      Modifier.testTag("image_ui_original_$i"),
+      style = SmallTextStyle,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.testTag("image_ui_original_$i"),
     )
   }
 }
 
 @Composable
-internal fun TableBlock(table: DisplayItem.Table) {
+private fun TableBlock(table: DisplayItem.Table) {
   val rows = table.cells.groupBy { it.cell?.row ?: 0 }.toSortedMap()
-  val outline = MaterialTheme.colorScheme.outline
+  val colors = LocalDevCaptionColors.current
   Column(
     Modifier.fillMaxWidth()
       .horizontalScroll(rememberScrollState())
       .testTag("image_table_${table.table}")
   ) {
-    rows.entries.forEachIndexed { r, (_, cells) ->
+    rows.values.forEachIndexed { r, cells ->
       Row(Modifier.height(IntrinsicSize.Min)) {
         cells
           .sortedBy { it.cell?.col ?: 0 }
           .forEach { cell ->
-            val bg =
-              if (r == 0) MaterialTheme.colorScheme.surfaceVariant
-              else androidx.compose.ui.graphics.Color.Transparent
             Text(
               cell.translation ?: cell.text,
-              fontSize = 14.sp,
+              style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+              color = MaterialTheme.colorScheme.onSurface,
               fontWeight = if (r == 0) FontWeight.Bold else null,
               modifier =
                 Modifier.widthIn(min = 80.dp)
-                  .background(bg)
-                  .border(1.dp, outline)
+                  .fillMaxHeight()
+                  .background(if (r == 0) colors.codeBg else Color.Transparent)
+                  .border(1.dp, colors.divider)
                   .padding(horizontal = 8.dp, vertical = 6.dp),
             )
           }
@@ -171,51 +172,76 @@ internal fun TableBlock(table: DisplayItem.Table) {
   }
 }
 
+/** Background of a chat bubble and the colour of the name and time on it. */
+internal data class BubbleColors(val background: Color, val label: Color)
+
+/** [order] is the place of the sender among the people on the left ([senderColors]). */
+internal fun bubbleColors(
+  side: MessageSide,
+  order: Int,
+  colors: DevCaptionColors,
+  scheme: ColorScheme,
+): BubbleColors {
+  if (side == MessageSide.RIGHT) {
+    return BubbleColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+  }
+  return when (order % 4) {
+    0 -> BubbleColors(colors.containerAlt, colors.onContainerAlt)
+    1 -> BubbleColors(colors.success, colors.onSuccess)
+    2 -> BubbleColors(colors.warning, colors.onWarning)
+    else -> BubbleColors(colors.alert, colors.onAlert)
+  }
+}
+
 @Composable
-internal fun MessageRun(run: DisplayItem.Run, speakers: Map<String, Int>) {
-  val colors = LocalDevCaptionColors.current
-  val first = run.messages.first()
-  val info = checkNotNull(first.message)
-  val right = info.side == MessageSide.RIGHT
-  val speaker = colors.speakers[(speakers[info.sender] ?: 0) % colors.speakers.size]
+private fun MessageRun(run: DisplayItem.Run, senders: Map<String, Int>) {
+  val info = checkNotNull(run.messages.first().message)
+  val look =
+    bubbleColors(
+      info.side,
+      senders[info.sender] ?: 0,
+      LocalDevCaptionColors.current,
+      MaterialTheme.colorScheme,
+    )
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val maxBubble = maxWidth * 0.82f
     Column(
       Modifier.fillMaxWidth(),
-      horizontalAlignment = if (right) Alignment.End else Alignment.Start,
+      horizontalAlignment = if (info.side == MessageSide.RIGHT) Alignment.End else Alignment.Start,
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Text(
-        info.sender,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        color = speaker,
-        modifier = Modifier.testTag("image_msg_name_${run.start}"),
-      )
       run.messages.forEachIndexed { k, msg ->
         val i = run.start + k
+        val name = info.sender.takeIf { k == 0 }
+        val time = msg.message?.timeLine?.text
         Column(
           Modifier.widthIn(max = maxBubble)
-            .background(
-              if (right) MaterialTheme.colorScheme.primaryContainer
-              else MaterialTheme.colorScheme.surfaceVariant,
-              RoundedCornerShape(14.dp),
-            )
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics { contentDescription = if (right) "image_msg_right" else "image_msg_left" }
+            .background(look.background, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("image_msg_$i")
         ) {
+          if (name != null || time != null) BubbleHeader(name, time, look.label, i)
           BodyText(msg.translation ?: msg.text, "image_msg_text_$i")
-          msg.message?.timeLine?.let {
-            Text(
-              it.text,
-              fontSize = 12.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.testTag("image_msg_time_$i"),
-            )
-          }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun BubbleHeader(name: String?, time: String?, color: Color, i: Int) {
+  Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    name?.let {
+      Text(
+        it,
+        Modifier.weight(1f, fill = false).testTag("image_msg_name_$i"),
+        style = SmallTextStyle,
+        fontWeight = FontWeight.Bold,
+        color = color,
+      )
+    }
+    time?.let {
+      Text(it, Modifier.testTag("image_msg_time_$i"), style = SmallTextStyle, color = color)
     }
   }
 }

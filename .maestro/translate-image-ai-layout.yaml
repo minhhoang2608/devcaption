@@ -29,3 +29,13 @@ appId: io.github.minhhoang2608.devcaption
       id: "image_msg_.*"
     timeout: 10000
 - assertNotVisible: "Bố cục đơn giản"
+- assertVisible: "Theo bố cục"
+- assertVisible: "Ảnh khác"
+- assertVisible: "OpenRouter · free"
+# Swapping translates again without picking the image again.
+- tapOn:
+    id: "image_swap"
+- extendedWaitUntil:
+    visible:
+      id: "image_msg_.*"
+    timeout: 10000
