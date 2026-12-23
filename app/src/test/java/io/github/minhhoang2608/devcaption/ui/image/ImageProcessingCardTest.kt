@@ -1,7 +1,5 @@
 package io.github.minhhoang2608.devcaption.ui.image
 
-import android.content.Context
-import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,8 +23,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
+import io.github.minhhoang2608.devcaption.ui.theme.Motion
+import io.github.minhhoang2608.devcaption.ui.theme.motionFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -139,10 +139,12 @@ class ImageProcessingCardTest {
     }
   }
 
-  private fun streakPosition(): State<Float> {
+  private fun streakPosition(motion: Motion = Motion()): State<Float> {
     lateinit var position: State<Float>
     rule.mainClock.autoAdvance = false
-    rule.setContent { DevCaptionTheme { position = rememberStreakPosition() } }
+    rule.setContent {
+      CompositionLocalProvider(LocalMotion provides motion) { position = rememberStreakPosition() }
+    }
     rule.mainClock.advanceTimeBy(96)
     return position
   }
@@ -160,12 +162,8 @@ class ImageProcessingCardTest {
 
   @Test
   fun streak_isStillWhenTheSystemTurnsAnimationsOff() {
-    Settings.Global.putFloat(
-      ApplicationProvider.getApplicationContext<Context>().contentResolver,
-      Settings.Global.ANIMATOR_DURATION_SCALE,
-      0f,
-    )
-    val position = streakPosition()
+    // MotionTest proves that a system scale of 0 gives this Motion.
+    val position = streakPosition(motionFor(0f))
     assertEquals(0f, position.value, 0f)
     rule.mainClock.advanceTimeBy(304)
     assertEquals(0f, position.value, 0f)
