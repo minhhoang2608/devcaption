@@ -32,7 +32,12 @@ import io.github.minhhoang2608.devcaption.R
  * bar. Its height does not depend on the status, so the captions below stay where they are.
  */
 @Composable
-internal fun LiveHeader(state: LiveUiState, onMinimise: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LiveHeader(
+  state: LiveUiState,
+  onMinimise: () -> Unit,
+  modifier: Modifier = Modifier,
+  onResume: () -> Unit = {},
+) {
   // A lost connection is told first; another tap on the chip brings the reason back.
   var reasonOpen by
     remember(state.showReconnectBar, state.showOfflineLabel) { mutableStateOf(false) }
@@ -48,9 +53,15 @@ internal fun LiveHeader(state: LiveUiState, onMinimise: () -> Unit, modifier: Mo
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           MinimiseButton(onMinimise)
-          SessionTimer(state.timerLabel)
+          SessionTimer(state.timerLabel, state.paused)
         }
-        StatusChipLine(state, reasonOpen, onOffline, Modifier.fillMaxWidth().padding(start = 8.dp))
+        StatusChipLine(
+          state,
+          reasonOpen,
+          onOffline,
+          onResume,
+          Modifier.fillMaxWidth().padding(start = 8.dp),
+        )
       }
     } else {
       Row(
@@ -61,11 +72,11 @@ internal fun LiveHeader(state: LiveUiState, onMinimise: () -> Unit, modifier: Mo
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         MinimiseButton(onMinimise)
-        SessionTimer(state.timerLabel)
+        SessionTimer(state.timerLabel, state.paused)
         StatusChips(state, onOffline, Modifier.weight(1f))
       }
       // A speech error has its own bar here, and there is at most one bar.
-      if (state.speechError == null) StatusBarSlot(state, reasonOpen)
+      if (state.speechError == null) StatusBarSlot(state, reasonOpen, onResume)
     }
   }
 }
@@ -83,16 +94,21 @@ private fun MinimiseButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun SessionTimer(label: String) {
+private fun SessionTimer(label: String, paused: Boolean) {
   Text(
     label,
     modifier = Modifier.testTag("live_timer"),
     // Digits of one width, so the chips do not move every second.
     style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-    color = MaterialTheme.colorScheme.onBackground,
+    color = timerColor(paused),
     maxLines = 1,
   )
 }
+
+/** The timer is muted while paused: it does not run. */
+@Composable
+internal fun timerColor(paused: Boolean) =
+  if (paused) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground
 
 /** The captions and the control bar while listening (mockup Live). */
 @Composable

@@ -74,4 +74,24 @@ class LiveUiStateTest {
     assertFalse(ui.isSelf(1))
     assertEquals(ui.captionSizeViSp, ui.captionTextSizeSp)
   }
+
+  @Test
+  fun paused_hidesReconnectBar_andItComesBackAfterResume() {
+    val s = LiveUiState(listen = ListenState.Listening, reconnecting = true)
+    assertTrue(s.showReconnectBar)
+    val paused = s.copy(listen = ListenState.Paused)
+    assertTrue(paused.paused)
+    assertFalse(paused.showReconnectBar)
+    assertTrue(paused.copy(listen = ListenState.Listening).showReconnectBar)
+  }
+
+  @Test
+  fun paused_keepsSelfSpeakingButton_butDisablesIt() {
+    val paused = LiveUiState(listen = ListenState.Paused)
+    assertTrue(paused.showSelfSpeakingButton)
+    assertFalse(paused.selfSpeakingEnabled)
+    assertFalse(paused.showSelfSpeakingStatus)
+    assertTrue(LiveUiState(listen = ListenState.Listening).selfSpeakingEnabled)
+    assertFalse(LiveUiState().showSelfSpeakingButton)
+  }
 }

@@ -293,6 +293,11 @@ class LiveViewModel(
     controller.setSelfSpeaking(active)
   }
 
+  /** "Tiếp tục" on the paused bar: the same call as the notification action. */
+  fun onResume() {
+    if (controller.state.value == ListenState.Paused) controller.resume()
+  }
+
   /** Saves the speaker dialog: a blank [name] restores "Người N"; [isMe] hides their captions. */
   fun onSpeakerEdited(index: Int, name: String, isMe: Boolean) {
     speakerDirectory.rename(index, name)

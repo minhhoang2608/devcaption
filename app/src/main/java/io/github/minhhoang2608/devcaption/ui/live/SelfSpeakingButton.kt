@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -24,7 +25,12 @@ import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 /** Press-and-hold button of the control bar: held pauses listening, release or cancel resumes. */
 @Composable
-fun SelfSpeakingButton(held: Boolean, onHold: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun SelfSpeakingButton(
+  held: Boolean,
+  onHold: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
   val currentOnHold by rememberUpdatedState(onHold)
   val currentHeld by rememberUpdatedState(held)
   DisposableEffect(Unit) { onDispose { if (currentHeld) currentOnHold(false) } }
@@ -36,19 +42,27 @@ fun SelfSpeakingButton(held: Boolean, onHold: (Boolean) -> Unit, modifier: Modif
       .testTag("live_self_speaking")
       .semantics(mergeDescendants = true) {
         role = Role.Button
+        if (!enabled) disabled()
         if (held) stateDescription = status
       }
-      .pointerInput(Unit) {
-        detectTapGestures(
-          onPress = {
-            currentOnHold(true)
-            tryAwaitRelease()
-            currentOnHold(false)
-          }
-        )
+      .pointerInput(enabled) {
+        if (enabled) {
+          detectTapGestures(
+            onPress = {
+              currentOnHold(true)
+              tryAwaitRelease()
+              currentOnHold(false)
+            }
+          )
+        }
       },
     container = if (held) colors.warning else Color.Transparent,
-    content = if (held) colors.onWarning else MaterialTheme.colorScheme.onSurface,
+    content =
+      when {
+        held -> colors.onWarning
+        enabled -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+      },
   ) {
     Icon(
       painterResource(R.drawable.ic_tab_live),

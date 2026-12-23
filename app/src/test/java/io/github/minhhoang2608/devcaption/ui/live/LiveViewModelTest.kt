@@ -171,7 +171,29 @@ class LiveViewModelTest {
       vm.onSelfSpeaking(true)
       runCurrent()
       assertFalse(vm.state.value.selfSpeaking)
-      assertFalse(vm.state.value.showSelfSpeakingButton)
+      assertTrue(vm.state.value.showSelfSpeakingButton)
+      assertFalse(vm.state.value.selfSpeakingEnabled)
+    }
+
+  @Test
+  fun onResume_resumesAPausedSession_andIgnoresOtherStates() =
+    runTest(dispatcher) {
+      val (vm, spy) = vm()
+      runCurrent()
+      vm.onResume()
+      runCurrent()
+      assertEquals(ListenState.Idle, vm.state.value.listen)
+      vm.onStartStop(true)
+      runCurrent()
+      vm.onResume()
+      runCurrent()
+      assertEquals(ListenState.Listening, vm.state.value.listen)
+      spy.delegate.pause()
+      runCurrent()
+      assertEquals(ListenState.Paused, vm.state.value.listen)
+      vm.onResume()
+      runCurrent()
+      assertEquals(ListenState.Listening, vm.state.value.listen)
     }
 
   @Test

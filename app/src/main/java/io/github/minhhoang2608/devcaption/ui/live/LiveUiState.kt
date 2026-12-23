@@ -59,7 +59,15 @@ data class LiveUiState(
 
   fun isSelf(index: Int): Boolean = speakers[index]?.isMe == true
 
+  /** Listening is paused (from the notification); the session, timer and captions stay. */
+  val paused: Boolean
+    get() = listen == ListenState.Paused
+
+  /** The button stays in place while paused, so the control bar does not move. */
   val showSelfSpeakingButton: Boolean
+    get() = listen != ListenState.Idle && !micDenied
+
+  val selfSpeakingEnabled: Boolean
     get() = listen == ListenState.Listening && !micDenied
 
   val showSelfSpeakingStatus: Boolean
@@ -81,7 +89,11 @@ data class LiveUiState(
         speechError.sonioxKeyMissing
 
   val showReconnectBar: Boolean
-    get() = reconnecting && listen != ListenState.Idle && speechError == null
+    get() = reconnecting && listen != ListenState.Idle && !paused && speechError == null
+
+  /** The offline reason bar and chip: not while paused, the paused bar wins. */
+  val showOfflineReason: Boolean
+    get() = offlineReason != null && !paused
 
   val showSonioxLabel: Boolean
     get() =

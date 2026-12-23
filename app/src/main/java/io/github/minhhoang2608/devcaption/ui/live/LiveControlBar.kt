@@ -81,7 +81,11 @@ internal fun LiveControlBar(
     }
     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
       if (state.showSelfSpeakingButton) {
-        SelfSpeakingButton(held = state.showSelfSpeakingStatus, onHold = onSelfSpeaking)
+        SelfSpeakingButton(
+          held = state.showSelfSpeakingStatus,
+          onHold = onSelfSpeaking,
+          enabled = state.selfSpeakingEnabled,
+        )
       }
     }
   }
