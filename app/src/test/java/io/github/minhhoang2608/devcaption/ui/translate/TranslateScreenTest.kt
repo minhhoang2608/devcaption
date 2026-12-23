@@ -1,7 +1,15 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -19,17 +27,23 @@ import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
@@ -42,9 +56,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-// Tall screen: the image buttons (#381) push the result box below the default 470 dp fold.
+// Tall screen, so the result card is above the fold.
 @Config(sdk = [34], qualifiers = "w411dp-h1200dp")
 class TranslateScreenTest {
   @get:Rule val rule = createComposeRule()
@@ -60,6 +75,11 @@ class TranslateScreenTest {
     onSwap: () -> Unit = {},
     onTakePhoto: () -> Unit = {},
     onPickImage: () -> Unit = {},
+    onClear: () -> Unit = {},
+    onPaste: () -> Unit = {},
+    onShare: () -> Unit = {},
+    onOpenRecent: (Long) -> Unit = {},
+    onCopy: () -> Unit = {},
   ) =
     rule.setContent {
       DevCaptionTheme(darkTheme = dark) {
@@ -69,13 +89,17 @@ class TranslateScreenTest {
           {},
           {},
           onSwap,
-          {},
+          onCopy,
           onErrorDismiss,
           onOpenSettings,
           onKeep,
           onFavorite,
           onTakePhoto = onTakePhoto,
           onPickImage = onPickImage,
+          onClear = onClear,
+          onPaste = onPaste,
+          onShare = onShare,
+          onOpenRecent = onOpenRecent,
         )
       }
     }
@@ -124,13 +148,18 @@ class TranslateScreenTest {
   }
 
   @Test
-  fun usageBar_linesUpWithContent14dpInset() {
+  fun usageBar_hasThe22dpInsetAndTheProgress() {
     show(TranslateUiState(input = "x", usage = UsageToday(3, 997)))
     val root = rule.onRoot().getUnclippedBoundsInRoot()
-    // The bar's tag sits inside its own 10dp text padding, so its edge is 14dp + 10dp in.
     val bar = rule.onNodeWithTag("translate_usage").getUnclippedBoundsInRoot()
-    assertEquals(24.dp, bar.left - root.left)
-    assertEquals(24.dp, root.right - bar.right)
+    assertEquals(22.dp, bar.left - root.left)
+    assertEquals(22.dp, root.right - bar.right)
+    val progress =
+      rule
+        .onNodeWithTag("translate_usage_progress", useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ProgressBarRangeInfo]
+    assertEquals(0.003f, progress.current, 0.0001f)
   }
 
   @Test
@@ -162,7 +191,8 @@ class TranslateScreenTest {
     show(TranslateUiState(input = "x", error = TranslateErrorKind.PACK_MISSING))
     val banner = rule.onNodeWithTag("translate_error").getUnclippedBoundsInRoot()
     val action = rule.onNodeWithTag("translate_error_settings").getUnclippedBoundsInRoot()
-    assertEquals(14.dp, banner.right - action.right)
+    assertEquals(6.dp, banner.right - action.right)
+    assertTrue(action.bottom - action.top >= 48.dp)
     rule.onNodeWithTag("translate_error_settings").assertHasClickAction()
   }
 
@@ -191,13 +221,14 @@ class TranslateScreenTest {
   @Test
   fun invalidKeyWarning_isShown() {
     show(TranslateUiState(input = "x", result = "y", warning = TranslateWarning.InvalidKey))
-    rule.onNodeWithTag("translate_warning").assertIsDisplayed()
+    rule.onNodeWithTag("translate_error").assertIsDisplayed()
+    rule.onNodeWithText("API key không hợp lệ, kiểm tra trong Cài đặt.").assertIsDisplayed()
   }
 
   @Test
   fun noModelAvailableWarning_showsExactText() {
     show(TranslateUiState(input = "x", result = "y", warning = TranslateWarning.NoModelAvailable))
-    rule.onNodeWithTag("translate_warning").assertIsDisplayed()
+    rule.onNodeWithTag("translate_error").assertIsDisplayed()
     rule
       .onNodeWithText("Không còn model OpenRouter nào dùng được, kiểm tra Cài đặt.")
       .assertIsDisplayed()
@@ -226,48 +257,59 @@ class TranslateScreenTest {
   @Test
   fun toggleShowsStateAndCallsBack() {
     val calls = mutableListOf<Boolean>()
-    show(TranslateUiState(keepTerms = true), onKeep = { calls += it })
-    rule.onNodeWithText("Giữ thuật ngữ: bật").assertIsDisplayed()
+    show(TranslateUiState(result = "y", keepTerms = true), onKeep = { calls += it })
+    rule.onNodeWithText("Giữ thuật ngữ tiếng Anh").assertIsDisplayed()
     rule.onNodeWithTag("translate_keep_terms").assertIsOn().performClick()
     assertEquals(listOf(false), calls)
   }
 
   @Test
   fun toggleOffState() {
-    show(TranslateUiState(keepTerms = false))
-    rule.onNodeWithText("Giữ thuật ngữ: tắt").assertIsDisplayed()
+    show(TranslateUiState(result = "y", keepTerms = false))
+    rule.onNodeWithText("Giữ thuật ngữ tiếng Anh").assertIsDisplayed()
     rule.onNodeWithTag("translate_keep_terms").assertIsOff()
   }
 
   @Test
-  fun resultRowShowsThreePillsAndFavoriteCallsBack() {
+  fun resultCardShowsItsActionsAndFavoriteCallsBack() {
     var taps = 0
     show(TranslateUiState(input = "x", result = "kết quả", historyId = 3), onFavorite = { taps++ })
     rule.onNodeWithText("Sao chép").assertIsDisplayed()
-    rule.onNodeWithText("Yêu thích").assertIsDisplayed()
-    rule.onNodeWithText("Giữ thuật ngữ: bật").assertIsDisplayed()
+    rule.onNodeWithContentDescription("Yêu thích").assertIsDisplayed()
+    rule.onNodeWithContentDescription("Chia sẻ").assertIsDisplayed()
+    rule.onNodeWithText("Giữ thuật ngữ tiếng Anh").assertIsDisplayed()
     rule.onNodeWithTag("translate_favorite").assertIsOff().assertIsEnabled().performClick()
     assertEquals(1, taps)
   }
 
   @Test
-  fun favoritePill_showsOnState() {
+  fun favorite_showsOnState() {
     show(TranslateUiState(input = "x", result = "kết quả", historyId = 3, favorite = true))
     rule.onNodeWithTag("translate_favorite").assertIsOn()
   }
 
   @Test
-  fun favoritePill_disabledWhenResultNotSaved() {
+  fun favorite_disabledWhenResultNotSaved() {
     show(TranslateUiState(input = "x", result = "kết quả"))
     rule.onNodeWithTag("translate_favorite").assertIsNotEnabled()
   }
 
   @Test
-  fun pillsKeepA48dpTouchTarget() {
+  fun everyActionKeepsA48dpTouchTarget() {
     show(TranslateUiState(input = "x", result = "kết quả", historyId = 3))
-    listOf("translate_copy", "translate_favorite", "translate_keep_terms").forEach {
-      rule.onNodeWithTag(it).assertTouchHeightIsEqualTo(48.dp)
-    }
+    listOf(
+        "translate_swap",
+        "translate_clear",
+        "translate_paste",
+        "translate_take_photo",
+        "translate_pick_image",
+        "translate_button",
+        "translate_copy",
+        "translate_favorite",
+        "translate_share",
+        "translate_keep_terms",
+      )
+      .forEach { rule.onNodeWithTag(it).assertTouchHeightIsEqualTo(48.dp) }
   }
 
   private fun layoutStyle(node: SemanticsNodeInteraction): TextStyle {
@@ -280,10 +322,10 @@ class TranslateScreenTest {
     layoutStyle(rule.onNodeWithTag(tag, useUnmergedTree = true)).fontSize
 
   @Test
-  fun inputAndResultUse14sp() {
+  fun inputAndResultUseTheMockupSizes() {
     show(TranslateUiState(input = "Deploy failed.", result = "Deploy bị lỗi."))
-    assertEquals(15.sp, fontSizeOf("translate_input"))
-    assertEquals(15.sp, fontSizeOf("translate_result"))
+    assertEquals(16.sp, fontSizeOf("translate_input"))
+    assertEquals(17.sp, fontSizeOf("translate_result"))
   }
 
   private val codeText = "Pipeline bị lỗi khi chạy `npm ci` trên runner staging."
@@ -295,7 +337,7 @@ class TranslateScreenTest {
     val code = styles.single()
     assertEquals("`npm ci`", codeText.substring(code.start, code.end))
     assertEquals(FontFamily.Monospace, code.item.fontFamily)
-    assertEquals(12.sp, code.item.fontSize)
+    assertEquals(0.88.em, code.item.fontSize)
     assertEquals(bg, code.item.background)
   }
 
@@ -359,29 +401,175 @@ class TranslateScreenTest {
     }
   }
 
-  @Test
-  fun languageLabelsAreBold() {
-    show(TranslateUiState())
-    listOf("English", "Tiếng Việt").forEach {
-      assertEquals(
-        FontWeight.Bold,
-        layoutStyle(rule.onNodeWithText(it, useUnmergedTree = true)).fontWeight,
-      )
+  private fun textOf(tag: String) =
+    rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString {
+      it.text
     }
+
+  @Test
+  fun direction_followsTheState_andSwapCallsBack() {
+    var swaps = 0
+    var state by mutableStateOf(TranslateUiState())
+    rule.setContent {
+      DevCaptionTheme {
+        TranslateScreen(state, SnackbarHostState(), {}, {}, { swaps++ }, {}, {}, {}, {})
+      }
+    }
+    assertEquals("English", textOf("translate_from"))
+    assertEquals("Tiếng Việt", textOf("translate_to"))
+    rule.onNodeWithContentDescription("Đổi chiều dịch").assertHasClickAction().performClick()
+    assertEquals(1, swaps)
+    state = state.copy(direction = Direction.VI_EN)
+    rule.waitForIdle()
+    assertEquals("Tiếng Việt", textOf("translate_from"))
+    assertEquals("English", textOf("translate_to"))
   }
 
   @Test
-  fun swapIsAPrimary18spGlyphWith48dpTarget() {
-    var swaps = 0
-    show(TranslateUiState(), onSwap = { swaps++ })
-    val glyph = layoutStyle(rule.onNodeWithText("⇄", useUnmergedTree = true))
-    assertEquals(18.sp, glyph.fontSize)
-    assertEquals(Color(0xFF1D5BD6), glyph.color)
-    rule
-      .onNodeWithTag("translate_swap")
-      .assertTouchHeightIsEqualTo(48.dp)
-      .assertHasClickAction()
-      .performClick()
-    assertEquals(1, swaps)
+  fun emptyInput_showsHint_noClear_noResult() {
+    show(TranslateUiState())
+    rule.onNodeWithText("Nhập hoặc dán nội dung cần dịch").assertIsDisplayed()
+    rule.onNodeWithTag("translate_clear").assertDoesNotExist()
+    rule.onNodeWithTag("translate_result_card").assertDoesNotExist()
+    rule.onNodeWithTag("translate_keep_terms").assertDoesNotExist()
+    rule.onNodeWithTag("translate_recent").assertDoesNotExist()
+  }
+
+  @Test
+  fun typedInput_showsClear_andIconsCallBack() {
+    val calls = mutableListOf<String>()
+    show(
+      TranslateUiState(input = "x"),
+      onClear = { calls += "clear" },
+      onPaste = { calls += "paste" },
+      onTakePhoto = { calls += "photo" },
+      onPickImage = { calls += "pick" },
+    )
+    rule.onNodeWithText("Nhập hoặc dán nội dung cần dịch").assertDoesNotExist()
+    listOf("Xoá nội dung", "Dán", "Chụp ảnh", "Chọn ảnh").forEach {
+      rule.onNodeWithContentDescription(it).assertIsDisplayed().performClick()
+    }
+    assertEquals(listOf("clear", "paste", "photo", "pick"), calls)
+  }
+
+  private val recent =
+    listOf(3L, 2L).map {
+      HistoryItem(it, "src$it", "res$it", Direction.EN_VI, "OpenRouter · free", false, it)
+    }
+
+  @Test
+  fun recent_isListedWhileInputIsEmpty_andOpens() {
+    val opened = mutableListOf<Long>()
+    show(TranslateUiState(recent = recent), onOpenRecent = { opened += it })
+    rule.onNodeWithText("Dịch gần đây").assertIsDisplayed()
+    rule.onNodeWithText("res3").assertIsDisplayed()
+    rule.onNodeWithTag("translate_recent_2").assertIsDisplayed().performClick()
+    assertEquals(listOf(2L), opened)
+  }
+
+  @Test
+  fun recent_isHiddenOnceThereIsInput() {
+    show(TranslateUiState(input = "x", recent = recent))
+    rule.onNodeWithText("Dịch gần đây").assertDoesNotExist()
+  }
+
+  @Test
+  fun loading_showsThreeBarsInPlaceOfTheResult() {
+    var state by mutableStateOf(TranslateUiState(input = "x", result = "cũ", loading = true))
+    rule.setContent {
+      DevCaptionTheme { TranslateScreen(state, SnackbarHostState(), {}, {}, {}, {}, {}, {}, {}) }
+    }
+    rule.onNodeWithTag("translate_loading").assertIsDisplayed()
+    rule.onAllNodesWithTag("translate_loading_bar", useUnmergedTree = true).assertCountEquals(3)
+    rule.onNodeWithTag("translate_result").assertDoesNotExist()
+    rule.onNodeWithTag("translate_button").assertIsNotEnabled()
+    state = state.copy(result = "mới", loading = false)
+    rule.waitForIdle()
+    rule.onNodeWithTag("translate_loading").assertDoesNotExist()
+    rule.onNodeWithText("mới").assertIsDisplayed()
+  }
+
+  @Test
+  fun copyLabel_changesFor1600ms() {
+    var copies = 0
+    show(TranslateUiState(input = "x", result = "kết quả"), onCopy = { copies++ })
+    rule.waitForIdle()
+    rule.mainClock.autoAdvance = false
+    rule.onNodeWithTag("translate_copy").performClick()
+    rule.mainClock.advanceTimeBy(100)
+    rule.onNodeWithText("Đã sao chép").assertExists()
+    assertEquals(1, copies)
+    rule.mainClock.advanceTimeBy(1_400)
+    rule.onNodeWithText("Đã sao chép").assertExists()
+    rule.mainClock.advanceTimeBy(300)
+    rule.onNodeWithText("Đã sao chép").assertDoesNotExist()
+    rule.onNodeWithText("Sao chép").assertExists()
+  }
+
+  @Test
+  fun share_callsBack() {
+    var shares = 0
+    show(TranslateUiState(input = "x", result = "kết quả"), onShare = { shares++ })
+    rule.onNodeWithTag("translate_share").performClick()
+    assertEquals(1, shares)
+  }
+
+  @Test
+  fun limitReached_showsTheBarAboveTheOfflineResult() {
+    show(
+      TranslateUiState(
+        input = "x",
+        result = "y",
+        source = TranslationSource.MLKIT,
+        limitReached = true,
+      )
+    )
+    rule.onNodeWithText("Đã hết lượt dịch hôm nay, chuyển sang dịch offline.").assertIsDisplayed()
+    rule.onNodeWithTag("translate_result").assertIsDisplayed()
+    val bar = rule.onNodeWithTag("translate_error").getUnclippedBoundsInRoot()
+    val content = rule.onNodeWithTag("translate_scroll").getUnclippedBoundsInRoot()
+    assertTrue(bar.bottom <= content.top)
+  }
+
+  // Real font metrics, so the texts are as wide as on a phone.
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun doubleFontSize_keepsEveryActionInsideTheCard() {
+    rule.setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+        DevCaptionTheme {
+          Box(Modifier.width(320.dp)) {
+            TranslateScreen(
+              TranslateUiState(input = "x", result = "kết quả", historyId = 3),
+              SnackbarHostState(),
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+            )
+          }
+        }
+      }
+    }
+    val card = rule.onNodeWithTag("translate_input_card").getUnclippedBoundsInRoot()
+    listOf(
+        "translate_clear",
+        "translate_swap",
+        "translate_pick_image",
+        "translate_button",
+        "translate_copy",
+        "translate_favorite",
+        "translate_share",
+      )
+      .forEach {
+        val node = rule.onNodeWithTag(it)
+        node.performScrollTo().assertIsDisplayed()
+        val bounds = node.getUnclippedBoundsInRoot()
+        assertTrue("$it is cut", bounds.right <= card.right && bounds.left >= card.left)
+        assertTrue("$it is too small", bounds.right - bounds.left >= 48.dp)
+      }
   }
 }

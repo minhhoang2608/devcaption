@@ -16,6 +16,7 @@ import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.UsageToday
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -99,6 +100,7 @@ class TranslateViewModel(
         result = presetText,
         source = presetResult?.source,
         warning = presetResult?.warning,
+        limitReached = false,
         error = null,
         loading = false,
         direction = if (presetResult != null) direction else it.direction,
@@ -120,9 +122,29 @@ class TranslateViewModel(
     viewModelScope.launch { settings.setTextEngine(engine) }
   }
 
-  private suspend fun refreshUsage() {
+  private suspend fun refreshUsage(): UsageToday {
     val usage = usageCounter.usage(clock.instant())
     _state.update { it.copy(usage = usage) }
+    return usage
+  }
+
+  /** ✕ on the input card: back to the empty screen. */
+  fun onClear() {
+    translateJob?.cancel()
+    translateJob = null
+    _state.update {
+      it.copy(
+        input = "",
+        result = "",
+        source = null,
+        loading = false,
+        error = null,
+        warning = null,
+        limitReached = false,
+        historyId = null,
+        favorite = false,
+      )
+    }
   }
 
   fun onInputChange(value: String) {
@@ -135,7 +157,15 @@ class TranslateViewModel(
     val direction =
       if (LanguageDetector.detect(current.input) == Language.VI) Direction.VI_EN
       else Direction.EN_VI
-    _state.update { it.copy(loading = true, error = null, warning = null, direction = direction) }
+    _state.update {
+      it.copy(
+        loading = true,
+        error = null,
+        warning = null,
+        limitReached = false,
+        direction = direction,
+      )
+    }
     translateJob =
       viewModelScope.launch {
         try {
@@ -151,7 +181,12 @@ class TranslateViewModel(
               favorite = false,
             )
           }
-          refreshUsage()
+          val usage = refreshUsage()
+          val limitReached =
+            out.source == TranslationSource.MLKIT &&
+              current.effectiveEngine == TextEngine.OPENROUTER &&
+              usage.remaining <= 0
+          _state.update { it.copy(limitReached = limitReached) }
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
@@ -164,13 +199,17 @@ class TranslateViewModel(
 
   fun onSwap() {
     _state.update {
+      val direction = if (it.direction == Direction.EN_VI) Direction.VI_EN else Direction.EN_VI
+      // Nothing to swap with yet: the typed text stays in the input.
+      if (it.result.isEmpty()) return@update it.copy(direction = direction)
       it.copy(
-        direction = if (it.direction == Direction.EN_VI) Direction.VI_EN else Direction.EN_VI,
+        direction = direction,
         input = it.result,
         result = it.input,
         source = null,
         error = null,
         warning = null,
+        limitReached = false,
         historyId = null,
         favorite = false,
       )
@@ -224,6 +263,7 @@ class TranslateViewModel(
         favorite = item.favorite,
         error = null,
         warning = null,
+        limitReached = false,
         loading = false,
       )
     }
@@ -234,7 +274,7 @@ class TranslateViewModel(
   }
 
   fun onErrorDismiss() {
-    _state.update { it.copy(error = null) }
+    _state.update { it.copy(error = null, warning = null, limitReached = false) }
   }
 
   companion object {
