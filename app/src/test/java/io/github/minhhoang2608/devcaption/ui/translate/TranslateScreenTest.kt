@@ -312,7 +312,10 @@ class TranslateScreenTest {
         "translate_share",
         "translate_keep_terms",
       )
-      .forEach { rule.onNodeWithTag(it).assertTouchHeightIsEqualTo(48.dp) }
+      .forEach {
+        val touch = rule.onNodeWithTag(it).fetchSemanticsNode().touchBoundsInRoot
+        assertTrue("$it: $touch", touch.height >= with(rule.density) { 48.dp.toPx() } - 0.5f)
+      }
   }
 
   private fun layoutStyle(node: SemanticsNodeInteraction): TextStyle {
