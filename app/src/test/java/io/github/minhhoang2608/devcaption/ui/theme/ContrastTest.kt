@@ -32,6 +32,9 @@ class ContrastTest {
       add(Triple("ink/$n", s.onSurface, bg))
       add(Triple("muted/$n", s.onSurfaceVariant, bg))
       add(Triple("primary/$n", s.primary, bg))
+      // Speaker names stand on the newest caption's card and on the gradient; the letter of an
+      // avatar is the surface colour on the speaker colour, the same pair as speaker/surface.
+      c.speakers.forEachIndexed { i, sp -> add(Triple("speaker-${i + 1}/$n", sp, bg)) }
     }
     add(Triple("onGrad/gradStart", c.onGrad, c.gradStart))
     add(Triple("onGrad/gradEnd", c.onGrad, c.gradEnd))
@@ -43,7 +46,6 @@ class ContrastTest {
     add(Triple("onSuccess/success", c.onSuccess, c.success))
     add(Triple("ink/codeBg", s.onSurface, c.codeBg))
     add(Triple("surface/ink", s.surface, s.onSurface))
-    c.speakers.forEachIndexed { i, sp -> add(Triple("speaker-${i + 1}/surface", sp, c.surface)) }
   }
 
   @Test
