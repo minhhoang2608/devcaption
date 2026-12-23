@@ -303,7 +303,7 @@ class AppContainerTest {
     }
 
   @Test
-  fun e2eFailoverWithoutSonioxKeyReportsNoCreditAndStops() =
+  fun e2eFailoverWithoutSonioxKeyReportsNoKeyAndStops() =
     kotlinx.coroutines.test.runTest {
       val c = AppContainer(context, isE2E = true, appScope = backgroundScope)
       c.e2eSpeechScenario =
@@ -315,9 +315,8 @@ class AppContainerTest {
       runCurrent()
       assertEquals(
         io.github.minhhoang2608.devcaption.domain.SpeechUnavailable(
-          io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine.DEEPGRAM,
-          io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause.OutOfCredit,
-          sonioxKeyMissing = true,
+          io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine.SONIOX,
+          io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause.NoKey,
         ),
         live.speechError.value,
       )

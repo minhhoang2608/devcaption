@@ -83,9 +83,6 @@ class LiveViewModel(
   /** Read again on every resume; the answer to the last question is in the settings. */
   private val micGranted = MutableStateFlow(micPermission.isGranted())
   private val tabVisible = MutableStateFlow(true)
-
-  /** The number of the session whose NoCredit screen the user has left. */
-  private val noCreditSeenIn = MutableStateFlow<Int?>(null)
   private val idleRefreshes = MutableStateFlow(0)
 
   /** The session of the "Đã lưu phiên" sheet; null while the sheet is closed. */
@@ -103,14 +100,8 @@ class LiveViewModel(
   val audioLevel: StateFlow<Float> = controller.audioLevel
 
   private val base =
-    combine(
-      controller.state,
-      controller.elapsedSeconds,
-      tabVisible,
-      noCreditSeenIn,
-      controller.sessionNumber,
-    ) { listen, elapsed, visible, seenIn, session ->
-      LiveUiState(listen, elapsed, tabVisible = visible, noCreditSeen = seenIn == session)
+    combine(controller.state, controller.elapsedSeconds, tabVisible) { listen, elapsed, visible ->
+      LiveUiState(listen, elapsed, tabVisible = visible)
     }
 
   private val network =
@@ -312,11 +303,6 @@ class LiveViewModel(
       refreshMic()
       refreshIdle()
     }
-  }
-
-  /** The screen is no longer drawn: the app is in the background or another screen is open. */
-  fun onScreenHidden() {
-    if (state.value.showNoCredit) noCreditSeenIn.value = controller.sessionNumber.value
   }
 
   companion object {

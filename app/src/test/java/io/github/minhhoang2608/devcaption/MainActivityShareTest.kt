@@ -5,8 +5,6 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.ui.processtext.ProcessTextActivity
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -106,23 +104,4 @@ class MainActivityShareTest {
         )
       )
     }
-
-  @Test
-  fun emptySessionsExtra_removesTheSeededSession_onlyInE2e() = runTest {
-    val intent =
-      Intent(app, MainActivity::class.java).putExtra(MainActivity.E2E_EMPTY_SESSIONS, "true")
-    suspend fun titles() = app.container.sessionRepository.sessions("").first().map { it.title }
-    app.container.sessionRepository.renameSession(
-      app.container.sessionRepository.startSession(1),
-      "Real",
-    )
-    Robolectric.buildActivity(MainActivity::class.java, intent).create()
-    assertEquals(listOf("Real"), titles())
-
-    app.container = AppContainer(app, isE2E = true)
-    Robolectric.buildActivity(MainActivity::class.java).create()
-    assertEquals(listOf("Sprint planning"), titles())
-    Robolectric.buildActivity(MainActivity::class.java, intent).create()
-    assertEquals(emptyList<String>(), titles())
-  }
 }

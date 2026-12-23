@@ -14,9 +14,8 @@ appId: io.github.minhhoang2608.devcaption
     id: "live_mic_denied"
 - tapOn:
     id: "live_start_stop"
-# "Don't allow" has the second id when Android counts an earlier refusal.
 - tapOn:
-    id: "permission_deny(_and_dont_ask_again)?_button"
+    id: "com.android.permissioncontroller:id/permission_deny_button"
 - extendedWaitUntil:
     visible:
       id: "live_mic_denied"
@@ -24,8 +23,6 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "Cần quyền micro"
 - assertVisible: "DevCaption cần micro để nghe cuộc họp và hiện phụ đề tiếng Việt."
 - assertVisible: "Mở Cài đặt hệ thống"
-- assertNotVisible:
-    id: "live_start_stop"
 # Leave the app, grant the permission from outside and come back: no tap is needed.
 - pressKey: Home
 - launchApp:

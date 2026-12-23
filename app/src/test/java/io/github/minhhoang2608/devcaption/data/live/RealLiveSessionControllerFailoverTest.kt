@@ -85,18 +85,14 @@ class RealLiveSessionControllerFailoverTest {
   }
 
   @Test
-  fun outOfCreditWithoutSonioxKeyStopsListeningWithError() = runTest {
+  fun unusableSonioxStopsListeningWithError() = runTest {
     val c = controller(dgQuota, sxHold) { it != KeyService.SONIOX }
     c.start()
     advanceTimeBy(500)
     runCurrent()
     assertEquals(ListenState.Idle, c.state.value)
     assertEquals(
-      SpeechUnavailable(
-        ActiveSpeechEngine.DEEPGRAM,
-        SpeechUnavailableCause.OutOfCredit,
-        sonioxKeyMissing = true,
-      ),
+      SpeechUnavailable(ActiveSpeechEngine.SONIOX, SpeechUnavailableCause.NoKey),
       c.speechError.value,
     )
     assertEquals(2, c.captions.value.size)

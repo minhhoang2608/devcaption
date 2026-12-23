@@ -1,6 +1,6 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Deepgram runs out of credit and there is no Soniox key: the no-credit state, no hang.
+# Deepgram runs out of credit and there is no Soniox key: a specific error, no hang.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
@@ -20,11 +20,8 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "live_speech_error_text"
     timeout: 20000
-- assertVisible: "Hết credit Deepgram."
-- assertVisible:
-    id: "live_no_credit"
-- assertVisible: "Thêm key Soniox để nghe tiếp"
-- assertNotVisible: "Bắt đầu nghe"
+- assertVisible: "Chưa có API key Soniox, nhập key trong Cài đặt."
+- assertVisible: "Bắt đầu nghe"
 - assertNotVisible:
     id: "live_soniox_label"
 - tapOn:
