@@ -47,6 +47,8 @@ appId: io.github.minhhoang2608.devcaption
     id: "editor_translation"
 - inputText: "bất biến lặp"
 # "Lưu" stays above the open keyboard.
+- assertVisible:
+    id: "editor_save"
 - tapOn:
     id: "editor_save"
 - tapOn:
@@ -82,6 +84,8 @@ appId: io.github.minhhoang2608.devcaption
       id: "editor_translate_vi"
 - tapOn:
     id: "editor_translate_vi"
+- assertVisible:
+    id: "editor_save"
 - tapOn:
     id: "editor_save"
 - extendedWaitUntil:
