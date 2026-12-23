@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.DevCaptionApp
@@ -314,5 +315,38 @@ class AppShellTest {
     show(keys = emptyMap())
     rule.onNodeWithTag("action_settings").assertIsDisplayed()
     rule.onNodeWithTag("action_history").assertDoesNotExist()
+  }
+
+  @Test
+  fun transcript_hidesTabBar_showsBack() {
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.onNodeWithTag("session_item_1").performClick()
+    rule.onNodeWithTag("tab_translate").assertDoesNotExist()
+    rule.onNodeWithTag("action_back").assertIsDisplayed()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("tab_translate").assertIsDisplayed()
+  }
+
+  @Test
+  fun translateInput_keptAfterTabSwitch() {
+    show()
+    rule.onNodeWithTag("translate_input").performTextInput("keep me")
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithTag("screen_live").assertIsDisplayed()
+    rule.onNodeWithTag("tab_translate").performClick()
+    rule.onNodeWithText("keep me").assertIsDisplayed()
+  }
+
+  @Test
+  fun sessionsSearchQuery_keptAfterTabSwitch() {
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.onNodeWithTag("sessions_search").performTextInput("zzq")
+    rule.onNodeWithTag("tab_glossary").performClick()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithText("zzq").assertIsDisplayed()
   }
 }

@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -94,14 +93,14 @@ fun DevCaptionAppShell(
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
   val onImage = currentRoute == IMAGE_ROUTE
-  val onTranscript = currentRoute == TRANSCRIPT_ROUTE
-  val onTab = TopLevelTab.entries.any { it.route == currentRoute }
+  val chrome = shellChrome(currentRoute)
+  val onTab = chrome.isTab
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
     modifier = Modifier.devCaptionBackground().semantics { testTagsAsResourceId = true },
     containerColor = Color.Transparent,
     topBar = {
-      if (!onTranscript)
+      if (chrome.showShellTopBar)
         TopAppBar(
           modifier = Modifier.testTag("top_bar"),
           windowInsets = windowInsets,
@@ -140,7 +139,7 @@ fun DevCaptionAppShell(
             }
           },
           navigationIcon = {
-            if (onSettings || onImage) {
+            if (chrome.showBack) {
               IconButton(
                 onClick = { navController.popBackStack() },
                 modifier = Modifier.testTag("action_back"),
@@ -165,17 +164,8 @@ fun DevCaptionAppShell(
         )
     },
     bottomBar = {
-      if (onTab)
-        FloatingTabBar(
-          selected = currentTab,
-          onSelect = { tab ->
-            navController.navigate(tab.route) {
-              popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-              launchSingleTop = true
-              restoreState = true
-            }
-          },
-        )
+      if (chrome.showTabBar)
+        FloatingTabBar(selected = currentTab, onSelect = { navController.switchTab(it) })
     },
   ) { padding ->
     NavHost(
