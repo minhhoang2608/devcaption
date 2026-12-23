@@ -12,6 +12,9 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible:
     id: "translate_usage"
 - assertVisible: "Hôm nay: .*"
+- assertVisible: "Nhập hoặc dán nội dung cần dịch"
+# No history yet.
+- assertNotVisible: "Dịch gần đây"
 - tapOn:
     id: "translate_input"
 - inputText: "The deployment failed on staging."
@@ -20,7 +23,7 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_button"
 - assertVisible: "Triển khai thất bại trên staging."
 - assertVisible: "OpenRouter · free"
-# The "Dịch bằng" row (#320) can push the result actions below the fold on small screens.
+# The switch is the last thing below the result, so it can be under the fold on small screens.
 - scrollUntilVisible:
     element:
       id: "translate_keep_terms"
@@ -28,7 +31,37 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_keep_terms"
 - tapOn:
     id: "translate_copy"
-- assertVisible: "Đã sao chép"
+# "Đã sao chép" shows for only 1.6 s (checked in TranslateScreenTest), so prove the copy by pasting it.
+- scrollUntilVisible:
+    element:
+      id: "translate_clear"
+    direction: UP
+- tapOn:
+    id: "translate_clear"
+- assertVisible: "Nhập hoặc dán nội dung cần dịch"
+- assertNotVisible:
+    id: "translate_result"
+- tapOn:
+    id: "translate_paste"
+- assertVisible:
+    id: "translate_input"
+    text: "Triển khai thất bại trên staging."
+# A recent translation opens its saved pair.
+- tapOn:
+    id: "translate_clear"
+- scrollUntilVisible:
+    element:
+      id: "translate_recent_1"
+- assertVisible: "Dịch gần đây"
+- tapOn:
+    id: "translate_recent_1"
+- assertVisible:
+    id: "translate_input"
+    text: "The deployment failed on staging."
+- scrollUntilVisible:
+    element:
+      id: "translate_result"
+      text: "Triển khai thất bại trên staging."
 - scrollUntilVisible:
     element:
       id: "translate_swap"
@@ -47,12 +80,12 @@ appId: io.github.minhhoang2608.devcaption
     text: "The deployment failed on staging."
 - scrollUntilVisible:
     element:
-      id: "translate_input"
+      id: "translate_clear"
     direction: UP
 - tapOn:
+    id: "translate_clear"
+- tapOn:
     id: "translate_input"
-    point: "95%,90%"
-- eraseText: 100
 - inputText: "pack-missing-test"
 - hideKeyboard
 - tapOn:

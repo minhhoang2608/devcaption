@@ -16,6 +16,8 @@ data class TranslateUiState(
   val usage: UsageToday? = null,
   val error: TranslateErrorKind? = null,
   val warning: TranslateWarning? = null,
+  /** The shown result comes from ML Kit because today's OpenRouter calls are used up. */
+  val limitReached: Boolean = false,
   val keepTerms: Boolean = true,
   /** Engine picked on this screen (#320). */
   val textEngine: TextEngine = TextEngine.OPENROUTER,
@@ -61,6 +63,18 @@ data class TranslateUiState(
       source
         ?: if (effectiveEngine == TextEngine.MLKIT) TranslationSource.MLKIT
         else TranslationSource.OPENROUTER
+
+  /** The one line of the bar under the top bar: an error first, else why the result is offline. */
+  val bar: TranslateErrorKind?
+    get() =
+      error
+        ?: when (warning) {
+          TranslateWarning.InvalidKey -> TranslateErrorKind.INVALID_KEY
+          TranslateWarning.NoModelAvailable -> TranslateErrorKind.NO_MODEL
+          // NoKey has no copy in docs/design yet.
+          TranslateWarning.NoKey,
+          null -> if (limitReached) TranslateErrorKind.RATE_LIMITED else null
+        }
 
   val showSettingsAction: Boolean
     get() = error == TranslateErrorKind.PACK_MISSING

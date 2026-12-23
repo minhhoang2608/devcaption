@@ -38,6 +38,11 @@ class MotionTest {
     assertEquals(200, MotionTokens.STEP_FADE_MS)
     assertEquals(1200, MotionTokens.IMAGE_SWEEP_MS)
     assertEquals(28f, MotionTokens.SubScreenSlide.value)
+    assertEquals(240, MotionTokens.RESULT_MS)
+    assertEquals(220, MotionTokens.CAPTION_MS)
+    assertEquals(14f, MotionTokens.ResultRise.value)
+    assertEquals(1100, MotionTokens.LOADING_SWEEP_MS)
+    assertEquals(260, MotionTokens.SWAP_MS)
   }
 
   @Test
@@ -60,6 +65,7 @@ class MotionTest {
     assertFalse(motion.enabled)
     assertTrue(motion.enter<Float>(240) is SnapSpec)
     assertTrue(motion.move<Float>(260) is SnapSpec)
+    assertTrue(motion.pop() is SnapSpec)
   }
 
   @Test
