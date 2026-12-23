@@ -60,6 +60,11 @@
     <string name="history_undo">Hoàn tác</string>
     <string name="history_tab_translations">Bản dịch</string>
     <string name="history_tab_sessions">Phiên họp</string>
+    <string name="history_empty_title">Chưa có bản dịch nào</string>
+    <string name="history_empty_body">Mỗi lần dịch sẽ tự lưu ở đây để bạn tìm lại.</string>
+    <string name="history_empty_action">Dịch thử một câu</string>
+    <string name="sessions_empty_title">Chưa có phiên nào</string>
+    <string name="sessions_empty_body">Bật nghe trong cuộc họp tới, transcript sẽ nằm ở đây.</string>
     <string name="session_default_title">Phiên %1$s</string>
     <string name="session_rename">Đổi tên</string>
     <string name="session_rename_title">Đổi tên phiên</string>

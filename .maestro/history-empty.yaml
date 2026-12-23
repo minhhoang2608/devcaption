@@ -1,0 +1,25 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Nothing translated yet: Lịch sử says so and its button opens Dịch. The empty Phiên họp part is covered
+# by AppShellTest, because the E2E database always starts with one session.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_history"
+- extendedWaitUntil:
+    visible: "Chưa có bản dịch nào"
+    timeout: 10000
+- assertNotVisible:
+    id: "history_search"
+- tapOn:
+    id: "history_empty_action"
+- extendedWaitUntil:
+    visible:
+      id: "translate_input"
+    timeout: 10000

@@ -16,11 +16,14 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
+import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -52,7 +55,7 @@ class HistoryRouteTest {
 
   private fun stored() = runBlocking { repository.observe("", favoritesOnly = false).first() }
 
-  private fun show() {
+  private fun show(repository: HistoryRepository = this.repository) {
     rule.setContent {
       DevCaptionTheme {
         HistoryRoute(
@@ -60,10 +63,16 @@ class HistoryRouteTest {
           FakeSessionRepository(),
           onOpenItem = {},
           onOpenSession = {},
+          onTryTranslate = {},
+          onStartListening = {},
           clock = Clock.fixed(Instant.ofEpochMilli(3_000), ZoneOffset.UTC),
         )
       }
     }
+  }
+
+  private fun showRows() {
+    show()
     waitForRow(1, present = true)
   }
 
@@ -74,7 +83,7 @@ class HistoryRouteTest {
 
   @Test
   fun swipeThenUndo_bringsTheSameRowBackInPlace() {
-    show()
+    showRows()
     rule.onNodeWithTag("history_item_1").performTouchInput { swipeLeft() }
     waitForRow(1, present = false)
     assertEquals(listOf(other), stored())
@@ -91,7 +100,7 @@ class HistoryRouteTest {
 
   @Test
   fun talkBackDelete_offersUndoForFiveSeconds() {
-    show()
+    showRows()
     val delete =
       rule
         .onNodeWithTag("history_item_1")
@@ -105,5 +114,34 @@ class HistoryRouteTest {
     rule.waitForIdle()
     rule.onNodeWithText("Đã xoá 1 bản dịch").assertDoesNotExist()
     assertEquals(listOf(other), stored())
+  }
+
+  @Test
+  fun emptyState_waitsForTheListToBeRead() {
+    val read = MutableSharedFlow<List<HistoryItem>>(replay = 1)
+    show(
+      object : HistoryRepository by repository {
+        override fun observe(query: String, favoritesOnly: Boolean): Flow<List<HistoryItem>> = read
+      }
+    )
+    rule.onNodeWithTag("history_list").assertExists()
+    rule.onNodeWithTag("history_empty").assertDoesNotExist()
+    assertTrue(read.tryEmit(emptyList()))
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("history_empty").fetchSemanticsNodes().isNotEmpty()
+    }
+    rule.onNodeWithTag("history_list").assertDoesNotExist()
+  }
+
+  @Test
+  fun deletingTheLastRow_showsTheEmptyState_andUndoBringsTheListBack() {
+    show(FakeHistoryRepository(listOf(starred)))
+    waitForRow(1, present = true)
+    rule.onNodeWithTag("history_item_1").performTouchInput { swipeLeft() }
+    waitForRow(1, present = false)
+    rule.onNodeWithTag("history_empty").assertIsDisplayed()
+    rule.onNodeWithTag("history_undo").performClick()
+    waitForRow(1, present = true)
+    rule.onNodeWithTag("history_empty").assertDoesNotExist()
   }
 }
