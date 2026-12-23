@@ -29,6 +29,7 @@ class SessionRecorder(
   private val storedEnglish = mutableMapOf<Long, String>()
   private val storedVietnamese = mutableMapOf<Long, String>()
   private val savedSpeakers = mutableMapOf<Int, SpeakerInfo>()
+  private val seenSpeakers = mutableSetOf<Int>()
 
   /** Creates a new session; resets all state of any previous one. */
   suspend fun start() {
@@ -36,6 +37,7 @@ class SessionRecorder(
     storedEnglish.clear()
     storedVietnamese.clear()
     savedSpeakers.clear()
+    seenSpeakers.clear()
     startedAt = clock.millis()
     earlierMs = 0
     runStartedAt = startedAt
@@ -45,7 +47,25 @@ class SessionRecorder(
   }
 
   /**
-   * Continues the session after [stop]: new segments go to the same session, and the time between
+   * Appends to the stored session [id] instead of creating one: the title stays, time goes on from
+   * [durationSec], and [savedSpeakers] (already stored) are not written again.
+   */
+  fun continueSession(id: Long, durationSec: Int, stored: Map<Int, SpeakerInfo> = emptyMap()) {
+    segmentIds.clear()
+    storedEnglish.clear()
+    storedVietnamese.clear()
+    savedSpeakers.clear()
+    seenSpeakers.clear()
+    savedSpeakers.putAll(stored)
+    sessionId = id
+    startedAt = clock.millis()
+    earlierMs = durationSec * 1000L
+    runStartedAt = startedAt
+    running = true
+  }
+
+  /**
+   * Continues the run after [stop]: new segments go to the same session, and the time between
    * [stop] and this call does not count toward its duration.
    */
   fun resume() {
@@ -67,7 +87,10 @@ class SessionRecorder(
 
   /** Writes every speaker whose info changed since the last write, including removed ones. */
   private suspend fun writeSpeakers(current: Map<Int, SpeakerInfo>) {
-    for (index in (current.keys + savedSpeakers.keys).toSortedSet()) {
+    // A continued session's stored speakers count as removed only after the live directory has had
+    // them once, so a directory that is still loading never erases them.
+    seenSpeakers += current.keys
+    for (index in (current.keys + savedSpeakers.keys.filter { it in seenSpeakers }).toSortedSet()) {
       val info = current[index] ?: SpeakerInfo()
       val previous = savedSpeakers[index]
       if (previous == info || (previous == null && info == SpeakerInfo())) continue

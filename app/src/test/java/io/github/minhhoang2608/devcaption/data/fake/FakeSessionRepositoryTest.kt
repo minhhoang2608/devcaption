@@ -87,4 +87,21 @@ class FakeSessionRepositoryTest {
     assertEquals(listOf(new), repo.sessions("").first().map { it.id })
     assertTrue(repo.searchSegments(old, "").first().isEmpty())
   }
+
+  @Test
+  fun latestSession_nullWhenEmpty_thenNewest_updatesOnInsertAndDelete() = runTest {
+    val repo = FakeSessionRepository.empty()
+    assertNull(repo.latestSession.first())
+    val a = repo.startSession(1000)
+    assertEquals(a, repo.latestSession.first()!!.id)
+    val b = repo.startSession(2000)
+    assertEquals(b, repo.latestSession.first()!!.id)
+    val c = repo.startSession(2000)
+    assertEquals(c, repo.latestSession.first()!!.id)
+    repo.deleteSession(c)
+    assertEquals(b, repo.latestSession.first()!!.id)
+    repo.deleteSession(b)
+    repo.deleteSession(a)
+    assertNull(repo.latestSession.first())
+  }
 }

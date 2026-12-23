@@ -14,6 +14,9 @@ interface SessionRepository {
    */
   fun sessions(query: String): Flow<List<SessionSummary>>
 
+  /** The newest session (startedAtMillis, ties by id); null when there are none. */
+  val latestSession: Flow<SessionSummary?>
+
   /** Session with its segments sorted by startMs (ties by id); emits null when missing. */
   fun session(id: Long): Flow<SessionDetail?>
 

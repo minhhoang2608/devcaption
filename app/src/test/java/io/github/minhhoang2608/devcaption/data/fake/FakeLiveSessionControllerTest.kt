@@ -59,7 +59,7 @@ class FakeLiveSessionControllerTest {
   }
 
   @Test
-  fun stopReturnsIdleAndKeepsTimerUntilNewSession() = runTest {
+  fun stopReturnsIdleAndKeepsTimerUntilNextStart() = runTest {
     val c = ctl()
     c.start()
     advanceTimeBy(3001)
@@ -69,29 +69,39 @@ class FakeLiveSessionControllerTest {
     advanceTimeBy(5000)
     runCurrent()
     assertEquals(3, c.elapsedSeconds.value)
-    c.newSession()
-    assertEquals(0, c.elapsedSeconds.value)
   }
 
   @Test
-  fun startAfterStopContinuesCaptionsAndScript() = runTest {
+  fun startAfterStop_beginsNewSession() = runTest {
     val c = ctl()
     c.start()
     advanceTimeBy(2_001)
     c.stop()
     assertEquals(1, c.captions.value.size)
+    assertEquals(1, c.sessionNumber.value)
     c.start()
-    assertEquals(1, c.captions.value.size)
-    // The timer goes on from 2 to 4, and the script from its second caption.
+    assertEquals(0, c.captions.value.size)
+    assertEquals(0, c.elapsedSeconds.value)
+    assertEquals(2, c.sessionNumber.value)
+    assertNull(c.continuedSessionId.value)
+    c.stop()
+  }
+
+  @Test
+  fun continueSession_timerStartsFromStoredDuration_andIgnoredUnlessIdle() = runTest {
+    val c = FakeLiveSessionController(this, durationFor = { if (it == 7L) 100 else 0 })
+    c.continueSession(7)
+    assertEquals(7L, c.continuedSessionId.value)
+    assertEquals(1, c.sessionNumber.value)
+    assertEquals(100, c.elapsedSeconds.value)
     advanceTimeBy(2_001)
-    assertEquals(4, c.elapsedSeconds.value)
-    assertEquals(2, c.captions.value.size)
+    assertEquals(102, c.elapsedSeconds.value)
+    c.continueSession(8)
+    assertEquals(7L, c.continuedSessionId.value)
     assertEquals(1, c.sessionNumber.value)
     c.stop()
-    c.newSession()
-    assertEquals(0, c.captions.value.size)
     c.start()
-    assertEquals(2, c.sessionNumber.value)
+    assertNull(c.continuedSessionId.value)
     c.stop()
   }
 

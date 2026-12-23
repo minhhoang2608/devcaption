@@ -9,6 +9,7 @@ import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import io.github.minhhoang2608.devcaption.domain.fold
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** In-memory [SessionRepository]. Call counts are derived from segment engines. */
@@ -42,6 +43,9 @@ class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
 
   private fun TranscriptSegment.matches(q: String) =
     textEn.fold().contains(q) || (textVi?.fold()?.contains(q) ?: false)
+
+  override val latestSession: Flow<SessionSummary?>
+    get() = sessions("").map { it.firstOrNull() }.distinctUntilChanged()
 
   override fun sessions(query: String): Flow<List<SessionSummary>> {
     val q = query.fold()

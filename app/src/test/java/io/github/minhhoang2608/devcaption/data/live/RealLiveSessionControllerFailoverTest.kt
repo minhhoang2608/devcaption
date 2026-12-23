@@ -99,7 +99,7 @@ class RealLiveSessionControllerFailoverTest {
   }
 
   @Test
-  fun newSessionStartsOnDeepgramAndClearsError() = runTest {
+  fun startAfterStopStartsOnDeepgramAndClearsError() = runTest {
     val c = controller(dgQuota, sxHold) { it != KeyService.SONIOX }
     c.start()
     advanceTimeBy(500)

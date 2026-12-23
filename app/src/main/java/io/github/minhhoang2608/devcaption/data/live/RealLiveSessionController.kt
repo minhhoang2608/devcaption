@@ -20,6 +20,7 @@ import io.github.minhhoang2608.devcaption.domain.NoDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.NoLatencyLog
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
@@ -49,9 +50,9 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Microphone-backed session. Speech events go through a [LiveSession] that translates finals with
- * [liveTranslator]. Each [start] runs a new [LiveSession]; a start after [stop] continues the same
- * session, so the captions of every run stay on screen, in order, with the speakers and the timer
- * kept. [newSession] clears them, and the next [start] begins a new session.
+ * [liveTranslator]. Every [start] begins a new session with empty captions, speakers and timer.
+ * [continueSession] begins a run that appends to a stored session: the timer goes on from its saved
+ * duration and its speaker names come back.
  */
 class RealLiveSessionController(
   private val audio: AudioSource,
@@ -70,6 +71,7 @@ class RealLiveSessionController(
   private val speakers: SpeakerDirectory = NoSpeakerDirectory,
   private val latencyLog: LatencyLog = NoLatencyLog,
   private val drafts: DraftTranslator = NoDraftTranslator,
+  private val sessions: SessionRepository? = null,
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -85,8 +87,8 @@ class RealLiveSessionController(
 
   // Every run of the current session, oldest first; their captions are shown one after another.
   private val runs = mutableListOf<LiveSession>()
-  private var fresh = true
   private val _sessionNumber = MutableStateFlow(0)
+  private val _continuedSessionId = MutableStateFlow<Long?>(null)
   private var captionsJob: Job? = null
   private val flushMutex = Mutex()
   private var pendingSeconds = 0
@@ -111,6 +113,7 @@ class RealLiveSessionController(
   override val captions: StateFlow<List<Caption>> = _captions
   override val allCaptions: StateFlow<List<Caption>> = _allCaptions
   override val sessionNumber: StateFlow<Int> = _sessionNumber
+  override val continuedSessionId: StateFlow<Long?> = _continuedSessionId
 
   override val connection: StateFlow<ConnectionState> = _connection
 
@@ -151,15 +154,48 @@ class RealLiveSessionController(
 
   override fun start() {
     if (_state.value != ListenState.Idle) return
-    if (fresh) {
-      fresh = false
-      runs.clear()
-      _elapsed.value = 0
-      speakers.reset()
-      _captions.value = emptyList()
-      _allCaptions.value = emptyList()
-      _sessionNumber.value += 1
+    beginSession(null)
+    begin()
+  }
+
+  override fun continueSession(sessionId: Long) {
+    if (_state.value != ListenState.Idle) return
+    beginSession(sessionId)
+    begin()
+    val repo = sessions ?: return
+    scope.launch {
+      try {
+        val stored = repo.session(sessionId).first()?.summary?.durationSec ?: 0
+        // Seconds counted while loading are kept.
+        _elapsed.value += stored
+        repo.speakers(sessionId).first().forEach { (index, info) ->
+          info.name?.let { speakers.rename(index, it) }
+          if (info.isMe) speakers.setMe(index, true)
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        // The timer and names are a convenience; the run goes on without them.
+      }
     }
+  }
+
+  /** Clears the previous session's state and counts a new one. */
+  private fun beginSession(continued: Long?) {
+    // Replies still on their way belong to the old session; drop them.
+    live = null
+    captionsJob?.cancel()
+    captionsJob = null
+    runs.clear()
+    _elapsed.value = 0
+    speakers.reset()
+    _captions.value = emptyList()
+    _allCaptions.value = emptyList()
+    _continuedSessionId.value = continued
+    _sessionNumber.value += 1
+  }
+
+  private fun begin() {
     _state.value = ListenState.Listening
     _failure.value = null
     live = null
@@ -267,20 +303,6 @@ class RealLiveSessionController(
   /** Late replies of an earlier run still fill in its captions. */
   private fun joined(lists: List<StateFlow<List<Caption>>>): Flow<List<Caption>> =
     combine(lists) { it.toList().flatten() }
-
-  override fun newSession() {
-    if (_state.value != ListenState.Idle) return
-    // Replies still on their way belong to the old session; drop them.
-    live = null
-    captionsJob?.cancel()
-    captionsJob = null
-    runs.clear()
-    fresh = true
-    speakers.reset()
-    _captions.value = emptyList()
-    _allCaptions.value = emptyList()
-    _elapsed.value = 0
-  }
 
   private fun publish(from: LiveSession, list: List<Caption>) {
     if (live !== from) return
