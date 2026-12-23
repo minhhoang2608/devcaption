@@ -146,6 +146,11 @@
     <string name="settings_no_key">Chưa có key</string>
     <string name="settings_key_saved">Đã lưu: %1$s</string>
     <string name="pref_models_title">Model dịch</string>
+    <string name="settings_models_order">Dùng model số 1 trước, lỗi thì tự chuyển xuống dưới.</string>
+    <string name="settings_model_active">Đang dùng</string>
+    <string name="settings_model_backup">Dự phòng</string>
+    <string name="settings_model_menu">Lên, xuống hoặc xoá %1$s</string>
+    <string name="settings_model_add">Thêm model</string>
     <string name="pref_model_id_label">Thêm model theo ID</string>
     <string name="pref_model_id_placeholder">vd. openai/gpt-4o-mini</string>
     <string name="pref_model_add">Thêm</string>
@@ -160,6 +165,7 @@
     <string name="pref_model_remove">Xoá</string>
     <string name="pref_model_not_found">Không tìm thấy model này trên OpenRouter.</string>
     <string name="pref_model_unverified">Không kiểm tra được model, thử lại khi có mạng.</string>
+    <string name="pref_model_duplicate">Model này đã có trong danh sách.</string>
     <string name="pref_model_unavailable">Không còn trên OpenRouter</string>
     <string name="pref_move_up">Lên trên</string>
     <string name="pref_move_down">Xuống dưới</string>
@@ -186,6 +192,7 @@
     <string name="pack_wifi_required">Cần kết nối Wi‑Fi để tải gói dịch.</string>
     <string name="pack_failed">Tải gói thất bại, thử lại sau.</string>
     <string name="pack_download">Tải về (~30 MB, chỉ Wi‑Fi)</string>
+    <string name="pack_note">Khoảng 30 MB, chỉ tải qua Wi-Fi</string>
     <string name="pack_delete">Xoá</string>
     <string name="key_valid">Hợp lệ</string>
     <string name="key_status_missing">Chưa có</string>
