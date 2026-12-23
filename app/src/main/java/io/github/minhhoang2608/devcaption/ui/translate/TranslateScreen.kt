@@ -41,11 +41,11 @@ fun TranslateRoute(
   onPickImageConsumed: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
-  val app = LocalContext.current.applicationContext as DevCaptionApp
+  val context = LocalContext.current
+  val app = context.applicationContext as DevCaptionApp
   val vm: TranslateViewModel = viewModel(factory = TranslateViewModel.factory(app.container))
   val state by vm.state.collectAsStateWithLifecycle()
   val snackbar = remember { SnackbarHostState() }
-  val copied = stringResource(R.string.translate_copied)
   val clipboardEmpty = stringResource(R.string.translate_clipboard_empty)
   val container = app.container
   // The camera Uri must survive process death while the camera app is open.
@@ -88,7 +88,8 @@ fun TranslateRoute(
   LaunchedEffect(vm) {
     vm.events.collect { event ->
       when (event) {
-        TranslateEvent.Copied -> snackbar.showSnackbar(copied)
+        // The "Sao chép" button itself says so.
+        TranslateEvent.Copied -> Unit
         TranslateEvent.OpenSettings -> onOpenSettings()
         TranslateEvent.ClipboardEmpty -> snackbar.showSnackbar(clipboardEmpty)
       }
@@ -108,6 +109,10 @@ fun TranslateRoute(
     onTextEngineChange = vm::onTextEngineChange,
     onTakePhoto = takePhoto,
     onPickImage = pickImage,
+    onClear = vm::onClear,
+    onPaste = { vm.pasteFromClipboard(readClipboardText(context)) },
+    onShare = { state.shareText?.let { TextShare.share(context, it) } },
+    onOpenRecent = vm::openRecent,
     modifier = modifier,
   )
 }
@@ -127,6 +132,10 @@ fun TranslateScreen(
   onTextEngineChange: (TextEngine) -> Unit = {},
   onTakePhoto: () -> Unit = {},
   onPickImage: () -> Unit = {},
+  onClear: () -> Unit = {},
+  onPaste: () -> Unit = {},
+  onShare: () -> Unit = {},
+  onOpenRecent: (Long) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -136,22 +145,41 @@ fun TranslateScreen(
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
-      state.error?.let { ErrorBar(it, onErrorDismiss, onOpenSettings) }
+      state.bar?.let { ErrorBar(it, onErrorDismiss, onOpenSettings) }
       Column(
         Modifier.weight(1f)
           .fillMaxWidth()
           .verticalScroll(rememberScrollState())
           .testTag("translate_scroll")
-          .padding(horizontal = 14.dp, vertical = 12.dp),
+          .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        LanguageRow(state.direction, onSwap)
+        // Stays until the "Dịch bằng" sheet (#448) opens from the source chip.
         EngineSelector(state.effectiveEngine, state.offlineOnly, onTextEngineChange)
-        InputField(state, onInputChange, onTranslate)
-        ImageButtons(onTakePhoto, onPickImage)
-        ResultBox(state, onCopy, onToggleFavorite, onKeepTermsChange)
+        TranslateInputCard(
+          state,
+          onInputChange,
+          onTranslate,
+          onSwap,
+          onClear,
+          onPaste,
+          onTakePhoto,
+          onPickImage,
+        )
+        if (state.loading) LoadingCard()
+        else if (state.result.isNotEmpty()) {
+          ResultCard(state, onCopy, onToggleFavorite, onShare)
+          KeepTermsRow(state.keepTerms, onKeepTermsChange)
+        }
+        if (state.showRecent) RecentTranslations(state.recent, onOpenRecent)
       }
-      state.usage?.let { UsageBar(it, Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }
+      state.usage?.let {
+        UsageBar(
+          it,
+          Modifier.padding(start = 22.dp, end = 22.dp, bottom = 10.dp),
+          state.usageProgress,
+        )
+      }
     }
   }
 }

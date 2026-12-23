@@ -15,8 +15,13 @@ enum class TranslateErrorKind(@StringRes val message: Int) {
   RATE_LIMITED(R.string.translate_error_rate_limited),
   NO_CREDIT(R.string.translate_error_no_credit),
   INVALID_KEY(R.string.translate_error_invalid_key),
+  NO_MODEL(R.string.translate_error_no_model_available),
   NETWORK(R.string.translate_error_network),
   PACK_MISSING(R.string.translate_error_pack_missing);
+
+  /** The app went on with the offline engine, so the bar is a notice and not an error. */
+  val isFallback: Boolean
+    get() = this == RATE_LIMITED
 
   companion object {
     fun from(error: Throwable): TranslateErrorKind =
