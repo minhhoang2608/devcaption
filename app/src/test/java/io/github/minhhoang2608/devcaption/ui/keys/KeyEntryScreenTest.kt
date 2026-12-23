@@ -172,7 +172,7 @@ class KeyEntryScreenTest {
           .assertIsDisplayed()
           .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()
-        assertFalse("$text lost lines", layout.didExceedMaxLines)
+        assertFalse("$text lost lines", layout.multiParagraph.didExceedMaxLines)
         assertTrue("$text is cut", layout.multiParagraph.height <= layout.size.height + 1f)
       }
     val min = with(Density(1f)) { 48.dp.toPx() } - 0.5f
