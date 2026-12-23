@@ -123,7 +123,11 @@ private fun rememberRise(result: String, isNew: Boolean): Animatable<Float, *> {
 }
 
 @Composable
-private fun SourceChip(source: TranslationSource, modifier: Modifier) {
+internal fun SourceChip(
+  source: TranslationSource,
+  modifier: Modifier = Modifier,
+  tag: String = "translate_source",
+) {
   val colors = LocalDevCaptionColors.current
   val offline = source == TranslationSource.MLKIT
   Text(
@@ -134,7 +138,7 @@ private fun SourceChip(source: TranslationSource, modifier: Modifier) {
       modifier
         .background(if (offline) colors.warning else colors.containerAlt, PillShape)
         .padding(horizontal = 11.dp, vertical = 4.dp)
-        .testTag("translate_source"),
+        .testTag(tag),
   )
 }
 

@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.UsageToday
@@ -117,46 +116,6 @@ internal fun WarningLine(warning: TranslateWarning) {
     color = MaterialTheme.colorScheme.error,
     modifier = Modifier.testTag("translate_warning"),
   )
-}
-
-@Composable
-internal fun LanguageRow(direction: Direction, onSwap: () -> Unit) {
-  val en = stringResource(R.string.lang_en)
-  val vi = stringResource(R.string.lang_vi)
-  val (from, to) = if (direction == Direction.EN_VI) en to vi else vi to en
-  Row(
-    Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    LanguageChip(from, Modifier.weight(1f))
-    // Design `em`: a bare ⇄ glyph (18sp, primary), no button chrome, still a 48dp touch target.
-    Box(
-      Modifier.testTag("translate_swap")
-        .minimumInteractiveComponentSize()
-        .clickable(role = Role.Button, onClick = onSwap),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        stringResource(R.string.translate_swap_cd),
-        color = MaterialTheme.colorScheme.primary,
-        fontSize = 18.sp,
-      )
-    }
-    LanguageChip(to, Modifier.weight(1f))
-  }
-}
-
-@Composable
-private fun LanguageChip(label: String, modifier: Modifier) {
-  Box(
-    modifier
-      .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-      .padding(7.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-  }
 }
 
 /**

@@ -58,6 +58,8 @@ import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
 import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
+import io.github.minhhoang2608.devcaption.ui.image.ImageTopBar
+import io.github.minhhoang2608.devcaption.ui.image.ImageTopBarActions
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
 import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
@@ -109,6 +111,8 @@ fun DevCaptionAppShell(
   }
   val paddings = remember { ShellPaddings() }
   val topBarChips = remember { mutableStateMapOf<String, String>() }
+  // By back stack entry: the old image screen is still leaving when the next one opens.
+  val imageBars = remember { mutableStateMapOf<String, ImageTopBar>() }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
   val settingsSubScreen = SettingsSubScreen.of(currentRoute)
@@ -167,6 +171,7 @@ fun DevCaptionAppShell(
             }
           },
           actions = {
+            if (onImage) imageBars[backStackEntry?.id]?.let { ImageTopBarActions(it) }
             if (currentRoute == TopLevelTab.Glossary.route) {
               IconButton(
                 onClick = { glossaryCsvOpen = true },
@@ -278,6 +283,9 @@ fun DevCaptionAppShell(
               navController.popBackStack()
             },
             onOpenSettings = openSettings,
+            onTopBar = { bar ->
+              if (bar == null) imageBars.remove(entry.id) else imageBars[entry.id] = bar
+            },
           )
         }
       }

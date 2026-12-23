@@ -55,6 +55,7 @@ import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -66,6 +67,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -689,6 +691,25 @@ class AppShellTest {
   }
 
   @Test
+  @Config(qualifiers = "w400dp-h800dp")
+  fun imageResult_putsSourceAndSwapInTheTopBar_untilTheScreenCloses() {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("translate_pick_image").performScrollTo().performClick()
+    rule.waitForTag("image_consent_deny")
+    rule.onNodeWithTag("image_swap").assertDoesNotExist()
+    rule.onNodeWithTag("image_consent_deny").performClick()
+    waitForImageResult()
+    val inTopBar = hasAnyAncestor(hasTestTag("top_bar"))
+    rule.onNode(hasTestTag("image_source") and inTopBar).assertTextEquals("OpenRouter · free")
+    rule.onNode(hasTestTag("image_swap") and inTopBar).assertIsDisplayed().performClick()
+    waitForImageResult()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("image_swap").assertDoesNotExist()
+    rule.onNodeWithTag("image_source").assertDoesNotExist()
+  }
+
+  @Test
   fun translateInputAndResult_keptAfterTabSwitch() {
     useFakeContainer()
     show()
@@ -917,6 +938,13 @@ class AppShellTest {
       )
       .fetchSemanticsNodes()
       .associate { it.config[SemanticsProperties.TestTag] to it.boundsInRoot.top }
+
+  /** The fake translator waits on the main looper, whose clock only moves when a test moves it. */
+  private fun waitForImageResult() =
+    rule.waitUntil(5_000) {
+      ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+      rule.onAllNodesWithTag("image_result_card").fetchSemanticsNodes().isNotEmpty()
+    }
 
   private fun ComposeContentTestRule.waitForTag(tag: String) =
     waitUntil(5_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }

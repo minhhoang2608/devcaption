@@ -156,11 +156,20 @@ class ImageViewModel(
     if (view == ImageView.Overlay) loadOverlay()
   }
 
-  /** Taps a piece of the overlay; tapping the selected piece again clears it. */
+  /** Opens the sheet with the original text of a piece of the overlay. */
   fun onPieceTap(blockIndex: Int) {
-    _state.update {
-      it.copy(selectedPiece = if (it.selectedPiece == blockIndex) null else blockIndex)
-    }
+    _state.update { it.copy(selectedPiece = blockIndex) }
+  }
+
+  fun onPieceClose() {
+    _state.update { it.copy(selectedPiece = null) }
+  }
+
+  /** Copies the translation of the open piece only. */
+  fun onPieceCopy() {
+    val block = _state.value.selectedBlock ?: return
+    clipboard.setText(block.translation ?: block.text)
+    _events.trySend(ImageEvent.Copied)
   }
 
   private fun loadOverlay() {
