@@ -6,9 +6,11 @@
     <string name="tab_glossary">Thuật ngữ</string>
     <string name="tab_history">Lịch sử</string>
     <string name="action_settings">Cài đặt</string>
-    <string name="glossary_search_hint">Tìm thuật ngữ…</string>
-    <string name="glossary_count_chip">%1$d mục</string>
-    <string name="glossary_add">+ Thêm</string>
+    <string name="glossary_search_hint">Tìm trong %1$d thuật ngữ</string>
+    <string name="glossary_filter_all">Tất cả</string>
+    <string name="glossary_add">Thêm</string>
+    <string name="glossary_add_query">Thêm “%1$s”</string>
+    <string name="glossary_no_result_hint">Thêm “%1$s” để app dịch đúng ý bạn từ lần sau.</string>
     <string name="glossary_keep_en">Giữ EN</string>
     <string name="glossary_translate_vi">Dịch VI</string>
     <string name="glossary_empty">Không tìm thấy thuật ngữ</string>

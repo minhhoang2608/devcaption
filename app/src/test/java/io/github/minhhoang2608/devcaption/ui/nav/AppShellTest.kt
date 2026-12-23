@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -112,14 +113,15 @@ class AppShellTest {
   }
 
   @Test
-  fun glossaryTab_showsCountChip() {
+  fun glossaryTab_showsCountInSearchField_notInTopBar() {
     show()
     rule.onNodeWithTag("tab_glossary").performClick()
     rule.waitForIdle()
     rule
-      .onNodeWithTag("top_chip_glossary")
+      .onNodeWithTag("glossary_search")
       .assertIsDisplayed()
-      .assertTextContains("mục", substring = true)
+      .assertContentDescriptionContains("Tìm trong", substring = true)
+    rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
     rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
   }
 

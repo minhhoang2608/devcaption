@@ -4,31 +4,48 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.darkDevCaptionScheme
 import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -38,18 +55,42 @@ class GlossaryScreenTest {
   private val events = mutableListOf<GlossaryEvent>()
   private val clicks = mutableListOf<String>()
 
-  private fun show(state: GlossaryUiState) =
+  /** [undoMessage] shows the snackbar with "Hoàn tác" until it is dismissed. */
+  private fun show(
+    state: GlossaryUiState,
+    dark: Boolean = false,
+    fontScale: Float = 1f,
+    undoMessage: String? = null,
+  ) {
+    val host = SnackbarHostState()
     rule.setContent {
-      DevCaptionTheme {
-        GlossaryScreen(
-          state,
-          SnackbarHostState(),
-          { events += it },
-          onImportClick = { clicks += "import" },
-          onExportClick = { clicks += "export" },
-        )
+      val density = Density(LocalDensity.current.density, fontScale)
+      CompositionLocalProvider(LocalDensity provides density) {
+        DevCaptionTheme(darkTheme = dark) {
+          GlossaryScreen(
+            state,
+            host,
+            { events += it },
+            onImportClick = { clicks += "import" },
+            onExportClick = { clicks += "export" },
+          )
+        }
       }
+      undoMessage?.let { LaunchedEffect(host) { host.showSnackbar(it, "Hoàn tác") } }
     }
+    rule.waitForIdle()
+  }
+
+  private fun bounds(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+
+  /** The whole node is on the screen, not only a part of it. */
+  private fun assertFullyOnScreen(tag: String) {
+    rule.onNodeWithTag(tag).assertIsDisplayed()
+    val node = bounds(tag)
+    val screen = bounds("screen_glossary")
+    assertTrue("$tag: $node", node.left >= screen.left && node.right <= screen.right)
+    assertTrue("$tag: $node", node.top >= screen.top && node.bottom <= screen.bottom)
+  }
 
   @Test
   fun rows_showTermMeaningNoteAndLabel() {
@@ -62,15 +103,16 @@ class GlossaryScreenTest {
           )
       )
     )
-    rule.onNodeWithText("deploy").assertIsDisplayed()
-    rule.onNodeWithText("triển khai · động từ").assertIsDisplayed()
-    rule.onNodeWithText("Giữ EN").assertIsDisplayed()
-    rule.onNodeWithText("Dịch VI").assertIsDisplayed()
+    // A row is one node for TalkBack: term, meaning and label together.
+    rule
+      .onNode(hasText("deploy") and hasText("triển khai · động từ") and hasText("Giữ EN"))
+      .assertIsDisplayed()
+    rule.onNode(hasText("build") and hasText("bản dựng") and hasText("Dịch VI")).assertIsDisplayed()
   }
 
   @Test
   fun emptyResult_showsMessage() {
-    show(GlossaryUiState(query = "zzz"))
+    show(GlossaryUiState(query = "zzz", noResultQuery = "zzz"))
     rule.onNodeWithText("Không tìm thấy thuật ngữ").assertIsDisplayed()
   }
 
@@ -93,7 +135,7 @@ class GlossaryScreenTest {
   }
 
   @Test
-  fun narrowWidth_showsSearchAndThreeButtonsWithUsableSearch() {
+  fun narrowWidth_showsSearchAddAndCsvButtonsWithUsableSearch() {
     rule.setContent {
       DevCaptionTheme {
         Box(Modifier.width(360.dp)) { GlossaryScreen(GlossaryUiState(), SnackbarHostState(), {}) }
@@ -151,58 +193,178 @@ class GlossaryScreenTest {
   }
 
   @Test
-  fun rows_haveOneDpDividers() {
+  fun rows_haveOneDpDividersBetweenThem() {
     show(three)
-    for (id in 1..3) rule.onNodeWithTag("glossary_divider_$id").assertHeightIsEqualTo(1.dp)
+    rule.onNodeWithTag("glossary_divider_1").assertDoesNotExist()
+    for (id in 2..3) rule.onNodeWithTag("glossary_divider_$id").assertHeightIsEqualTo(1.dp)
   }
 
   @Test
-  fun actionRow_isBelowList() {
+  fun addButton_floatsAtBottomRight_andOpensTheEditor() {
     show(three)
-    val lastBottom = rule.onNodeWithTag("glossary_row_3").getUnclippedBoundsInRoot().bottom
-    val addTop = rule.onNodeWithTag("glossary_add").getUnclippedBoundsInRoot().top
-    assertTrue(addTop >= lastBottom)
-  }
-
-  @Test
-  fun actionRow_isBelowEmptyMessage() {
-    show(GlossaryUiState())
-    val emptyTop = rule.onNodeWithTag("glossary_empty").getUnclippedBoundsInRoot().top
-    val addTop = rule.onNodeWithTag("glossary_add").getUnclippedBoundsInRoot().top
-    assertTrue(addTop > emptyTop)
-  }
-
-  @Test
-  fun actionPills_shareSameStyleAndSize() {
-    show(three)
-    val h =
-      listOf("glossary_add", "glossary_import", "glossary_export").map {
-        rule.onNodeWithTag(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        rule.onNodeWithTag(it).getUnclippedBoundsInRoot().let { b -> b.bottom - b.top }
-      }
-    assertEquals(1, h.toSet().size)
-    rule.onNodeWithTag("glossary_add").performSemanticsAction(SemanticsActions.OnClick)
+    val screen = bounds("screen_glossary")
+    val add = bounds("glossary_add")
+    assertEquals(16f, (screen.right - add.right).value, 0.5f)
+    assertEquals(14f, (screen.bottom - add.bottom).value, 0.5f)
+    rule.onNodeWithTag("glossary_add").assertHeightIsAtLeast(56.dp).assertTextEquals("Thêm")
+    rule.onNodeWithTag("glossary_add").performClick()
     assertEquals(listOf<GlossaryEvent>(GlossaryEvent.AddClicked), events)
   }
 
   @Test
-  fun content_hasDesignInset_14dpSides_12dpTop() {
+  fun undo_doesNotCoverTheAddButton() {
+    show(three, undoMessage = "Đã xoá on-call")
+    rule.onNodeWithText("Đã xoá on-call").assertIsDisplayed()
+    rule.onNodeWithText("Hoàn tác").assertIsDisplayed()
+    assertFullyOnScreen("glossary_add")
+    assertFullyOnScreen("glossary_snackbar")
+    assertTrue(bounds("glossary_add").bottom < bounds("glossary_snackbar").top)
+    // A real touch: it would miss if anything lay on top.
+    rule.onNodeWithTag("glossary_add").performClick()
+    assertEquals(listOf<GlossaryEvent>(GlossaryEvent.AddClicked), events)
+  }
+
+  @Test
+  fun undo_doesNotCoverTheNoResultButton() {
+    show(GlossaryUiState(noResultQuery = "foobar"), undoMessage = "Đã xoá foobar")
+    rule.onNodeWithTag("glossary_add_query").performScrollTo()
+    assertTrue(bounds("glossary_add_query").bottom <= bounds("glossary_snackbar").top)
+  }
+
+  @Test
+  fun searchField_showsTheTotalCount_andSendsTheText() {
+    show(GlossaryUiState(totalCount = 150))
+    rule.onNodeWithText("Tìm trong 150 thuật ngữ").assertIsDisplayed()
+    rule.onNodeWithTag("glossary_search").performTextInput("api")
+    assertEquals(listOf<GlossaryEvent>(GlossaryEvent.QueryChanged("api")), events)
+  }
+
+  @Test
+  fun filterChips_showTheSelection_andSendChanges() {
+    show(three.copy(filter = GlossaryFilter.KEEP_EN))
+    rule.onNodeWithTag("glossary_filter_all").assertTextEquals("Tất cả").assertIsNotSelected()
+    rule.onNodeWithTag("glossary_filter_keep_en").assertTextEquals("Giữ EN").assertIsSelected()
+    rule
+      .onNodeWithTag("glossary_filter_translate_vi")
+      .assertTextEquals("Dịch VI")
+      .assertIsNotSelected()
+      .performClick()
+    rule.onNodeWithTag("glossary_filter_all").performClick()
+    assertEquals(
+      listOf<GlossaryEvent>(
+        GlossaryEvent.FilterChanged(GlossaryFilter.TRANSLATE_VI),
+        GlossaryEvent.FilterChanged(GlossaryFilter.ALL),
+      ),
+      events,
+    )
+  }
+
+  @Test
+  fun noResult_offersToAddTheQuery() {
+    show(GlossaryUiState(query = "foobar", totalCount = 150, noResultQuery = "foobar"))
+    rule.onNodeWithText("Không tìm thấy thuật ngữ").assertIsDisplayed()
+    rule.onNodeWithText("Thêm “foobar” để app dịch đúng ý bạn từ lần sau.").assertIsDisplayed()
+    rule.onNodeWithTag("glossary_add").assertDoesNotExist()
+    rule.onNodeWithTag("glossary_filter_all").assertDoesNotExist()
+    rule.onNodeWithText("Thêm “foobar”").assertHeightIsAtLeast(48.dp).performClick()
+    assertEquals(listOf<GlossaryEvent>(GlossaryEvent.AddTermClicked("foobar")), events)
+  }
+
+  @Test
+  fun noResultBecauseOfAFilter_keepsTheFilters() {
+    show(GlossaryUiState(noResultQuery = "deploy", filter = GlossaryFilter.TRANSLATE_VI))
+    rule.onNodeWithTag("glossary_filter_translate_vi").assertIsDisplayed().assertIsSelected()
+    rule.onNodeWithTag("glossary_filter_all").performClick()
+    assertEquals(listOf<GlossaryEvent>(GlossaryEvent.FilterChanged(GlossaryFilter.ALL)), events)
+  }
+
+  @Test
+  fun emptyGlossary_showsMessage_andTheAddButton() {
+    show(GlossaryUiState())
+    rule.onNodeWithTag("glossary_empty").assertIsDisplayed()
+    assertFullyOnScreen("glossary_add")
+  }
+
+  @Test
+  fun touchTargets_areAtLeast48dp() {
     show(three)
-    val screen = rule.onNodeWithTag("screen_glossary").getUnclippedBoundsInRoot()
-    val search = rule.onNodeWithTag("glossary_search").getUnclippedBoundsInRoot()
-    assertEquals(14.dp, search.left - screen.left)
-    assertEquals(14.dp, screen.right - search.right)
-    assertEquals(12.dp, search.top - screen.top)
-    val divider = rule.onNodeWithTag("glossary_divider_1").getUnclippedBoundsInRoot()
-    assertEquals(14.dp, divider.left - screen.left)
-    assertEquals(14.dp, screen.right - divider.right)
-    assertEquals(
-      14.dp,
-      rule.onNodeWithTag("glossary_add").getUnclippedBoundsInRoot().left - screen.left,
+    listOf(
+        "glossary_search",
+        "glossary_filter_all",
+        "glossary_filter_keep_en",
+        "glossary_filter_translate_vi",
+        "glossary_import",
+        "glossary_export",
+        "glossary_delete_1",
+        "glossary_add",
+      )
+      .forEach { rule.onNodeWithTag(it).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
+  }
+
+  @Test
+  fun chipColors_followTheMode() {
+    listOf(lightDevCaptionScheme(), darkDevCaptionScheme()).forEach { scheme ->
+      assertEquals(
+        scheme.primaryContainer to scheme.onPrimaryContainer,
+        filterChipColors(true, scheme),
+      )
+      assertEquals(scheme.surface to scheme.onSurface, filterChipColors(false, scheme))
+    }
+    assertNotEquals(
+      filterChipColors(true, lightDevCaptionScheme()),
+      filterChipColors(true, darkDevCaptionScheme()),
     )
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun largeFont_dark_listStaysUsable() {
+    show(three, dark = true, fontScale = 2f, undoMessage = "Đã xoá on-call")
+    assertFullyOnScreen("glossary_search")
+    assertFullyOnScreen("glossary_add")
+    assertFullyOnScreen("glossary_snackbar")
+    assertTrue(bounds("glossary_add").bottom < bounds("glossary_snackbar").top)
+    // The label moves below the text, so the term keeps most of the row.
+    rule.onNodeWithTag("glossary_list").performScrollToIndex(1)
+    val row = bounds("glossary_row_1")
+    val label =
+      rule
+        .onNode(
+          hasText("Giữ EN") and hasAnyAncestor(hasTestTag("glossary_row_1")),
+          useUnmergedTree = true,
+        )
+        .getUnclippedBoundsInRoot()
+    val term = rule.onNodeWithText("deploy", useUnmergedTree = true).getUnclippedBoundsInRoot()
+    assertTrue(label.top >= term.bottom)
+    assertTrue(label.right <= row.right && label.bottom <= row.bottom)
+    rule.onNodeWithTag("glossary_filter_translate_vi").performScrollTo().performClick()
     assertEquals(
-      14.dp,
-      screen.right - rule.onNodeWithTag("glossary_export").getUnclippedBoundsInRoot().right,
+      listOf<GlossaryEvent>(GlossaryEvent.FilterChanged(GlossaryFilter.TRANSLATE_VI)),
+      events,
     )
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun largeFont_dark_noResultButtonIsReachable() {
+    show(GlossaryUiState(noResultQuery = "foobar"), dark = true, fontScale = 2f)
+    rule.onNodeWithTag("glossary_add_query").performScrollTo()
+    assertFullyOnScreen("glossary_add_query")
+    rule.onNodeWithTag("glossary_add_query").performClick()
+    assertEquals(listOf<GlossaryEvent>(GlossaryEvent.AddTermClicked("foobar")), events)
+  }
+
+  @Test
+  fun content_hasDesignInset_16dpSides_8dpTop() {
+    show(three)
+    val screen = bounds("screen_glossary")
+    val search = bounds("glossary_search")
+    assertEquals(8.dp, search.top - screen.top)
+    listOf(search, bounds("glossary_row_1")).forEach {
+      assertEquals(16.dp, it.left - screen.left)
+      assertEquals(16.dp, screen.right - it.right)
+    }
+    assertEquals(16.dp, bounds("glossary_import").left - screen.left)
+    assertEquals(16.dp, screen.right - bounds("glossary_export").right)
   }
 }

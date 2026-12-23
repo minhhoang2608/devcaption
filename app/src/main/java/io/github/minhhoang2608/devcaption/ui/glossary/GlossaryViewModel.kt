@@ -75,6 +75,7 @@ class GlossaryViewModel(
       is GlossaryEvent.QueryChanged -> query.value = event.query
       is GlossaryEvent.FilterChanged -> filter.value = event.filter
       GlossaryEvent.AddClicked -> editor.value = EditorState()
+      is GlossaryEvent.AddTermClicked -> editor.value = EditorState(term = event.term)
       is GlossaryEvent.EditClicked ->
         editor.value =
           EditorState(

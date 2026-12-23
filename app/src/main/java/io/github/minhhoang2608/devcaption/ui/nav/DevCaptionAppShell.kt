@@ -1,9 +1,11 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,7 +64,7 @@ import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 import kotlinx.coroutines.flow.filterNotNull
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DevCaptionAppShell(
   historyRepository: HistoryRepository =
@@ -127,12 +129,6 @@ fun DevCaptionAppShell(
                 topBarChips[currentRoute]?.let {
                   Spacer(Modifier.width(8.dp))
                   TopBarChip(it, "top_chip_translate")
-                }
-              }
-              if (currentRoute == TopLevelTab.Glossary.route) {
-                topBarChips[currentRoute]?.let {
-                  Spacer(Modifier.width(8.dp))
-                  TopBarChip(it, "top_chip_glossary")
                 }
               }
               if (currentRoute == TopLevelTab.Live.route) {
@@ -205,7 +201,8 @@ fun DevCaptionAppShell(
         }
       }
       composable(TopLevelTab.Glossary.route) {
-        GlossaryRoute(onTopBarChip = { topBarChips[TopLevelTab.Glossary.route] = it })
+        // The tab bar already covers part of the keyboard's height.
+        GlossaryRoute(modifier = Modifier.consumeWindowInsets(padding))
       }
       composable(TopLevelTab.History.route) {
         HistoryRoute(

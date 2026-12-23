@@ -97,6 +97,21 @@ class GlossaryViewModelTest {
     }
 
   @Test
+  fun addFromNoResult_prefillsTheTerm_andSaves() =
+    runTest(dispatcher) {
+      collect()
+      search("foobar")
+      vm.onEvent(GlossaryEvent.AddTermClicked(vm.state.value.noResultQuery!!))
+      runCurrent()
+      assertEquals(EditorState(term = "foobar"), vm.state.value.editor)
+      vm.onEvent(GlossaryEvent.Save)
+      advanceUntilIdle()
+      assertNull(vm.state.value.editor)
+      assertNull(vm.state.value.noResultQuery)
+      assertEquals(listOf("foobar"), vm.state.value.entries.map { it.term })
+    }
+
+  @Test
   fun save_newEntry_isStoredAndEditorCloses() =
     runTest(dispatcher) {
       collect()
