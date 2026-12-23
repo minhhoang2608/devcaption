@@ -104,7 +104,7 @@ internal fun LiveIdleScreen(
 private fun Modifier.card(): Modifier =
   fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface)
 
-@Composable private fun largeFont(): Boolean = LocalDensity.current.fontScale > STACK_FONT_SCALE
+@Composable internal fun largeFont(): Boolean = LocalDensity.current.fontScale > STACK_FONT_SCALE
 
 /** The round microphone and its name are one button; only the inner circle shows the press. */
 @Composable

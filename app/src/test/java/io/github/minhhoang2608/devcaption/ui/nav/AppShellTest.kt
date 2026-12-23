@@ -43,11 +43,13 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.ReadinessInput
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -70,7 +72,7 @@ class AppShellTest {
     keys: Map<KeyService, String> = bothKeys,
     windowInsets: WindowInsets = WindowInsets(0.dp),
     history: FakeHistoryRepository = FakeHistoryRepository(),
-    sessions: FakeSessionRepository = FakeSessionRepository(),
+    sessions: SessionRepository = FakeSessionRepository(),
     live: LiveSessionController? = null,
   ) =
     rule.setContent {
@@ -153,6 +155,37 @@ class AppShellTest {
       rule.onNodeWithTag("live_continue").performScrollTo().performClick()
       assertEquals(1L, live.continuedSessionId.value)
       assertEquals(ListenState.Listening, live.state.value)
+    } finally {
+      live.stop()
+    }
+  }
+
+  @Test
+  fun stoppedSession_isNamedInTheSheet_andOpensItsTranscript() {
+    useFakeContainer()
+    val container = app().container
+    container.sessionRecordingObserver.start()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    show(sessions = container.sessionRepository)
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_continue")
+    val live = container.liveSessionController
+    try {
+      rule.onNodeWithTag("live_continue").performScrollTo().performClick()
+      // The stored 25 minutes are loaded and one more second has passed.
+      rule.waitUntil(10_000) { live.elapsedSeconds.value > 1500 }
+      rule.onNodeWithTag("live_start_stop").performClick()
+      rule.waitForTag("live_saved_sheet")
+      rule.onNodeWithTag("live_saved_name").performTextInput("Họp API")
+      rule.onNodeWithTag("live_saved_open").performScrollTo().performClick()
+      rule.waitForTag("screen_transcript")
+      rule.onNodeWithTag("live_saved_sheet").assertDoesNotExist()
+      rule.waitUntil(5_000) {
+        runBlocking { container.sessionRepository.session(1).first() }?.summary?.title == "Họp API"
+      }
+      rule.onNodeWithTag("action_back").performClick()
+      rule.waitForTag("live_idle")
+      rule.onNodeWithTag("live_saved_sheet").assertDoesNotExist()
     } finally {
       live.stop()
     }

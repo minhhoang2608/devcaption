@@ -50,4 +50,4 @@ appId: io.github.minhhoang2608.devcaption
 - assertNotVisible: "sk-soniox-e2e-7788"
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml

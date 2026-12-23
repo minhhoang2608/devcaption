@@ -189,6 +189,10 @@
     <string name="live_latest_today">Hôm nay, %1$s</string>
     <string name="live_latest_yesterday">Hôm qua, %1$s</string>
     <string name="live_continue">Nghe tiếp</string>
+    <string name="live_saved_title">Đã lưu phiên</string>
+    <string name="live_saved_speakers">%1$d người nói</string>
+    <string name="live_saved_name">Tên phiên</string>
+    <string name="live_saved_open">Xem lại</string>
     <string name="live_ready_mic">Micro</string>
     <string name="live_ready_translate">Dịch online</string>
     <string name="live_ready_mic_granted">Đã cấp quyền</string>
