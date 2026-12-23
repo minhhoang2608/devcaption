@@ -242,7 +242,7 @@ class DataStoreSettingsRepositoryTest {
     val d = repo.settings.first()
     assertEquals(VisionAiConsent.UNSET, d.visionAiConsent)
     assertEquals("google/gemma-4-31b-it:free", d.visionModel)
-    assertEquals("google/gemma-4-26b-a4b-it:free", d.visionBackupModel)
+    assertEquals("mistralai/mistral-small-3.1-24b-instruct:free", d.visionBackupModel)
     for (c in VisionAiConsent.entries) {
       repo.setVisionAiConsent(c)
       assertEquals(c, repo.settings.first().visionAiConsent)

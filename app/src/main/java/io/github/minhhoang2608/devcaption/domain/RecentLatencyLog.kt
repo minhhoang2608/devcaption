@@ -1,5 +1,7 @@
 package io.github.minhhoang2608.devcaption.domain
 
+import io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt
+import io.github.minhhoang2608.devcaption.domain.image.LayoutLog
 import java.time.Clock
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -14,17 +16,25 @@ class RecentLatencyLog(
   private val next: LatencyLog = NoLatencyLog,
   private val clock: Clock = Clock.systemUTC(),
   zone: ZoneId = ZoneId.systemDefault(),
-) : LatencyLog {
+) : LatencyLog, LayoutLog {
   private val time = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(zone)
   private val recent = ArrayDeque<String>()
 
   override fun reply(entry: LatencyEntry) {
-    val line = "${time.format(clock.instant())} ${entry.line()}"
+    add(entry.line())
+    next.reply(entry)
+  }
+
+  override fun layoutFailed(attempt: LayoutAttempt) {
+    add(attempt.line())
+  }
+
+  private fun add(text: String) {
+    val line = "${time.format(clock.instant())} $text"
     synchronized(recent) {
       recent.addLast(line)
       while (recent.size > capacity) recent.removeFirst()
     }
-    next.reply(entry)
   }
 
   /** Oldest first. */

@@ -44,7 +44,7 @@ data class AppSettings(
      */
     const val DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
     const val DEFAULT_VISION_MODEL = "google/gemma-4-31b-it:free"
-    const val DEFAULT_VISION_BACKUP_MODEL = "google/gemma-4-26b-a4b-it:free"
+    const val DEFAULT_VISION_BACKUP_MODEL = "mistralai/mistral-small-3.1-24b-instruct:free"
     val CAPTION_SIZE_RANGE = 16..32
   }
 }
