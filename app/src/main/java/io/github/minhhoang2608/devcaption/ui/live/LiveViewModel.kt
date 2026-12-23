@@ -9,6 +9,7 @@ import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
+import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
@@ -24,6 +25,7 @@ import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.llmCallsLeft
+import io.github.minhhoang2608.devcaption.domain.withSpeechError
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -77,6 +79,8 @@ class LiveViewModel(
   /** Ids of sessions that were stopped and stored with at least one caption. */
   savedSessions: Flow<Long> = emptyFlow(),
   private val micPermission: MicPermission = MicPermission { true },
+  /** The service of every key saved; a new key clears that service's speech error. */
+  keySaves: Flow<KeyService> = emptyFlow(),
 ) : ViewModel() {
   private val settingsRepository = settings
 
@@ -204,7 +208,7 @@ class LiveViewModel(
       }
       .combine(idle) { ui, info ->
         ui.copy(
-          readiness = info.readiness,
+          readiness = info.readiness.withSpeechError(ui.speechError),
           latestSession = info.latestSession,
           savedSession = info.savedSession,
           nowMillis = info.nowMillis,
@@ -213,6 +217,7 @@ class LiveViewModel(
       .stateIn(viewModelScope, SharingStarted.Eagerly, LiveUiState())
 
   init {
+    viewModelScope.launch { keySaves.collect { controller.clearSpeechError(it) } }
     // A session that just ended used calls, so the rows are read again.
     viewModelScope.launch {
       controller.state.collect {
@@ -340,6 +345,7 @@ class LiveViewModel(
           container.sessionRepository,
           container.sessionRecordingObserver.savedSessions,
           container.micPermission,
+          container.keySaves,
         )
       }
     }

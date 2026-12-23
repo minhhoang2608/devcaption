@@ -106,6 +106,12 @@ interface LiveSessionController {
    */
   val continuedSessionId: StateFlow<Long?>
 
+  /**
+   * Clears a speech error of [service] (a new key was saved for it). No-op unless idle or when the
+   * error belongs to another engine.
+   */
+  fun clearSpeechError(service: KeyService)
+
   /** Starts listening in a new session: captions, speakers and the timer begin empty. */
   fun start()
 

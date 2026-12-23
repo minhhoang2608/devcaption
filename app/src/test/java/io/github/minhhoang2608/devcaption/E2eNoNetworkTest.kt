@@ -87,6 +87,7 @@ class E2eNoNetworkTest {
         "ProtectedTranslateEngine",
         "HistoryRecordingTranslateEngine",
         "RealLiveSessionController",
+        "ObservableKeyStore",
       )
     bindings.forEach { b ->
       val name = b.javaClass.name

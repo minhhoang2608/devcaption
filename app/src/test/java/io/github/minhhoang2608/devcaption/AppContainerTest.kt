@@ -224,13 +224,17 @@ class AppContainerTest {
   @Test
   fun keyStoreAndSettingsUseRealClassesOnlyOutsideE2e() {
     val real = AppContainer(context, isE2E = false)
-    assertTrue(real.keyStore is io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore)
+    assertTrue(
+      real.keyStoreDelegate() is io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore
+    )
     assertTrue(
       real.settingsRepository
         is io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
     )
     val e2e = AppContainer(context, isE2E = true)
-    assertTrue(e2e.keyStore is io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore)
+    assertTrue(
+      e2e.keyStoreDelegate() is io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+    )
     assertTrue(
       e2e.settingsRepository is io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
     )
@@ -489,3 +493,6 @@ class AppContainerTest {
     e2e.database.close()
   }
 }
+
+private fun AppContainer.keyStoreDelegate() =
+  (keyStore as io.github.minhhoang2608.devcaption.domain.ObservableKeyStore).delegate

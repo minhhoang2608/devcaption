@@ -19,6 +19,7 @@ enum class ReadinessReason {
   MIC_PERMISSION_MISSING,
   KEY_MISSING,
   DAILY_CAP_REACHED,
+  OUT_OF_CREDIT,
 }
 
 /** Where tapping a row that is not ready leads. */
@@ -127,4 +128,26 @@ class RealReadinessChecker(
       .distinctUntilChanged()
 
   override fun refresh() = refreshes.update { it + 1 }
+}
+
+/**
+ * Marks the speech row "Hết credit" while [error] says the engine of that row ran out of credit.
+ * Rows that are already not ready, other causes and a null [error] stay as they are.
+ */
+fun List<ReadinessRow>.withSpeechError(error: SpeechUnavailable?): List<ReadinessRow> {
+  if (error == null || error.cause != SpeechUnavailableCause.OutOfCredit) return this
+  val service =
+    when (error.engine) {
+      ActiveSpeechEngine.DEEPGRAM -> KeyService.DEEPGRAM
+      ActiveSpeechEngine.SONIOX -> KeyService.SONIOX
+    }
+  return map {
+    if (it.kind == ReadinessKind.SPEECH && it.ready && it.service == service) {
+      it.copy(
+        ready = false,
+        reason = ReadinessReason.OUT_OF_CREDIT,
+        fixTarget = ReadinessFix.KeyScreen(service),
+      )
+    } else it
+  }
 }

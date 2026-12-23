@@ -4,6 +4,7 @@ import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
+import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
@@ -97,6 +98,14 @@ class FakeLiveSessionController(
   fun failSpeech(error: SpeechUnavailable?) {
     _speechError.value = error
     if (error != null) stop()
+  }
+
+  override fun clearSpeechError(service: KeyService) {
+    val error = _speechError.value ?: return
+    if (_state.value != ListenState.Idle) return
+    val engineService =
+      if (error.engine == ActiveSpeechEngine.SONIOX) KeyService.SONIOX else KeyService.DEEPGRAM
+    if (engineService == service) _speechError.value = null
   }
 
   override fun start() {
