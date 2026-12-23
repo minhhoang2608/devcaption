@@ -265,10 +265,7 @@ private fun LatestSession(
       Text(
         sessionTime(session.startedAtMillis, nowMillis, zone) +
           " · " +
-          stringResource(
-            R.string.session_duration,
-            SessionFormat.durationMinutes(session.durationSec),
-          ),
+          SessionFormat.durationText(session.durationSec),
         style = MaterialTheme.typography.bodySmall,
         color = scheme.onSurfaceVariant,
       )

@@ -120,11 +120,7 @@ private fun SessionRow(
           modifier = Modifier.testTag("session_title_${session.id}"),
         )
         Text(
-          "$time · " +
-            stringResource(
-              R.string.session_duration,
-              SessionFormat.durationMinutes(session.durationSec),
-            ),
+          "$time · " + SessionFormat.durationText(session.durationSec),
           style = MaterialTheme.typography.bodySmall,
           color = muted,
           modifier = Modifier.testTag("session_time_${session.id}"),

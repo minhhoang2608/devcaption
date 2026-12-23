@@ -124,10 +124,7 @@ internal fun SavedSessionContent(
     Text(
       listOf(
           session.title,
-          stringResource(
-            R.string.session_duration,
-            SessionFormat.durationMinutes(session.durationSec),
-          ),
+          SessionFormat.durationText(session.durationSec),
           stringResource(R.string.live_saved_speakers, session.speakerCount),
         )
         .joinToString(" · "),
