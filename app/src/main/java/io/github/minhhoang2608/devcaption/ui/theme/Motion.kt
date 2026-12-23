@@ -29,6 +29,9 @@ object MotionTokens {
   /** The result card rises and fades in. */
   const val RESULT_MS = 240
 
+  /** The captions scroll up to make room for a new sentence. */
+  const val CAPTION_MS = 220
+
   /** One pass of the light over the loading bars. */
   const val LOADING_SWEEP_MS = 1100
 
