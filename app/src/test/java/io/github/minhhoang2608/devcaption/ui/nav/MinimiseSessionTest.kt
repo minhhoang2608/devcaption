@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.nav
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -34,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /** Leaving a running session for another tab and coming back (mockup LiveMiniBar). */
 @RunWith(RobolectricTestRunner::class)
@@ -121,11 +123,29 @@ class MinimiseSessionTest {
   }
 
   @Test
-  fun openingSettingsWhileListening_keepsTheTabOpenBefore() {
+  fun closingTheTextSizeSheet_staysInTheSession_andKeepsTheTabOpenBefore() {
     listenFrom("tab_history")
     rule.onNodeWithTag("live_text_size").performClick()
+    waitForTag("live_text_size_sheet")
+    rule.runOnUiThread {
+      (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+    }
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_text_size_sheet").assertDoesNotExist()
+    rule.onNodeWithTag("live_minimise").performClick()
+    assertMinimisedOn("screen_history", "tab_history")
+  }
+
+  @Test
+  fun openingSettingsWhileListening_keepsTheTabOpenBefore() {
+    listenFrom("tab_history")
+    rule.onNodeWithTag("live_minimise").performClick()
+    waitForTag("action_settings")
+    rule.onNodeWithTag("action_settings").performClick()
     waitForTag("screen_settings")
     pressBack()
+    assertMinimisedOn("screen_history", "tab_history")
+    rule.onNodeWithTag("listening_bar").performClick()
     waitForTag("live_minimise")
     rule.onNodeWithTag("live_minimise").performClick()
     assertMinimisedOn("screen_history", "tab_history")

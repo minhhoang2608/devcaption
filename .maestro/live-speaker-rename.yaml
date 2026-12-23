@@ -13,9 +13,14 @@ appId: io.github.minhhoang2608.devcaption
     visible: "Người 1"
     timeout: 20000
 - tapOn: "Người 1"
+- assertVisible: "Đổi tên Người 1"
+- assertVisible:
+    id: "speaker_me_switch"
 - tapOn:
     id: "speaker_name_field"
 - inputText: "Sarah"
+# Enter closes the keyboard, which may cover the button.
+- pressKey: Enter
 - tapOn:
     id: "speaker_save"
 - assertVisible: "Sarah"

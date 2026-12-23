@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.TextEngine
+import io.github.minhhoang2608.devcaption.ui.live.SpeakerDialog
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.translate.EngineSheet
 import org.junit.Rule
@@ -34,6 +35,15 @@ class PopupFontScaleTest {
     rule.setContent { DevCaptionTheme { BusySessions() } }
     rule.onNodeWithTag("session_rename_1").performClick()
     check("session_rename_field", "session_rename_save")
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h640dp")
+  fun speakerDialog_everyControlIsReachable() {
+    rule.setContent {
+      DevCaptionTheme { SpeakerDialog("Người 2", "", false, onDismiss = {}, onSave = { _, _ -> }) }
+    }
+    check("speaker_name_field", "speaker_me_switch", "speaker_cancel", "speaker_save")
   }
 
   @Test

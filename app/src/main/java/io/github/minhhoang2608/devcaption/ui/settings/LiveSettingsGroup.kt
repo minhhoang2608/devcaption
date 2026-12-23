@@ -1,6 +1,5 @@
 package io.github.minhhoang2608.devcaption.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +9,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,18 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
-import kotlin.math.roundToInt
+import io.github.minhhoang2608.devcaption.ui.components.CaptionSizeSample
+import io.github.minhhoang2608.devcaption.ui.components.CaptionSizeSlider
 
 /** Group "Phụ đề trực tiếp": caption size, speech source and the translation time. */
 @Composable
@@ -71,45 +62,15 @@ fun LiveSettingsGroup(prefs: PrefsState, actions: PrefsActions) {
 /** The sample sentence in the chosen size, and the slider below it. */
 @Composable
 private fun CaptionSize(prefs: PrefsState, onCaptionSize: (Int) -> Unit) {
-  val range = AppSettings.CAPTION_SIZE_RANGE
-  val title = stringResource(R.string.pref_caption_title)
-  val value = stringResource(R.string.pref_caption_value, prefs.captionViSp, prefs.captionEnSp)
   Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)) {
-    Text(
-      stringResource(R.string.pref_caption_preview_vi),
-      fontSize = prefs.captionViSp.sp,
-      fontWeight = FontWeight.Medium,
-      lineHeight = 1.35.em,
+    CaptionSizeSample(prefs.captionViSp, prefs.captionEnSp)
+    CaptionSizeSlider(
+      prefs.captionViSp,
+      prefs.captionEnSp,
+      onCaptionSize,
+      tag = "pref_caption_slider",
+      modifier = Modifier.padding(top = 4.dp),
     )
-    Text(
-      stringResource(R.string.pref_caption_preview_en),
-      fontSize = prefs.captionEnSp.sp,
-      fontWeight = FontWeight.Normal,
-      lineHeight = 1.45.em,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(
-      Modifier.fillMaxWidth().padding(top = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      val mark = stringResource(R.string.pref_caption_mark)
-      Text(mark, Modifier.clearAndSetSemantics {}, fontSize = 14.sp)
-      Slider(
-        value = prefs.captionViSp.toFloat(),
-        onValueChange = { onCaptionSize(it.roundToInt()) },
-        valueRange = range.first.toFloat()..range.last.toFloat(),
-        steps = range.last - range.first - 1,
-        modifier =
-          Modifier.weight(1f)
-            .semantics {
-              contentDescription = title
-              stateDescription = value
-            }
-            .testTag("pref_caption_slider"),
-      )
-      Text(mark, Modifier.clearAndSetSemantics {}, fontSize = 22.sp, lineHeight = 1.35.em)
-    }
   }
 }
 
