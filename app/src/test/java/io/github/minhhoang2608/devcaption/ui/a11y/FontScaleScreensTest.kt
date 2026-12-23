@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.a11y
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.PackState
 import org.junit.Assert.assertEquals
@@ -71,13 +72,13 @@ class FontScaleScreensTest {
   @Test
   fun historySessions() {
     rule.showAt(2f) { BusySessions() }
-    assertAudited("sessions_search", "session_item_1", "session_rename_1")
+    assertAudited("sessions_search", "session_item_1")
   }
 
   @Test
   fun transcript() {
     rule.showAt(2f) { BusyTranscript() }
-    assertAudited("action_back", "transcript_export", "transcript_search")
+    assertAudited("action_back", "transcript_rename", "transcript_export", "transcript_search")
   }
 
   @Test
@@ -115,6 +116,15 @@ class FontScaleScreensTest {
       "settings_stats",
       "settings_version",
     )
+  }
+
+  @Test fun keyEntry_openRouter() = auditKeyEntry(KeyService.OPENROUTER)
+
+  @Test fun keyEntry_deepgram() = auditKeyEntry(KeyService.DEEPGRAM)
+
+  private fun auditKeyEntry(service: KeyService) {
+    rule.showAt(2f) { BusyKeyEntry(service) }
+    assertAudited("key_entry_open_page", "key_entry_input", "key_entry_save")
   }
 
   @Test

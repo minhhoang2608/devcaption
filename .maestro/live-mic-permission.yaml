@@ -1,0 +1,37 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# The app asks for the microphone first; only a refusal opens the "Cần quyền micro" screen.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+      microphone: deny
+- runFlow: subflows/save-keys.yaml
+- tapOn:
+    id: "tab_live"
+- assertVisible: "Bắt đầu nghe"
+- assertNotVisible:
+    id: "live_mic_denied"
+- tapOn:
+    id: "live_start_stop"
+- tapOn:
+    id: "com.android.permissioncontroller:id/permission_deny_button"
+- extendedWaitUntil:
+    visible:
+      id: "live_mic_denied"
+    timeout: 10000
+- assertVisible: "Cần quyền micro"
+- assertVisible: "DevCaption cần micro để nghe cuộc họp và hiện phụ đề tiếng Việt."
+- assertVisible: "Mở Cài đặt hệ thống"
+# Leave the app, grant the permission from outside and come back: no tap is needed.
+- pressKey: Home
+- launchApp:
+    stopApp: false
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Bắt đầu nghe"
+    timeout: 10000
+- assertNotVisible:
+    id: "live_mic_denied"
+- assertNotVisible: "Dừng nghe"

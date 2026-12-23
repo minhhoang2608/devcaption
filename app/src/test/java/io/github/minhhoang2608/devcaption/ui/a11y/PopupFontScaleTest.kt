@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.TextEngine
+import io.github.minhhoang2608.devcaption.ui.live.SpeakerDialog
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.translate.EngineSheet
 import org.junit.Rule
@@ -31,13 +32,22 @@ class PopupFontScaleTest {
   @Test
   @Config(qualifiers = "w320dp-h640dp")
   fun renameDialog_saveIsReachable() {
-    rule.setContent { DevCaptionTheme { BusySessions() } }
-    rule.onNodeWithTag("session_rename_1").performClick()
-    check("session_rename_field", "session_rename_save")
+    rule.setContent { DevCaptionTheme { BusyTranscript() } }
+    rule.onNodeWithTag("transcript_rename").performClick()
+    check("session_rename_field", "session_rename_cancel", "session_rename_save")
   }
 
   @Test
-  fun exportMenu_formatsAreReachable() {
+  @Config(qualifiers = "w320dp-h640dp")
+  fun speakerDialog_everyControlIsReachable() {
+    rule.setContent {
+      DevCaptionTheme { SpeakerDialog("Người 2", "", false, onDismiss = {}, onSave = { _, _ -> }) }
+    }
+    check("speaker_name_field", "speaker_me_switch", "speaker_cancel", "speaker_save")
+  }
+
+  @Test
+  fun exportSheet_formatsAreReachable() {
     rule.setContent { DevCaptionTheme { BusyTranscript() } }
     rule.onNodeWithTag("transcript_export").performClick()
     check("transcript_export_txt", "transcript_export_md")

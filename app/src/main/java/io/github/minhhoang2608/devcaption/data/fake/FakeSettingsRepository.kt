@@ -71,6 +71,8 @@ class FakeSettingsRepository(
 
   override suspend fun setShowLatency(show: Boolean) = state.update { it.copy(showLatency = show) }
 
+  override suspend fun setMicDenied(denied: Boolean) = state.update { it.copy(micDenied = denied) }
+
   override suspend fun setThemeMode(mode: ThemeMode) {
     state.update { it.copy(themeMode = mode) }
     saveThemeMode(mode)

@@ -1,27 +1,13 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,15 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,10 +35,6 @@ import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import io.github.minhhoang2608.devcaption.ui.theme.BannerAction
 import io.github.minhhoang2608.devcaption.ui.theme.ErrorBanner
 
-private fun Context.hasMicPermission() =
-  ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-    PackageManager.PERMISSION_GRANTED
-
 @Composable
 fun LiveRoute(
   onOpenSettings: () -> Unit,
@@ -67,6 +44,7 @@ fun LiveRoute(
 ) {
   val context = LocalContext.current
   val app = context.applicationContext as DevCaptionApp
+  val mic = app.container.micPermission
   val vm: LiveViewModel = viewModel(factory = LiveViewModel.factory(app.container))
   val state by vm.state.collectAsStateWithLifecycle()
   val level by vm.audioLevel.collectAsStateWithLifecycle()
@@ -83,7 +61,6 @@ fun LiveRoute(
   }
   LifecycleResumeEffect(vm) {
     vm.onVisibilityChanged(true)
-    vm.onPermissionChecked(context.hasMicPermission())
     onPauseOrDispose { vm.onVisibilityChanged(false) }
   }
   val view = LocalView.current
@@ -93,9 +70,9 @@ fun LiveRoute(
   }
   LiveScreen(
     state = state,
-    onStartStop = { vm.onStartStop(context.hasMicPermission()) },
+    onStartStop = { vm.onStartStop(mic.isGranted()) },
     onOpenSettings = onOpenSettings,
-    onContinue = { vm.onContinue(it, context.hasMicPermission()) },
+    onContinue = { vm.onContinue(it, mic.isGranted()) },
     onFix = { fix ->
       when (fix) {
         ReadinessFix.MicPermission -> vm.onFixMic()
@@ -110,8 +87,7 @@ fun LiveRoute(
     },
     onSelfSpeaking = vm::onSelfSpeaking,
     onSpeakerEdited = vm::onSpeakerEdited,
-    // The caption size is a setting; the session goes on while Cài đặt is open.
-    onTextSize = onOpenSettings,
+    onCaptionSize = vm::onCaptionSize,
     onMinimise = onMinimise,
     // Read only inside the level ring, so a new level recomposes the ring alone.
     audioLevel = { level },
@@ -143,7 +119,7 @@ fun LiveScreen(
   onRenameSession: (Long, String) -> Unit = { _, _ -> },
   onSavedSessionClosed: () -> Unit = {},
   onOpenSession: (Long) -> Unit = {},
-  onTextSize: () -> Unit = {},
+  onCaptionSize: (Int) -> Unit = {},
   onMinimise: () -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -171,46 +147,30 @@ fun LiveScreen(
     }
     val content = Modifier.weight(1f)
     when {
-      running ->
+      running -> {
+        // Kept here, so the sheet goes away with the session.
+        var textSizeOpen by rememberSaveable { mutableStateOf(false) }
         LiveRunningContent(
           state,
           onStop = onStartStop,
-          onTextSize = onTextSize,
+          onTextSize = { textSizeOpen = true },
           onSelfSpeaking = onSelfSpeaking,
           onSpeakerClick = { editing = it },
           audioLevel = audioLevel,
           modifier = content,
         )
-      state.micDenied -> MicDenied(onOpenSystemSettings, content)
+        if (textSizeOpen) {
+          TextSizeSheet(
+            state.captionSizeViSp,
+            state.captionSizeEnSp,
+            onCaptionSize,
+            onDismiss = { textSizeOpen = false },
+          )
+        }
+      }
+      state.micDenied -> MicPermissionScreen(onOpenSystemSettings, content)
       else -> LiveIdleScreen(state, onStartStop, onFix, onContinue, content)
     }
-  }
-}
-
-/** What to do when the microphone permission is missing. */
-@Composable
-private fun MicDenied(onOpenSystemSettings: () -> Unit, modifier: Modifier = Modifier) {
-  Column(
-    modifier
-      .fillMaxWidth()
-      .verticalScroll(rememberScrollState())
-      .padding(horizontal = 14.dp, vertical = 12.dp)
-      .testTag("live_mic_denied")
-  ) {
-    Text(stringResource(R.string.live_mic_title), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(8.dp))
-    Text(
-      stringResource(R.string.live_mic_body),
-      fontSize = 14.sp,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(16.dp))
-    PillButton(
-      stringResource(R.string.live_open_system_settings),
-      MaterialTheme.colorScheme.primary,
-      onOpenSystemSettings,
-      Modifier.testTag("live_open_system_settings"),
-    )
   }
 }
 
@@ -222,9 +182,9 @@ private fun SpeakerEditDialog(
   onSave: (Int, String, Boolean) -> Unit,
 ) {
   val info = speakers[index]
-  val title = info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
+  val label = info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
   SpeakerDialog(
-    title = title,
+    currentLabel = label,
     initialName = info?.name.orEmpty(),
     initialMe = info?.isMe ?: false,
     onDismiss = onDismiss,
@@ -233,18 +193,6 @@ private fun SpeakerEditDialog(
       onDismiss()
     },
   )
-}
-
-@Composable
-private fun PillButton(text: String, fill: Color, onClick: () -> Unit, modifier: Modifier) {
-  Button(
-    onClick = onClick,
-    modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
-    shape = RoundedCornerShape(99.dp),
-    colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = Color.White),
-  ) {
-    Text(text, fontWeight = FontWeight.Bold)
-  }
 }
 
 @Composable
