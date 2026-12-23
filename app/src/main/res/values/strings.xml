@@ -245,7 +245,7 @@
     <string name="live_notif_resume">Tiếp tục</string>
     <string name="live_notif_channel">Phiên dịch trực tiếp</string>
     <string name="live_reconnecting">Mất kết nối, đang thử lại</string>
-    <string name="live_using_offline">đang dùng offline</string>
+    <string name="live_using_offline">Đang dùng offline</string>
     <string name="live_offline_per_minute">Offline: quá 18 lượt dịch/phút</string>
     <string name="live_offline_daily_cap">Offline: hết lượt dịch hôm nay</string>
     <string name="live_offline_only">Offline: đang bật chỉ dùng offline</string>

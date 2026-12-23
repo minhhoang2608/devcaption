@@ -152,11 +152,11 @@ class LiveScreenTest {
   fun offline_showsLabel_online_hidesIt() {
     show(LiveUiState(listen = ListenState.Listening, usingOffline = true))
     rule.onNodeWithTag("live_offline_label").assertIsDisplayed()
-    rule.onNodeWithText("đang dùng offline").assertIsDisplayed()
+    rule.onNodeWithText("Đang dùng offline").assertIsDisplayed()
   }
 
   @Test
-  fun offline_showsTheReason() {
+  fun offline_showsTheReason_afterATapOnTheChip() {
     show(
       LiveUiState(
         listen = ListenState.Listening,
@@ -164,8 +164,8 @@ class LiveScreenTest {
         offlineReason = LiveWarning.PerMinuteLimit,
       )
     )
+    rule.onNodeWithText("Đang dùng offline").assertIsDisplayed().performClick()
     rule.onNodeWithText("Offline: quá 18 lượt dịch/phút").assertIsDisplayed()
-    rule.onNodeWithText("đang dùng offline").assertDoesNotExist()
   }
 
   @Test
