@@ -12,7 +12,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -30,16 +29,21 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
 
   private val results =
     combine(query, favoritesOnly) { q, f -> q to f }
-      .flatMapLatest { (q, f) -> repository.observe(q, f) }
-      .map { it to clock.millis() }
+      .flatMapLatest { (q, f) ->
+        repository.observe(q, f).map {
+          Results(it, clock.millis(), nothingSaved = it.isEmpty() && q.isBlank() && !f)
+        }
+      }
 
   // The query does not wait for its results: the search field would lose fast typing.
   val state: StateFlow<HistoryUiState> =
-    combine(query, favoritesOnly, results) { q, f, (items, now) ->
-        HistoryUiState(query = q, favoritesOnly = f, items = items, nowMillis = now)
+    combine(query, favoritesOnly, results) { q, f, r ->
+        HistoryUiState(q, f, r.items, r.nowMillis, nothingSaved = r.nothingSaved)
       }
       .combine(deleted) { state, item -> state.copy(deleted = item) }
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
+      .stateIn(viewModelScope, whileSubscribed(::nothingSaved), HistoryUiState())
+
+  private fun nothingSaved() = state.value.nothingSaved
 
   fun onQueryChange(value: String) {
     query.value = value
@@ -72,6 +76,13 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
     deleted.value = null
     viewModelScope.launch { repository.restore(item) }
   }
+
+  /** [nothingSaved] belongs to the query of these [items], which may not be the shown one yet. */
+  private class Results(
+    val items: List<HistoryItem>,
+    val nowMillis: Long,
+    val nothingSaved: Boolean,
+  )
 
   companion object {
     const val UNDO_MILLIS = 5_000L

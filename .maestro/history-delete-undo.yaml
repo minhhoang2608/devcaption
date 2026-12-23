@@ -55,3 +55,4 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 15000
 - assertNotVisible:
     id: "history_item_1"
+- assertVisible: "Chưa có bản dịch nào"

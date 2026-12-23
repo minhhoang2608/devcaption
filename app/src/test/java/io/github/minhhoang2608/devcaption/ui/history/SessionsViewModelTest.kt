@@ -13,12 +13,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -75,5 +79,36 @@ class SessionsViewModelTest {
       vm.onQueryChange("zzz")
       advanceUntilIdle()
       assertEquals(emptyList<Long>(), vm.state.value.sessions.map { it.id })
+    }
+
+  @Test
+  fun nothingSaved_onlyWithoutAnySession() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      assertFalse(vm.state.value.nothingSaved)
+      vm.onQueryChange("zzz")
+      runCurrent()
+      assertEquals(emptyList<SessionSummary>(), vm.state.value.sessions)
+      assertFalse(vm.state.value.nothingSaved)
+      vm.onQueryChange("")
+      repo.deleteSession(1)
+      runCurrent()
+      assertTrue(vm.state.value.nothingSaved)
+    }
+
+  @Test
+  fun nothingSaved_isForgottenAfterTheScreenIsLeft() =
+    runTest(dispatcher) {
+      val empty = FakeSessionRepository.empty()
+      vm = SessionsViewModel(empty, clock)
+      val screen = vm.state.launchIn(backgroundScope)
+      runCurrent()
+      assertTrue(vm.state.value.nothingSaved)
+      screen.cancel()
+      advanceTimeBy(5_001)
+      runCurrent()
+      empty.startSession(1_000)
+      // What the screen shows first when it opens again.
+      assertFalse(vm.state.value.nothingSaved)
     }
 }

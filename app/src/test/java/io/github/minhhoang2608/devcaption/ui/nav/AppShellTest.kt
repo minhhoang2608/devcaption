@@ -943,6 +943,42 @@ class AppShellTest {
   }
 
   @Test
+  fun emptyTranslations_buttonOpensTranslate() {
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.waitForTag("history_empty")
+    rule
+      .onNodeWithTag("history_empty_action")
+      .performScrollTo()
+      .assertTextEquals("Dịch thử một câu")
+      .performClick()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_translate").assertIsSelected()
+    // Back in Lịch sử, not a second Dịch on top of it.
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_empty").assertIsDisplayed()
+  }
+
+  @Test
+  fun emptySessions_buttonOpensLiveWithoutListening() {
+    useFakeContainer()
+    // Nothing but the app itself could stop it from listening.
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    show(sessions = FakeSessionRepository.empty())
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.waitForTag("sessions_empty")
+    rule
+      .onNodeWithTag("sessions_empty_action")
+      .performScrollTo()
+      .assertTextEquals("Bắt đầu nghe")
+      .performClick()
+    rule.waitForTag("live_idle")
+    rule.onNodeWithTag("tab_live").assertIsSelected()
+    assertEquals(ListenState.Idle, app().container.liveSessionController.state.value)
+  }
+
+  @Test
   fun sessionsSearchQuery_keptAfterTabSwitch() {
     show()
     rule.onNodeWithTag("tab_history").performClick()
