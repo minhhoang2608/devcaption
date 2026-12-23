@@ -1,58 +1,62 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Swipe a favourite translation away, undo it (still a favourite), then delete it for good.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-history-delete-undo-01
 - tapOn:
-    id: "translate_input"
-- inputText: "The deployment failed on staging."
+    id: translate_input
+- inputText: The deployment failed on staging.
 - hideKeyboard
 - tapOn:
-    id: "translate_button"
+    id: translate_button
 - extendedWaitUntil:
-    visible: "Triển khai thất bại trên staging."
+    visible: Triển khai thất bại trên staging.
     timeout: 10000
+- takeScreenshot: shot-history-delete-undo-02
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - extendedWaitUntil:
     visible:
-      id: "history_item_1"
+      id: history_item_1
     timeout: 10000
+- takeScreenshot: shot-history-delete-undo-03
 - tapOn:
-    id: "history_star_1"
+    id: history_star_1
 - swipe:
     from:
-      id: "history_item_1"
+      id: history_item_1
     direction: LEFT
     duration: 200
-# The undo message stays for 5 s only, so tap it before any other check.
 - tapOn:
-    id: "history_undo"
+    id: history_undo
 - extendedWaitUntil:
     visible:
-      id: "history_item_1"
+      id: history_item_1
     timeout: 10000
+- takeScreenshot: shot-history-delete-undo-04
 - tapOn:
-    id: "history_filter_favorites"
+    id: history_filter_favorites
 - assertVisible:
-    id: "history_item_1"
+    id: history_item_1
+- takeScreenshot: shot-history-delete-undo-05
 - tapOn:
-    id: "history_filter_all"
+    id: history_filter_all
 - swipe:
     from:
-      id: "history_item_1"
+      id: history_item_1
     direction: LEFT
     duration: 200
-- assertVisible: "Đã xoá 1 bản dịch"
+- assertVisible: Đã xoá 1 bản dịch
 - extendedWaitUntil:
-    notVisible: "Đã xoá 1 bản dịch"
+    notVisible: Đã xoá 1 bản dịch
     timeout: 15000
 - assertNotVisible:
-    id: "history_item_1"
-- assertVisible: "Chưa có bản dịch nào"
+    id: history_item_1
+- assertVisible: Chưa có bản dịch nào
+- takeScreenshot: shot-history-delete-undo-06

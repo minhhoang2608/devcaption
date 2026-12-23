@@ -3,55 +3,60 @@ appId: io.github.minhhoang2608.devcaption
 - runFlow: subflows/reset-state.yaml
 - launchApp
 - tapOn:
-    id: "action_settings"
+    id: action_settings
 - assertVisible:
-    id: "screen_settings"
-# One row per key; the field is in a sheet that stays above the keyboard.
+    id: screen_settings
 - scrollUntilVisible:
     element:
-      id: "key_row_openrouter"
+      id: key_row_openrouter
+- takeScreenshot: shot-settings-keys-01
 - tapOn:
-    id: "key_row_openrouter"
+    id: key_row_openrouter
 - assertVisible:
-    id: "key_sheet"
+    id: key_sheet
+- takeScreenshot: shot-settings-keys-02
 - tapOn:
-    id: "key_input_openrouter"
-- inputText: "sk-test-abcd"
+    id: key_input_openrouter
+- inputText: sk-test-abcd
 - assertVisible:
-    id: "key_input_openrouter"
+    id: key_input_openrouter
+- takeScreenshot: shot-settings-keys-03
 - tapOn:
-    id: "key_save_openrouter"
-# Saving closes the sheet and the keyboard.
+    id: key_save_openrouter
 - extendedWaitUntil:
     notVisible:
-      id: "key_sheet"
+      id: key_sheet
     timeout: 10000
 - assertVisible:
-    id: "key_masked_openrouter"
-    text: "sk-…abcd"
+    id: key_masked_openrouter
+    text: sk-…abcd
 - assertVisible:
-    id: "key_status_openrouter"
-    text: "Chưa kiểm tra"
-- assertNotVisible: "sk-test-abcd"
-# Opened again, the sheet shows the shortened key only.
+    id: key_status_openrouter
+    text: Chưa kiểm tra
+- assertNotVisible: sk-test-abcd
+- takeScreenshot: shot-settings-keys-04
 - tapOn:
-    id: "key_row_openrouter"
-- assertVisible: "Đã lưu: sk-…abcd"
-- assertNotVisible: "sk-test-abcd"
+    id: key_row_openrouter
+- assertVisible: 'Đã lưu: sk-…abcd'
+- assertNotVisible: sk-test-abcd
+- takeScreenshot: shot-settings-keys-05
 - tapOn:
-    id: "key_check_openrouter"
+    id: key_check_openrouter
 - assertVisible:
-    id: "key_sheet_status_openrouter"
-    text: "Hợp lệ"
+    id: key_sheet_status_openrouter
+    text: Hợp lệ
+- takeScreenshot: shot-settings-keys-06
 - pressKey: back
 - extendedWaitUntil:
     notVisible:
-      id: "key_sheet"
+      id: key_sheet
     timeout: 10000
 - assertVisible:
-    id: "key_status_openrouter"
-    text: "Hợp lệ"
+    id: key_status_openrouter
+    text: Hợp lệ
+- takeScreenshot: shot-settings-keys-07
 - tapOn:
-    id: "action_back"
+    id: action_back
 - assertVisible:
-    id: "screen_translate"
+    id: screen_translate
+- takeScreenshot: shot-settings-keys-08

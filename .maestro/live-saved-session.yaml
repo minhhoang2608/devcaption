@@ -1,77 +1,82 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# The "Đã lưu phiên" sheet after stopping: go on with the session, name it, open its transcript.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
       all: allow
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-live-saved-session-01
 - tapOn:
-    id: "tab_live"
+    id: tab_live
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
-    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    visible: Chúng ta có thể dời ngày release sang thứ Năm không?
     timeout: 20000
+- takeScreenshot: shot-live-saved-session-02
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
     visible:
-      id: "live_saved_sheet"
+      id: live_saved_sheet
     timeout: 10000
-- assertVisible: "Đã lưu phiên"
+- assertVisible: Đã lưu phiên
 - assertVisible:
-    id: "live_saved_info"
-    text: "Phiên .* · [0-9]+ phút · [12] người nói"
-# Nghe tiếp goes on with the same session.
+    id: live_saved_info
+    text: Phiên .* · [0-9]+ phút · [12] người nói
+- takeScreenshot: shot-live-saved-session-03
 - tapOn:
-    id: "live_saved_continue"
-- assertVisible: "Dừng nghe"
+    id: live_saved_continue
+- assertVisible: Dừng nghe
 - extendedWaitUntil:
-    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    visible: Chúng ta có thể dời ngày release sang thứ Năm không?
     timeout: 20000
+- takeScreenshot: shot-live-saved-session-04
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
     visible:
-      id: "live_saved_sheet"
+      id: live_saved_sheet
     timeout: 10000
+- takeScreenshot: shot-live-saved-session-05
 - tapOn:
-    id: "live_saved_name"
-- inputText: "Demo sheet"
-# Enter runs the field's Done action: it saves the name and closes the keyboard.
+    id: live_saved_name
+- inputText: Demo sheet
 - pressKey: Enter
 - extendedWaitUntil:
     visible:
-      id: "live_saved_info"
-      text: "Demo sheet · .*"
+      id: live_saved_info
+      text: Demo sheet · .*
     timeout: 5000
+- takeScreenshot: shot-live-saved-session-06
 - tapOn:
-    id: "live_saved_open"
+    id: live_saved_open
 - extendedWaitUntil:
     visible:
-      id: "screen_transcript"
+      id: screen_transcript
     timeout: 10000
-- assertVisible: "Can we move the release to Thursday?"
+- assertVisible: Can we move the release to Thursday?
+- takeScreenshot: shot-live-saved-session-07
 - tapOn:
-    id: "action_back"
-- assertVisible: "Bắt đầu nghe"
+    id: action_back
+- assertVisible: Bắt đầu nghe
 - assertNotVisible:
-    id: "live_saved_sheet"
-# One new row (row 1 is seeded), with the new name.
+    id: live_saved_sheet
+- takeScreenshot: shot-live-saved-session-08
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - tapOn:
-    id: "history_tab_sessions"
+    id: history_tab_sessions
 - extendedWaitUntil:
     visible:
-      id: "session_title_2"
-      text: "Demo sheet"
+      id: session_title_2
+      text: Demo sheet
     timeout: 10000
 - assertNotVisible:
-    id: "session_item_3"
+    id: session_item_3
+- takeScreenshot: shot-live-saved-session-09

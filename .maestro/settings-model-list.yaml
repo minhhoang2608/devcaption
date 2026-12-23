@@ -3,111 +3,117 @@ appId: io.github.minhhoang2608.devcaption
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
-# Backstop only (state is reset in subflows/reset-state.yaml): the new process can be killed right after
-# the reset by the removal of the old task, so the app never draws a frame.
+- takeScreenshot: shot-settings-model-list-01
 - runFlow:
     when:
       notVisible:
-        id: "screen_translate"
+        id: screen_translate
     commands:
-      - stopApp
-      - launchApp:
-          arguments:
-            e2e_prefill_keys: "true"
-      - extendedWaitUntil:
-          visible:
-            id: "screen_translate"
-          timeout: 20000
+    - stopApp
+    - launchApp:
+        arguments:
+          e2e_prefill_keys: 'true'
+    - extendedWaitUntil:
+        visible:
+          id: screen_translate
+        timeout: 20000
 - extendedWaitUntil:
     visible:
-      id: "action_settings"
+      id: action_settings
     timeout: 20000
+- takeScreenshot: shot-settings-model-list-02
 - tapOn:
-    id: "action_settings"
+    id: action_settings
 - assertVisible:
-    id: "screen_settings"
+    id: screen_settings
 - scrollUntilVisible:
     element:
-      id: "settings_models"
+      id: settings_models
+- takeScreenshot: shot-settings-model-list-03
 - tapOn:
-    id: "settings_models"
+    id: settings_models
 - assertVisible:
-    id: "screen_settings_models"
-- assertVisible: "Model dịch"
-- assertVisible: "Đang dùng"
-# By ID.
+    id: screen_settings_models
+- assertVisible: Model dịch
+- assertVisible: Đang dùng
+- takeScreenshot: shot-settings-model-list-04
 - tapOn:
-    id: "model_add_open"
+    id: model_add_open
 - assertVisible:
-    id: "model_sheet"
+    id: model_sheet
+- takeScreenshot: shot-settings-model-list-05
 - tapOn:
-    id: "pref_model_id_input"
-- inputText: "openai/gpt-4o-mini"
+    id: pref_model_id_input
+- inputText: openai/gpt-4o-mini
 - hideKeyboard
 - tapOn:
-    id: "pref_model_add"
+    id: pref_model_add
 - extendedWaitUntil:
     notVisible:
-      id: "model_sheet"
+      id: model_sheet
     timeout: 10000
 - assertVisible:
-    id: "pref_model_1"
-- assertVisible: "openai/gpt-4o-mini"
-- assertVisible: "Dự phòng"
-# An unknown ID and one that is already there keep the sheet open.
+    id: pref_model_1
+- assertVisible: openai/gpt-4o-mini
+- assertVisible: Dự phòng
+- takeScreenshot: shot-settings-model-list-06
 - tapOn:
-    id: "model_add_open"
+    id: model_add_open
 - tapOn:
-    id: "pref_model_id_input"
-- inputText: "foo/khong-co"
+    id: pref_model_id_input
+- inputText: foo/khong-co
 - hideKeyboard
 - tapOn:
-    id: "pref_model_add"
-- assertVisible: "Không tìm thấy model này trên OpenRouter."
+    id: pref_model_add
+- assertVisible: Không tìm thấy model này trên OpenRouter.
+- takeScreenshot: shot-settings-model-list-07
 - tapOn:
-    id: "pref_model_id_input"
+    id: pref_model_id_input
 - eraseText: 20
-- inputText: "openai/gpt-4o-mini"
+- inputText: openai/gpt-4o-mini
 - hideKeyboard
 - tapOn:
-    id: "pref_model_add"
-- assertVisible: "Model này đã có trong danh sách."
-# From the free list.
+    id: pref_model_add
+- assertVisible: Model này đã có trong danh sách.
 - scrollUntilVisible:
     element:
-      id: "pref_catalog_add_0"
+      id: pref_catalog_add_0
+- takeScreenshot: shot-settings-model-list-08
 - tapOn:
-    id: "pref_catalog_add_0"
+    id: pref_catalog_add_0
 - extendedWaitUntil:
     notVisible:
-      id: "model_sheet"
+      id: model_sheet
     timeout: 10000
 - assertVisible:
-    id: "pref_model_2"
-# Order and delete.
+    id: pref_model_2
+- takeScreenshot: shot-settings-model-list-09
 - tapOn:
-    id: "pref_model_menu_0"
-- tapOn: "Xuống dưới"
+    id: pref_model_menu_0
+- tapOn: Xuống dưới
 - tapOn:
-    id: "pref_model_menu_1"
-- tapOn: "Xoá"
+    id: pref_model_menu_1
+- tapOn: Xoá
 - assertNotVisible:
-    id: "pref_model_2"
+    id: pref_model_2
+- takeScreenshot: shot-settings-model-list-10
 - tapOn:
-    id: "pref_model_menu_1"
-- tapOn: "Lên trên"
+    id: pref_model_menu_1
+- tapOn: Lên trên
 - tapOn:
-    id: "pref_model_menu_1"
-- tapOn: "Xoá"
+    id: pref_model_menu_1
+- tapOn: Xoá
 - assertNotVisible:
-    id: "pref_model_1"
+    id: pref_model_1
+- takeScreenshot: shot-settings-model-list-11
 - tapOn:
-    id: "action_back"
+    id: action_back
 - assertVisible:
-    id: "screen_settings"
-- assertVisible: "1 model"
+    id: screen_settings
+- assertVisible: 1 model
+- takeScreenshot: shot-settings-model-list-12

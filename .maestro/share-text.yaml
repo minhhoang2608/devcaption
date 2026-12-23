@@ -1,24 +1,23 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Simulates "Share → DevCaption" (E2E build only: e2e_share_text stands in for ACTION_SEND).
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_share_text: "The build is flaky on CI."
-      e2e_prefill_keys: "true"
+      e2e_share_text: The build is flaky on CI.
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
-- assertVisible: "The build is flaky on CI."
-- assertVisible: "[VI] The build is flaky on CI."
-- assertVisible: "OpenRouter · free"
-# The result card with its actions, and the share button for the way out.
+- assertVisible: The build is flaky on CI.
+- assertVisible: '[VI] The build is flaky on CI.'
+- assertVisible: OpenRouter · free
 - scrollUntilVisible:
     element:
-      id: "translate_share"
+      id: translate_share
 - assertVisible:
-    id: "translate_result"
-    text: "\\[VI\\] The build is flaky on CI\\."
+    id: translate_result
+    text: \[VI\] The build is flaky on CI\.
 - assertVisible:
-    id: "translate_copy"
+    id: translate_copy
+- takeScreenshot: shot-share-text-01

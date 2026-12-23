@@ -3,65 +3,68 @@ appId: io.github.minhhoang2608.devcaption
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
-# One bounded recovery for a stalled first frame on the CI emulator.
+- takeScreenshot: shot-usage-stats-01
 - runFlow:
     when:
       notVisible:
-        id: "screen_translate"
+        id: screen_translate
     commands:
-      - stopApp
-      - launchApp:
-          arguments:
-            e2e_prefill_keys: "true"
-      - extendedWaitUntil:
-          visible:
-            id: "screen_translate"
-          timeout: 20000
+    - stopApp
+    - launchApp:
+        arguments:
+          e2e_prefill_keys: 'true'
+    - extendedWaitUntil:
+        visible:
+          id: screen_translate
+        timeout: 20000
 - extendedWaitUntil:
     visible:
-      id: "action_settings"
+      id: action_settings
     timeout: 20000
+- takeScreenshot: shot-usage-stats-02
 - tapOn:
-    id: "action_settings"
+    id: action_settings
 - scrollUntilVisible:
     element:
-      id: "settings_stats"
+      id: settings_stats
+- takeScreenshot: shot-usage-stats-03
 - tapOn:
-    id: "settings_stats"
+    id: settings_stats
 - assertVisible:
-    id: "screen_usage_stats"
-# The seeded E2E usage: 3 calls today and 5 two days ago, 3 offline, 690 s of Deepgram.
-- assertVisible: "8 lượt LLM"
+    id: screen_usage_stats
+- assertVisible: 8 lượt LLM
 - assertVisible:
-    id: "usage_chart"
+    id: usage_chart
 - assertVisible:
-    id: "usage_day_0"
+    id: usage_day_0
 - assertVisible:
-    id: "usage_day_6"
+    id: usage_day_6
 - scrollUntilVisible:
     element:
-      id: "usage_offline"
-- assertVisible: "Lượt offline"
+      id: usage_offline
+- assertVisible: Lượt offline
 - scrollUntilVisible:
     element:
-      id: "usage_deepgram"
-- assertVisible: "11,5"
-- assertVisible: "Phút Deepgram"
+      id: usage_deepgram
+- assertVisible: 11,5
+- assertVisible: Phút Deepgram
 - scrollUntilVisible:
     element:
-      id: "usage_soniox"
-- assertVisible: "Phút Soniox"
+      id: usage_soniox
+- assertVisible: Phút Soniox
 - scrollUntilVisible:
     element:
-      id: "usage_remaining"
-- assertVisible: "997"
-- assertVisible: "Còn lại hôm nay"
+      id: usage_remaining
+- assertVisible: '997'
+- assertVisible: Còn lại hôm nay
+- takeScreenshot: shot-usage-stats-04
 - tapOn:
-    id: "action_back"
+    id: action_back
 - assertVisible:
-    id: "screen_settings"
+    id: screen_settings
+- takeScreenshot: shot-usage-stats-05

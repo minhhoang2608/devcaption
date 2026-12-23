@@ -1,41 +1,43 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# The CHAT scenario answers with an AI layout once the user allows images to go to the AI.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
-      e2e_image_scenario: "CHAT"
+      e2e_prefill_keys: 'true'
+      e2e_image_scenario: CHAT
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-translate-image-ai-layout-01
 - tapOn:
-    id: "translate_pick_image"
+    id: translate_pick_image
 - extendedWaitUntil:
     visible:
-      id: "image_consent_allow"
+      id: image_consent_allow
     timeout: 10000
-- assertVisible: "Gửi ảnh cho AI để dựng đúng bố cục\\?"
-- assertVisible: "Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt."
+- assertVisible: Gửi ảnh cho AI để dựng đúng bố cục\?
+- assertVisible: Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt.
+- takeScreenshot: shot-translate-image-ai-layout-02
 - tapOn:
-    id: "image_consent_allow"
+    id: image_consent_allow
 - extendedWaitUntil:
     visible:
-      id: "screen_image"
+      id: screen_image
     timeout: 10000
 - extendedWaitUntil:
     visible:
-      id: "image_msg_.*"
+      id: image_msg_.*
     timeout: 10000
-- assertNotVisible: "Bố cục đơn giản"
-- assertVisible: "Theo bố cục"
-- assertVisible: "Ảnh khác"
-- assertVisible: "OpenRouter · free"
-# Swapping translates again without picking the image again.
+- assertNotVisible: Bố cục đơn giản
+- assertVisible: Theo bố cục
+- assertVisible: Ảnh khác
+- assertVisible: OpenRouter · free
+- takeScreenshot: shot-translate-image-ai-layout-03
 - tapOn:
-    id: "image_swap"
+    id: image_swap
 - extendedWaitUntil:
     visible:
-      id: "image_msg_.*"
+      id: image_msg_.*
     timeout: 10000
+- takeScreenshot: shot-translate-image-ai-layout-04

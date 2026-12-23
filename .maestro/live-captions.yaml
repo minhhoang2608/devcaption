@@ -6,22 +6,23 @@ appId: io.github.minhhoang2608.devcaption
       all: allow
 - runFlow: subflows/save-keys.yaml
 - tapOn:
-    id: "tab_live"
+    id: tab_live
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
     visible:
-      id: "caption_interim"
-      text: "Can we move the release"
+      id: caption_interim
+      text: Can we move the release
     timeout: 20000
 - extendedWaitUntil:
-    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    visible: Chúng ta có thể dời ngày release sang thứ Năm không?
     timeout: 20000
 - assertVisible:
-    text: "Can we move the release to Thursday?"
-    below: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    text: Can we move the release to Thursday?
+    below: Chúng ta có thể dời ngày release sang thứ Năm không?
 - assertVisible:
-    id: "caption_newest"
+    id: caption_newest
+- takeScreenshot: shot-live-captions-01
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - runFlow: subflows/close-saved-sheet.yaml

@@ -1,68 +1,74 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# The E2E build opens the fixture image straight away: Maestro cannot drive the system picker.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-translate-image-01
 - tapOn:
-    id: "translate_input"
-- inputText: "Keep this text"
+    id: translate_input
+- inputText: Keep this text
 - hideKeyboard
 - tapOn:
-    id: "translate_pick_image"
+    id: translate_pick_image
 - extendedWaitUntil:
     visible:
-      id: "image_consent_deny"
+      id: image_consent_deny
     timeout: 10000
-- assertVisible: "Gửi ảnh cho AI để dựng đúng bố cục\\?"
-- assertVisible: "Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt."
-- assertVisible: "Cho phép"
-- assertVisible: "Chỉ đọc trên máy"
-# Fresh state has no consent yet: keep the image on the phone. The modal hides the screen beneath it.
+- assertVisible: Gửi ảnh cho AI để dựng đúng bố cục\?
+- assertVisible: Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt.
+- assertVisible: Cho phép
+- assertVisible: Chỉ đọc trên máy
+- takeScreenshot: shot-translate-image-02
 - tapOn:
-    id: "image_consent_deny"
+    id: image_consent_deny
 - extendedWaitUntil:
     visible:
-      id: "screen_image"
+      id: screen_image
     timeout: 10000
-- assertVisible: "Phiên đăng nhập đã hết hạn.*"
-- assertVisible: "ERR_SESSION_401"
-- assertVisible: "Bố cục đơn giản"
-- assertNotVisible: "Cho phép"
-- assertNotVisible: "Allow"
+- assertVisible: Phiên đăng nhập đã hết hạn.*
+- assertVisible: ERR_SESSION_401
+- assertVisible: Bố cục đơn giản
+- assertNotVisible: Cho phép
+- assertNotVisible: Allow
+- takeScreenshot: shot-translate-image-03
 - tapOn:
-    id: "image_view_overlay"
+    id: image_view_overlay
 - assertVisible:
-    id: "image_overlay"
-- assertVisible: "Chạm vào một đoạn để xem chữ gốc. Chụm hai ngón để phóng to."
+    id: image_overlay
+- assertVisible: Chạm vào một đoạn để xem chữ gốc. Chụm hai ngón để phóng to.
+- takeScreenshot: shot-translate-image-04
 - tapOn:
-    id: "image_piece_0"
+    id: image_piece_0
 - assertVisible:
-    id: "image_piece_pair"
-- assertVisible: "Your session has expired.*"
-- tapOn: "Sao chép đoạn này"
-- assertVisible: "Đã sao chép"
+    id: image_piece_pair
+- assertVisible: Your session has expired.*
+- takeScreenshot: shot-translate-image-05
+- tapOn: Sao chép đoạn này
+- assertVisible: Đã sao chép
 - extendedWaitUntil:
     notVisible:
-      id: "image_piece_pair"
+      id: image_piece_pair
     timeout: 10000
-# Let this message go, so the one after "Sao chép" below is a new one.
 - extendedWaitUntil:
-    notVisible: "Đã sao chép"
+    notVisible: Đã sao chép
     timeout: 10000
+- takeScreenshot: shot-translate-image-06
 - tapOn:
-    id: "image_view_layout"
-- assertVisible: "Bố cục đơn giản"
+    id: image_view_layout
+- assertVisible: Bố cục đơn giản
+- takeScreenshot: shot-translate-image-07
 - tapOn:
-    id: "image_copy"
-- assertVisible: "Đã sao chép"
+    id: image_copy
+- assertVisible: Đã sao chép
+- takeScreenshot: shot-translate-image-08
 - tapOn:
-    id: "action_back"
+    id: action_back
 - assertVisible:
-    id: "translate_input"
-    text: "Keep this text"
+    id: translate_input
+    text: Keep this text
+- takeScreenshot: shot-translate-image-09

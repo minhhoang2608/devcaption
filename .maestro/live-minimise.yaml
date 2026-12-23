@@ -1,73 +1,80 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# A running session goes on while other tabs are open, and "Đang nghe" leads back to it.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
       all: allow
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
 - assertNotVisible:
-    id: "listening_bar"
+    id: listening_bar
+- takeScreenshot: shot-live-minimise-01
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - assertVisible:
-    id: "screen_history"
+    id: screen_history
+- takeScreenshot: shot-live-minimise-02
 - tapOn:
-    id: "tab_live"
+    id: tab_live
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
-    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    visible: Chúng ta có thể dời ngày release sang thứ Năm không?
     timeout: 20000
-# The down arrow goes back to the tab that was open before.
+- takeScreenshot: shot-live-minimise-03
 - tapOn:
-    id: "live_minimise"
+    id: live_minimise
 - assertVisible:
-    id: "screen_history"
+    id: screen_history
 - assertVisible:
-    id: "listening_bar"
-- assertVisible: "Đang nghe"
+    id: listening_bar
+- assertVisible: Đang nghe
 - assertVisible:
-    id: "listening_bar_timer"
-    text: "[0-9]+:[0-9]{2}"
+    id: listening_bar_timer
+    text: '[0-9]+:[0-9]{2}'
+- takeScreenshot: shot-live-minimise-04
 - tapOn:
-    id: "tab_glossary"
+    id: tab_glossary
 - assertVisible:
-    id: "screen_glossary"
+    id: screen_glossary
 - assertVisible:
-    id: "listening_bar"
+    id: listening_bar
+- takeScreenshot: shot-live-minimise-05
 - tapOn:
-    id: "tab_translate"
+    id: tab_translate
 - assertVisible:
-    id: "screen_translate"
+    id: screen_translate
 - assertVisible:
-    id: "listening_bar"
+    id: listening_bar
+- takeScreenshot: shot-live-minimise-06
 - tapOn:
-    id: "listening_bar"
-- assertVisible: "Dừng nghe"
-- assertVisible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    id: listening_bar
+- assertVisible: Dừng nghe
+- assertVisible: Chúng ta có thể dời ngày release sang thứ Năm không?
 - assertNotVisible:
-    id: "listening_bar"
-# The phone's Back does the same as the arrow; the tab leads back too.
+    id: listening_bar
+- takeScreenshot: shot-live-minimise-07
 - pressKey: back
 - assertVisible:
-    id: "screen_translate"
+    id: screen_translate
 - assertVisible:
-    id: "listening_bar"
+    id: listening_bar
+- takeScreenshot: shot-live-minimise-08
 - tapOn:
-    id: "tab_live"
-- assertVisible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    id: tab_live
+- assertVisible: Chúng ta có thể dời ngày release sang thứ Năm không?
+- takeScreenshot: shot-live-minimise-09
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - runFlow: subflows/close-saved-sheet.yaml
 - tapOn:
-    id: "tab_translate"
+    id: tab_translate
 - assertVisible:
-    id: "screen_translate"
+    id: screen_translate
 - assertNotVisible:
-    id: "listening_bar"
+    id: listening_bar
+- takeScreenshot: shot-live-minimise-10

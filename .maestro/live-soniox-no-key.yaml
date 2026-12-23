@@ -1,33 +1,35 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Deepgram runs out of credit and there is no Soniox key: the no-credit state, no hang.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
       all: allow
     arguments:
-      e2e_prefill_keys: "true"
-      e2e_speech_scenario: "deepgram_quota"
+      e2e_prefill_keys: 'true'
+      e2e_speech_scenario: deepgram_quota
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-live-soniox-no-key-01
 - tapOn:
-    id: "tab_live"
+    id: tab_live
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
     visible:
-      id: "live_speech_error_text"
+      id: live_speech_error_text
     timeout: 20000
-- assertVisible: "Hết credit Deepgram."
+- assertVisible: Hết credit Deepgram.
 - assertVisible:
-    id: "live_no_credit"
-- assertVisible: "Thêm key Soniox để nghe tiếp"
-- assertNotVisible: "Bắt đầu nghe"
+    id: live_no_credit
+- assertVisible: Thêm key Soniox để nghe tiếp
+- assertNotVisible: Bắt đầu nghe
 - assertNotVisible:
-    id: "live_soniox_label"
+    id: live_soniox_label
+- takeScreenshot: shot-live-soniox-no-key-02
 - tapOn:
-    id: "live_open_settings"
+    id: live_open_settings
 - assertVisible:
-    id: "screen_settings"
+    id: screen_settings
+- takeScreenshot: shot-live-soniox-no-key-03

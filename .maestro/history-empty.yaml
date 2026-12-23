@@ -1,45 +1,48 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Nothing saved yet: both parts of Lịch sử say so. Their buttons open Dịch and Trực tiếp.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
-      e2e_empty_sessions: "true"
+      e2e_prefill_keys: 'true'
+      e2e_empty_sessions: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-history-empty-01
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - extendedWaitUntil:
-    visible: "Chưa có bản dịch nào"
+    visible: Chưa có bản dịch nào
     timeout: 10000
-- assertVisible: "Mỗi lần dịch sẽ tự lưu ở đây để bạn tìm lại."
+- assertVisible: Mỗi lần dịch sẽ tự lưu ở đây để bạn tìm lại.
 - assertNotVisible:
-    id: "history_search"
+    id: history_search
+- takeScreenshot: shot-history-empty-02
 - tapOn:
-    id: "history_empty_action"
+    id: history_empty_action
 - extendedWaitUntil:
     visible:
-      id: "translate_input"
+      id: translate_input
     timeout: 10000
+- takeScreenshot: shot-history-empty-03
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - tapOn:
-    id: "history_tab_sessions"
+    id: history_tab_sessions
 - extendedWaitUntil:
-    visible: "Chưa có phiên nào"
+    visible: Chưa có phiên nào
     timeout: 10000
-- assertVisible: "Bật nghe trong cuộc họp tới, transcript sẽ nằm ở đây."
+- assertVisible: Bật nghe trong cuộc họp tới, transcript sẽ nằm ở đây.
 - assertNotVisible:
-    id: "sessions_search"
+    id: sessions_search
+- takeScreenshot: shot-history-empty-04
 - tapOn:
-    id: "sessions_empty_action"
-# Only opens the tab: listening does not start.
+    id: sessions_empty_action
 - extendedWaitUntil:
     visible:
-      id: "live_idle"
+      id: live_idle
     timeout: 10000
-- assertVisible: "Bắt đầu nghe"
-- assertNotVisible: "Dừng nghe"
+- assertVisible: Bắt đầu nghe
+- assertNotVisible: Dừng nghe
+- takeScreenshot: shot-history-empty-05

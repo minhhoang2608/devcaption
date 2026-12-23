@@ -6,24 +6,26 @@ appId: io.github.minhhoang2608.devcaption
       all: allow
 - runFlow: subflows/save-keys.yaml
 - tapOn:
-    id: "tab_live"
+    id: tab_live
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
-    visible: "Người 1"
+    visible: Người 1
     timeout: 20000
-- tapOn: "Người 1"
-- assertVisible: "Đổi tên Người 1"
+- takeScreenshot: shot-live-speaker-rename-01
+- tapOn: Người 1
+- assertVisible: Đổi tên Người 1
 - assertVisible:
-    id: "speaker_me_switch"
+    id: speaker_me_switch
+- takeScreenshot: shot-live-speaker-rename-02
 - tapOn:
-    id: "speaker_name_field"
-- inputText: "Sarah"
-# Enter closes the keyboard, which may cover the button.
+    id: speaker_name_field
+- inputText: Sarah
 - pressKey: Enter
 - tapOn:
-    id: "speaker_save"
-- assertVisible: "Sarah"
-- assertNotVisible: "Người 1"
+    id: speaker_save
+- assertVisible: Sarah
+- assertNotVisible: Người 1
+- takeScreenshot: shot-live-speaker-rename-03
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop

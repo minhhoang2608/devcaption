@@ -1,60 +1,63 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# "Dịch bằng" sheet behind the source chip on Dịch: ML Kit picked → the next result comes from
-# ML Kit offline; back to OpenRouter → the normal chain. Keys are pre-filled by the E2E build. No
-# network.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
 - assertVisible:
-    id: "top_chip_translate_label"
-    text: "OpenRouter"
+    id: top_chip_translate_label
+    text: OpenRouter
+- takeScreenshot: shot-translate-engine-01
 - tapOn:
-    id: "top_chip_translate"
-- assertVisible: "Dịch bằng"
-- assertVisible: "Hiểu ngữ cảnh IT\\. Hôm nay còn [0-9]+ lượt\\."
-- assertVisible: "Dịch ngay trên máy, không cần mạng\\."
+    id: top_chip_translate
+- assertVisible: Dịch bằng
+- assertVisible: Hiểu ngữ cảnh IT\. Hôm nay còn [0-9]+ lượt\.
+- assertVisible: Dịch ngay trên máy, không cần mạng\.
+- takeScreenshot: shot-translate-engine-02
 - tapOn:
-    id: "translate_engine_mlkit"
+    id: translate_engine_mlkit
 - extendedWaitUntil:
     notVisible:
-      id: "translate_engine_sheet"
+      id: translate_engine_sheet
     timeout: 10000
 - assertVisible:
-    id: "top_chip_translate_label"
-    text: "ML Kit"
+    id: top_chip_translate_label
+    text: ML Kit
+- takeScreenshot: shot-translate-engine-03
 - tapOn:
-    id: "translate_input"
-- inputText: "The deployment failed on staging."
+    id: translate_input
+- inputText: The deployment failed on staging.
 - hideKeyboard
 - tapOn:
-    id: "translate_button"
+    id: translate_button
 - extendedWaitUntil:
-    visible: "Triển khai thất bại trên staging."
+    visible: Triển khai thất bại trên staging.
     timeout: 10000
 - assertVisible:
-    id: "translate_source"
-    text: "ML Kit · offline"
+    id: translate_source
+    text: ML Kit · offline
+- takeScreenshot: shot-translate-engine-04
 - tapOn:
-    id: "top_chip_translate"
+    id: top_chip_translate
 - tapOn:
-    id: "translate_engine_openrouter"
+    id: translate_engine_openrouter
 - extendedWaitUntil:
     notVisible:
-      id: "translate_engine_sheet"
+      id: translate_engine_sheet
     timeout: 10000
+- takeScreenshot: shot-translate-engine-05
 - tapOn:
-    id: "translate_button"
+    id: translate_button
 - extendedWaitUntil:
     visible:
-      id: "translate_source"
-      text: "OpenRouter · free"
+      id: translate_source
+      text: OpenRouter · free
     timeout: 10000
 - assertVisible:
-    id: "top_chip_translate_label"
-    text: "OpenRouter"
+    id: top_chip_translate_label
+    text: OpenRouter
+- takeScreenshot: shot-translate-engine-06

@@ -3,108 +3,118 @@ appId: io.github.minhhoang2608.devcaption
 - runFlow: subflows/reset-state.yaml
 - launchApp
 - tapOn:
-    id: "tab_glossary"
+    id: tab_glossary
 - assertVisible:
-    id: "screen_glossary"
-# The search field shows the number of terms.
+    id: screen_glossary
 - extendedWaitUntil:
-    visible: "Tìm trong [0-9]+ thuật ngữ"
+    visible: Tìm trong [0-9]+ thuật ngữ
     timeout: 10000
-# "Giữ EN" and "Dịch VI" filter the list.
+- takeScreenshot: shot-glossary-01
 - tapOn:
-    id: "glossary_filter_keep_en"
-- assertNotVisible: "backlog"
+    id: glossary_filter_keep_en
+- assertNotVisible: backlog
+- takeScreenshot: shot-glossary-02
 - tapOn:
-    id: "glossary_filter_translate_vi"
-- assertVisible: "backlog"
+    id: glossary_filter_translate_vi
+- assertVisible: backlog
+- takeScreenshot: shot-glossary-03
 - tapOn:
-    id: "glossary_filter_all"
-# The ⋮ menu has the CSV import and export with the number of terms.
+    id: glossary_filter_all
 - tapOn:
-    id: "action_glossary_csv"
+    id: action_glossary_csv
 - extendedWaitUntil:
-    visible: "Bảng thuật ngữ"
+    visible: Bảng thuật ngữ
     timeout: 10000
 - assertVisible:
-    id: "glossary_import"
+    id: glossary_import
 - assertVisible:
-    id: "glossary_export"
-- assertVisible: "[0-9]+ thuật ngữ"
+    id: glossary_export
+- assertVisible: '[0-9]+ thuật ngữ'
+- takeScreenshot: shot-glossary-04
 - back
 - extendedWaitUntil:
-    notVisible: "Bảng thuật ngữ"
+    notVisible: Bảng thuật ngữ
     timeout: 5000
+- takeScreenshot: shot-glossary-05
 - tapOn:
-    id: "glossary_add"
+    id: glossary_add
 - extendedWaitUntil:
     visible:
-      id: "editor_term"
+      id: editor_term
     timeout: 10000
+- takeScreenshot: shot-glossary-06
 - tapOn:
-    id: "editor_term"
-- inputText: "idempotent"
+    id: editor_term
+- inputText: idempotent
 - tapOn:
-    id: "editor_translation"
-- inputText: "bất biến lặp"
-# "Lưu" stays above the open keyboard.
+    id: editor_translation
+- inputText: bất biến lặp
 - assertVisible:
-    id: "editor_save"
+    id: editor_save
+- takeScreenshot: shot-glossary-07
 - tapOn:
-    id: "editor_save"
+    id: editor_save
 - tapOn:
-    id: "glossary_search"
-- inputText: "bat bien"
+    id: glossary_search
+- inputText: bat bien
 - hideKeyboard
-- assertVisible: "idempotent"
+- assertVisible: idempotent
+- takeScreenshot: shot-glossary-08
 - tapOn:
-    id: "glossary_delete_.*"
+    id: glossary_delete_.*
 - extendedWaitUntil:
-    visible: "Hoàn tác"
+    visible: Hoàn tác
     timeout: 5000
-- tapOn: "Hoàn tác"
-- assertVisible: "idempotent"
-# A search without a match offers to add the text.
+- takeScreenshot: shot-glossary-09
+- tapOn: Hoàn tác
+- assertVisible: idempotent
+- takeScreenshot: shot-glossary-10
 - tapOn:
-    id: "glossary_search"
+    id: glossary_search
 - eraseText
-- inputText: "foobar"
+- inputText: foobar
 - hideKeyboard
 - extendedWaitUntil:
-    visible: "Không tìm thấy thuật ngữ"
+    visible: Không tìm thấy thuật ngữ
     timeout: 5000
+- takeScreenshot: shot-glossary-11
 - tapOn:
-    id: "glossary_add_query"
+    id: glossary_add_query
 - extendedWaitUntil:
     visible:
-      id: "editor_term"
-      text: "foobar"
+      id: editor_term
+      text: foobar
     timeout: 10000
 - scrollUntilVisible:
     element:
-      id: "editor_translate_vi"
+      id: editor_translate_vi
+- takeScreenshot: shot-glossary-12
 - tapOn:
-    id: "editor_translate_vi"
+    id: editor_translate_vi
 - assertVisible:
-    id: "editor_save"
+    id: editor_save
+- takeScreenshot: shot-glossary-13
 - tapOn:
-    id: "editor_save"
+    id: editor_save
 - extendedWaitUntil:
     visible:
-      id: "glossary_delete_.*"
+      id: glossary_delete_.*
     timeout: 10000
-# "Thêm" stays on the screen next to "Hoàn tác".
+- takeScreenshot: shot-glossary-14
 - tapOn:
-    id: "glossary_search"
+    id: glossary_search
 - eraseText
 - hideKeyboard
 - extendedWaitUntil:
     visible:
-      id: "glossary_add"
+      id: glossary_add
     timeout: 5000
+- takeScreenshot: shot-glossary-15
 - tapOn:
-    id: "glossary_delete_3"
+    id: glossary_delete_3
 - extendedWaitUntil:
-    visible: "Hoàn tác"
+    visible: Hoàn tác
     timeout: 5000
 - assertVisible:
-    id: "glossary_add"
+    id: glossary_add
+- takeScreenshot: shot-glossary-16

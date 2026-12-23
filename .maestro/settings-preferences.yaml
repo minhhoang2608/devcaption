@@ -3,93 +3,103 @@ appId: io.github.minhhoang2608.devcaption
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
-# Backstop only (state is reset in subflows/reset-state.yaml): the new process can be killed right after
-# the reset by the removal of the old task, so the app never draws a frame.
+- takeScreenshot: shot-settings-preferences-01
 - runFlow:
     when:
       notVisible:
-        id: "screen_translate"
+        id: screen_translate
     commands:
-      - stopApp
-      - launchApp:
-          arguments:
-            e2e_prefill_keys: "true"
-      - extendedWaitUntil:
-          visible:
-            id: "screen_translate"
-          timeout: 20000
+    - stopApp
+    - launchApp:
+        arguments:
+          e2e_prefill_keys: 'true'
+    - extendedWaitUntil:
+        visible:
+          id: screen_translate
+        timeout: 20000
 - extendedWaitUntil:
     visible:
-      id: "action_settings"
+      id: action_settings
     timeout: 20000
+- takeScreenshot: shot-settings-preferences-02
 - tapOn:
-    id: "action_settings"
+    id: action_settings
 - assertVisible:
-    id: "screen_settings"
-# Rows in screen order, because scrollUntilVisible only scrolls down.
+    id: screen_settings
 - scrollUntilVisible:
     element:
-      id: "settings_daily_cap"
+      id: settings_daily_cap
+- takeScreenshot: shot-settings-preferences-03
 - tapOn:
-    id: "settings_daily_cap"
+    id: settings_daily_cap
 - scrollUntilVisible:
     element:
-      id: "pref_daily_cap"
+      id: pref_daily_cap
+- takeScreenshot: shot-settings-preferences-04
 - tapOn:
-    id: "pref_daily_cap"
+    id: pref_daily_cap
 - eraseText: 10
-- inputText: "500"
+- inputText: '500'
 - hideKeyboard
-- assertVisible: "500"
-- assertVisible: "500 lượt, đặt lại lúc .*"
+- assertVisible: '500'
+- assertVisible: 500 lượt, đặt lại lúc .*
 - scrollUntilVisible:
     element:
-      id: "pref_offline_only"
+      id: pref_offline_only
+- takeScreenshot: shot-settings-preferences-05
 - tapOn:
-    id: "pref_offline_only"
+    id: pref_offline_only
 - scrollUntilVisible:
     element:
-      id: "settings_pack"
+      id: settings_pack
+- takeScreenshot: shot-settings-preferences-06
 - tapOn:
-    id: "settings_pack"
+    id: settings_pack
 - assertVisible:
-    id: "screen_settings_pack"
+    id: screen_settings_pack
+- takeScreenshot: shot-settings-preferences-07
 - tapOn:
-    id: "pack_download"
+    id: pack_download
 - extendedWaitUntil:
     visible:
-      id: "pack_delete"
+      id: pack_delete
     timeout: 10000
+- takeScreenshot: shot-settings-preferences-08
 - tapOn:
-    id: "action_back"
-- assertVisible: "Đã tải, sẵn sàng"
+    id: action_back
+- assertVisible: Đã tải, sẵn sàng
 - scrollUntilVisible:
     element:
-      id: "pref_vision_ai"
+      id: pref_vision_ai
+- takeScreenshot: shot-settings-preferences-09
 - tapOn:
-    id: "pref_vision_ai"
+    id: pref_vision_ai
 - scrollUntilVisible:
     element:
-      id: "settings_vision_models"
+      id: settings_vision_models
+- takeScreenshot: shot-settings-preferences-10
 - tapOn:
-    id: "settings_vision_models"
+    id: settings_vision_models
 - assertVisible:
-    id: "screen_settings_vision_models"
-- assertVisible: "Model xem ảnh"
+    id: screen_settings_vision_models
+- assertVisible: Model xem ảnh
 - assertVisible:
-    id: "pref_vision_model_0"
+    id: pref_vision_model_0
+- takeScreenshot: shot-settings-preferences-11
 - tapOn:
-    id: "pref_vision_model_menu_1"
-- tapOn: "Xoá"
+    id: pref_vision_model_menu_1
+- tapOn: Xoá
 - assertNotVisible:
-    id: "pref_vision_model_1"
-- assertVisible: "Đang dùng"
+    id: pref_vision_model_1
+- assertVisible: Đang dùng
+- takeScreenshot: shot-settings-preferences-12
 - tapOn:
-    id: "action_back"
+    id: action_back
 - assertVisible:
-    id: "screen_settings"
+    id: screen_settings
+- takeScreenshot: shot-settings-preferences-13

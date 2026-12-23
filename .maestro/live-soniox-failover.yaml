@@ -1,56 +1,58 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Deepgram runs out of credit after the first caption; a saved Soniox key takes over.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
       all: allow
     arguments:
-      e2e_prefill_keys: "true"
-      e2e_speech_scenario: "deepgram_quota"
+      e2e_prefill_keys: 'true'
+      e2e_speech_scenario: deepgram_quota
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-live-soniox-failover-01
 - tapOn:
-    id: "action_settings"
+    id: action_settings
 - assertVisible:
-    id: "screen_settings"
+    id: screen_settings
 - scrollUntilVisible:
     element:
-      id: "key_row_soniox"
+      id: key_row_soniox
+- takeScreenshot: shot-live-soniox-failover-02
 - tapOn:
-    id: "key_row_soniox"
+    id: key_row_soniox
 - tapOn:
-    id: "key_input_soniox"
-- inputText: "sk-soniox-e2e-7788"
+    id: key_input_soniox
+- inputText: sk-soniox-e2e-7788
 - tapOn:
-    id: "key_save_soniox"
-# Saving closes the sheet and the keyboard.
+    id: key_save_soniox
 - extendedWaitUntil:
     notVisible:
-      id: "key_sheet"
+      id: key_sheet
     timeout: 10000
 - assertVisible:
-    id: "key_masked_soniox"
-    text: "sk-…7788"
-- assertNotVisible: "sk-soniox-e2e-7788"
+    id: key_masked_soniox
+    text: sk-…7788
+- assertNotVisible: sk-soniox-e2e-7788
+- takeScreenshot: shot-live-soniox-failover-03
 - tapOn:
-    id: "action_back"
+    id: action_back
 - tapOn:
-    id: "tab_live"
+    id: tab_live
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
-    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    visible: Chúng ta có thể dời ngày release sang thứ Năm không?
     timeout: 20000
 - extendedWaitUntil:
     visible:
-      id: "live_soniox_label"
+      id: live_soniox_label
     timeout: 20000
-- assertVisible: "Đang dùng Soniox (dự phòng)"
-- assertVisible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
-- assertNotVisible: "sk-soniox-e2e-7788"
+- assertVisible: Đang dùng Soniox (dự phòng)
+- assertVisible: Chúng ta có thể dời ngày release sang thứ Năm không?
+- assertNotVisible: sk-soniox-e2e-7788
+- takeScreenshot: shot-live-soniox-failover-04
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - runFlow: subflows/close-saved-sheet.yaml

@@ -1,73 +1,76 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Translate once, then find the entry in Lịch sử, search it without diacritics, star it and open it
-# again in Dịch.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-history-01
 - tapOn:
-    id: "translate_input"
-- inputText: "The deployment failed on staging."
+    id: translate_input
+- inputText: The deployment failed on staging.
 - hideKeyboard
 - tapOn:
-    id: "translate_button"
+    id: translate_button
 - extendedWaitUntil:
-    visible: "Triển khai thất bại trên staging."
+    visible: Triển khai thất bại trên staging.
     timeout: 10000
+- takeScreenshot: shot-history-02
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - extendedWaitUntil:
     visible:
-      id: "screen_history"
+      id: screen_history
     timeout: 10000
-- assertVisible: "Hôm nay"
+- assertVisible: Hôm nay
 - assertVisible:
-    id: "history_item_1"
-- assertVisible: "Triển khai thất bại trên staging."
+    id: history_item_1
+- assertVisible: Triển khai thất bại trên staging.
+- takeScreenshot: shot-history-03
 - tapOn:
-    id: "history_search"
-- inputText: "trien khai"
+    id: history_search
+- inputText: trien khai
 - hideKeyboard
 - extendedWaitUntil:
     visible:
-      id: "history_item_1"
+      id: history_item_1
     timeout: 10000
+- takeScreenshot: shot-history-04
 - tapOn:
-    id: "history_star_1"
+    id: history_star_1
 - tapOn:
-    id: "history_filter_favorites"
+    id: history_filter_favorites
 - extendedWaitUntil:
     visible:
-      id: "history_item_1"
+      id: history_item_1
     timeout: 10000
-- assertVisible: "Triển khai thất bại trên staging."
-# Other text in Dịch, so the saved pair below can only come from the tapped row.
+- assertVisible: Triển khai thất bại trên staging.
+- takeScreenshot: shot-history-05
 - tapOn:
-    id: "tab_translate"
+    id: tab_translate
 - tapOn:
-    id: "translate_input"
-- inputText: "Other text "
+    id: translate_input
+- inputText: 'Other text '
 - hideKeyboard
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - tapOn:
-    id: "history_item_1"
+    id: history_item_1
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 10000
 - assertVisible:
-    id: "translate_input"
-    text: "The deployment failed on staging."
-- assertVisible: "Triển khai thất bại trên staging."
-# Lịch sử is as it was left.
+    id: translate_input
+    text: The deployment failed on staging.
+- assertVisible: Triển khai thất bại trên staging.
+- takeScreenshot: shot-history-06
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - assertVisible:
-    id: "history_search"
-    text: "trien khai"
+    id: history_search
+    text: trien khai
+- takeScreenshot: shot-history-07

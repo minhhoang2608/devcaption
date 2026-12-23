@@ -1,52 +1,56 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Phiên họp: the row of a stored session, its transcript, its export sheet and search in it.
 - runFlow: subflows/reset-state.yaml
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "tab_history"
+      id: tab_history
     timeout: 15000
+- takeScreenshot: shot-history-sessions-01
 - tapOn:
-    id: "tab_history"
+    id: tab_history
 - tapOn:
-    id: "history_tab_sessions"
+    id: history_tab_sessions
 - assertVisible:
-    id: "session_title_1"
-    text: "Sprint planning"
+    id: session_title_1
+    text: Sprint planning
 - assertVisible:
-    id: "session_time_1"
-    text: ".* · 25 phút"
-- assertVisible: "LLM 1 · offline 1"
+    id: session_time_1
+    text: .* · 25 phút
+- assertVisible: LLM 1 · offline 1
+- takeScreenshot: shot-history-sessions-02
 - tapOn:
-    id: "session_item_1"
+    id: session_item_1
 - assertVisible:
-    id: "screen_transcript"
+    id: screen_transcript
 - assertVisible:
-    id: "transcript_title"
-    text: "Sprint planning"
+    id: transcript_title
+    text: Sprint planning
 - assertVisible:
-    id: "transcript_header"
-    text: ".* · 25 phút · 2 người nói"
-- assertVisible: "Người 1"
-- assertVisible: "00:08"
-# Before the keyboard opens. Renaming is in live-session-history.yaml.
+    id: transcript_header
+    text: .* · 25 phút · 2 người nói
+- assertVisible: Người 1
+- assertVisible: 00:08
+- takeScreenshot: shot-history-sessions-03
 - tapOn:
-    id: "transcript_export"
-- assertVisible: "Xuất transcript"
-- assertVisible: "Văn bản .txt"
-- assertVisible: "Markdown .md"
+    id: transcript_export
+- assertVisible: Xuất transcript
+- assertVisible: Văn bản .txt
+- assertVisible: Markdown .md
+- takeScreenshot: shot-history-sessions-04
 - pressKey: back
 - extendedWaitUntil:
     notVisible:
-      id: "transcript_export_txt"
+      id: transcript_export_txt
     timeout: 5000
 - assertVisible:
-    id: "screen_transcript"
+    id: screen_transcript
+- takeScreenshot: shot-history-sessions-05
 - tapOn:
-    id: "transcript_search"
-- inputText: "trien khai"
+    id: transcript_search
+- inputText: trien khai
 - extendedWaitUntil:
-    notVisible: "Let's prepare a rollback plan for the release."
+    notVisible: Let's prepare a rollback plan for the release.
     timeout: 5000
-- assertVisible: "We deploy to staging on Friday."
+- assertVisible: We deploy to staging on Friday.
+- takeScreenshot: shot-history-sessions-06

@@ -1,96 +1,100 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Keys are pre-filled by the E2E build, so this flow never visits Cài đặt.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
 - assertVisible:
-    id: "translate_usage"
-- assertVisible: "Hôm nay: .*"
-- assertVisible: "Nhập hoặc dán nội dung cần dịch"
-# No history yet.
-- assertNotVisible: "Dịch gần đây"
+    id: translate_usage
+- assertVisible: 'Hôm nay: .*'
+- assertVisible: Nhập hoặc dán nội dung cần dịch
+- assertNotVisible: Dịch gần đây
+- takeScreenshot: shot-translate-01
 - tapOn:
-    id: "translate_input"
-- inputText: "The deployment failed on staging."
+    id: translate_input
+- inputText: The deployment failed on staging.
 - hideKeyboard
 - tapOn:
-    id: "translate_button"
-- assertVisible: "Triển khai thất bại trên staging."
-- assertVisible: "OpenRouter · free"
-# The switch is the last thing below the result, so it can be under the fold on small screens.
+    id: translate_button
+- assertVisible: Triển khai thất bại trên staging.
+- assertVisible: OpenRouter · free
 - scrollUntilVisible:
     element:
-      id: "translate_keep_terms"
+      id: translate_keep_terms
 - assertVisible:
-    id: "translate_keep_terms"
+    id: translate_keep_terms
+- takeScreenshot: shot-translate-02
 - tapOn:
-    id: "translate_copy"
-# "Đã sao chép" shows for only 1.6 s (checked in TranslateScreenTest), so prove the copy by pasting it.
+    id: translate_copy
 - scrollUntilVisible:
     element:
-      id: "translate_clear"
+      id: translate_clear
     direction: UP
+- takeScreenshot: shot-translate-03
 - tapOn:
-    id: "translate_clear"
-- assertVisible: "Nhập hoặc dán nội dung cần dịch"
+    id: translate_clear
+- assertVisible: Nhập hoặc dán nội dung cần dịch
 - assertNotVisible:
-    id: "translate_result"
+    id: translate_result
+- takeScreenshot: shot-translate-04
 - tapOn:
-    id: "translate_paste"
+    id: translate_paste
 - assertVisible:
-    id: "translate_input"
-    text: "Triển khai thất bại trên staging."
-# A recent translation opens its saved pair.
+    id: translate_input
+    text: Triển khai thất bại trên staging.
+- takeScreenshot: shot-translate-05
 - tapOn:
-    id: "translate_clear"
+    id: translate_clear
 - scrollUntilVisible:
     element:
-      id: "translate_recent_1"
-- assertVisible: "Dịch gần đây"
+      id: translate_recent_1
+- assertVisible: Dịch gần đây
+- takeScreenshot: shot-translate-06
 - tapOn:
-    id: "translate_recent_1"
+    id: translate_recent_1
 - assertVisible:
-    id: "translate_input"
-    text: "The deployment failed on staging."
+    id: translate_input
+    text: The deployment failed on staging.
 - scrollUntilVisible:
     element:
-      id: "translate_result"
-      text: "Triển khai thất bại trên staging."
+      id: translate_result
+      text: Triển khai thất bại trên staging.
 - scrollUntilVisible:
     element:
-      id: "translate_swap"
+      id: translate_swap
     direction: UP
+- takeScreenshot: shot-translate-07
 - tapOn:
-    id: "translate_swap"
+    id: translate_swap
 - assertVisible:
-    id: "translate_input"
-    text: "Triển khai thất bại trên staging."
+    id: translate_input
+    text: Triển khai thất bại trên staging.
 - scrollUntilVisible:
     element:
-      id: "translate_result"
-      text: "The deployment failed on staging."
+      id: translate_result
+      text: The deployment failed on staging.
 - assertVisible:
-    id: "translate_result"
-    text: "The deployment failed on staging."
+    id: translate_result
+    text: The deployment failed on staging.
 - scrollUntilVisible:
     element:
-      id: "translate_clear"
+      id: translate_clear
     direction: UP
+- takeScreenshot: shot-translate-08
 - tapOn:
-    id: "translate_clear"
+    id: translate_clear
 - tapOn:
-    id: "translate_input"
-- inputText: "pack-missing-test"
+    id: translate_input
+- inputText: pack-missing-test
 - hideKeyboard
 - tapOn:
-    id: "translate_button"
+    id: translate_button
 - extendedWaitUntil:
-    visible: "Chưa tải gói dịch offline."
+    visible: Chưa tải gói dịch offline.
     timeout: 10000
-- assertVisible: "pack-missing-test"
+- assertVisible: pack-missing-test
+- takeScreenshot: shot-translate-09

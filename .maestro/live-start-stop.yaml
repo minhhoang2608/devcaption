@@ -6,46 +6,48 @@ appId: io.github.minhhoang2608.devcaption
       all: allow
 - runFlow: subflows/save-keys.yaml
 - tapOn:
-    id: "tab_live"
-- assertVisible: "Bắt đầu nghe"
-- assertVisible: "Đặt điện thoại cạnh loa laptop. Phụ đề tiếng Việt hiện theo từng người nói."
+    id: tab_live
+- assertVisible: Bắt đầu nghe
+- assertVisible: Đặt điện thoại cạnh loa laptop. Phụ đề tiếng Việt hiện theo từng người nói.
 - scrollUntilVisible:
     element:
-      id: "live_ready_mic"
+      id: live_ready_mic
 - scrollUntilVisible:
     element:
-      id: "live_ready_speech"
+      id: live_ready_speech
 - scrollUntilVisible:
     element:
-      id: "live_ready_translate"
+      id: live_ready_translate
 - scrollUntilVisible:
     element:
-      id: "live_start_stop"
+      id: live_start_stop
     direction: UP
+- takeScreenshot: shot-live-start-stop-01
 - tapOn:
-    id: "live_start_stop"
-- assertVisible: "Dừng nghe"
+    id: live_start_stop
+- assertVisible: Dừng nghe
 - extendedWaitUntil:
     visible:
-      id: "live_timer"
-      text: "00:0[2-9]"
+      id: live_timer
+      text: 00:0[2-9]
     timeout: 20000
 - assertVisible:
-    id: "live_level"
-# While listening the control bar takes the place of the tab bar.
+    id: live_level
 - assertNotVisible:
-    id: "tab_live"
+    id: tab_live
 - assertVisible:
-    id: "live_engine_label"
-    text: "Deepgram"
+    id: live_engine_label
+    text: Deepgram
 - assertVisible:
-    id: "live_llm_remaining"
-    text: "LLM còn [0-9]+"
+    id: live_llm_remaining
+    text: LLM còn [0-9]+
 - extendedWaitUntil:
-    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    visible: Chúng ta có thể dời ngày release sang thứ Năm không?
     timeout: 20000
+- takeScreenshot: shot-live-start-stop-02
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - runFlow: subflows/close-saved-sheet.yaml
 - assertVisible:
-    id: "tab_live"
+    id: tab_live
+- takeScreenshot: shot-live-start-stop-03

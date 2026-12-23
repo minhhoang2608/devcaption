@@ -3,26 +3,31 @@ appId: io.github.minhhoang2608.devcaption
 - runFlow: subflows/reset-state.yaml
 - launchApp
 - runFlow: subflows/save-keys.yaml
-- assertVisible: "Dịch"
+- assertVisible: Dịch
 - assertVisible:
-    id: "screen_translate"
+    id: screen_translate
+- takeScreenshot: shot-tabs-01
 - tapOn:
-    id: "tab_live"
-- assertVisible: "Trực tiếp"
+    id: tab_live
+- assertVisible: Trực tiếp
 - assertVisible:
-    id: "screen_live"
+    id: screen_live
+- takeScreenshot: shot-tabs-02
 - tapOn:
-    id: "tab_history"
-- assertVisible: "Lịch sử"
+    id: tab_history
+- assertVisible: Lịch sử
 - assertVisible:
-    id: "screen_history"
+    id: screen_history
+- takeScreenshot: shot-tabs-03
 - tapOn:
-    id: "tab_glossary"
-- assertVisible: "Thuật ngữ"
+    id: tab_glossary
+- assertVisible: Thuật ngữ
 - assertVisible:
-    id: "screen_glossary"
+    id: screen_glossary
+- takeScreenshot: shot-tabs-04
 - tapOn:
-    id: "tab_translate"
-- assertVisible: "Dịch"
+    id: tab_translate
+- assertVisible: Dịch
 - assertVisible:
-    id: "screen_translate"
+    id: screen_translate
+- takeScreenshot: shot-tabs-05

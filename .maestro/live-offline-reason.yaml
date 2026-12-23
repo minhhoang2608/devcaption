@@ -1,55 +1,59 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# With "Chỉ dùng offline" on, the live screen shows the offline chip; a tap shows the reason.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
       all: allow
     arguments:
-      e2e_prefill_keys: "true"
+      e2e_prefill_keys: 'true'
 - extendedWaitUntil:
     visible:
-      id: "screen_translate"
+      id: screen_translate
     timeout: 20000
+- takeScreenshot: shot-live-offline-reason-01
 - tapOn:
-    id: "action_settings"
+    id: action_settings
 - assertVisible:
-    id: "screen_settings"
+    id: screen_settings
 - scrollUntilVisible:
     element:
-      id: "pref_offline_only"
+      id: pref_offline_only
+- takeScreenshot: shot-live-offline-reason-02
 - tapOn:
-    id: "pref_offline_only"
+    id: pref_offline_only
 - tapOn:
-    id: "action_back"
+    id: action_back
 - tapOn:
-    id: "tab_live"
+    id: tab_live
 - scrollUntilVisible:
     element:
-      id: "live_start_stop"
+      id: live_start_stop
     direction: UP
+- takeScreenshot: shot-live-offline-reason-03
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - extendedWaitUntil:
     visible:
-      id: "live_offline_label"
-      text: "Đang dùng offline"
+      id: live_offline_label
+      text: Đang dùng offline
     timeout: 20000
 - assertNotVisible:
-    id: "live_offline_reason"
+    id: live_offline_reason
+- takeScreenshot: shot-live-offline-reason-04
 - tapOn:
-    id: "live_offline_label"
+    id: live_offline_label
 - assertVisible:
-    id: "live_offline_reason"
-    text: "Offline: đang bật chỉ dùng offline"
+    id: live_offline_reason
+    text: 'Offline: đang bật chỉ dùng offline'
+- takeScreenshot: shot-live-offline-reason-05
 - tapOn:
-    id: "live_offline_label"
+    id: live_offline_label
 - assertNotVisible:
-    id: "live_offline_reason"
-# A caption must be there before the stop, so that the saved-session sheet always opens.
+    id: live_offline_reason
 - extendedWaitUntil:
-    visible: "Can we move the release to Thursday?"
+    visible: Can we move the release to Thursday?
     timeout: 20000
+- takeScreenshot: shot-live-offline-reason-06
 - tapOn:
-    id: "live_start_stop"
+    id: live_start_stop
 - runFlow: subflows/close-saved-sheet.yaml
