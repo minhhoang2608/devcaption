@@ -11,5 +11,7 @@ data class ProcessTextUiState(
 )
 
 sealed interface ProcessTextEvent {
+  data object Copied : ProcessTextEvent
+
   data object OpenInApp : ProcessTextEvent
 }

@@ -12,8 +12,6 @@ data class TranslateUiState(
   val result: String = "",
   val direction: Direction = Direction.EN_VI,
   val source: TranslationSource? = null,
-  /** The engine that was picked when the shown result came. */
-  val resultEngine: TextEngine? = null,
   val loading: Boolean = false,
   val usage: UsageToday? = null,
   val error: TranslateErrorKind? = null,
@@ -59,13 +57,10 @@ data class TranslateUiState(
   val effectiveEngine: TextEngine
     get() = if (offlineOnly) TextEngine.MLKIT else textEngine
 
-  /**
-   * Source of the shown result, or the engine that the next translation will use when there is no
-   * result or another engine was picked since.
-   */
+  /** Source of the shown result, or the engine that the next translation will use. */
   val chipSource: TranslationSource
     get() =
-      source?.takeIf { resultEngine == null || resultEngine == effectiveEngine }
+      source
         ?: if (effectiveEngine == TextEngine.MLKIT) TranslationSource.MLKIT
         else TranslationSource.OPENROUTER
 
