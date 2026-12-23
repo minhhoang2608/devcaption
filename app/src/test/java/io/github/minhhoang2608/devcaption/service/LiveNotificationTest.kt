@@ -13,9 +13,9 @@ class LiveNotificationTest {
   @Test
   fun listeningOffersStopAndPause() {
     val a = liveNotificationActions(ListenState.Listening, labels)
-    assertEquals(listOf("Dừng", "Tạm dừng"), a.map { it.title })
+    assertEquals(listOf("Tạm dừng", "Dừng"), a.map { it.title })
     assertEquals(
-      listOf(LiveCaptionService.ACTION_STOP, LiveCaptionService.ACTION_TOGGLE_PAUSE),
+      listOf(LiveCaptionService.ACTION_TOGGLE_PAUSE, LiveCaptionService.ACTION_STOP),
       a.map { it.intentAction },
     )
   }
@@ -23,7 +23,7 @@ class LiveNotificationTest {
   @Test
   fun pausedOffersResume() {
     val a = liveNotificationActions(ListenState.Paused, labels)
-    assertEquals(listOf("Dừng", "Tiếp tục"), a.map { it.title })
+    assertEquals(listOf("Tiếp tục", "Dừng"), a.map { it.title })
   }
 
   @Test
