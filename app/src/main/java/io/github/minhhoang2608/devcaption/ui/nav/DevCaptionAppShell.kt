@@ -19,7 +19,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -92,8 +96,11 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.incomingTextBus,
 ) {
   val navController = rememberNavController()
+  // The ⋮ button is in the shell's top bar, its sheet on the Glossary screen.
+  var glossaryCsvOpen by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(incomingTextBus, navController) {
     incomingTextBus.pending.filterNotNull().collect {
+      glossaryCsvOpen = false
       // Lịch sử switches the tab itself, which keeps its own search and scroll.
       if (it.saved != null) return@collect
       // Translate is the start destination: pop everything above it (other tab, History, Settings).
@@ -134,6 +141,8 @@ fun DevCaptionAppShell(
                   }
                 ),
                 fontSize = if (onTab) 26.sp else 20.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("top_bar_title"),
               )
               if (currentRoute == TopLevelTab.Translate.route) {
@@ -166,6 +175,17 @@ fun DevCaptionAppShell(
             }
           },
           actions = {
+            if (currentRoute == TopLevelTab.Glossary.route) {
+              IconButton(
+                onClick = { glossaryCsvOpen = true },
+                modifier = Modifier.testTag("action_glossary_csv"),
+              ) {
+                Icon(
+                  painterResource(R.drawable.ic_more_vert),
+                  stringResource(R.string.action_glossary_csv),
+                )
+              }
+            }
             if (onTab) {
               IconButton(onClick = openSettings, modifier = Modifier.testTag("action_settings")) {
                 Icon(
@@ -222,7 +242,12 @@ fun DevCaptionAppShell(
         }
       }
       composable(TopLevelTab.Glossary.route) {
-        ShellPage(TopLevelTab.Glossary.route, paddings) { GlossaryRoute() }
+        ShellPage(TopLevelTab.Glossary.route, paddings) {
+          GlossaryRoute(
+            csvSheetOpen = glossaryCsvOpen,
+            onCsvSheetDismiss = { glossaryCsvOpen = false },
+          )
+        }
       }
       composable(TopLevelTab.History.route) {
         ShellPage(TopLevelTab.History.route, paddings) {

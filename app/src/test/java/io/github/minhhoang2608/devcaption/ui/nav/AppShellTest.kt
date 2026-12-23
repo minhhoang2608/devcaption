@@ -19,6 +19,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -222,6 +224,29 @@ class AppShellTest {
       .assertContentDescriptionContains("Tìm trong", substring = true)
     rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
     rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
+  }
+
+  @Test
+  // The sheet is clipped to a path: without native graphics every touch in it misses.
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun glossaryMenu_opensTheCsvSheetWithTheRealCount() {
+    useFakeContainer(extraTerms = 1)
+    show()
+    rule.onNodeWithContentDescription("Nhập hoặc xuất CSV").assertDoesNotExist()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    rule.onNodeWithText("Bảng thuật ngữ").assertDoesNotExist()
+    rule
+      .onNodeWithContentDescription("Nhập hoặc xuất CSV")
+      .assertIsDisplayed()
+      .assertTouchHeightIsEqualTo(48.dp)
+      .assertTouchWidthIsEqualTo(48.dp)
+      .performClick()
+    rule.onNodeWithText("Bảng thuật ngữ").assertIsDisplayed()
+    rule.onNodeWithText("Nhập CSV").assertIsDisplayed()
+    rule.onNodeWithTag("glossary_export").assertTextEquals("Xuất CSV", "7 thuật ngữ")
+    // Picking an action closes the sheet.
+    rule.onNodeWithTag("glossary_import").performClick()
+    rule.onNodeWithText("Bảng thuật ngữ").assertDoesNotExist()
   }
 
   @Test
