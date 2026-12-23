@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -213,15 +214,19 @@ fun Modifier.devCaptionBackground(): Modifier {
 @Composable
 fun DevCaptionTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
   val extra = if (darkTheme) darkDevCaptionColors() else lightDevCaptionColors()
+  val scheme = if (darkTheme) darkDevCaptionScheme() else lightDevCaptionScheme()
   CompositionLocalProvider(
     LocalDevCaptionColors provides extra,
     LocalMotion provides rememberSystemMotion(),
   ) {
     MaterialTheme(
-      colorScheme = if (darkTheme) darkDevCaptionScheme() else lightDevCaptionScheme(),
+      colorScheme = scheme,
       typography = DevCaptionTypography,
       shapes = DevCaptionShapes,
-      content = content,
-    )
+    ) {
+      // MaterialTheme does not provide a content colour (default black). The shell Scaffold is
+      // transparent, so a Text without a colour would be black on the dark background.
+      CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    }
   }
 }
