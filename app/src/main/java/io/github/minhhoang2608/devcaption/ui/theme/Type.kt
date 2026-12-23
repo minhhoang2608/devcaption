@@ -2,18 +2,22 @@ package io.github.minhhoang2608.devcaption.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import io.github.minhhoang2608.devcaption.R
 
 /**
- * Be Vietnam Pro 700 is intended for headings and Roboto 400/500 for body and labels
- * (docs/design/README.md, section Chữ). Until the font files are bundled by a follow-up chore, both
- * use the system sans-serif (Roboto on Android, full Vietnamese glyphs). Only these two values
- * change when the files arrive.
+ * Headings use the bundled Be Vietnam Pro (res/font, local files only). Body and labels use the
+ * system sans-serif (Roboto on Android), code uses monospace (docs/design/README.md, section Chữ).
  */
-val HeadingFontFamily: FontFamily = FontFamily.SansSerif
+val HeadingFontFamily: FontFamily =
+  FontFamily(
+    Font(R.font.be_vietnam_pro_semibold, FontWeight.SemiBold),
+    Font(R.font.be_vietnam_pro_bold, FontWeight.Bold),
+  )
 val BodyFontFamily: FontFamily = FontFamily.SansSerif
 val CodeFontFamily: FontFamily = FontFamily.Monospace
 
