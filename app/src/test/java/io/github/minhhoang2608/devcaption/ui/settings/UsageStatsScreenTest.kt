@@ -89,17 +89,23 @@ class UsageStatsScreenTest {
 
   @Test
   @Config(qualifiers = "w400dp-h800dp")
-  fun sevenDaysFitWithoutScrollingAtTheNormalFontSize() {
+  fun sevenDaysFitWithoutScrollingAtTheNormalFontSize() = assertSevenDaysFit(Density(1f, 1f))
+
+  @Test
+  @Config(qualifiers = "w1000dp-h1300dp")
+  fun sevenDaysFitAtADensityThatRoundsPixels() = assertSevenDaysFit(Density(2.625f, 1f))
+
+  private fun assertSevenDaysFit(density: Density) {
     rule.setContent {
-      CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+      CompositionLocalProvider(LocalDensity provides density) {
         DevCaptionTheme { Box(Modifier.size(360.dp, 460.dp)) { UsageStatsScreen(state) } }
       }
     }
     val chart = rule.onNodeWithTag("usage_chart").getUnclippedBoundsInRoot()
     val first = rule.onNodeWithTag("usage_day_0").getUnclippedBoundsInRoot()
     val last = rule.onNodeWithTag("usage_day_6").getUnclippedBoundsInRoot()
-    assertTrue(first.left >= chart.left - 1.dp)
-    assertTrue(last.right <= chart.right + 1.dp)
+    assertTrue("$first in $chart", first.left >= chart.left - 1.dp)
+    assertTrue("$last in $chart", last.right <= chart.right + 1.dp)
   }
 
   @Test

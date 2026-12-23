@@ -74,16 +74,18 @@ fun UsageChart(bars: List<UsageBar>, modifier: Modifier = Modifier) {
     modifier.fillMaxWidth().testTag("usage_chart").semantics { contentDescription = summary }
   ) {
     val minColumn = with(LocalDensity.current) { MinColumnWidth.toDp() }
-    val column = maxOf(minColumn, maxWidth / bars.size.coerceAtLeast(1))
+    // Weights share the exact width, so no rounding pushes a bar out of the card.
+    val fits = minColumn * bars.size <= maxWidth
     Row(
-      Modifier.horizontalScroll(rememberScrollState(Int.MAX_VALUE)),
+      if (fits) Modifier.fillMaxWidth()
+      else Modifier.horizontalScroll(rememberScrollState(Int.MAX_VALUE)),
       verticalAlignment = Alignment.Bottom,
     ) {
       bars.forEachIndexed { i, bar ->
         DayColumn(
           bar,
           barHeight(bar.llmCalls, max),
-          Modifier.width(column).clearAndSetSemantics {
+          (if (fits) Modifier.weight(1f) else Modifier.width(minColumn)).clearAndSetSemantics {
             contentDescription = descriptions[i]
             testTag = "usage_day_$i"
           },
