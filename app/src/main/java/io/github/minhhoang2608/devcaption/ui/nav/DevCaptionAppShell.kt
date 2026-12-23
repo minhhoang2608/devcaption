@@ -1,18 +1,17 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -71,6 +71,7 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.liveSessionController,
   settingsContent: @Composable (onOpenStats: () -> Unit) -> Unit = { SettingsRoute(it) },
   statsContent: @Composable () -> Unit = { UsageStatsRoute() },
+  windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
   incomingTextBus: IncomingTextBus =
     (LocalContext.current.applicationContext as DevCaptionApp).container.incomingTextBus,
 ) {
@@ -92,14 +93,16 @@ fun DevCaptionAppShell(
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
   val onImage = currentRoute == IMAGE_ROUTE
-  val onHistory = currentRoute == HISTORY_ROUTE || currentRoute == TRANSCRIPT_ROUTE
+  val onTranscript = currentRoute == TRANSCRIPT_ROUTE
+  val onTab = TopLevelTab.entries.any { it.route == currentRoute }
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
     modifier = Modifier.devCaptionBackground().semantics { testTagsAsResourceId = true },
     containerColor = Color.Transparent,
     topBar = {
-      if (!onHistory)
+      if (!onTranscript)
         TopAppBar(
+          windowInsets = windowInsets,
           title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(
@@ -110,7 +113,9 @@ fun DevCaptionAppShell(
                     onSettings -> R.string.action_settings
                     else -> currentTab.label
                   }
-                )
+                ),
+                fontSize = if (onTab) 26.sp else 20.sp,
+                modifier = Modifier.testTag("top_bar_title"),
               )
               if (currentRoute == TopLevelTab.Translate.route) {
                 topBarChips[currentRoute]?.let {
@@ -146,20 +151,8 @@ fun DevCaptionAppShell(
             }
           },
           actions = {
-            if (!onSettings && !onImage) {
-              IconButton(
-                onClick = { navController.navigate(HISTORY_ROUTE) { launchSingleTop = true } },
-                modifier = Modifier.testTag("action_history"),
-              ) {
-                Icon(
-                  painterResource(R.drawable.ic_history),
-                  stringResource(R.string.action_history),
-                )
-              }
-              IconButton(
-                onClick = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
-                modifier = Modifier.testTag("action_settings"),
-              ) {
+            if (onTab) {
+              IconButton(onClick = openSettings, modifier = Modifier.testTag("action_settings")) {
                 Icon(
                   painterResource(R.drawable.ic_settings),
                   stringResource(R.string.action_settings),
@@ -170,30 +163,23 @@ fun DevCaptionAppShell(
         )
     },
     bottomBar = {
-      if (!onHistory && !onSettings && !onImage)
-        NavigationBar {
-          TopLevelTab.entries.forEach { tab ->
-            NavigationBarItem(
-              selected = tab == currentTab,
-              onClick = {
-                navController.navigate(tab.route) {
-                  popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                  launchSingleTop = true
-                  restoreState = true
-                }
-              },
-              icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-              label = { Text(stringResource(tab.label)) },
-              modifier = Modifier.testTag(tab.testTag),
-            )
-          }
-        }
+      if (onTab)
+        FloatingTabBar(
+          selected = currentTab,
+          onSelect = { tab ->
+            navController.navigate(tab.route) {
+              popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+              launchSingleTop = true
+              restoreState = true
+            }
+          },
+        )
     },
   ) { padding ->
     NavHost(
       navController = navController,
       startDestination = TopLevelTab.Translate.route,
-      modifier = Modifier.padding(if (onHistory) PaddingValues() else padding),
+      modifier = Modifier.padding(padding),
     ) {
       composable(TopLevelTab.Translate.route) { entry ->
         KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
@@ -216,12 +202,11 @@ fun DevCaptionAppShell(
       composable(TopLevelTab.Glossary.route) {
         GlossaryRoute(onTopBarChip = { topBarChips[TopLevelTab.Glossary.route] = it })
       }
-      composable(HISTORY_ROUTE) {
+      composable(TopLevelTab.History.route) {
         HistoryRoute(
           historyRepository,
           sessionRepository,
           onOpenSession = { navController.navigate(transcriptRoute(it)) },
-          onBack = { navController.popBackStack() },
         )
       }
       composable(

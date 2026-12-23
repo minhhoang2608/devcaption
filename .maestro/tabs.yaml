@@ -12,6 +12,11 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible:
     id: "screen_live"
 - tapOn:
+    id: "tab_history"
+- assertVisible: "Lịch sử"
+- assertVisible:
+    id: "screen_history"
+- tapOn:
     id: "tab_glossary"
 - assertVisible: "Thuật ngữ"
 - assertVisible:

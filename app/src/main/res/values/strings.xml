@@ -4,7 +4,7 @@
     <string name="tab_translate">Dịch</string>
     <string name="tab_live">Trực tiếp</string>
     <string name="tab_glossary">Thuật ngữ</string>
-    <string name="action_history">Lịch sử</string>
+    <string name="tab_history">Lịch sử</string>
     <string name="action_settings">Cài đặt</string>
     <string name="glossary_search_hint">Tìm thuật ngữ…</string>
     <string name="glossary_count_chip">%1$d mục</string>

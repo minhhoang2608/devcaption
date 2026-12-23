@@ -7,7 +7,7 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "Trực tiếp"
 - assertVisible: "Thuật ngữ"
 - assertVisible:
-    id: "action_history"
+    id: "tab_history"
 - assertVisible:
     id: "action_settings"
 - assertVisible:

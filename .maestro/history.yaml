@@ -19,7 +19,7 @@ appId: io.github.minhhoang2608.devcaption
     visible: "Triển khai thất bại trên staging."
     timeout: 10000
 - tapOn:
-    id: "action_history"
+    id: "tab_history"
 - extendedWaitUntil:
     visible:
       id: "screen_history"

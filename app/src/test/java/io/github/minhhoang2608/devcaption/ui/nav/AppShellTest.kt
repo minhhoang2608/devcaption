@@ -9,6 +9,9 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +24,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,9 +62,8 @@ class AppShellTest {
   }
 
   @Test
-  fun topBar_showsHistoryAndSettings_withContentDescriptions() {
+  fun topBar_showsSettingsGear_withContentDescription() {
     show()
-    rule.onNodeWithContentDescription("Lịch sử").assertIsDisplayed().assertHasClickAction()
     rule.onNodeWithContentDescription("Cài đặt").assertIsDisplayed().assertHasClickAction()
   }
 
@@ -113,20 +116,62 @@ class AppShellTest {
   }
 
   @Test
-  fun historyIcon_opensHistory_andBackReturns() {
+  fun historyTab_opensHistory() {
     show()
-    rule.onNodeWithTag("action_history").performClick()
+    rule.onNodeWithTag("tab_history").performClick()
     rule.onNodeWithTag("screen_history").assertIsDisplayed()
-    rule.onNodeWithText("Lịch sử").assertIsDisplayed()
-    rule.onNodeWithTag("tab_live").assertDoesNotExist()
-    rule.onNodeWithTag("history_back").performClick()
-    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("top_bar_title").assertTextEquals("Lịch sử")
+    rule.onNodeWithTag("tab_live").assertIsDisplayed()
+  }
+
+  @Test
+  fun bottomBar_showsFourTabsInOrder() {
+    show()
+    val tabs = listOf("tab_translate", "tab_live", "tab_history", "tab_glossary")
+    val labels = listOf("Dịch", "Trực tiếp", "Lịch sử", "Thuật ngữ")
+    val lefts =
+      tabs.mapIndexed { i, tag ->
+        rule.onNodeWithTag(tag).assertIsDisplayed()
+        rule
+          .onNode(hasText(labels[i]) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+          .assertIsDisplayed()
+        rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.left
+      }
+    assertEquals(lefts.sorted(), lefts)
+  }
+
+  @Test
+  fun everyTab_showsTitleAndGear_noHistoryAction() {
+    show()
+    listOf(
+        "tab_translate" to "Dịch",
+        "tab_live" to "Trực tiếp",
+        "tab_history" to "Lịch sử",
+        "tab_glossary" to "Thuật ngữ",
+      )
+      .forEach { (tag, label) ->
+        rule.onNodeWithTag(tag).performClick()
+        rule.onNodeWithTag("top_bar_title").assertTextEquals(label)
+        rule.onNodeWithContentDescription("Cài đặt").assertIsDisplayed().assertHasClickAction()
+        rule.onNodeWithTag("action_history").assertDoesNotExist()
+      }
+  }
+
+  @Test
+  fun titleTop_isIdenticalOnAllTabs() {
+    show()
+    val tops =
+      listOf("tab_translate", "tab_live", "tab_history", "tab_glossary").map { tag ->
+        rule.onNodeWithTag(tag).performClick()
+        rule.onNodeWithTag("top_bar_title").fetchSemanticsNode().boundsInRoot.top
+      }
+    assertEquals(1, tops.distinct().size)
   }
 
   @Test
   fun sessionCard_opensTranscript_backReturnsToHistory() {
     show()
-    rule.onNodeWithTag("action_history").performClick()
+    rule.onNodeWithTag("tab_history").performClick()
     rule.onNodeWithTag("history_tab_sessions").performClick()
     rule.onNodeWithTag("session_item_1").performClick()
     rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
@@ -246,6 +291,6 @@ class AppShellTest {
   fun topBarActions_showWithEmptyKeyStore() {
     show(keys = emptyMap())
     rule.onNodeWithTag("action_settings").assertIsDisplayed()
-    rule.onNodeWithTag("action_history").assertIsDisplayed()
+    rule.onNodeWithTag("action_history").assertDoesNotExist()
   }
 }
