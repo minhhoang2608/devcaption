@@ -170,9 +170,7 @@ internal fun BusySessions() =
     {},
     {},
     selectedTab = HistoryTab.Sessions,
-    sessionsContent = {
-      SessionList(SessionsUiState(sessions = listOf(sprint)), {}, { _, _ -> }, {})
-    },
+    sessionsContent = { SessionList(SessionsUiState(sessions = listOf(sprint)), {}, {}) },
   )
 
 @Composable
@@ -183,6 +181,7 @@ internal fun BusyTranscript() =
       summary = sprint,
       segments = FakeSessionRepository.FIXTURE.segments,
     ),
+    {},
     {},
     {},
     {},
