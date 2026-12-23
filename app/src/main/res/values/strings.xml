@@ -266,10 +266,6 @@
     <string name="key_entry_open_page">Mở trang %1$s</string>
     <string name="key_entry_label">API key</string>
     <string name="key_entry_save">Lưu và kiểm tra</string>
-    <string name="no_key_title">Cần API key %1$s</string>
-    <string name="no_key_step_create">1. Tạo tài khoản %1$s miễn phí.</string>
-    <string name="no_key_step_copy">2. Sao chép API key từ trang tài khoản.</string>
-    <string name="no_key_step_paste">3. Dán key vào Cài đặt.</string>
     <string name="no_key_service_openrouter">OpenRouter</string>
     <string name="no_key_service_deepgram">Deepgram</string>
     <string name="no_key_open_settings">Mở Cài đặt</string>

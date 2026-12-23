@@ -623,7 +623,7 @@ class AppShellTest {
   }
 
   @Test
-  fun noKeys_translateShowsGuide_andButtonOpensSettings() {
+  fun noKeys_translateAsksForTheKey_andSettingsStayReachable() {
     rule.setContent {
       DevCaptionTheme {
         DevCaptionAppShell(
@@ -639,9 +639,9 @@ class AppShellTest {
       rule.onAllNodesWithTag("screen_no_key").fetchSemanticsNodes().isNotEmpty()
     }
     rule.onNodeWithTag("screen_no_key").assertIsDisplayed()
-    rule.onNodeWithText("Mở Cài đặt").assertIsDisplayed()
+    rule.onNodeWithText("Thêm API key OpenRouter để dịch hay hơn").assertIsDisplayed()
     rule.onNodeWithTag("screen_translate").assertDoesNotExist()
-    rule.onNodeWithTag("no_key_open_settings").performClick()
+    rule.onNodeWithTag("action_settings").performClick()
     rule.onNodeWithTag("screen_settings").assertExists()
   }
 
@@ -652,8 +652,30 @@ class AppShellTest {
     rule.onNodeWithTag("screen_no_key").assertDoesNotExist()
     rule.onNodeWithTag("tab_live").performClick()
     rule.onNodeWithTag("screen_no_key").assertIsDisplayed()
-    rule.onNodeWithText("Cần API key Deepgram", substring = true).assertIsDisplayed()
+    rule.onNodeWithText("Thêm API key Deepgram để bắt đầu nghe").assertIsDisplayed()
     rule.onNodeWithTag("screen_live").assertDoesNotExist()
+  }
+
+  @Test
+  fun deepgramOnly_liveOpens() {
+    show(mapOf(KeyService.DEEPGRAM to "dg-key-1234"))
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithTag("screen_live").assertIsDisplayed()
+    rule.onNodeWithTag("screen_no_key").assertDoesNotExist()
+  }
+
+  @Test
+  fun keysTypedOnTheTabs_openBothScreens() {
+    useFakeContainer()
+    show(emptyMap())
+    rule.onNodeWithTag("key_entry_input").performScrollTo().performTextInput("sk-typed")
+    rule.onNodeWithTag("key_entry_save").performScrollTo().performClick()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.onNodeWithText("Thêm API key Deepgram để bắt đầu nghe").assertIsDisplayed()
+    rule.onNodeWithTag("key_entry_input").performScrollTo().performTextInput("dg-typed")
+    rule.onNodeWithTag("key_entry_save").performScrollTo().performClick()
+    rule.onNodeWithTag("screen_live").assertIsDisplayed()
   }
 
   @Test

@@ -1,6 +1,9 @@
 package io.github.minhhoang2608.devcaption.ui.keys
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.minhhoang2608.devcaption.R
@@ -72,6 +75,9 @@ class KeyGateViewModel(
       Attempt
   }
 
+  /** The text in the key field. Only in memory: a key must not reach the saved instance state. */
+  var input by mutableStateOf("")
+
   private val unsaved = MutableStateFlow<Set<KeyService>?>(null)
   private val offline = MutableStateFlow<Boolean?>(null)
   private val attempt = MutableStateFlow<Attempt?>(null)
@@ -121,6 +127,8 @@ class KeyGateViewModel(
 
   private suspend fun loadUnsaved() {
     val left = required.filterNot { keyStore.hasKey(it) }.toSet()
+    // Another key is asked for now, or none.
+    if (left != unsaved.value) input = ""
     unsaved.value = left
     // The key was saved somewhere else: forget the text that was refused here.
     attempt.update { if (it is Attempt.Failed && it.service !in left) null else it }
