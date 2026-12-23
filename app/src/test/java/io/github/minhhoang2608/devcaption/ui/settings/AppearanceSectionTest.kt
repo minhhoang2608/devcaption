@@ -107,7 +107,7 @@ class AppearanceSectionTest {
       val bounds = part.getUnclippedBoundsInRoot()
       val text = part.layout().multiParagraph
       assertTrue("$tag height", text.height <= bounds.height.value + 1f)
-      assertTrue("$tag longest word", text.intrinsics.minIntrinsicWidth <= bounds.width.value)
+      assertTrue("$tag longest word", text.minIntrinsicWidth <= bounds.width.value)
     }
   }
 
