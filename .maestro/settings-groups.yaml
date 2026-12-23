@@ -1,0 +1,79 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+# Backstop only (state is reset in subflows/reset-state.yaml): the new process can be killed right after
+# the reset by the removal of the old task, so the app never draws a frame.
+- runFlow:
+    when:
+      notVisible:
+        id: "screen_translate"
+    commands:
+      - stopApp
+      - launchApp:
+          arguments:
+            e2e_prefill_keys: "true"
+      - extendedWaitUntil:
+          visible:
+            id: "screen_translate"
+          timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "action_settings"
+    timeout: 20000
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+# The groups in order, the time log that shows only with its switch, and the version line.
+- assertVisible: "Giao diện"
+- scrollUntilVisible:
+    element: "API key"
+- scrollUntilVisible:
+    element:
+      id: "settings_models"
+- assertVisible: "Dịch"
+- scrollUntilVisible:
+    element: "Phụ đề trực tiếp"
+- scrollUntilVisible:
+    element:
+      id: "settings_speech_source"
+- tapOn:
+    id: "settings_speech_source"
+- scrollUntilVisible:
+    element:
+      id: "pref_speech_source_soniox"
+- tapOn:
+    id: "pref_speech_source_soniox"
+- scrollUntilVisible:
+    element:
+      id: "pref_show_latency"
+- assertNotVisible:
+    id: "pref_copy_latency"
+- tapOn:
+    id: "pref_show_latency"
+- scrollUntilVisible:
+    element:
+      id: "pref_copy_latency"
+- assertVisible: "Sao chép log thời gian dịch"
+- tapOn:
+    id: "pref_copy_latency"
+- assertVisible:
+    id: "pref_copy_latency_result"
+- scrollUntilVisible:
+    element:
+      id: "settings_stats"
+- assertVisible: "3 lượt hôm nay"
+- scrollUntilVisible:
+    element:
+      id: "settings_version"
+- assertVisible: "DevCaption 1\\.0\\.0-rc\\.7 \\(8\\)"
+- tapOn:
+    id: "settings_version"
+- assertVisible: "Đã sao chép"

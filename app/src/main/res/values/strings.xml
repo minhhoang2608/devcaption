@@ -92,9 +92,19 @@
     <string name="settings_soniox_optional">Không bắt buộc, chỉ để dự phòng</string>
     <string name="pref_speech_source_title">Nguồn nhận dạng giọng nói</string>
     <string name="pref_speech_source_auto">Tự động</string>
+    <string name="pref_speech_source_auto_detail">Tự động: Deepgram, rồi Soniox</string>
     <string name="pref_speech_source_deepgram">Chỉ Deepgram</string>
     <string name="pref_speech_source_soniox">Chỉ Soniox</string>
     <string name="settings_appearance">Giao diện</string>
+    <string name="settings_group_keys">API key</string>
+    <string name="settings_group_translate">Dịch</string>
+    <string name="settings_group_live">Phụ đề trực tiếp</string>
+    <string name="settings_models_count">%1$d model</string>
+    <string name="settings_models_fallback">%1$d model, tự chuyển khi lỗi</string>
+    <string name="settings_daily_cap">Hạn mức mỗi ngày</string>
+    <string name="settings_daily_cap_value">%1$s lượt, đặt lại lúc %2$s</string>
+    <string name="settings_pack_ready">Đã tải, sẵn sàng</string>
+    <string name="settings_calls_today">%1$d lượt hôm nay</string>
     <string name="settings_theme_mode">Chế độ màu</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
@@ -117,6 +127,7 @@
     <string name="image_consent_allow">Cho phép</string>
     <string name="image_consent_deny">Chỉ đọc trên máy</string>
     <string name="pref_vision_ai">Dùng AI xem ảnh</string>
+    <string name="pref_vision_ai_subtitle">Dựng đúng bố cục, có gửi ảnh lên OpenRouter</string>
     <string name="pref_vision_models_title">Model xem ảnh</string>
     <string name="pref_model_remove">Xoá</string>
     <string name="pref_model_not_found">Không tìm thấy model này trên OpenRouter.</string>
@@ -126,16 +137,16 @@
     <string name="pref_move_down">Xuống dưới</string>
     <string name="pref_caption_title">Cỡ chữ phụ đề</string>
     <string name="pref_caption_value">Tiếng Việt: %1$d sp · Tiếng Anh: %2$d sp</string>
+    <string name="pref_caption_mark" translatable="false">Aa</string>
     <string name="pref_caption_preview_vi">Mình sẽ deploy bản fix lên staging chiều nay.</string>
     <string name="pref_caption_preview_en">I\'ll deploy the fix to staging this afternoon.</string>
-    <string name="pref_limits_title">Giới hạn và chế độ dịch</string>
     <string name="pref_daily_cap">Hạn mức lượt dịch mỗi ngày</string>
     <string name="pref_daily_cap_helper">Tính theo ngày UTC. Hết lượt sẽ chuyển sang dịch offline.</string>
     <string name="pref_daily_cap_error">Nhập một số từ 1 trở lên.</string>
     <string name="pref_offline_only">Chỉ dùng offline</string>
-    <string name="pref_offline_only_subtitle">Không gửi văn bản lên OpenRouter, chỉ dịch bằng ML Kit trên máy.</string>
+    <string name="pref_offline_only_subtitle">Không gửi văn bản lên OpenRouter</string>
     <string name="pref_show_latency">Hiện thời gian dịch</string>
-    <string name="pref_show_latency_subtitle">Ghi dưới mỗi thẻ Trực tiếp bản dịch mất bao lâu, để đo tốc độ.</string>
+    <string name="pref_show_latency_subtitle">Ghi dưới mỗi câu phụ đề</string>
     <string name="pref_copy_latency">Sao chép log thời gian dịch</string>
     <string name="pref_copy_latency_done">Đã sao chép %1$d dòng đo gần nhất.</string>
     <string name="pref_copy_latency_empty">Chưa có số đo nào. Hãy dùng Trực tiếp rồi bấm lại.</string>
