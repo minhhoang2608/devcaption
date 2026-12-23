@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
+import io.github.minhhoang2608.devcaption.data.fake.FakeMicPermission
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
@@ -245,19 +246,73 @@ class LiveViewModelTest {
       assertEquals(0, spy.starts)
     }
 
+  private fun TestScope.micVm(
+    mic: FakeMicPermission,
+    settings: FakeSettingsRepository = FakeSettingsRepository(),
+  ): Pair<LiveViewModel, Spy> {
+    val spy = Spy(FakeLiveSessionController(backgroundScope))
+    return LiveViewModel(spy, settings, micPermission = mic) to spy
+  }
+
   @Test
   fun denied_showsExplanation_neverStarts_andResumeGrantClearsIt() =
     runTest(dispatcher) {
-      val (vm, spy) = vm()
+      val mic = FakeMicPermission()
+      val (vm, spy) = micVm(mic)
       vm.onPermissionResult(false)
+      vm.onVisibilityChanged(true)
       runCurrent()
       assertTrue(vm.state.value.micDenied)
       assertEquals(0, spy.starts)
-      vm.onPermissionChecked(true)
+      // To the system settings and back without a grant: nothing changes.
+      vm.onVisibilityChanged(false)
+      vm.onVisibilityChanged(true)
+      runCurrent()
+      assertTrue(vm.state.value.micDenied)
+      vm.onVisibilityChanged(false)
+      mic.granted = true
+      vm.onVisibilityChanged(true)
       runCurrent()
       assertFalse(vm.state.value.micDenied)
       assertEquals(0, spy.starts)
       assertEquals(ListenState.Idle, vm.state.value.listen)
+    }
+
+  @Test
+  fun neverAsked_showsTheNormalScreen_untilTheAnswerIsNo() =
+    runTest(dispatcher) {
+      val (vm, _) = micVm(FakeMicPermission())
+      vm.onVisibilityChanged(true)
+      runCurrent()
+      assertFalse(vm.state.value.micDenied)
+      vm.onStartStop(false)
+      runCurrent()
+      assertEquals(LiveEvent.RequestMicPermission, vm.events.first())
+      assertFalse(vm.state.value.micDenied)
+      vm.onPermissionResult(false)
+      runCurrent()
+      assertTrue(vm.state.value.micDenied)
+    }
+
+  @Test
+  fun denial_isRememberedAfterARestart_untilThePermissionIsGranted() =
+    runTest(dispatcher) {
+      val mic = FakeMicPermission()
+      val settings = FakeSettingsRepository()
+      micVm(mic, settings).first.onPermissionResult(false)
+      runCurrent()
+      val (restarted, _) = micVm(mic, settings)
+      runCurrent()
+      assertTrue(restarted.state.value.micDenied)
+      mic.granted = true
+      restarted.onVisibilityChanged(true)
+      runCurrent()
+      assertFalse(settings.settings.first().micDenied)
+      // The grant was for one time only: the app asks again instead of explaining.
+      mic.granted = false
+      val (later, _) = micVm(mic, settings)
+      runCurrent()
+      assertFalse(later.state.value.micDenied)
     }
 
   @Test

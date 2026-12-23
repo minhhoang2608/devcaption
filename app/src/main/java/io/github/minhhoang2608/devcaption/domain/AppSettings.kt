@@ -13,6 +13,11 @@ data class AppSettings(
   val textEngine: TextEngine = TextEngine.OPENROUTER,
   /** "Hiện thời gian dịch": show each live card's translation time under it. */
   val showLatency: Boolean = false,
+  /**
+   * The last answer to the system's microphone question was no. False before the first question, so
+   * the app asks before it explains.
+   */
+  val micDenied: Boolean = false,
   /** Consent to send images to the vision AI (OpenRouter); asked once, UNSET until answered. */
   val visionAiConsent: VisionAiConsent = VisionAiConsent.UNSET,
   /** OpenRouter model that reads images. */

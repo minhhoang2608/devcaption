@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
@@ -109,8 +110,11 @@ class LiveScreenTest {
   fun micDenied_showsExplanation_andOpensSettings() {
     show(LiveUiState(micDenied = true))
     rule.onNodeWithText("Cần quyền micro").assertIsDisplayed()
+    rule
+      .onNodeWithText("DevCaption cần micro để nghe cuộc họp và hiện phụ đề tiếng Việt.")
+      .assertIsDisplayed()
     rule.onNodeWithTag("live_start_stop").assertDoesNotExist()
-    rule.onNodeWithText("Mở Cài đặt hệ thống").performClick()
+    rule.onNodeWithText("Mở Cài đặt hệ thống").performScrollTo().performClick()
     assertTrue(settings == 1)
   }
 

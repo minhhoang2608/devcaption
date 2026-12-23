@@ -226,6 +226,17 @@ class DataStoreSettingsRepositoryTest {
   }
 
   @Test
+  fun micDeniedDefaultsToFalseAndSurvivesNewInstance() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(false, repo.settings.first().micDenied)
+    repo.setMicDenied(true)
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(true, repo2.settings.first().micDenied)
+    scope2.shutdown()
+  }
+
+  @Test
   fun visionDefaultsAndConsentRoundTrip() = runBlocking {
     val (repo, scope) = open()
     val d = repo.settings.first()

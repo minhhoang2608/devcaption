@@ -152,7 +152,7 @@ private fun StartButton(onStart: () -> Unit) {
   }
 }
 
-private fun Modifier.gradientCircle(angle: Float, from: Color, to: Color): Modifier =
+internal fun Modifier.gradientCircle(angle: Float, from: Color, to: Color): Modifier =
   drawWithCache {
     val (start, end) = cssGradientLine(angle, size)
     val brush = Brush.linearGradient(listOf(from, to), start = start, end = end)

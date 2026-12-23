@@ -38,6 +38,9 @@ interface SettingsRepository {
   /** "Hiện thời gian dịch" on Trực tiếp. */
   suspend fun setShowLatency(show: Boolean)
 
+  /** Remembers the answer to the system's microphone question (see [AppSettings.micDenied]). */
+  suspend fun setMicDenied(denied: Boolean)
+
   suspend fun setVisionAiConsent(consent: VisionAiConsent)
 
   suspend fun setThemeMode(mode: ThemeMode)

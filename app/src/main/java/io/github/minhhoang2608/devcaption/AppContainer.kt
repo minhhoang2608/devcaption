@@ -88,6 +88,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveTranslator
+import io.github.minhhoang2608.devcaption.domain.MicPermission
 import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
@@ -491,17 +492,13 @@ class AppContainer(
     if (isE2E) FakeAudioSource() else @Suppress("MissingPermission") AudioRecordSource()
   }
 
+  /** The system's answer in the E2E build too, so that a flow can deny the permission. */
+  val micPermission: MicPermission by lazy { AndroidMicPermission(appContext) }
+
   /** The rows shown on Trực tiếp before listening; local data only, no network client. */
   val readinessChecker: ReadinessChecker by lazy {
     if (isE2E) FakeReadinessChecker()
-    else
-      RealReadinessChecker(
-        AndroidMicPermission(appContext),
-        keyStore,
-        settingsRepository,
-        usageCounter,
-        clock,
-      )
+    else RealReadinessChecker(micPermission, keyStore, settingsRepository, usageCounter, clock)
   }
 
   /** One LLM call per caption batch with ML Kit as the fallback; the Fake in E2E. */
