@@ -72,6 +72,7 @@
     <string name="lang_en">English</string>
     <string name="lang_vi">Tiếng Việt</string>
     <string name="translate_swap_cd">⇄</string>
+    <string name="translate_swap">Đổi chiều dịch</string>
     <string name="usage_today">Hôm nay: %1$d lượt</string>
     <string name="usage_remaining">Còn %1$d</string>
     <string name="translate_error_rate_limited">Đã hết lượt dịch hôm nay, chuyển sang dịch offline.</string>

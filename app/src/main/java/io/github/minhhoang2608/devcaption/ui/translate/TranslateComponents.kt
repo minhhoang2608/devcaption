@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -87,6 +90,7 @@ internal fun WarningLine(warning: TranslateWarning) {
 internal fun LanguageRow(direction: Direction, onSwap: () -> Unit) {
   val en = stringResource(R.string.lang_en)
   val vi = stringResource(R.string.lang_vi)
+  val swapLabel = stringResource(R.string.translate_swap)
   val (from, to) = if (direction == Direction.EN_VI) en to vi else vi to en
   Row(
     Modifier.fillMaxWidth(),
@@ -98,6 +102,7 @@ internal fun LanguageRow(direction: Direction, onSwap: () -> Unit) {
     Box(
       Modifier.testTag("translate_swap")
         .minimumInteractiveComponentSize()
+        .semantics { contentDescription = swapLabel }
         .clickable(role = Role.Button, onClick = onSwap),
       contentAlignment = Alignment.Center,
     ) {
@@ -127,17 +132,19 @@ private fun LanguageChip(label: String, modifier: Modifier) {
  * "Dịch bằng" with one pill per engine (#320). [locked] ("Chỉ dùng offline" in Cài đặt) keeps ML
  * Kit selected and disables the OpenRouter pill.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EngineSelector(engine: TextEngine, locked: Boolean, onChange: (TextEngine) -> Unit) {
-  Row(
+  // Wraps, so a large font moves a pill to the next line instead of cutting it.
+  FlowRow(
     Modifier.fillMaxWidth().selectableGroup().testTag("translate_engine"),
-    verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     Text(
       stringResource(R.string.translate_engine_label),
       style = MaterialTheme.typography.labelMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.align(Alignment.CenterVertically),
     )
     EngineOption(
       stringResource(R.string.translate_engine_openrouter),
@@ -203,6 +210,7 @@ internal fun InputField(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ResultBox(
   state: TranslateUiState,
@@ -235,11 +243,7 @@ internal fun ResultBox(
         modifier = Modifier.testTag("translate_result"),
       )
     }
-    Row(
-      Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       if (state.result.isNotEmpty()) {
         ActionPill(
           stringResource(R.string.translate_copy),

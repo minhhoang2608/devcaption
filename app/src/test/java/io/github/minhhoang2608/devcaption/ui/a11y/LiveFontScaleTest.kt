@@ -1,59 +1,62 @@
 package io.github.minhhoang2608.devcaption.ui.a11y
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
+import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
 import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
-import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
+/** Trực tiếp at a 200% font: every control is reachable, 48dp and shows its whole text. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w360dp-h640dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LiveFontScaleTest {
   @get:Rule val rule = createComposeRule()
 
-  private fun show(state: LiveUiState, scale: Float) =
-    rule.setContent {
-      CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
-        DevCaptionTheme { Box(Modifier.size(360.dp, 640.dp)) { LiveScreen(state, {}, {}, {}) } }
-      }
-    }
-
-  @Test
-  fun idle_startButton_reachableAndTall_at200Percent() {
-    show(LiveUiState(), 2f)
-    rule.onNodeWithTag("live_start_stop").assertIsDisplayed()
-    rule.onNodeWithTag("live_start_stop").assertHeightIsAtLeast(48.dp)
+  private fun audit(state: LiveUiState): Set<String> {
+    rule.showAt(2f) { LiveScreen(state, {}, {}, {}) }
+    return rule.auditControls()
   }
 
   @Test
-  fun listening_stopButton_reachable_at200Percent() {
-    show(LiveUiState(listen = ListenState.Listening), 2f)
-    rule.onNodeWithTag("live_start_stop").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+  fun idle_startButton() {
+    assertTrue("live_start_stop" in audit(LiveUiState()))
   }
 
   @Test
-  fun micDenied_settingsButton_reachableAndGrows_at200Percent() {
-    show(LiveUiState(micDenied = true), 2f)
-    rule.onNodeWithTag("live_open_system_settings").performScrollTo().assertIsDisplayed()
-    val h = rule.onNodeWithTag("live_open_system_settings").getUnclippedBoundsInRoot()
-    assertTrue(h.bottom - h.top >= 48.dp)
+  fun listening_stopAndSelfSpeakingButtons() {
+    assertTrue("live_start_stop" in audit(LiveUiState(listen = ListenState.Listening)))
+    // Press and hold, so it has no click action and the sweep does not see it.
+    rule.checkControl(hasTestTag("live_self_speaking"), "live_self_speaking")
+  }
+
+  @Test
+  fun busyListening_speakerNameAndHeldSelfSpeakingButton() {
+    rule.showAt(2f) { BusyLive() }
+    val audited = rule.auditControls()
+    assertTrue(audited.containsAll(listOf("live_start_stop", "caption_speaker")))
+    rule.checkControl(hasTestTag("live_self_speaking"), "live_self_speaking")
+  }
+
+  @Test
+  fun speechError_openSettingsAction() {
+    val error = SpeechUnavailable(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.NoKey)
+    val audited = audit(LiveUiState(speechError = error))
+    assertTrue(audited.containsAll(listOf("live_open_settings", "live_start_stop")))
+  }
+
+  @Test
+  fun micDenied_settingsButton() {
+    assertTrue("live_open_system_settings" in audit(LiveUiState(micDenied = true)))
   }
 }
