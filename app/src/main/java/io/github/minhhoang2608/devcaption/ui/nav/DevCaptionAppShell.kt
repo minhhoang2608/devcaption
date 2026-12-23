@@ -208,7 +208,6 @@ fun DevCaptionAppShell(
       }
       composable(TopLevelTab.Glossary.route) {
         ShellPage(TopLevelTab.Glossary.route, paddings) {
-          // The tab bar already covers part of the keyboard's height.
           GlossaryRoute()
         }
       }
