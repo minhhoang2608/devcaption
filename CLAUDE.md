@@ -63,23 +63,25 @@ BA feature (user-facing, no area) ── status:triage
 All sub-tickets closed → the BA verifies the parent feature end to end → closed (status:done)
 ```
 
-| Label                                         | Meaning                                                                                                                                           |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status:triage`                               | New ticket, waiting for Tech Lead                                                                                                                 |
-| `status:ready`                                | Triaged. Without an `agent:*` label it waits for assignment; with one it is queued for that Dev                                                   |
-| `status:in-progress`                          | A Dev is working on it                                                                                                                            |
-| `status:review`                               | PR open, waiting for Tech Lead review                                                                                                             |
-| `status:changes-requested`                    | Tech Lead (or CI) asked for changes                                                                                                               |
-| `status:needs-rebase`                         | PR conflicts with `dev`                                                                                                                           |
-| `status:testing`                              | Merged into `dev`, waiting for Tester                                                                                                             |
-| `status:done`                                 | Verified on `dev`, closed                                                                                                                         |
-| `agent:dev-1` / `agent:dev-2` / `agent:dev-3` | Which Dev holds the ticket. **All three are fullstack and interchangeable**                                                                       |
-| `needs-human`                                 | Only on the Real-device checklist (phone-only checks). Never used for stuck tickets: those get a Tech Lead or BA decision                         |
-| `test:real-device`                            | Needs a check on a physical phone (paired with `needs-human`)                                                                                     |
-| `type:feature` / `type:bug` / `type:chore`    | Ticket type                                                                                                                                       |
-| `type:epic`                                   | Parent feature split into sub-tickets by the Tech Lead. Never assigned; verified end to end when all sub-tickets are closed                       |
-| `priority:p0`…`priority:p3`                   | p0 is highest                                                                                                                                     |
-| `area:ui` / `area:core` / `area:infra`        | Code area, set by the **Tech Lead** (BA features have none). Sizes tickets and keeps parallel work off the same module; any Dev can take any area |
+| Label                                         | Meaning                                                                                                                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `status:triage`                               | New ticket, waiting for Tech Lead                                                                                                                                                          |
+| `status:ready`                                | Triaged. Without an `agent:*` label it waits for assignment; with one it is queued for that Dev                                                                                            |
+| `status:in-progress`                          | A Dev is working on it                                                                                                                                                                     |
+| `status:review`                               | PR open, waiting for Tech Lead review                                                                                                                                                      |
+| `status:changes-requested`                    | Tech Lead (or CI) asked for changes                                                                                                                                                        |
+| `status:needs-rebase`                         | PR conflicts with `dev`                                                                                                                                                                    |
+| `status:testing`                              | Merged into `dev`, waiting for Tester                                                                                                                                                      |
+| `status:done`                                 | Verified on `dev`, closed                                                                                                                                                                  |
+| `agent:dev-1` / `agent:dev-2` / `agent:dev-3` | Which Dev holds the ticket. **All three are fullstack and interchangeable**                                                                                                                |
+| `claude-duet`                                 | Kept for Claude Duet, which the owner runs outside GitHub Actions. Devs take it only when they run out of other tickets                                                                    |
+| `agent:claude-duet`                           | Claude Duet has taken the ticket: no Dev run starts for it, but its PR gets the normal CI, Tech Lead review and Tester. Claude Duet sets its own `agent:claude-duet` and `status:*` labels |
+| `needs-human`                                 | Only on the Real-device checklist (phone-only checks). Never used for stuck tickets: those get a Tech Lead or BA decision                                                                  |
+| `test:real-device`                            | Needs a check on a physical phone (paired with `needs-human`)                                                                                                                              |
+| `type:feature` / `type:bug` / `type:chore`    | Ticket type                                                                                                                                                                                |
+| `type:epic`                                   | Parent feature split into sub-tickets by the Tech Lead. Never assigned; verified end to end when all sub-tickets are closed                                                                |
+| `priority:p0`…`priority:p3`                   | p0 is highest                                                                                                                                                                              |
+| `area:ui` / `area:core` / `area:infra`        | Code area, set by the **Tech Lead** (BA features have none). Sizes tickets and keeps parallel work off the same module; any Dev can take any area                                          |
 
 ## Engineering rules
 

@@ -9,11 +9,40 @@
 # Assignment does not wait for a Dev to be free: a Dev can hold many tickets. A queued ticket stays
 # status:ready and gets the agent:<role> label; the Dev starts it when it finishes its current ticket
 # (dev_next in lib.sh).
+#
+# Tickets labelled claude-duet are kept for Claude Duet, which the owner runs outside GitHub Actions. A Dev gets
+# one only when it has nothing left to do and there are not enough other eligible tickets.
 # shellcheck source=scripts/factory/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 cmd="${1:?command required}"
 INPUT=.factory/input.json
+
+# deps_met <number> <full body>: true when every dependency is merged. Many tickets share a dependency, so each
+# one is looked up once. Needs the whole body: "Depends on" is near the end of a ticket.
+declare -A DEP_OK=()
+deps_met() {
+  local dep ok=true
+  for dep in $( { deps_of_body "$2"; waiting_blockers "$1"; } | sort -u); do
+    if [[ -z "${DEP_OK[$dep]:-}" ]]; then
+      if dep_satisfied "$dep"; then DEP_OK[$dep]=yes; else DEP_OK[$dep]=no; fi
+    fi
+    if [[ "${DEP_OK[$dep]}" == no ]]; then ok=false; log "#$1 waits for #$dep"; fi
+  done
+  [[ "$ok" == true ]]
+}
+
+# True when the Dev has no ticket in flight and nothing in its queue that can start now.
+role_is_idle() { # <role> <roles json>
+  local t
+  t="$(jq -c --arg r "$1" '.[] | select(.role == $r)' <<<"$2")"
+  [[ "$(jq '(.working | length) + (.in_review | length)' <<<"$t")" == 0 ]] || return 1
+  local n
+  for n in $(jq -r '.queued[].number' <<<"$t"); do
+    if deps_met "$n" "$(gh issue view "$n" --json body --jq .body)"; then return 1; fi
+  done
+  return 0
+}
 
 # shellcheck disable=SC2016
 collect() {
@@ -34,19 +63,38 @@ collect() {
   done
 
   # Eligible: ready, not yet given to a Dev, not an epic, dependencies merged.
-  local eligible='[]' row n body dep ok
+  local eligible='[]' reserved='[]' row n body
   while IFS= read -r row; do
     [[ -z "$row" ]] && continue
     n="$(jq -r .number <<<"$row")"
     body="$(jq -r '.body // ""' <<<"$row")"
-    ok=true
-    for dep in $( { deps_of_body "$body"; waiting_blockers "$n"; } | sort -u); do
-      if ! dep_satisfied "$dep"; then ok=false; log "#$n waits for #$dep"; fi
-    done
-    if [[ "$ok" == true ]]; then eligible="$(jq -c --argjson r "$row" '. + [$r]' <<<"$eligible")"; fi
+    deps_met "$n" "$body" || continue
+    row="$(jq -c '.body = (.body // "")[0:1500]' <<<"$row")"
+    if jq -e '.labels | index("claude-duet")' <<<"$row" >/dev/null; then
+      reserved="$(jq -c --argjson r "$row" '. + [$r]' <<<"$reserved")"
+    else
+      eligible="$(jq -c --argjson r "$row" '. + [$r]' <<<"$eligible")"
+    fi
   done < <(gh issue list --state open --label status:ready --limit 100 --json number,title,body,labels \
     --jq '.[] | select([.labels[].name] | (index("needs-human") or index("type:epic") or any(startswith("agent:"))) | not)
-              | {number, title, body: (.body[0:1500]), labels: [.labels[].name]} | @json')
+              | {number, title, body, labels: [.labels[].name]} | @json')
+
+  # Devs that would sit idle even after taking every other eligible ticket get a claude-duet ticket each.
+  # Duet starts with the lowest number, so give away the highest numbers.
+  local spare
+  spare="$(jq length <<<"$eligible")"
+  if [[ "$reserved" != '[]' ]]; then
+    for role in $(enabled_roles); do
+      role_is_idle "$role" "$roles" || continue
+      if ((spare > 0)); then
+        spare=$((spare - 1))
+        continue
+      fi
+      eligible="$(jq -c --argjson r "$reserved" '. + ($r | sort_by(.number) | .[-1:])' <<<"$eligible")"
+      reserved="$(jq -c 'sort_by(.number) | .[:-1]' <<<"$reserved")"
+      log "$role is out of tickets: a claude-duet ticket is offered"
+    done
+  fi
 
   jq -n --argjson roles "$roles" --argjson eligible "$eligible" '{roles: $roles, eligible: $eligible}' >"$INPUT"
 
@@ -75,6 +123,10 @@ apply() {
     fi
     if ! is_in_list "$issue" "$eligible" || is_in_list "$issue" "$used_issues"; then
       log "rejecting #$issue -> $role (ticket not eligible or already used)"; continue
+    fi
+    # Claude Duet may have taken the ticket while the Tech Lead was deciding.
+    if [[ -n "$(role_of_issue "$issue")" ]]; then
+      log "rejecting #$issue -> $role (already taken by $(role_of_issue "$issue"))"; continue
     fi
     used_issues="$used_issues $issue"
     is_in_list "$role" "$touched" || touched="$touched $role"
