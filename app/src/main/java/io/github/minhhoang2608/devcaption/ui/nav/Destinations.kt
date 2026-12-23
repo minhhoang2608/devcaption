@@ -53,19 +53,8 @@ data class ShellChrome(
   val isTab: Boolean,
 )
 
-/**
- * Tab routes (and unknown/null, treated as Translate) show the tab bar; sub-screens hide it. While
- * a session runs ([listening]), Trực tiếp has its own top row and control bar instead of the
- * shell's.
- */
-fun shellChrome(route: String?, listening: Boolean = false): ShellChrome =
-  when {
-    listening && route == TopLevelTab.Live.route ->
-      ShellChrome(showTabBar = false, showBack = false, showShellTopBar = false, isTab = true)
-    else -> shellChromeOf(route)
-  }
-
-private fun shellChromeOf(route: String?): ShellChrome =
+/** Tab routes (and unknown/null, treated as Translate) show the tab bar; sub-screens hide it. */
+fun shellChrome(route: String?): ShellChrome =
   when {
     route == SETTINGS_ROUTE || route == IMAGE_ROUTE || SettingsSubScreen.of(route) != null ->
       ShellChrome(showTabBar = false, showBack = true, showShellTopBar = true, isTab = false)

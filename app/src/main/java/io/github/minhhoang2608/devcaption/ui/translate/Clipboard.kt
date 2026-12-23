@@ -15,3 +15,10 @@ class AndroidClipboard(private val context: Context) : Clipboard {
     manager.setPrimaryClip(ClipData.newPlainText("DevCaption", text))
   }
 }
+
+/** The text on the clipboard, or null when it is empty or holds something else. Never logs it. */
+internal fun readClipboardText(context: Context): String? {
+  val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+  val clip = manager.primaryClip ?: return null
+  return if (clip.itemCount == 0) null else clip.getItemAt(0).text?.toString()
+}
