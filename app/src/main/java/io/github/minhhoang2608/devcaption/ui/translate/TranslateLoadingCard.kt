@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -34,18 +38,7 @@ import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 @Composable
 internal fun LoadingCard() {
   val label = stringResource(R.string.image_translating)
-  // The light stands still when Android's animations are off.
-  val sweep =
-    if (LocalMotion.current.enabled)
-      rememberInfiniteTransition(label = "loading")
-        .animateFloat(
-          initialValue = -1f,
-          targetValue = 1f,
-          animationSpec =
-            infiniteRepeatable(tween(MotionTokens.LOADING_SWEEP_MS, easing = LinearEasing)),
-          label = "sweep",
-        )
-    else null
+  val sweep by rememberLoadingSweepPosition()
   val bar = MaterialTheme.colorScheme.primaryContainer
   val light = LocalDevCaptionColors.current.surface
   Column(
@@ -64,21 +57,38 @@ internal fun LoadingCard() {
           .clip(RoundedCornerShape(7.dp))
           .drawBehind {
             drawRect(bar)
-            if (sweep != null) {
-              val left = sweep.value * size.width
-              val clear = light.copy(alpha = 0f)
-              drawRect(
-                Brush.horizontalGradient(
-                  listOf(clear, light, clear),
-                  startX = left,
-                  endX = left + size.width,
-                ),
-                topLeft = Offset(left, 0f),
-                size = size,
-              )
-            }
+            val left = sweep * size.width
+            val clear = light.copy(alpha = 0f)
+            drawRect(
+              Brush.horizontalGradient(
+                listOf(clear, light, clear),
+                startX = left,
+                endX = left + size.width,
+              ),
+              topLeft = Offset(left, 0f),
+              size = size,
+            )
           }
       )
     }
   }
 }
+
+/**
+ * In bar widths: -1 is left of the bar, 0 covers it, 1 right. With animations off it stays at -1,
+ * so the bars are plain.
+ */
+@Composable
+internal fun rememberLoadingSweepPosition(): State<Float> =
+  if (LocalMotion.current.enabled) {
+    rememberInfiniteTransition(label = "loading")
+      .animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec =
+          infiniteRepeatable(tween(MotionTokens.LOADING_SWEEP_MS, easing = LinearEasing)),
+        label = "sweep",
+      )
+  } else {
+    remember { mutableFloatStateOf(-1f) }
+  }

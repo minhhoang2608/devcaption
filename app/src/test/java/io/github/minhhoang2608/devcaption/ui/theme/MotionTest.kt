@@ -1,11 +1,13 @@
 package io.github.minhhoang2608.devcaption.ui.theme
 
-import android.content.Context
-import android.provider.Settings
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,14 +20,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MotionTest {
-  @get:Rule val rule = createComposeRule()
-
-  private val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
-
-  private fun setSystemScale(scale: Float) {
-    Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
-    resolver.notifyChange(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), null)
+  private class SystemScale : MotionDurationScale {
+    override var scaleFactor by mutableFloatStateOf(0f)
   }
+
+  private val system = SystemScale()
+
+  @OptIn(ExperimentalTestApi::class) @get:Rule val rule = createComposeRule(effectContext = system)
 
   @Test
   fun tokens_matchTheDesignTable() {
@@ -33,6 +34,8 @@ class MotionTest {
     assertEquals(160, MotionTokens.CONTENT_FADE_MS)
     assertEquals(240, MotionTokens.SUB_SCREEN_OPEN_MS)
     assertEquals(180, MotionTokens.SUB_SCREEN_BACK_MS)
+    assertEquals(200, MotionTokens.STEP_FADE_MS)
+    assertEquals(1200, MotionTokens.IMAGE_SWEEP_MS)
     assertEquals(28f, MotionTokens.SubScreenSlide.value)
     assertEquals(240, MotionTokens.RESULT_MS)
     assertEquals(14f, MotionTokens.ResultRise.value)
@@ -66,12 +69,12 @@ class MotionTest {
 
   @Test
   fun theme_providesTheSystemSetting_andFollowsAChange() {
-    setSystemScale(0f)
     var motion: Motion? = null
     rule.setContent { DevCaptionTheme { motion = LocalMotion.current } }
     rule.waitForIdle()
     assertEquals(Motion(enabled = false), motion)
-    setSystemScale(1f)
-    rule.waitUntil(5_000) { motion == Motion(enabled = true) }
+    rule.runOnIdle { system.scaleFactor = 1f }
+    rule.waitForIdle()
+    assertEquals(Motion(enabled = true), motion)
   }
 }

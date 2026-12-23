@@ -19,6 +19,10 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "image_consent_deny"
     timeout: 10000
+- assertVisible: "Gửi ảnh cho AI để dựng đúng bố cục\\?"
+- assertVisible: "Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt."
+- assertVisible: "Cho phép"
+- assertVisible: "Chỉ đọc trên máy"
 # Fresh state has no consent yet: keep the image on the phone. The modal hides the screen beneath it.
 - tapOn:
     id: "image_consent_deny"

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -49,6 +50,8 @@ import io.github.minhhoang2608.devcaption.domain.TranslateWarning
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
+import io.github.minhhoang2608.devcaption.ui.theme.Motion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -489,6 +492,71 @@ class TranslateScreenTest {
     rule.onNodeWithText("mới").assertIsDisplayed()
   }
 
+  private fun sweepPosition(motion: Motion = Motion()): State<Float> {
+    lateinit var position: State<Float>
+    rule.mainClock.autoAdvance = false
+    rule.setContent {
+      CompositionLocalProvider(LocalMotion provides motion) {
+        position = rememberLoadingSweepPosition()
+      }
+    }
+    rule.mainClock.advanceTimeBy(96)
+    return position
+  }
+
+  @Test
+  fun loadingLight_crossesInOnePointOneSeconds_andRepeats() {
+    val position = sweepPosition()
+    val start = position.value
+    assertTrue("start: $start", start in -1f..-0.7f)
+    rule.mainClock.advanceTimeBy(304)
+    assertEquals(start + 2f * 304 / 1100, position.value, 0.05f)
+    rule.mainClock.advanceTimeBy(796)
+    assertEquals(start, position.value, 0.05f)
+  }
+
+  @Test
+  fun loadingLight_isStillAndOutsideTheBarsWhenAnimationsAreOff() {
+    val position = sweepPosition(Motion(enabled = false))
+    assertEquals(-1f, position.value, 0f)
+    rule.mainClock.advanceTimeBy(304)
+    assertEquals(-1f, position.value, 0f)
+  }
+
+  @Test
+  fun resultCard_risesWhenNew_butNotWhenItComesBackAfterAnError() {
+    val loading = TranslateUiState(input = "x", result = "cũ", loading = true)
+    var state by mutableStateOf(loading)
+    rule.setContent {
+      DevCaptionTheme { TranslateScreen(state, SnackbarHostState(), {}, {}, {}, {}, {}, {}, {}) }
+    }
+    rule.waitForIdle()
+    rule.mainClock.autoAdvance = false
+    fun top() = rule.onNodeWithTag("translate_result").fetchSemanticsNode().positionInRoot.y
+    // How far the card still has to rise shortly after it appears.
+    fun riseLeftAfter(next: TranslateUiState): Float {
+      state = next
+      rule.waitForIdle()
+      rule.mainClock.advanceTimeBy(48)
+      val early = top()
+      rule.mainClock.advanceTimeBy(400)
+      return early - top()
+    }
+
+    val first = riseLeftAfter(loading.copy(result = "mới", loading = false))
+    assertTrue("rise left: $first", first > 1f)
+
+    state = loading.copy(result = "mới")
+    rule.waitForIdle()
+    rule.mainClock.advanceTimeBy(48)
+    rule.onNodeWithTag("translate_result").assertDoesNotExist()
+    val failed =
+      riseLeftAfter(
+        loading.copy(result = "mới", loading = false, error = TranslateErrorKind.NETWORK)
+      )
+    assertEquals(0f, failed, 0.01f)
+  }
+
   @Test
   fun copyLabel_changesFor1600ms() {
     var copies = 0
@@ -496,12 +564,16 @@ class TranslateScreenTest {
     rule.waitForIdle()
     rule.mainClock.autoAdvance = false
     rule.onNodeWithTag("translate_copy").performClick()
+    // The clock is stopped, so the click's state change reaches the recomposer only when idle.
+    rule.waitForIdle()
     rule.mainClock.advanceTimeBy(100)
     rule.onNodeWithText("Đã sao chép").assertExists()
     assertEquals(1, copies)
     rule.mainClock.advanceTimeBy(1_400)
     rule.onNodeWithText("Đã sao chép").assertExists()
-    rule.mainClock.advanceTimeBy(300)
+    rule.mainClock.advanceTimeBy(200)
+    rule.waitForIdle()
+    rule.mainClock.advanceTimeBy(100)
     rule.onNodeWithText("Đã sao chép").assertDoesNotExist()
     rule.onNodeWithText("Sao chép").assertExists()
   }

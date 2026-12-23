@@ -9,6 +9,7 @@ import android.util.TypedValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.minhhoang2608.devcaption.data.image.BitmapLoadedImage
+import io.github.minhhoang2608.devcaption.data.image.ImageScaling
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageSource
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
@@ -29,10 +30,16 @@ class OverlayContent(
   val fallbackArgb: Int = 0xFF20262B.toInt(),
 )
 
-/** Builds [OverlayContent] for a translation without calling any engine. */
+/** The chosen image, small enough for a card; a null [image] draws an empty frame of its shape. */
+class ImagePicture(val image: ImageBitmap?, val width: Int, val height: Int)
+
+/** Opens the chosen image for the screen and builds its [OverlayContent]; never calls an engine. */
 interface OverlayLoader {
   /** Returns null when the image cannot be opened again. */
   suspend fun load(ref: ImageRef, translation: ImageTranslation): OverlayContent?
+
+  /** Returns null when the image cannot be opened. */
+  suspend fun picture(ref: ImageRef): ImagePicture?
 }
 
 /** Opens the image again through [ImageSource] and measures text with [StaticLayout]. */
@@ -56,6 +63,25 @@ class AndroidOverlayLoader(private val source: ImageSource, private val scaledDe
       null
     }
 
+  override suspend fun picture(ref: ImageRef): ImagePicture? =
+    try {
+      val image = source.open(ref) as? BitmapLoadedImage ?: return null
+      withContext(Dispatchers.Default) {
+        val full = image.bitmap
+        val (w, h) = ImageScaling.targetSize(full.width, full.height, MAX_PICTURE_EDGE)
+        val small = Bitmap.createScaledBitmap(full, w, h, true)
+        if (small !== full) full.recycle()
+        ImagePicture(small.asImageBitmap(), w, h)
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      null
+    } catch (_: OutOfMemoryError) {
+      // Only the preview is lost; the translation goes on.
+      null
+    }
+
   private fun measure() = TextMeasure { text, sizeSp, maxWidthPx ->
     val paint =
       TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
@@ -69,6 +95,9 @@ class AndroidOverlayLoader(private val source: ImageSource, private val scaledDe
   }
 
   companion object {
+    /** Enough pixels for a card at most 320dp tall. */
+    const val MAX_PICTURE_EDGE = 1280
+
     fun scaledDensity(metrics: android.util.DisplayMetrics): Float =
       TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, metrics)
   }

@@ -63,7 +63,8 @@ internal fun ResultCard(
 ) {
   val colors = LocalDevCaptionColors.current
   val scheme = MaterialTheme.colorScheme
-  val rise = rememberRise(state.result)
+  // With an error the card only comes back after a failed translation: nothing new to show.
+  val rise = rememberRise(state.result, isNew = state.error == null)
   Column(
     Modifier.fillMaxWidth()
       .graphicsLayer {
@@ -104,13 +105,16 @@ internal fun ResultCard(
   }
 }
 
-/** 0 → 1 when a new [result] arrives; already 1 when the same one comes back after a tab switch. */
+/**
+ * 0 → 1 when a new [result] arrives; already 1 when it is not [isNew] or comes back after a tab
+ * switch.
+ */
 @Composable
-private fun rememberRise(result: String): Animatable<Float, *> {
+private fun rememberRise(result: String, isNew: Boolean): Animatable<Float, *> {
   val motion = LocalMotion.current
   var shown by rememberSaveable { mutableStateOf<Int?>(null) }
   val key = result.hashCode()
-  val rise = remember(key) { Animatable(if (motion.enabled && shown != key) 0f else 1f) }
+  val rise = remember(key) { Animatable(if (motion.enabled && isNew && shown != key) 0f else 1f) }
   LaunchedEffect(rise) {
     shown = key
     rise.animateTo(1f, motion.enter(MotionTokens.RESULT_MS))

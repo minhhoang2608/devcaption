@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Direction
-import io.github.minhhoang2608.devcaption.ui.components.GradientButton
+import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
@@ -83,7 +83,7 @@ internal fun TranslateInputCard(
       )
       Spacer(Modifier.weight(1f))
       // Keeps its full colour while a translation runs, as in the mockup.
-      GradientButton(
+      GradientPillButton(
         stringResource(R.string.translate_button),
         onTranslate,
         Modifier.testTag("translate_button"),
