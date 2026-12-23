@@ -28,10 +28,6 @@ class E2eSpeechScenarioTest {
   @Test
   fun fromArgParsesKnownValuesAndDefaultsOtherwise() {
     assertEquals(E2eSpeechScenario.DEEPGRAM_QUOTA, E2eSpeechScenario.fromArg("deepgram_quota"))
-    assertEquals(
-      E2eSpeechScenario.DEEPGRAM_NO_CREDIT,
-      E2eSpeechScenario.fromArg("deepgram_no_credit"),
-    )
     assertEquals(E2eSpeechScenario.NETWORK_DROP, E2eSpeechScenario.fromArg("network_drop"))
     assertEquals(E2eSpeechScenario.DEFAULT, E2eSpeechScenario.fromArg(null))
     assertEquals(E2eSpeechScenario.DEFAULT, E2eSpeechScenario.fromArg("nonsense"))

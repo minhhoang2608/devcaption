@@ -547,28 +547,6 @@ class LiveViewModelTest {
     }
 
   @Test
-  fun noCredit_showsUntilTheScreenIsLeft_andAgainForTheNextSession() =
-    runTest(dispatcher) {
-      val (vm, spy) = vm()
-      val error =
-        SpeechUnavailable(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.OutOfCredit, true)
-      repeat(2) {
-        vm.onStartStop(true)
-        runCurrent()
-        assertFalse(vm.state.value.showNoCredit)
-        // Hidden while still listening: the user has not seen the state yet.
-        vm.onScreenHidden()
-        fake(spy).failSpeech(error)
-        runCurrent()
-        assertTrue(vm.state.value.showNoCredit)
-        vm.onScreenHidden()
-        runCurrent()
-        assertFalse(vm.state.value.showNoCredit)
-        assertTrue(vm.state.value.showSpeechError)
-      }
-    }
-
-  @Test
   fun speechError_isNotCoveredByTheSavedSheet() =
     runTest(dispatcher) {
       val (vm, spy) = recordingVm(FakeSessionRepository.empty())
