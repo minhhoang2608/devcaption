@@ -32,6 +32,9 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 20000
 - assertVisible:
     id: "live_level"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml

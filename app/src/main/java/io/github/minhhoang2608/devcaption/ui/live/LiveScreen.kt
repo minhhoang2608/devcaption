@@ -65,7 +65,11 @@ private fun Context.hasMicPermission() =
     PackageManager.PERMISSION_GRANTED
 
 @Composable
-fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun LiveRoute(
+  onOpenSettings: () -> Unit,
+  onOpenSession: (Long) -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val context = LocalContext.current
   val app = context.applicationContext as DevCaptionApp
   val vm: LiveViewModel = viewModel(factory = LiveViewModel.factory(app.container))
@@ -103,6 +107,12 @@ fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
         is ReadinessFix.KeyScreen -> onOpenSettings()
       }
     },
+    onRenameSession = vm::onRenameSession,
+    onSavedSessionClosed = vm::onSavedSessionClosed,
+    onOpenSession = {
+      vm.onSavedSessionClosed()
+      onOpenSession(it)
+    },
     onSelfSpeaking = vm::onSelfSpeaking,
     onSpeakerEdited = vm::onSpeakerEdited,
     // Read only inside the level bar, so a new level recomposes the bar alone.
@@ -132,9 +142,17 @@ fun LiveScreen(
   audioLevel: () -> Float = { 0f },
   onContinue: (Long) -> Unit = {},
   onFix: (ReadinessFix) -> Unit = {},
+  onRenameSession: (Long, String) -> Unit = { _, _ -> },
+  onSavedSessionClosed: () -> Unit = {},
+  onOpenSession: (Long) -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
   editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
+  state.savedSession
+    ?.takeIf { state.showSavedSession }
+    ?.let {
+      SavedSessionSheet(it, onRenameSession, onContinue, onOpenSession, onSavedSessionClosed)
+    }
   Column(modifier.fillMaxSize().testTag("screen_live")) {
     state.speechError?.let { error ->
       ErrorBanner(

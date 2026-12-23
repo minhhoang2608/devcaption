@@ -15,14 +15,18 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 20000
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml
 - tapOn:
     id: "live_start_stop"
 - assertVisible: "■ Dừng nghe"
 # The captions of the first run are gone.
 - assertNotVisible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
 - tapOn:
     id: "live_start_stop"
+- runFlow: subflows/close-saved-sheet.yaml
 - tapOn:
     id: "tab_history"
 - tapOn:

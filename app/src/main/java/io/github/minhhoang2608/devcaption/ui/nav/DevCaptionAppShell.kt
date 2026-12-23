@@ -214,7 +214,10 @@ fun DevCaptionAppShell(
       composable(TopLevelTab.Live.route) {
         ShellPage(TopLevelTab.Live.route, paddings) {
           KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
-            LiveRoute(onOpenSettings = openSettings)
+            LiveRoute(
+              onOpenSettings = openSettings,
+              onOpenSession = { navController.navigate(transcriptRoute(it)) },
+            )
           }
         }
       }
