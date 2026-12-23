@@ -31,6 +31,9 @@ internal fun ComposeContentTestRule.showAt(fontScale: Float, content: @Composabl
     }
   }
 
+/** More controls than any audited screen has: a sweep that gets here does not end. */
+private const val MAX_CONTROLS = 500
+
 /**
  * Runs [checkControl] on every clickable node, including list rows that only appear after a scroll.
  * Returns the test tags of the checked nodes.
@@ -39,7 +42,8 @@ internal fun ComposeTestRule.auditControls(): Set<String> {
   val seen = mutableSetOf<String>()
   val tags = mutableSetOf<String>()
   while (true) {
-    val next = controls().firstOrNull { seen.add(it.describe()) } ?: return tags
+    val next = controls().firstOrNull { seen.add("${it.id} ${it.describe()}") } ?: return tags
+    check(seen.size <= MAX_CONTROLS) { "The sweep does not end: ${next.describe()}" }
     next.config.getOrNull(SemanticsProperties.TestTag)?.let { tags += it }
     checkControl(SemanticsMatcher("id = ${next.id}") { it.id == next.id }, next.describe())
   }
