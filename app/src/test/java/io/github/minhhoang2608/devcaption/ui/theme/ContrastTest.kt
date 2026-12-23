@@ -54,4 +54,12 @@ class ContrastTest {
 
   @Test
   fun dark_allPairsReach4_5() = check("dark", pairs(darkDevCaptionColors(), darkDevCaptionScheme()))
+
+  // The status-bar icons follow the theme (dark icons in light mode, light icons in dark mode)
+  // and sit on the top of the gradient, now that the top bar is transparent.
+  @Test
+  fun statusBarIcons_reachThreeToOneOnTheGradientTop() {
+    assertTrue(ratio(Color.Black, lightDevCaptionColors().bgTop) >= 3.0, "light icons")
+    assertTrue(ratio(Color.White, darkDevCaptionColors().bgTop) >= 3.0, "dark icons")
+  }
 }

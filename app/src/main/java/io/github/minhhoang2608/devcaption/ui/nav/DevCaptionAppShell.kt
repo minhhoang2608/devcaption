@@ -153,6 +153,7 @@ fun DevCaptionAppShell(
         TopAppBar(
           modifier = Modifier.testTag("top_bar"),
           windowInsets = windowInsets,
+          colors = shellTopBarColors(),
           title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(
@@ -381,3 +382,14 @@ private fun rememberSettingsViewModel(
     ViewModelProvider(navController.getBackStackEntry(SETTINGS_ROUTE), SettingsViewModel.Factory)[
       SettingsViewModel::class.java]
   }
+
+/**
+ * The shell bar is see-through: the app gradient behind the Scaffold shows up to the status bar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun shellTopBarColors() =
+  TopAppBarDefaults.topAppBarColors(
+    containerColor = Color.Transparent,
+    scrolledContainerColor = Color.Transparent,
+  )
