@@ -26,6 +26,11 @@ class AppSettingsTest {
   }
 
   @Test
+  fun defaultThemeModeIsAuto() {
+    org.junit.jupiter.api.Assertions.assertEquals(ThemeMode.AUTO, AppSettings().themeMode)
+  }
+
+  @Test
   fun defaultSpeechSourceIsAuto() {
     assertEquals(SpeechSource.AUTO, AppSettings().speechSource)
   }

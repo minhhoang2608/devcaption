@@ -13,12 +13,15 @@ import io.github.minhhoang2608.devcaption.domain.ModelList
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.TextEngine
+import io.github.minhhoang2608.devcaption.domain.ThemeMode
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.VisionModels
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 
 class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>) :
   SettingsRepository {
@@ -40,6 +43,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
           visionAiConsent =
             VisionAiConsent.entries.firstOrNull { it.name == p[VISION_CONSENT] }
               ?: d.visionAiConsent,
+          themeMode = ThemeMode.entries.firstOrNull { it.name == p[THEME_MODE] } ?: d.themeMode,
           visionModel = visionPair(p).first,
           visionBackupModel = visionPair(p).second,
         )
@@ -53,6 +57,12 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
       else p[VISION_BACKUP]?.takeIf { it.isNotBlank() }
     return main to backup?.takeIf { it != main }
   }
+
+  override suspend fun setThemeMode(mode: ThemeMode) {
+    dataStore.edit { it[THEME_MODE] = mode.name }
+  }
+
+  override fun themeModeNow(): ThemeMode = runBlocking { settings.first().themeMode }
 
   override suspend fun setVisionAiConsent(consent: VisionAiConsent) {
     dataStore.edit { it[VISION_CONSENT] = consent.name }
@@ -170,6 +180,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val SPEECH_SOURCE = stringPreferencesKey("speech_source")
     val TEXT_ENGINE = stringPreferencesKey("text_engine")
     val SHOW_LATENCY = booleanPreferencesKey("show_latency")
+    val THEME_MODE = stringPreferencesKey("theme_mode")
     val VISION_CONSENT = stringPreferencesKey("vision_ai_consent")
     val VISION_MODEL = stringPreferencesKey("vision_model")
     val VISION_BACKUP = stringPreferencesKey("vision_backup_model")
