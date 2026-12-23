@@ -648,6 +648,38 @@ class RealLiveSessionControllerTest {
   }
 
   @Test
+  fun showHiddenThroughTheControllerRestoresTheMarkedCaptionsAcrossPauseAndResume() = runTest {
+    val dir =
+      io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory(
+        io.github.minhhoang2608.devcaption.domain.SpeakerLabels("Người %d")
+      )
+    val c = speakerRig(dir, listOf(SpeechEvent.Final("Mine.", 0)))
+    c.start()
+    runCurrent()
+    dir.setMe(0, true)
+    advanceTimeBy(1_500)
+    runCurrent()
+    c.pause()
+    c.resume()
+    runCurrent()
+    val hidden =
+      c.captionItems.value.filterIsInstance<
+        io.github.minhhoang2608.devcaption.domain.LiveCaptionItem.Hidden
+      >()
+    assertEquals(1, hidden.size)
+    // A mark that does not exist changes nothing.
+    c.showHidden(hidden.single().connection + 1, 0)
+    runCurrent()
+    assertEquals(1, c.captionItems.value.size)
+    c.showHidden(hidden.single().connection, hidden.single().speakerIndex)
+    runCurrent()
+    val items = c.captionItems.value
+    assertEquals(1, items.size)
+    assertTrue(items.single() is io.github.minhhoang2608.devcaption.domain.LiveCaptionItem.Card)
+    c.stop()
+  }
+
+  @Test
   fun offlineReasonFollowsTheNewestTranslatedCaption() = runTest {
     val translator = FakeLiveTranslator()
     translator.enqueue(

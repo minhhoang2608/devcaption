@@ -81,6 +81,41 @@ class RealLiveSessionControllerReconnectTest {
   ) = Rig(this, factory, base, usage, translate = translate)
 
   @Test
+  fun markedSpeakerIsVisibleAgainAfterReconnect() = runTest {
+    val dir =
+      io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory(
+        io.github.minhhoang2608.devcaption.domain.SpeakerLabels("Người %d")
+      )
+    val c =
+      RealLiveSessionController(
+        FakeAudioSource(),
+        FakeSpeechEngine.droppingOnce(
+          listOf(FakeSpeechEngine.Step(1_000, SpeechEvent.Final("After the drop.", 0)))
+        ),
+        FakeLiveTranslator(),
+        FakeRateLimiter(),
+        NoopLauncher(),
+        this,
+        FakeUsageCounter(),
+        Clock.fixed(base, ZoneOffset.UTC),
+        FakeSettingsRepository(),
+        { testScheduler.currentTime },
+        speakers = dir,
+      )
+    c.start()
+    runCurrent()
+    dir.setMe(0, true)
+    advanceTimeBy(400)
+    runCurrent()
+    assertTrue(c.captions.value.isEmpty()) // "Before the drop." is hidden
+    advanceTimeBy(4_000)
+    runCurrent()
+    assertEquals(listOf("After the drop."), c.captions.value.map { it.english })
+    assertFalse(dir.isMe(0))
+    c.stop()
+  }
+
+  @Test
   fun captionsTimerAndSessionSurviveReconnect() = runTest {
     val r = rig()
     val repo = FakeSessionRepository.empty()

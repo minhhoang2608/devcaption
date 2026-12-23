@@ -117,7 +117,8 @@ class RealLiveSessionController(
   override val captionItems: StateFlow<List<LiveCaptionItem>> = _items
 
   override fun showHidden(connection: Int, speakerIndex: Int) {
-    live?.showHidden(connection, speakerIndex)
+    // Connection numbers are unique across runs, so only the run that owns the mark reacts.
+    runs.forEach { it.showHidden(connection, speakerIndex) }
   }
 
   override val sessionNumber: StateFlow<Int> = _sessionNumber
@@ -285,6 +286,7 @@ class RealLiveSessionController(
               latencyLog = latencyLog,
               drafts = drafts,
               nowMs = nowMs,
+              firstConnection = earlier.maxOfOrNull { it.nextConnection } ?: 0,
             )
           this@RealLiveSessionController.live = live
           runs += live

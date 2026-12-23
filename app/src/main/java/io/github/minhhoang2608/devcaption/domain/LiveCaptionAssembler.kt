@@ -50,6 +50,7 @@ class LiveSession(
   firstId: Long = 1,
   private val latencyLog: LatencyLog = NoLatencyLog,
   private val drafts: DraftTranslator = NoDraftTranslator,
+  firstConnection: Int = 0,
   private val nowMs: () -> Long,
 ) {
   private val all = MutableStateFlow<List<Caption>>(emptyList())
@@ -57,7 +58,12 @@ class LiveSession(
   private val _items = MutableStateFlow<List<LiveCaptionItem>>(emptyList())
 
   // A "Đây là tôi" mark belongs to one connection: a new connection may number speakers anew.
-  private var connection = 0
+  private var connection = firstConnection
+
+  /** The connection number the next run of the same controller must start after. */
+  val nextConnection: Int
+    get() = connection + 1
+
   private val connectionOf = HashMap<Long, Int>()
   private val marks = mutableSetOf<Pair<Int, Int>>()
   // Directory flags this session clears itself at a new connection; meJob must not unmark for them.
