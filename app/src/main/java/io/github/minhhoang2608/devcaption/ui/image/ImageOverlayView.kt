@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -117,7 +118,9 @@ private suspend fun PointerInputScope.detectZoomGestures(
   awaitFirstDown(requireUnconsumed = false)
   do {
     val event = awaitPointerEvent()
-    val canceled = event.changes.any { it.isConsumed }
+    // A piece consumes the finger that lands on it, but that must not end a pinch across two
+    // pieces.
+    val canceled = event.changes.any { it.isConsumed && !it.changedToDownIgnoreConsumed() }
     if (!canceled && (isZoomed() || event.changes.count { it.pressed } >= 2)) {
       val zoomChange = event.calculateZoom()
       val panChange = event.calculatePan()
