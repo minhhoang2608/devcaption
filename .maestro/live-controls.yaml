@@ -32,6 +32,28 @@ appId: io.github.minhhoang2608.devcaption
 - extendedWaitUntil:
     visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
     timeout: 20000
+# "Cỡ chữ" opens its sheet over the captions. Dragging right makes them larger than the 20 sp default.
+- tapOn:
+    id: "live_text_size"
+- extendedWaitUntil:
+    visible:
+      id: "live_text_size_sheet"
+    timeout: 5000
+- assertVisible: "Tiếng Việt 20 sp, tiếng Anh 14 sp"
+- swipe:
+    from:
+      id: "live_text_size_slider"
+    direction: RIGHT
+- extendedWaitUntil:
+    notVisible: "Tiếng Việt 20 sp, tiếng Anh 14 sp"
+    timeout: 5000
+- assertVisible:
+    id: "live_text_size_sheet"
+- pressKey: back
+- extendedWaitUntil:
+    notVisible:
+      id: "live_text_size_sheet"
+    timeout: 5000
 - tapOn:
     id: "live_start_stop"
 - runFlow: subflows/close-saved-sheet.yaml

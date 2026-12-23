@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.nav
 import android.Manifest
 import android.content.ClipboardManager
 import android.os.Looper
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -69,6 +71,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
@@ -150,7 +153,7 @@ class AppShellTest {
   }
 
   @Test
-  fun textSizeButton_opensSettings_andTheSessionGoesOn() {
+  fun textSizeSheet_changesTheSettingsValue_andTheSessionGoesOn() {
     useFakeContainer()
     shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
     val live = app().container.liveSessionController
@@ -160,10 +163,38 @@ class AppShellTest {
       rule.runOnUiThread { live.start() }
       rule.waitForTag("live_text_size")
       rule.onNodeWithTag("live_text_size").performClick()
-      rule.waitForTag("screen_settings")
+      rule.waitForTag("live_text_size_sheet")
+      rule.onNodeWithTag("screen_settings").assertDoesNotExist()
+      rule.onNodeWithTag("live_text_size_slider").performSemanticsAction(
+        SemanticsActions.SetProgress
+      ) {
+        it(28f)
+      }
+      rule.waitForText("Tiếng Việt 28 sp, tiếng Anh 20 sp")
+      val stored = runBlocking { app().container.settingsRepository.settings.first() }
+      assertEquals(28, stored.captionSizeViSp)
       assertEquals(ListenState.Listening, live.state.value)
-      rule.onNodeWithTag("action_back").performClick()
-      rule.waitForTag("live_control_bar")
+      rule.runOnUiThread {
+        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+      }
+      rule.waitForIdle()
+      rule.onNodeWithTag("live_text_size_sheet").assertDoesNotExist()
+      // Cài đặt shows the same value.
+      rule.onNodeWithTag("live_minimise").performClick()
+      rule.waitForTag("action_settings")
+      rule.onNodeWithTag("action_settings").performClick()
+      rule.waitUntil(5_000) {
+        rule
+          .onAllNodes(
+            hasTestTag("pref_caption_slider") and
+              SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "Tiếng Việt: 28 sp · Tiếng Anh: 20 sp",
+              )
+          )
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+      }
     } finally {
       rule.runOnUiThread { live.stop() }
     }
@@ -1013,6 +1044,9 @@ class AppShellTest {
       ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
       rule.onAllNodesWithTag("image_result_card").fetchSemanticsNodes().isNotEmpty()
     }
+
+  private fun ComposeContentTestRule.waitForText(text: String) =
+    waitUntil(5_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
   private fun ComposeContentTestRule.waitForTag(tag: String) =
     waitUntil(5_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }

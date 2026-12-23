@@ -78,7 +78,12 @@ internal fun CaptionCard(
         customName ?: speakerLabels.label(caption.speakerIndex),
         color,
         (if (onSpeakerClick != null)
-            Modifier.clickable(role = Role.Button) { onSpeakerClick(caption.speakerIndex) }
+            Modifier.clickable(
+              onClickLabel = stringResource(R.string.session_rename),
+              role = Role.Button,
+            ) {
+              onSpeakerClick(caption.speakerIndex)
+            }
           else Modifier)
           .testTag("caption_speaker"),
       )
