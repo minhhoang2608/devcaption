@@ -1,13 +1,20 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,13 +26,19 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.ui.theme.DarkSpeakerPalette
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.theme.LightSpeakerPalette
+import io.github.minhhoang2608.devcaption.ui.theme.darkDevCaptionScheme
+import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -88,6 +102,7 @@ class CaptionListTest {
     captions = listOf(Caption(1, 0, "we need to", "chúng ta cần", null, true, draft = true))
     rule.waitForIdle()
     rule.onNodeWithTag("caption_interim_draft").assertIsDisplayed()
+    assertEquals(16.sp, layout("we need to").layoutInput.style.fontSize)
     val vi = layout("chúng ta cần").layoutInput.style
     assertEquals(FontStyle.Italic, vi.fontStyle)
     assertEquals(20.sp, vi.fontSize)
@@ -103,42 +118,41 @@ class CaptionListTest {
     rule.waitForIdle()
     rule.onNodeWithTag("caption_draft").assertIsDisplayed()
     assertEquals(FontStyle.Italic, layout("Bản nháp").layoutInput.style.fontStyle)
-    assertEquals(20.sp, layout("Bản nháp").layoutInput.style.fontSize)
+    assertEquals(22.sp, layout("Bản nháp").layoutInput.style.fontSize)
     captions = listOf(fin(1, vi = "Bản dịch"))
     rule.waitForIdle()
     rule.onNodeWithTag("caption_draft").assertDoesNotExist()
     assertNotEquals(FontStyle.Italic, layout("Bản dịch").layoutInput.style.fontStyle)
   }
 
+  private fun checkSizes(vi: Int, en: Int) {
+    captions = listOf(fin(1), fin(2), Caption(3, 0, "Typing", null, null, true))
+    viSp = vi
+    enSp = en
+    show()
+    rule.waitForIdle()
+    assertEquals(vi.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
+    assertEquals((vi + 2).sp, layout("Phụ đề 2").layoutInput.style.fontSize)
+    assertEquals(en.sp, layout("Caption 1").layoutInput.style.fontSize)
+    assertEquals(en.sp, layout("Caption 2").layoutInput.style.fontSize)
+  }
+
+  @Test fun defaultSizes_vi20_en14_newest22() = checkSizes(20, 14)
+
+  @Test fun customSizes_vi28_en20_newest30() = checkSizes(28, 20)
+
+  @Test fun maxSizes_vi32_en22_newest34_notOverriddenByThemeBody() = checkSizes(32, 22)
+
   @Test
-  fun final_defaultSizes_vi20_en14() {
+  fun newCaption_takesTheCard_andTheOneBeforeGoesBackToTheListSize() {
     captions = listOf(fin(1))
     show()
+    assertEquals(22.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
+    captions = captions + fin(2)
     rule.waitForIdle()
     assertEquals(20.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
-    assertEquals(14.sp, layout("Caption 1").layoutInput.style.fontSize)
-  }
-
-  @Test
-  fun customSize_vi28_en20() {
-    captions = listOf(fin(1))
-    viSp = 28
-    enSp = 20
-    show()
-    rule.waitForIdle()
-    assertEquals(28.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
-    assertEquals(20.sp, layout("Caption 1").layoutInput.style.fontSize)
-  }
-
-  @Test
-  fun maxSize_vi32_en22_notOverriddenByThemeBody() {
-    captions = listOf(fin(1))
-    viSp = 32
-    enSp = 22
-    show()
-    rule.waitForIdle()
-    assertEquals(32.sp, layout("Phụ đề 1").layoutInput.style.fontSize)
-    assertEquals(22.sp, layout("Caption 1").layoutInput.style.fontSize)
+    assertEquals(22.sp, layout("Phụ đề 2").layoutInput.style.fontSize)
+    rule.onNodeWithTag("caption_newest").assert(hasAnyDescendant(hasText("Phụ đề 2")))
   }
 
   @Test
@@ -241,7 +255,7 @@ class CaptionListTest {
   }
 
   @Test
-  fun interim_knownSpeaker_showsName12spBoldInSpeakerColour() {
+  fun interim_knownSpeaker_showsName13spBoldInSpeakerColour() {
     captions =
       listOf(Caption(1, 1, "I can pick that up", null, null, isInterim = true, speakerKnown = true))
     show()
@@ -257,7 +271,7 @@ class CaptionListTest {
       ?.invoke(out)
     val style = out.first().layoutInput.style
     assertEquals(LightSpeakerPalette[1], style.color)
-    assertEquals(12.sp, style.fontSize)
+    assertEquals(13.sp, style.fontSize)
     assertEquals(FontWeight.Bold, style.fontWeight)
     assertEquals(FontStyle.Italic, layout("I can pick that up").layoutInput.style.fontStyle)
     // The interim name is not a rename target.
@@ -318,6 +332,11 @@ class CaptionListTest {
 
   private fun bottomOf(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().bottom
 
+  private fun lastItemBottom(): Dp {
+    val items = rule.onAllNodesWithTag("caption_item")
+    return items[items.fetchSemanticsNodes().lastIndex].getUnclippedBoundsInRoot().bottom
+  }
+
   private fun listBottom() = rule.onRoot().getUnclippedBoundsInRoot().bottom
 
   private val longVi = List(12) { "Bản dịch dài dòng $it" }.joinToString(" ")
@@ -327,11 +346,11 @@ class CaptionListTest {
     captions = (1L..30L).map { fin(it) } + fin(31, vi = null, source = null)
     show()
     rule.waitForIdle()
-    assertEquals(listBottom().value, bottomOf("Caption 31").value, 1f)
+    assertEquals(listBottom().value, lastItemBottom().value, 1f)
     captions = captions.dropLast(1) + fin(31, vi = longVi)
     rule.waitForIdle()
     rule.onNodeWithText(longVi).assertIsDisplayed()
-    assertEquals(listBottom().value, bottomOf("Caption 31").value, 1f)
+    assertEquals(listBottom().value, lastItemBottom().value, 1f)
     rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
   }
 
@@ -367,18 +386,142 @@ class CaptionListTest {
   }
 
   @Test
-  fun speakerBar_keepsItsSpace_textStartsAfterIt_knownOrNot() {
-    captions = listOf(fin(1), Caption(2, 0, "Typing", null, null, true))
+  fun texts_startAtTheSamePlace_newestEarlierAndInterim() {
+    captions = listOf(fin(1), fin(2), Caption(3, 0, "Typing", null, null, true))
     show()
     rule.waitForIdle()
-    val items = rule.onAllNodesWithTag("caption_item")
-    // The text starts after the 4 dp bar and a 10 dp gap, as before.
-    val row = items[0].getUnclippedBoundsInRoot()
-    val label = rule.onNodeWithTag("caption_speaker").getUnclippedBoundsInRoot()
-    assertEquals(14f, (label.left - row.left).value, 0.5f)
-    // An interim line with an unknown speaker keeps the bar's space, so its text does not shift.
-    val interim = items[1].getUnclippedBoundsInRoot()
-    val typing = rule.onNodeWithText("Typing").getUnclippedBoundsInRoot()
-    assertEquals(14f, (typing.left - interim.left).value, 0.5f)
+    // 12 dp, the 32 dp avatar and 12 dp, as in the mockup.
+    listOf("Phụ đề 1", "Phụ đề 2", "Caption 2", "Typing").forEach {
+      assertEquals(it, 56f, rule.onNodeWithText(it).getUnclippedBoundsInRoot().left.value, 0.5f)
+    }
+  }
+
+  @Test
+  fun avatar_showsTheFirstLetterOfTheName_orTheNumber_hiddenFromTalkBack() {
+    captions = listOf(fin(1), fin(2).copy(speakerIndex = 1), fin(3).copy(speakerIndex = 2))
+    val speakers = mapOf(0 to SpeakerInfo(" sarah"), 2 to SpeakerInfo("  "))
+    rule.setContent { DevCaptionTheme { CaptionList(captions, 20, 14, speakers = speakers) } }
+    rule.waitForIdle()
+    val avatars = rule.onAllNodesWithTag("caption_avatar")
+    listOf("S", "2", "3").forEachIndexed { i, text ->
+      avatars[i]
+        .assertTextEquals(text)
+        .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+    }
+    val names = rule.onAllNodesWithTag("caption_speaker")
+    listOf("sarah", "Người 2", "Người 3").forEachIndexed { i, text ->
+      names[i].assertTextEquals(text)
+    }
+  }
+
+  @Test
+  fun avatarText_keepsVietnameseLettersAndEmojiWhole() {
+    assertEquals("Đ", avatarText("đức", 0))
+    assertEquals("😀", avatarText("😀 Sam", 0))
+    assertEquals("12", avatarText(null, 11))
+  }
+
+  @Test
+  fun interimBecomesFinal_staysInPlace_thenMovesUpOnly() {
+    val before = (1L..12L).map { fin(it) }
+    captions = before + Caption(13, 0, "Can we move", null, null, true)
+    show()
+    rule.waitForIdle()
+    val interim = rule.onNodeWithText("Can we move").getUnclippedBoundsInRoot()
+    rule.mainClock.autoAdvance = false
+    captions = before + fin(14)
+    rule.waitForIdle()
+    rule.mainClock.advanceTimeUntil {
+      rule.onAllNodesWithTag("caption_interim").fetchSemanticsNodes().isEmpty()
+    }
+    var top = interim.top.value
+    repeat(30) {
+      // The card is there from the first frame on and never jumps down.
+      val card = rule.onNodeWithTag("caption_newest").getUnclippedBoundsInRoot()
+      assertTrue("frame $it: ${card.top.value} after $top", card.top.value <= top + 1f)
+      assertEquals(interim.left.value, card.left.value, 0.5f)
+      top = minOf(top, card.top.value)
+      rule.mainClock.advanceTimeByFrame()
+      rule.waitForIdle()
+    }
+    assertEquals(listBottom().value, lastItemBottom().value, 1f)
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+  }
+
+  /** Counts the lookups of each speaker: a caption row makes one every time it recomposes. */
+  private class CountingSpeakers : AbstractMap<Int, SpeakerInfo>() {
+    val reads = mutableMapOf<Int, Int>()
+    override val entries = emptySet<Map.Entry<Int, SpeakerInfo>>()
+
+    override fun get(key: Int): SpeakerInfo? {
+      reads[key] = (reads[key] ?: 0) + 1
+      return null
+    }
+  }
+
+  @Test
+  fun interimUpdates_doNotRecomposeTheFinishedCaptions() {
+    val speakers = CountingSpeakers()
+    val before = (1L..3L).map { fin(it) }
+    fun interim(text: String) = Caption(4, 1, text, null, null, true, speakerKnown = true)
+    captions = before + interim("Word")
+    rule.setContent { DevCaptionTheme { CaptionList(captions, 20, 14, speakers = speakers) } }
+    rule.waitForIdle()
+    val finished = speakers.reads.getValue(0)
+    val typing = speakers.reads.getValue(1)
+    repeat(5) {
+      captions = before + interim("Word $it")
+      rule.waitForIdle()
+    }
+    assertEquals(finished, speakers.reads[0])
+    assertEquals(typing + 5, speakers.reads[1])
+  }
+
+  @Test fun lightMode_usesTheTokens() = checkColours(dark = false)
+
+  @Test fun darkMode_usesTheTokens() = checkColours(dark = true)
+
+  /** ContrastTest proves that these colours reach 4.5:1 on the card and on the gradient. */
+  private fun checkColours(dark: Boolean) {
+    val scheme = if (dark) darkDevCaptionScheme() else lightDevCaptionScheme()
+    val palette = if (dark) DarkSpeakerPalette else LightSpeakerPalette
+    captions = listOf(fin(1), fin(2), Caption(3, 0, "Typing", null, null, true))
+    rule.setContent { DevCaptionTheme(darkTheme = dark) { CaptionList(captions, 20, 14) } }
+    rule.waitForIdle()
+    fun color(text: String) = layout(text).layoutInput.style.color
+    listOf("Phụ đề 1", "Phụ đề 2").forEach { assertEquals(scheme.onSurface, color(it)) }
+    listOf("Caption 1", "Caption 2", "Typing").forEach {
+      assertEquals(scheme.onSurfaceVariant, color(it))
+    }
+    listOf("caption_speaker" to palette[0], "caption_avatar" to scheme.surface).forEach {
+      (tag, expected) ->
+      val out = mutableListOf<TextLayoutResult>()
+      val node = rule.onAllNodesWithTag(tag)[0].fetchSemanticsNode()
+      node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+      assertEquals(tag, expected, out.first().layoutInput.style.color)
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w360dp-h800dp")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun doubleFont_atTheLargestSize_cutsNoWords_andScrolls() {
+    captions = (1L..6L).map { fin(it, vi = "Bản triển khai trên staging vẫn còn hai lỗi $it") }
+    rule.setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+        DevCaptionTheme { CaptionList(captions, 32, 22) }
+      }
+    }
+    rule.waitForIdle()
+    assertEquals(listBottom().value, lastItemBottom().value, 1f)
+    val newest = layout("Bản triển khai trên staging vẫn còn hai lỗi 6")
+    assertFalse(newest.multiParagraph.didExceedMaxLines)
+    assertTrue(newest.multiParagraph.minIntrinsicWidth <= newest.size.width + 1f)
+    // The list scrolls back to the first caption.
+    repeat(12) {
+      rule.onRoot().performTouchInput { swipeDown() }
+      rule.waitForIdle()
+    }
+    rule.onNodeWithText("Bản triển khai trên staging vẫn còn hai lỗi 1").assertIsDisplayed()
   }
 }

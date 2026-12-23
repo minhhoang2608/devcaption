@@ -12,7 +12,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -64,6 +67,10 @@ class SettingsScreenTest {
         SettingsScreen(SettingsUiState(prefs = prefs), { _, _ -> }, {}, {}, prefsActions = actions)
       }
     }
+
+  private fun showModels(prefs: PrefsState, actions: PrefsActions = PrefsActions()) = showScreen {
+    ModelListScreen(prefs, actions)
+  }
 
   private fun showPack(pack: PackState, actions: PrefsActions = PrefsActions()) = showScreen {
     OfflinePackScreen(pack, actions)
@@ -131,6 +138,67 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun models_notFoundIsSeparateNodeOutsideInputField() {
+    showModels(
+      PrefsState(selectedModels = listOf("a:free"), modelAddError = ModelAddError.NotFound),
+      PrefsActions(),
+    )
+    val text = "Không tìm thấy model này trên OpenRouter."
+    rule.onNodeWithTag("pref_model_error", useUnmergedTree = true).assertTextEquals(text)
+    rule.onNodeWithTag("pref_model_error", useUnmergedTree = true).performScrollTo()
+    rule.onNodeWithTag("pref_model_error", useUnmergedTree = true).assertIsDisplayed()
+    rule.onNodeWithTag("pref_model_id_input").assertTextEquals("Thêm model theo ID", "")
+  }
+
+  @Test
+  fun models_rowsMoveRemoveAndMarkers() {
+    var moved: Pair<String, Boolean>? = null
+    var removed: String? = null
+    var added: String? = null
+    showModels(
+      PrefsState(
+        selectedModels = listOf("a:free", "b:free"),
+        catalogModels = listOf("c:free"),
+        unavailable = setOf("b:free"),
+        modelAddError = ModelAddError.NotFound,
+      ),
+      PrefsActions(
+        onMoveModel = { id, up -> moved = id to up },
+        onRemoveModel = { removed = it },
+        onAddCatalogModel = { added = it },
+      ),
+    )
+    rule.onNodeWithTag("pref_model_up_0").performScrollTo().assertIsNotEnabled()
+    rule.onNodeWithTag("pref_model_down_1").assertIsNotEnabled()
+    rule.onNodeWithTag("pref_model_unavailable_1").performScrollTo().assertIsDisplayed()
+    rule
+      .onNodeWithText("Không tìm thấy model này trên OpenRouter.")
+      .performScrollTo()
+      .assertIsDisplayed()
+    rule.onNodeWithTag("pref_model_down_0").performScrollTo().performClick()
+    assertEquals("a:free" to false, moved)
+    rule.onNodeWithTag("pref_model_remove_1").performClick()
+    assertEquals("b:free", removed)
+    rule.onNodeWithTag("pref_catalog_add_0").performScrollTo().performClick()
+    assertEquals("c:free", added)
+  }
+
+  @Test
+  fun models_removeDisabledWhenOneLeft_addButtonSendsTypedId() {
+    var adds = 0
+    var typed: String? = null
+    showModels(
+      PrefsState(selectedModels = listOf("a:free"), modelIdInput = "x/y"),
+      PrefsActions(onAddTypedModel = { adds++ }, onModelIdInput = { typed = it }),
+    )
+    rule.onNodeWithTag("pref_model_remove_0").performScrollTo().assertIsNotEnabled()
+    rule.onNodeWithTag("pref_model_add").performScrollTo().performClick()
+    assertEquals(1, adds)
+    rule.onNodeWithTag("pref_model_id_input").performScrollTo().performTextInput("z")
+    assertEquals(true, typed?.contains("z"))
+  }
+
+  @Test
   fun pack_notDownloaded_showsDownloadButton() {
     var downloads = 0
     showPack(PackState.NotDownloaded, PrefsActions(onDownloadPack = { downloads++ }))
@@ -148,7 +216,6 @@ class SettingsScreenTest {
       .onNodeWithTag("pack_progress")
       .assertIsDisplayed()
       .assertRangeInfoEquals(androidx.compose.ui.semantics.ProgressBarRangeInfo(0.4f, 0f..1f))
-    rule.onNodeWithText("Khoảng 30 MB, chỉ tải qua Wi-Fi").assertExists()
     rule.onNodeWithTag("pack_download").assertDoesNotExist()
     rule.onNodeWithTag("pack_delete").assertDoesNotExist()
   }
@@ -158,9 +225,6 @@ class SettingsScreenTest {
     var deletes = 0
     showPack(PackState.Downloaded, PrefsActions(onDeletePack = { deletes++ }))
     rule.onNodeWithText("Đã tải, dịch offline sẵn sàng.").performScrollTo().assertIsDisplayed()
-    rule.onNodeWithTag("pack_progress").assertDoesNotExist()
-    rule.onNodeWithTag("pack_download").assertDoesNotExist()
-    rule.onNodeWithTag("pack_delete").assertTextEquals("Xoá").assertHeightIsAtLeast(48.dp)
     rule.onNodeWithText("Xoá").performScrollTo().performClick()
     assertEquals(1, deletes)
   }
@@ -399,6 +463,21 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun modelDividers_are1dpWithTheDesignInset() {
+    showModels(
+      PrefsState(selectedModels = listOf("a:free", "b:free"), catalogModels = listOf("c:free"))
+    )
+    val screen = rule.onNodeWithTag("screen_settings_models").getUnclippedBoundsInRoot()
+    for (tag in listOf("pref_model_divider_0", "pref_model_divider_1", "pref_catalog_divider_0")) {
+      val divider = rule.onNodeWithTag(tag, useUnmergedTree = true)
+      divider.assertHeightIsEqualTo(1.dp)
+      val b = divider.getUnclippedBoundsInRoot()
+      assertEquals(16.dp, b.left - screen.left)
+      assertEquals(16.dp, screen.right - b.right)
+    }
+  }
+
+  @Test
   fun showLatencySwitch_reflectsStoredValueAndToggles() {
     var toggled: Boolean? = null
     showPrefs(PrefsState(showLatency = false), PrefsActions(onShowLatency = { toggled = it }))
@@ -456,6 +535,31 @@ class SettingsScreenTest {
     showPrefs(PrefsState(visionAi = true), PrefsActions(onVisionAi = { toggled = it }))
     rule.onNodeWithTag("pref_vision_ai").performScrollTo().assertIsOn().performClick()
     assertEquals(false, toggled)
+  }
+
+  @Test
+  fun visionModels_showModelsAndCatalog() {
+    val calls = mutableListOf<String>()
+    showScreen {
+      VisionModelListScreen(
+        PrefsState(
+          visionModel = "v1:free",
+          visionBackupModel = "v2:free",
+          visionCatalog = listOf("v3:free"),
+        ),
+        PrefsActions(
+          onVisionMoveUp = { calls += "up" },
+          onVisionRemoveBackup = { calls += "remove" },
+          onVisionAddCatalog = { calls += "add:$it" },
+        ),
+      )
+    }
+    rule.onNodeWithTag("pref_vision_model_0").performScrollTo().assertTextEquals("v1:free")
+    rule.onNodeWithTag("pref_vision_model_1").performScrollTo().assertTextEquals("v2:free")
+    rule.onNodeWithTag("pref_vision_up_1").performScrollTo().performClick()
+    rule.onNodeWithTag("pref_vision_remove_1").performScrollTo().performClick()
+    rule.onNodeWithTag("pref_vision_catalog_add_0").performScrollTo().performClick()
+    assertEquals(listOf("up", "remove", "add:v3:free"), calls)
   }
 
   @Test

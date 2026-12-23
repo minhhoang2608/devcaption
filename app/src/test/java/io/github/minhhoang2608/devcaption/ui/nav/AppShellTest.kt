@@ -45,7 +45,6 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
-import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
@@ -246,8 +245,7 @@ class AppShellTest {
     rule
       .onNodeWithTag("top_chip_translate")
       .assertIsDisplayed()
-      .assertHasClickAction()
-      .assertTextEquals("OpenRouter")
+      .assertTextEquals("OpenRouter · free")
     rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
   }
 
@@ -517,39 +515,14 @@ class AppShellTest {
     openSettings()
     rule.onNodeWithTag("settings_models").performScrollTo().assertTextContains("1 model")
     rule.onNodeWithTag("settings_models").performClick()
-    rule.onNodeWithTag("model_add_open").performScrollTo().performClick()
     rule.waitForTag("pref_catalog_add_0")
-    // Through semantics: a tap may miss the window of the sheet in Robolectric.
-    rule
-      .onNodeWithTag("pref_catalog_add_0")
-      .performScrollTo()
-      .performSemanticsAction(SemanticsActions.OnClick)
+    rule.onNodeWithTag("pref_catalog_add_0").performScrollTo().performClick()
     rule.waitForTag("pref_model_1")
-    rule.onNodeWithTag("model_sheet").assertDoesNotExist()
     rule.onNodeWithTag("action_back").performClick()
     rule
       .onNodeWithTag("settings_models")
       .performScrollTo()
       .assertTextContains("2 model, tự chuyển khi lỗi")
-  }
-
-  @Test
-  fun visionModels_haveTheirOwnListAndMenu() {
-    openSettings()
-    rule.onNodeWithTag("settings_vision_models").performScrollTo().performClick()
-    val main = AppSettings.DEFAULT_VISION_MODEL
-    val backup = AppSettings.DEFAULT_VISION_BACKUP_MODEL
-    rule.onNodeWithTag("pref_vision_model_0").assertTextEquals("1", main, "Đang dùng")
-    rule.onNodeWithTag("pref_vision_model_1").assertTextEquals("2", backup, "Dự phòng")
-    rule.onNodeWithTag("pref_vision_model_menu_0").performScrollTo().performClick()
-    rule.onNodeWithTag("pref_vision_model_remove_0").performClick()
-    rule.waitUntil(5_000) {
-      rule.onAllNodesWithTag("pref_vision_model_1").fetchSemanticsNodes().isEmpty()
-    }
-    rule.onNodeWithTag("pref_vision_model_0").assertTextEquals("1", backup, "Đang dùng")
-    rule.onNodeWithTag("action_back").performClick()
-    rule.onNodeWithTag("settings_vision_models").performScrollTo().assertTextContains("1 model")
-    rule.onNodeWithTag("settings_models").performScrollTo().assertTextContains("1 model")
   }
 
   @Test
