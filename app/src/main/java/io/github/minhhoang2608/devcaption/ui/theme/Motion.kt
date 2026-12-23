@@ -41,9 +41,6 @@ object MotionTokens {
   /** The ring around the stop button follows the microphone, which reports a level every 100 ms. */
   const val LEVEL_MS = 100
 
-  /** The favourite or copy icon pops once. */
-  const val POP_MS = 280
-
   /** The undo message rises and fades in (mockup HistoryUndo). */
   const val UNDO_MS = 200
   val UndoRise = 14.dp

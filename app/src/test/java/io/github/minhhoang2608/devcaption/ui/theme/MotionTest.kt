@@ -42,7 +42,6 @@ class MotionTest {
     assertEquals(14f, MotionTokens.ResultRise.value)
     assertEquals(1100, MotionTokens.LOADING_SWEEP_MS)
     assertEquals(260, MotionTokens.SWAP_MS)
-    assertEquals(280, MotionTokens.POP_MS)
   }
 
   @Test
