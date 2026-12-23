@@ -27,6 +27,7 @@ import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.keyStatus
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -165,6 +166,8 @@ class SettingsViewModel(
   private val modelListManager: ModelListManager,
   private val modelAvailability: ModelAvailability,
   private val packManager: OfflinePackManager,
+  /** Outlives the ViewModel so a pack download or delete is not cancelled with [viewModelScope]. */
+  private val packScope: CoroutineScope,
   private val dispatcher: CoroutineDispatcher = Dispatchers.Main,
   /** The newest live translation timing lines, oldest first. */
   private val latencyLines: () -> List<String> = { emptyList() },
@@ -455,11 +458,11 @@ class SettingsViewModel(
   }
 
   fun onDownloadPack() {
-    viewModelScope.launch(dispatcher) { packManager.download() }
+    packScope.launch(dispatcher) { packManager.download() }
   }
 
   fun onDeletePack() {
-    viewModelScope.launch(dispatcher) { packManager.delete() }
+    packScope.launch(dispatcher) { packManager.delete() }
   }
 
   private fun update(service: KeyService, block: (KeySectionState) -> KeySectionState) {
@@ -482,6 +485,7 @@ class SettingsViewModel(
           app.container.modelListManager,
           app.container.modelAvailability,
           app.container.offlinePackManager,
+          app.container.offlinePackScope,
           latencyLines = app.container.latencyLog::lines,
           clipboard = app.container.clipboard,
           readCallsToday = {
