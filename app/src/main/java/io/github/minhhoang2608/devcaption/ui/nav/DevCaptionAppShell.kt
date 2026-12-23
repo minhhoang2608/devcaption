@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -169,7 +170,7 @@ fun DevCaptionAppShell(
         FloatingTabBar(selected = currentTab, onSelect = { navController.switchTab(it) })
     },
   ) { padding ->
-    paddings.update(chrome, padding)
+    paddings.update(chrome, padding, LocalLayoutDirection.current)
     NavHost(
       navController = navController,
       startDestination = TopLevelTab.Translate.route,
