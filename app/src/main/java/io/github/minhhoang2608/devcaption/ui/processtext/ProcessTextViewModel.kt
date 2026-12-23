@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Panel shown from the text-selection menu: translate once, copy, or open in Dịch. */
+/** Floating window shown from the text-selection menu: translate once, copy, or open in Dịch. */
 class ProcessTextViewModel(
   private val engine: TranslateEngine,
   private val clipboard: Clipboard,
@@ -57,6 +57,7 @@ class ProcessTextViewModel(
   fun onCopy() {
     val result = _state.value.result ?: return
     clipboard.setText(result.text)
+    _events.trySend(ProcessTextEvent.Copied)
   }
 
   fun onOpenInApp() {

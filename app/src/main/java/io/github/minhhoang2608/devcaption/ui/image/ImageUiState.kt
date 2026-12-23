@@ -2,7 +2,6 @@ package io.github.minhhoang2608.devcaption.ui.image
 
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.UsageToday
-import io.github.minhhoang2608.devcaption.domain.image.ImageBlock
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateErrorKind
 
@@ -34,17 +33,13 @@ data class ImageUiState(
   val view: ImageView = ImageView.Layout,
   /** Picture and plan of the overlay; null until it is first shown (or while it is rebuilt). */
   val overlay: OverlayContent? = null,
-  /** Block index of the piece whose sheet is open. */
+  /** Block index of the piece the user tapped in the overlay. */
   val selectedPiece: Int? = null,
   /** The chosen image, shown while it is processed; null until decoded. */
   val picture: ImagePicture? = null,
   /** True when a vision model lays the image out; false hides that step. */
   val usesAiLayout: Boolean = false,
 ) {
-  /** The block of [selectedPiece]. */
-  val selectedBlock: ImageBlock?
-    get() = selectedPiece?.let { result?.blocks?.getOrNull(it) }
-
   /** Cancel is offered only while work is running. */
   val inProgress: Boolean
     get() =

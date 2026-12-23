@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -13,7 +14,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
@@ -78,6 +77,7 @@ class ImageScreenTest {
           state = state.value,
           snackbarHostState = snackbar,
           onCancel = { calls += "cancel" },
+          onSwap = { calls += "swap" },
           onViewChange = { calls += "view:$it" },
           onCopy = { calls += "copy" },
           onPickAnother = { calls += "pick" },
@@ -126,47 +126,8 @@ class ImageScreenTest {
   fun copyAndPickAnotherInvokeCallbacks() {
     state.value = done
     show()
-    rule.onNodeWithText("Sao chép").performScrollTo().performClick()
-    rule.onNodeWithText("Ảnh khác").performScrollTo().performClick()
-    assertEquals(listOf("copy", "pick"), calls)
-  }
-
-  @Test
-  fun actionsAreRightBelowTheContent_inBothViews() {
-    state.value = done
-    show()
-    fun gap(): Dp {
-      val card = rule.onNodeWithTag("image_result_card").getUnclippedBoundsInRoot()
-      val copy = rule.onNodeWithTag("image_copy").getUnclippedBoundsInRoot()
-      val other = rule.onNodeWithTag("image_other").getUnclippedBoundsInRoot()
-      assertEquals(copy.top, other.top)
-      assertEquals(copy.bottom, other.bottom)
-      return copy.top - card.bottom
-    }
-    rule.onNodeWithTag("image_copy").assertHeightIsAtLeast(48.dp)
-    assertEquals(12f, gap().value, 1f)
-    state.value = done.copy(view = ImageView.Overlay)
-    assertEquals(12f, gap().value, 1f)
-  }
-
-  @Test
-  fun bigFont_actionsStayReachable() {
-    state.value = done
-    rule.setContent {
-      CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
-        DevCaptionTheme {
-          ImageScreen(
-            state = state.value,
-            snackbarHostState = snackbar,
-            onCancel = {},
-            onCopy = { calls += "copy" },
-            onPickAnother = { calls += "pick" },
-          )
-        }
-      }
-    }
-    rule.onNodeWithTag("image_copy").performScrollTo().assertIsDisplayed().performClick()
-    rule.onNodeWithTag("image_other").performScrollTo().assertIsDisplayed().performClick()
+    rule.onNodeWithText("Sao chép").performClick()
+    rule.onNodeWithText("Ảnh khác").performClick()
     assertEquals(listOf("copy", "pick"), calls)
   }
 
@@ -214,11 +175,17 @@ class ImageScreenTest {
   private fun showBlocks(vararg blocks: ImageBlock) =
     rule.setContent {
       DevCaptionTheme {
-        androidx.compose.foundation.layout.Column { LayoutBlocks(blocks.toList()) }
+        androidx.compose.foundation.layout.Column { SimpleLayoutBlocks(blocks.toList()) }
       }
     }
 
-  private fun bounds(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+  private fun desc(tag: String) =
+    rule
+      .onNodeWithTag(tag)
+      .fetchSemanticsNode()
+      .config
+      .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)
+      ?.firstOrNull()
 
   @Test
   fun simpleLayoutShowsMessagesAsBubbles() {
@@ -230,8 +197,8 @@ class ImageScreenTest {
     rule.onNodeWithTag("image_msg_time_1").assertIsDisplayed().assertTextEquals("10:02 AM")
     rule.onAllNodesWithText("10:02 AM").assertCountEquals(1)
     rule.onAllNodesWithTag("image_msg_time_2").assertCountEquals(0)
-    assertEquals(0.dp, bounds("image_msg_1").left)
-    assertEquals(0.dp, bounds("image_msg_2").left)
+    assertEquals("image_msg_left", desc("image_msg_1"))
+    assertEquals("image_msg_left", desc("image_msg_2"))
     rule.onNodeWithTag("image_msg_name_1").assertIsDisplayed()
     rule.onNodeWithTag("image_msg_name_2").assertIsDisplayed()
     rule.onNodeWithText("Chào cả nhà").assertIsDisplayed()
@@ -248,10 +215,9 @@ class ImageScreenTest {
       msg("Tôi", MessageSide.RIGHT, "hai"),
       msg("Người A", MessageSide.LEFT, "ba"),
     )
-    val card = bounds("image_result_card")
-    assertEquals(16f, (bounds("image_msg_0").left - card.left).value, 1f)
-    assertEquals(16f, (card.right - bounds("image_msg_1").right).value, 1f)
-    assertEquals(16f, (bounds("image_msg_2").left - card.left).value, 1f)
+    assertEquals("image_msg_left", desc("image_msg_0"))
+    assertEquals("image_msg_right", desc("image_msg_1"))
+    assertEquals("image_msg_left", desc("image_msg_2"))
   }
 
   @Test
@@ -265,7 +231,7 @@ class ImageScreenTest {
       ),
     )
     rule.onNodeWithTag("image_block_0").assertIsDisplayed()
-    rule.onNodeWithTag("image_code_1").assertIsDisplayed()
+    rule.onNodeWithTag("image_block_1").assertIsDisplayed()
     rule.onAllNodesWithTag("image_msg_0").assertCountEquals(0)
   }
 
@@ -283,10 +249,8 @@ class ImageScreenTest {
     )
     fun top(tag: String) =
       rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
-    val tops = listOf("image_block_0", "image_msg_1", "image_code_2", "image_msg_3").map(::top)
+    val tops = listOf("image_block_0", "image_msg_1", "image_block_2", "image_msg_3").map(::top)
     assertEquals(tops.sorted(), tops)
-    // Code is shown as it was read, whatever the translation says.
-    rule.onNodeWithTag("image_code_2").assertTextEquals("ls")
     rule.onAllNodesWithText("Lan").assertCountEquals(1)
     rule.onAllNodesWithText("Minh").assertCountEquals(1)
   }

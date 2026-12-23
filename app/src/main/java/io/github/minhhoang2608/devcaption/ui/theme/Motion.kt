@@ -23,6 +23,9 @@ object MotionTokens {
   const val SUB_SCREEN_OPEN_MS = 240
   const val SUB_SCREEN_BACK_MS = 180
 
+  /** The ring around the stop button follows the microphone, which reports a level every 100 ms. */
+  const val LEVEL_MS = 100
+
   /** The result card rises and fades in. */
   const val RESULT_MS = 240
 
@@ -37,9 +40,6 @@ object MotionTokens {
   const val POP_START_SCALE = 0.6f
   const val POP_PEAK_SCALE = 1.18f
   const val POP_PEAK_MS = 168
-
-  /** The ring around the stop button follows the microphone, which reports a level every 100 ms. */
-  const val LEVEL_MS = 100
 
   /** The undo message rises and fades in (mockup HistoryUndo). */
   const val UNDO_MS = 200

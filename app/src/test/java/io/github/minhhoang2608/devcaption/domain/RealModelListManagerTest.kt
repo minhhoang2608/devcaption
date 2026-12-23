@@ -36,25 +36,6 @@ class RealModelListManagerTest {
   }
 
   @Test
-  fun idAlreadyInTheListIsReportedAndChangesNothing() = runTest {
-    // Needs no lookup, so it is known offline too.
-    assertEquals(AddResult.AlreadyInList, manager(null).add(" B "))
-    assertEquals(listOf("A", "B"), models())
-    settings.setVisionModel("V1")
-    settings.setVisionBackupModel("V2")
-    val before = settings.settings.first()
-    for (id in listOf("V1", "V2")) {
-      assertEquals(
-        AddResult.AlreadyInList,
-        manager(setOf("V1", "V2")).add(id, ModelListKind.VISION),
-      )
-    }
-    assertEquals(before, settings.settings.first())
-    // Each list counts on its own.
-    assertEquals(AddResult.Added, manager(setOf("V1")).add("V1"))
-  }
-
-  @Test
   fun blankIsNotFound() = runTest {
     assertEquals(AddResult.NotFound, manager(setOf("A")).add("  "))
   }

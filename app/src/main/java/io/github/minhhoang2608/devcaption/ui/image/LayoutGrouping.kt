@@ -2,7 +2,6 @@ package io.github.minhhoang2608.devcaption.ui.image
 
 import io.github.minhhoang2608.devcaption.domain.image.BlockType
 import io.github.minhhoang2608.devcaption.domain.image.ImageBlock
-import io.github.minhhoang2608.devcaption.domain.image.MessageSide
 
 /** What the layout view draws, in reading order. */
 sealed interface DisplayItem {
@@ -61,15 +60,9 @@ fun groupForDisplay(blocks: List<ImageBlock>): List<DisplayItem> {
   return items
 }
 
-/**
- * Palette index per sender on the left, by first appearance (cycling is left to the caller). The
- * right side has one fixed colour, so its senders take no index.
- */
+/** Palette index per sender, by first appearance (cycling is left to the caller). */
 fun senderColors(blocks: List<ImageBlock>): Map<String, Int> {
   val result = LinkedHashMap<String, Int>()
-  blocks.forEach { block ->
-    val message = block.message
-    if (message?.side == MessageSide.LEFT) result.getOrPut(message.sender) { result.size }
-  }
+  blocks.forEach { b -> b.message?.sender?.let { result.getOrPut(it) { result.size } } }
   return result
 }

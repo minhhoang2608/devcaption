@@ -29,6 +29,4 @@ Flows never use `launchApp: clearState: true`. They start with `runFlow: subflow
 
 Text on a clickable card (for example `session_item_<id>`) lives on child nodes: the card node has the resource id but no text, so `{id: session_item_2, text: …}` never matches. Give the text its own `testTag` (for example `session_title_<id>`) and select that.
 
-`arguments: {e2e_share_text: "…"}` stands in for "Share → DevCaption" and `{e2e_process_text: "…"}` for "DevCaption" in the text-selection menu, because Maestro cannot do either in another app. Ignored outside the E2E build.
-
 Flows that translate a picture (`translate-image.yaml`) tap `translate_pick_image`: in the E2E build the button opens the fixture image straight away (`e2e://image/fixture`), because Maestro cannot drive the system picker or camera. The steps "Đang đọc chữ…" … "Đang dịch…" last under a second there, so the flows do not wait for them; `ImageProcessingCardTest` covers them. `arguments: {e2e_image_scenario: "EMPTY"}` gives an image without text (`translate-image-no-text.yaml`).

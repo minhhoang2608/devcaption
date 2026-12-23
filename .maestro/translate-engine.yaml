@@ -1,8 +1,7 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# "Dịch bằng" sheet behind the source chip on Dịch: ML Kit picked → the next result comes from
-# ML Kit offline; back to OpenRouter → the normal chain. Keys are pre-filled by the E2E build. No
-# network.
+# Engine selector on Dịch (#320): ML Kit picked → results come from ML Kit offline; back to
+# OpenRouter → the normal chain. Keys are pre-filled by the E2E build. No network.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
@@ -12,22 +11,14 @@ appId: io.github.minhhoang2608.devcaption
       id: "screen_translate"
     timeout: 20000
 - assertVisible:
-    id: "top_chip_translate_label"
-    text: "OpenRouter"
-- tapOn:
     id: "top_chip_translate"
+    text: "OpenRouter · free"
 - assertVisible: "Dịch bằng"
-- assertVisible: "Hiểu ngữ cảnh IT\\. Hôm nay còn [0-9]+ lượt\\."
-- assertVisible: "Dịch ngay trên máy, không cần mạng\\."
 - tapOn:
     id: "translate_engine_mlkit"
-- extendedWaitUntil:
-    notVisible:
-      id: "translate_engine_sheet"
-    timeout: 10000
 - assertVisible:
-    id: "top_chip_translate_label"
-    text: "ML Kit"
+    id: "top_chip_translate"
+    text: "ML Kit · offline"
 - tapOn:
     id: "translate_input"
 - inputText: "The deployment failed on staging."
@@ -41,13 +32,7 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_source"
     text: "ML Kit · offline"
 - tapOn:
-    id: "top_chip_translate"
-- tapOn:
     id: "translate_engine_openrouter"
-- extendedWaitUntil:
-    notVisible:
-      id: "translate_engine_sheet"
-    timeout: 10000
 - tapOn:
     id: "translate_button"
 - extendedWaitUntil:
@@ -56,5 +41,5 @@ appId: io.github.minhhoang2608.devcaption
       text: "OpenRouter · free"
     timeout: 10000
 - assertVisible:
-    id: "top_chip_translate_label"
-    text: "OpenRouter"
+    id: "top_chip_translate"
+    text: "OpenRouter · free"

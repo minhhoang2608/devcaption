@@ -4,17 +4,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculateCentroidSize
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,28 +23,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerInputScope
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import io.github.minhhoang2608.devcaption.R
+import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.domain.image.overlay.OverlayEntry
-import kotlin.math.abs
 
 /** The picture with every translated piece drawn over its original box; zoom, pan, tap a piece. */
 @Composable
@@ -60,85 +52,50 @@ fun ImageOverlayView(
   val density = LocalDensity.current
   val measurer = rememberTextMeasurer()
   val ratio = content.width.toFloat() / content.height.toFloat()
-  Box(
-    modifier
-      .fillMaxWidth()
-      .aspectRatio(ratio)
-      .clipToBounds()
-      .onSizeChanged { view = it }
-      .pointerInput(Unit) {
-        detectZoomGestures(isZoomed = { zoom.scale > ZoomPan.MIN_SCALE }) { centroid, pan, factor ->
-          val w = size.width.toFloat()
-          val h = size.height.toFloat()
-          zoom = zoom.zoomAt(factor, centroid.x, centroid.y, w, h).panBy(pan.x, pan.y, w, h)
-        }
-      }
-      .testTag("image_overlay")
-  ) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Box(
-      Modifier.matchParentSize().graphicsLayer {
-        scaleX = zoom.scale
-        scaleY = zoom.scale
-        translationX = zoom.offsetX
-        translationY = zoom.offsetY
-      }
+      Modifier.fillMaxWidth()
+        .aspectRatio(ratio)
+        .clipToBounds()
+        .onSizeChanged { view = it }
+        .pointerInput(Unit) {
+          detectTransformGestures { centroid, pan, gestureZoom, _ ->
+            val w = size.width.toFloat()
+            val h = size.height.toFloat()
+            zoom = zoom.zoomAt(gestureZoom, centroid.x, centroid.y, w, h).panBy(pan.x, pan.y, w, h)
+          }
+        }
+        .testTag("image_overlay")
     ) {
-      val picture = content.image
-      if (picture != null) {
-        Image(
-          picture,
-          contentDescription = null,
-          contentScale = ContentScale.FillBounds,
-          modifier = Modifier.matchParentSize(),
-        )
-      } else {
-        Box(Modifier.matchParentSize().background(Color(content.fallbackArgb)))
-      }
-      if (view.width > 0) {
-        val k = view.width.toFloat() / content.width
-        content.plan.entries.forEach { entry ->
-          Piece(entry, k, density, measurer, entry.blockIndex == selectedPiece, onPieceTap)
+      Box(
+        Modifier.matchParentSize().graphicsLayer {
+          scaleX = zoom.scale
+          scaleY = zoom.scale
+          translationX = zoom.offsetX
+          translationY = zoom.offsetY
+        }
+      ) {
+        val picture = content.image
+        if (picture != null) {
+          Image(
+            picture,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.matchParentSize(),
+          )
+        } else {
+          Box(Modifier.matchParentSize().background(Color(content.fallbackArgb)))
+        }
+        if (view.width > 0) {
+          val k = view.width.toFloat() / content.width
+          content.plan.entries.forEach { entry ->
+            Piece(entry, k, density, measurer, entry.blockIndex == selectedPiece, onPieceTap)
+          }
         }
       }
     }
+    content.plan.entries.firstOrNull { it.blockIndex == selectedPiece }?.let { PiecePair(it) }
   }
-}
-
-/**
- * Like `detectTransformGestures`, but one finger on a picture that is not zoomed is left to the
- * page: otherwise a tall screenshot fills the screen and nothing below it can be reached.
- */
-private suspend fun PointerInputScope.detectZoomGestures(
-  isZoomed: () -> Boolean,
-  onGesture: (centroid: Offset, pan: Offset, zoom: Float) -> Unit,
-) = awaitEachGesture {
-  var zoom = 1f
-  var pan = Offset.Zero
-  var pastSlop = false
-  awaitFirstDown(requireUnconsumed = false)
-  do {
-    val event = awaitPointerEvent()
-    // A piece consumes the finger that lands on it, but that must not end a pinch across two
-    // pieces.
-    val canceled = event.changes.any { it.isConsumed && !it.changedToDownIgnoreConsumed() }
-    if (!canceled && (isZoomed() || event.changes.count { it.pressed } >= 2)) {
-      val zoomChange = event.calculateZoom()
-      val panChange = event.calculatePan()
-      if (!pastSlop) {
-        zoom *= zoomChange
-        pan += panChange
-        val zoomMotion = abs(1 - zoom) * event.calculateCentroidSize(useCurrent = false)
-        val slop = viewConfiguration.touchSlop
-        pastSlop = zoomMotion > slop || pan.getDistance() > slop
-      }
-      if (pastSlop) {
-        if (zoomChange != 1f || panChange != Offset.Zero) {
-          onGesture(event.calculateCentroid(useCurrent = false), panChange, zoomChange)
-        }
-        event.changes.forEach { if (it.positionChanged()) it.consume() }
-      }
-    }
-  } while (!canceled && event.changes.any { it.pressed })
 }
 
 @Composable
@@ -158,11 +115,7 @@ private fun Piece(
       .size(with(density) { (box.width * k).toDp() }, with(density) { (box.height * k).toDp() })
       .background(Color(entry.coverArgb))
       .then(if (selected) Modifier.border(2.dp, primary) else Modifier)
-      .clickable(
-        onClickLabel = stringResource(R.string.image_piece_open),
-        role = Role.Button,
-        onClick = { onTap(entry.blockIndex) },
-      )
+      .clickable { onTap(entry.blockIndex) }
       .testTag("image_piece_${entry.blockIndex}")
   ) {
     Text(
@@ -170,6 +123,30 @@ private fun Piece(
       color = Color(entry.textArgb),
       style = pieceTextStyle(fit.sizeSp),
       modifier = Modifier.testTag("image_piece_text_${entry.blockIndex}"),
+    )
+  }
+}
+
+@Composable
+private fun PiecePair(entry: OverlayEntry) {
+  Column(
+    Modifier.fillMaxWidth()
+      .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+      .padding(12.dp)
+      .testTag("image_piece_pair"),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(
+      entry.translation,
+      fontSize = 14.sp,
+      color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.testTag("image_piece_translation"),
+    )
+    Text(
+      entry.original,
+      fontSize = 12.sp,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag("image_piece_original"),
     )
   }
 }
