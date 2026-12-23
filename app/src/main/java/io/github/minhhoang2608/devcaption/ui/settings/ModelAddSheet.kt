@@ -41,7 +41,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.ModelListKind
-import io.github.minhhoang2608.devcaption.ui.components.GradientButton
+import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 
 /** "Thêm model". Open while [PrefsState.modelSheetOpen]; the view model closes it after an add. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +112,7 @@ internal fun ModelAddSheetContent(kind: ModelListKind, prefs: PrefsState, action
             .testTag("pref_model_error"),
       )
     }
-    GradientButton(
+    GradientPillButton(
       stringResource(R.string.pref_model_add),
       onClick = {
         focusManager.clearFocus()
