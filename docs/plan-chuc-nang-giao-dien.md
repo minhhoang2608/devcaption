@@ -271,9 +271,9 @@ Mockup từng màn ở `design/screens/`, ảnh tổng hợp sáng và tối ở
 
 Mockup: `TranslateEmpty`, `TranslateLoading`, `Translate`, `TranslateViEn`, `TranslateEngineSheet`, `TranslateOffline`, `TranslateNoPack`, `ProcessText`.
 
-- AC1: Một thẻ nhập chứa đủ: chiều dịch và nút ⇄, ô nhập (gợi ý "Nhập hoặc dán nội dung cần dịch"), nút xoá nhanh ✕ khi có chữ, ba icon **Dán**, **Chụp ảnh**, **Chọn ảnh**, và nút "Dịch". Chưa có chữ thì nút "Dịch" mờ và không bấm được.
+- AC1: Một thẻ nhập chứa đủ: chiều dịch và nút ⇄, ô nhập (gợi ý "Nhập hoặc dán nội dung cần dịch"), nút xoá nhanh ✕ khi có chữ, ba icon **Dán**, **Chụp ảnh**, **Chọn ảnh**, và nút "Dịch". Chưa có chữ thì nút "Dịch" mờ và không bấm được. Bấm "Dịch" thì bàn phím tự đóng để thấy trọn kết quả.
 - AC2: "Dán" chép clipboard vào ô nhập, chưa dịch. Clipboard rỗng hoặc không phải chữ thì ô nhập giữ nguyên và hiện "Clipboard không có chữ".
-- AC3: Khi chưa nhập gì, bên dưới có "Dịch gần đây" với tối đa 3 bản dịch mới nhất. Bấm một dòng thì mở lại bản gốc và bản dịch đã lưu, không gọi dịch lại. Chưa có lịch sử thì ẩn mục này.
+- AC3: Khi chưa nhập gì, bên dưới có "Dịch gần đây" với tối đa 3 bản dịch mới nhất, không lặp: các bản dịch có cùng bản gốc và cùng chiều dịch chỉ hiện bản mới nhất (tab Lịch sử vẫn giữ đủ). Bấm một dòng thì mở lại bản gốc và bản dịch đã lưu, không gọi dịch lại. Chưa có lịch sử thì ẩn mục này.
 - AC4: Đang dịch thì hiện ba vạch chờ ở chỗ kết quả. Thẻ kết quả chỉ hiện khi có kết quả, gồm nguồn dịch ("OpenRouter · free" hoặc "ML Kit · offline"), bản dịch, nút "Sao chép", icon **Yêu thích** và **Chia sẻ**. "Yêu thích" chính là yêu thích trong Lịch sử; "Chia sẻ" mở bảng chia sẻ của Android với bản dịch.
 - AC5: Bấm "Sao chép" thì nút đổi thành "Đã sao chép" trong 1,6 giây.
 - AC6: Chip nguồn dịch trên thanh trên mở bảng "Dịch bằng" từ dưới lên với "OpenRouter" ("Hiểu ngữ cảnh IT. Hôm nay còn N lượt.") và "ML Kit (offline)" ("Dịch ngay trên máy, không cần mạng."). Chọn xong thì bảng đóng và áp dụng cho lần dịch sau.
@@ -318,7 +318,7 @@ Mockup: `History`, `HistoryFavorites`, `HistorySearch`, `HistoryUndo`, `Sessions
 - AC2: Bản dịch gom theo ngày: "Hôm nay", "Hôm qua", rồi ngày cụ thể. Mỗi dòng có bản dịch, bản gốc, chiều dịch, nguồn dịch, giờ và nút yêu thích. Bấm vào thì mở lại ở tab Dịch, không gọi dịch lại.
 - AC3: Khi tìm, đoạn khớp được tô nền, kể cả khi gõ không dấu ("trien khai" tô "triển khai").
 - AC4: Vuốt ngang để xoá, hiện "Đã xoá 1 bản dịch" và "Hoàn tác" trong 5 giây; hoàn tác trả lại đúng mục, đúng trạng thái yêu thích. Với TalkBack, xoá được bằng thao tác tuỳ chỉnh của dòng.
-- AC5: Dòng phiên họp có tên, thời gian, thời lượng, "LLM N · offline M".
+- AC5: Dòng phiên họp có tên, thời gian, thời lượng, "LLM N · offline M". Phiên dưới 1 phút ghi số giây ("45 giây"), không ghi "0 phút"; quy tắc này dùng cho mọi chỗ hiện thời lượng phiên. Khi tên phiên còn là tên mặc định (đã có ngày giờ) thì dòng dưới không lặp lại thời gian, chỉ ghi thời lượng.
 - AC6: Transcript có tên phiên, ngày giờ, thời lượng, số người nói, ô "Tìm trong phiên", các câu kèm ảnh đại diện, tên và thời điểm. Icon bút mở "Đổi tên phiên", icon chia sẻ mở "Xuất transcript" với "Văn bản .txt" và "Markdown .md".
 
 #### F-27 · Bảng thuật ngữ (M6)
@@ -328,15 +328,16 @@ Mockup: `Glossary`, `GlossaryEdit`, `GlossaryCsv`, `GlossaryUndo`, `GlossaryNoRe
 - AC1: Ô tìm ghi "Tìm trong N thuật ngữ" với N là số mục thật; bộ lọc "Tất cả", "Giữ EN", "Dịch VI" kết hợp được với tìm kiếm.
 - AC2: Nút nổi "Thêm" ở góc dưới phải. Thêm và sửa bằng bảng từ dưới lên: "Thuật ngữ", "Nghĩa", hai lựa chọn "Giữ EN" / "Dịch VI" kèm ví dụ kết quả, "Ghi chú", nút "Lưu". Bàn phím mở không che ô đang nhập và nút "Lưu".
 - AC3: Nhập và xuất CSV nằm trong menu ⋮, mở bảng "Bảng thuật ngữ" với "Nhập CSV" ("Trùng thuật ngữ thì cập nhật") và "Xuất CSV" ("N thuật ngữ").
-- AC4: Xoá có "Hoàn tác" và nút "Thêm" không bị che lúc đó.
+- AC4: Xoá bằng vuốt ngang dòng như ở Lịch sử, hoặc bằng nút "Xoá thuật ngữ" ở cuối bảng sửa (không có trong bảng thêm). Dòng thuật ngữ không có icon thùng rác. Với TalkBack, xoá được bằng thao tác tuỳ chỉnh của dòng. Xoá có "Hoàn tác" và nút "Thêm" không bị che lúc đó.
 - AC5: Không tìm thấy → "Không tìm thấy thuật ngữ" và nút "Thêm “từ đang tìm”"; bấm thì mở bảng thêm đã điền sẵn từ đó.
+- AC6: Đang nhập dở trong bảng thêm hoặc sửa mà đóng bảng (Back, vuốt xuống, bấm ra ngoài) thì hiện "Chưa lưu thuật ngữ" và "Mở lại" trong 5 giây; bấm thì bảng mở lại với đúng nội dung đang nhập.
 
 #### F-28 · Cài đặt, thống kê và mã phiên bản (M6)
 
 Mockup: `Settings`, `SettingsKey`, `SettingsModels`, `SettingsOfflinePack`, `UsageStats`.
 
 - AC1: Cài đặt chia nhóm theo thứ tự: "Giao diện", "API key", "Dịch", "Phụ đề trực tiếp", "Thống kê". Mọi cài đặt của v1 vẫn còn, kể cả "Hiện thời gian dịch" và "Sao chép log thời gian dịch" (hiện dưới công tắc đó khi đang bật).
-- AC2: Cuối Cài đặt hiện tên và phiên bản đang cài dạng "DevCaption 1.0.0-rc.7 (8)", gồm `versionName` và `versionCode` đọc từ chính bản đang cài, không viết cứng. Bấm vào thì chép dòng đó và hiện "Đã sao chép".
+- AC2: Cuối Cài đặt hiện tên và phiên bản đang cài dạng "DevCaption 1.0.0-rc.7 (8) · 5cbc5f9", gồm `versionName`, `versionCode` và 7 ký tự đầu của commit đã dựng ra bản đó, đọc từ chính bản đang cài, không viết cứng. Nhờ vậy phân biệt được hai bản cùng số phiên bản. Bản dựng không có thông tin commit thì bỏ phần sau dấu "·". Bấm vào thì chép dòng đó và hiện "Đã sao chép".
 - AC3: Mỗi key một dòng, có dạng rút gọn và nhãn "Hợp lệ", "Chưa có", "Không hợp lệ" hoặc "Chưa kiểm tra". Nhãn là kết quả lần kiểm tra gần nhất, mở Cài đặt không tự gọi mạng. Bấm dòng thì mở bảng nhập key với "Kiểm tra" và "Lưu"; key đầy đủ không bao giờ hiện lại.
 - AC4: "Model dịch" và "Model xem ảnh" là màn con: danh sách đánh số theo thứ tự dùng, "Đang dùng" và "Dự phòng", menu ⋮ để "Lên trên", "Xuống dưới", "Xoá", nút "Thêm model" (từ danh sách miễn phí hoặc theo ID như v1).
 - AC5: "Gói dịch offline" là màn con, có tiến độ tải và nút xoá.
