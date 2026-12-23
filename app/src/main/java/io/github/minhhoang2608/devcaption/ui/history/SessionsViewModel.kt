@@ -10,8 +10,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -20,9 +20,9 @@ class SessionsViewModel(private val repository: SessionRepository) : ViewModel()
   private val query = MutableStateFlow("")
 
   val state: StateFlow<SessionsUiState> =
-    query
-      .flatMapLatest { q ->
-        repository.sessions(q).map { SessionsUiState(query = q, sessions = it) }
+    // The query does not wait for its results: the search field would lose fast typing.
+    combine(query, query.flatMapLatest { repository.sessions(it) }) { q, sessions ->
+        SessionsUiState(query = q, sessions = sessions)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionsUiState())
 

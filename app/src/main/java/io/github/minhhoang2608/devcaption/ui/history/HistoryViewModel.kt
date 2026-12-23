@@ -23,12 +23,15 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
   private val query = MutableStateFlow("")
   private val favoritesOnly = MutableStateFlow(false)
 
-  val state: StateFlow<HistoryUiState> =
+  private val results =
     combine(query, favoritesOnly) { q, f -> q to f }
-      .flatMapLatest { (q, f) ->
-        repository.observe(q, f).map {
-          HistoryUiState(query = q, favoritesOnly = f, items = it, nowMillis = clock.millis())
-        }
+      .flatMapLatest { (q, f) -> repository.observe(q, f) }
+      .map { it to clock.millis() }
+
+  // The query does not wait for its results: the search field would lose fast typing.
+  val state: StateFlow<HistoryUiState> =
+    combine(query, favoritesOnly, results) { q, f, (items, now) ->
+        HistoryUiState(query = q, favoritesOnly = f, items = items, nowMillis = now)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 
