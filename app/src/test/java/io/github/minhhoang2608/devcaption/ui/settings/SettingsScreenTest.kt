@@ -452,6 +452,8 @@ class SettingsScreenTest {
       val muted = (if (isDark) darkDevCaptionScheme() else lightDevCaptionScheme()).onSurfaceVariant
       for (tag in rows) {
         rule.onNodeWithTag(tag).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        val row = rule.onNodeWithTag(tag).fetchSemanticsNode()
+        val rowTop = row.positionInRoot.y
         val texts =
           rule
             .onAllNodes(
@@ -463,16 +465,26 @@ class SettingsScreenTest {
             .map { node ->
               val out = mutableListOf<TextLayoutResult>()
               node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
-              out.single()
+              node to out.single()
             }
         assertTrue("$tag has text", texts.isNotEmpty())
-        texts.forEach {
-          assertFalse("$tag is cut", it.hasVisualOverflow)
-          assertTrue("$tag longest word", it.multiParagraph.minIntrinsicWidth <= it.size.width)
+        texts.forEach { (node, layout) ->
+          // Not hasVisualOverflow: this action lays the text out again at the full available width,
+          // so it reports an overflow for every text that is narrower than its row.
+          val text = layout.multiParagraph
+          assertFalse("$tag drops lines", text.didExceedMaxLines)
+          assertTrue("$tag text height", text.height <= node.size.height + 1f)
+          assertTrue("$tag longest word", text.minIntrinsicWidth <= node.size.width)
+          val top = node.positionInRoot.y
+          assertTrue("$tag starts in its row", top >= rowTop - 1f)
+          assertTrue(
+            "$tag ends in its row",
+            top + node.size.height <= rowTop + row.size.height + 1f,
+          )
         }
         // The first text is the title; the version line is muted as a whole.
         if (texts.size > 1 || tag == "settings_version")
-          assertEquals("$tag colour", muted, texts.last().layoutInput.style.color)
+          assertEquals("$tag colour", muted, texts.last().second.layoutInput.style.color)
       }
     }
   }

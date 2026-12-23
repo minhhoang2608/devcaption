@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -298,6 +300,32 @@ class AppShellTest {
   }
 
   @Test
+  fun settingsAndItsSubScreens_startBelowTheTopBar() {
+    useFakeContainer()
+    show(windowInsets = WindowInsets(top = 24.dp))
+    rule.onNodeWithTag("action_settings").performClick()
+    fun assertStartsBelowTopBar(screen: String) {
+      rule.waitForIdle()
+      val bar = rule.onNodeWithTag("top_bar").fetchSemanticsNode().boundsInRoot
+      assertTrue("top bar has a height", bar.height > 0f)
+      // Position, not clipped bounds: the exact edge the content is laid out at.
+      assertEquals(screen, bar.bottom, topOf(screen), 0.5f)
+    }
+    assertStartsBelowTopBar("screen_settings")
+    listOf(
+        "settings_models" to "screen_settings_models",
+        "settings_pack" to "screen_settings_pack",
+        "settings_vision_models" to "screen_settings_vision_models",
+        "settings_stats" to "screen_usage_stats",
+      )
+      .forEach { (row, screen) ->
+        rule.onNodeWithTag(row).performScrollTo().performClick()
+        assertStartsBelowTopBar(screen)
+        rule.onNodeWithTag("action_back").performClick()
+      }
+  }
+
+  @Test
   fun modelAddedInTheSubScreen_isCountedInSettings() {
     openSettings()
     rule.onNodeWithTag("settings_models").performScrollTo().assertTextContains("1 model")
@@ -335,6 +363,20 @@ class AppShellTest {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     val clip = app.getSystemService(ClipboardManager::class.java).primaryClip
     assertEquals(line, clip?.getItemAt(0)?.text?.toString())
+  }
+
+  @Test
+  fun repeatedVersionTaps_doNotQueueSnackbars() {
+    openSettings()
+    rule.onNodeWithTag("settings_version").performScrollTo()
+    // The action itself: a touch would hit the snackbar, which covers the line once it shows.
+    repeat(3) {
+      rule.onNodeWithTag("settings_version").performSemanticsAction(SemanticsActions.OnClick)
+    }
+    rule.onNodeWithText("Đã sao chép").assertIsDisplayed()
+    // One short snackbar takes 4 s; three queued ones would take 12 s.
+    rule.mainClock.advanceTimeBy(6_000)
+    rule.onNodeWithText("Đã sao chép").assertDoesNotExist()
   }
 
   @Test
