@@ -4,6 +4,8 @@ import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
+import io.github.minhhoang2608.devcaption.domain.ReadinessRow
+import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 
@@ -28,6 +30,12 @@ data class LiveUiState(
   /** Calls left in the current 18/min window; null without a limiter. */
   val llmCallsLeft: Int? = null,
   val audioLevel: Float = 0f,
+  /** The rows shown before listening; empty until they are read. */
+  val readiness: List<ReadinessRow> = emptyList(),
+  /** "Phiên gần nhất"; null when no session is saved. */
+  val latestSession: SessionSummary? = null,
+  /** When the idle screen was last refreshed; decides what "Hôm nay" is. */
+  val nowMillis: Long = 0,
 ) {
   /** The shared Vietnamese caption size (16–32 sp), the same value Cài đặt edits. */
   val captionTextSizeSp: Int

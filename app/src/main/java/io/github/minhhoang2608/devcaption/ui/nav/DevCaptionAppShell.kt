@@ -43,6 +43,7 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
@@ -139,8 +140,10 @@ fun DevCaptionAppShell(
               if (currentRoute == TopLevelTab.Live.route) {
                 val listen by liveSessionController.state.collectAsState()
                 val elapsed by liveSessionController.elapsedSeconds.collectAsState()
-                Spacer(Modifier.width(8.dp))
-                LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
+                if (listen != ListenState.Idle) {
+                  Spacer(Modifier.width(8.dp))
+                  LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
+                }
               }
             }
           },

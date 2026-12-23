@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import android.Manifest
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,13 +32,22 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
+import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.ReadinessInput
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,6 +55,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -60,6 +71,7 @@ class AppShellTest {
     windowInsets: WindowInsets = WindowInsets(0.dp),
     history: FakeHistoryRepository = FakeHistoryRepository(),
     sessions: FakeSessionRepository = FakeSessionRepository(),
+    live: LiveSessionController? = null,
   ) =
     rule.setContent {
       DevCaptionTheme {
@@ -68,6 +80,7 @@ class AppShellTest {
           keyStore = InMemoryKeyStore(keys),
           historyRepository = history,
           sessionRepository = sessions,
+          liveSessionController = live ?: app().container.liveSessionController,
         )
       }
     }
@@ -90,15 +103,59 @@ class AppShellTest {
   }
 
   @Test
-  fun timerChip_showsOnLiveTabOnly() {
-    show()
+  fun timerChip_showsOnLiveTabOnly_whileListening() {
+    val live = FakeLiveSessionController(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+    show(live = live)
     rule.onNodeWithTag("live_timer").assertDoesNotExist()
     rule.onNodeWithTag("tab_live").performClick()
+    // The screen before listening has only its title and Cài đặt.
+    rule.onNodeWithTag("live_timer").assertDoesNotExist()
+    rule.runOnUiThread { live.start() }
     rule.onNodeWithTag("live_timer").assertIsDisplayed()
     rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
     rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
     rule.onNodeWithTag("tab_glossary").performClick()
     rule.onNodeWithTag("live_timer").assertDoesNotExist()
+    rule.runOnUiThread { live.stop() }
+  }
+
+  @Test
+  fun missingKeyRow_opensSettings_backReturnsToLive() {
+    useFakeContainer()
+    (app().container.readinessChecker as FakeReadinessChecker).input =
+      ReadinessInput(
+        speechSource = SpeechSource.SONIOX,
+        savedKeys = setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM),
+      )
+    show()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_ready_speech")
+    rule
+      .onNodeWithTag("live_ready_speech")
+      .performScrollTo()
+      .assertTextContains("Soniox")
+      .assertTextContains("Chưa có key")
+      .performClick()
+    rule.onNodeWithTag("screen_settings").assertExists()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("live_idle").assertIsDisplayed()
+  }
+
+  @Test
+  fun continueButton_continuesTheLatestSession() {
+    useFakeContainer()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    show()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_continue")
+    val live = app().container.liveSessionController
+    try {
+      rule.onNodeWithTag("live_continue").performScrollTo().performClick()
+      assertEquals(1L, live.continuedSessionId.value)
+      assertEquals(ListenState.Listening, live.state.value)
+    } finally {
+      live.stop()
+    }
   }
 
   @Test
@@ -519,6 +576,8 @@ class AppShellTest {
     rule.onNodeWithTag("tab_history").performClick()
     rule.onNodeWithText("zzq").assertIsDisplayed()
   }
+
+  private fun app() = ApplicationProvider.getApplicationContext<DevCaptionApp>()
 
   /** Every engine and repository of the app is a Fake: no network, no seeding in the background. */
   private fun useFakeContainer(extraTerms: Int = 0) {

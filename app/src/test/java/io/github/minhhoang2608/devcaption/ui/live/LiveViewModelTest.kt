@@ -2,11 +2,15 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
+import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.ReadinessInput
+import io.github.minhhoang2608.devcaption.domain.ReadinessReason
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
@@ -259,6 +263,122 @@ class LiveViewModelTest {
       vm.onPermissionResult(true)
       runCurrent()
       assertEquals(ListenState.Listening, vm.state.value.listen)
+      assertEquals(1, spy.starts)
+    }
+
+  private fun TestScope.idleVm(
+    readiness: FakeReadinessChecker = FakeReadinessChecker(),
+    sessions: FakeSessionRepository = FakeSessionRepository(),
+    counter: FakeUsageCounter? = null,
+  ): Pair<LiveViewModel, Spy> {
+    val spy = Spy(FakeLiveSessionController(backgroundScope))
+    return LiveViewModel(
+      spy,
+      FakeSettingsRepository(),
+      usageCounter = counter,
+      clock = clock,
+      readiness = readiness,
+      sessions = sessions,
+    ) to spy
+  }
+
+  @Test
+  fun readiness_isReadAgainWhenTheTabComesBackAndAfterASession() =
+    runTest(dispatcher) {
+      val checker = FakeReadinessChecker()
+      val counter = FakeUsageCounter(1000)
+      val (vm, _) = idleVm(checker, counter = counter)
+      runCurrent()
+      assertEquals(listOf(true, true, true), vm.state.value.readiness.map { it.ready })
+      assertEquals(1000, vm.state.value.remainingLlmCalls)
+      assertEquals(clock.millis(), vm.state.value.nowMillis)
+
+      checker.input = ReadinessInput(micGranted = false)
+      counter.record(clock.instant())
+      runCurrent()
+      assertTrue(vm.state.value.readiness[0].ready)
+      vm.onVisibilityChanged(false)
+      vm.onVisibilityChanged(true)
+      runCurrent()
+      assertEquals(ReadinessReason.MIC_PERMISSION_MISSING, vm.state.value.readiness[0].reason)
+      assertEquals(999, vm.state.value.remainingLlmCalls)
+
+      vm.onStartStop(true)
+      runCurrent()
+      checker.input = ReadinessInput(remainingCalls = 0)
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(ReadinessReason.DAILY_CAP_REACHED, vm.state.value.readiness[2].reason)
+    }
+
+  @Test
+  fun latestSession_comesFromTheRepository() =
+    runTest(dispatcher) {
+      val sessions = FakeSessionRepository.empty()
+      val (vm, _) = idleVm(sessions = sessions)
+      runCurrent()
+      assertEquals(null, vm.state.value.latestSession)
+      val id = sessions.startSession(clock.millis())
+      sessions.renameSession(id, "Sprint review API")
+      runCurrent()
+      assertEquals("Sprint review API", vm.state.value.latestSession?.title)
+      sessions.deleteSession(id)
+      runCurrent()
+      assertEquals(null, vm.state.value.latestSession)
+    }
+
+  @Test
+  fun continue_goesOnWithTheStoredSession_startBeginsANewOne() =
+    runTest(dispatcher) {
+      val (vm, spy) = idleVm()
+      runCurrent()
+      vm.onContinue(1, hasPermission = true)
+      runCurrent()
+      assertEquals(ListenState.Listening, vm.state.value.listen)
+      assertEquals(1L, spy.continuedSessionId.value)
+      assertEquals(0, spy.starts)
+      vm.onStartStop(true)
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(null, spy.continuedSessionId.value)
+      assertEquals(1, spy.starts)
+    }
+
+  @Test
+  fun continueWithoutPermission_asksFirst_thenContinuesThatSession() =
+    runTest(dispatcher) {
+      val (vm, spy) = idleVm()
+      runCurrent()
+      vm.onContinue(1, hasPermission = false)
+      runCurrent()
+      assertEquals(LiveEvent.RequestMicPermission, vm.events.first())
+      assertEquals(ListenState.Idle, vm.state.value.listen)
+      vm.onPermissionResult(true)
+      runCurrent()
+      assertEquals(1L, spy.continuedSessionId.value)
+      assertEquals(0, spy.starts)
+    }
+
+  @Test
+  fun micRow_asksForThePermission_butNeverStartsListening() =
+    runTest(dispatcher) {
+      val checker = FakeReadinessChecker(ReadinessInput(micGranted = false))
+      val (vm, spy) = idleVm(checker)
+      runCurrent()
+      vm.onFixMic()
+      runCurrent()
+      assertEquals(LiveEvent.RequestMicPermission, vm.events.first())
+      checker.input = ReadinessInput()
+      vm.onPermissionResult(true)
+      runCurrent()
+      assertEquals(ListenState.Idle, vm.state.value.listen)
+      assertEquals(0, spy.starts)
+      assertTrue(vm.state.value.readiness[0].ready)
+      // The next tap on "Bắt đầu nghe" asks and starts as before.
+      vm.onStartStop(false)
+      vm.onPermissionResult(true)
+      runCurrent()
       assertEquals(1, spy.starts)
     }
 

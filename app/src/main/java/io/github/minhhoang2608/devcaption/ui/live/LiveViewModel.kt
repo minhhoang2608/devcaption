@@ -14,6 +14,10 @@ import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
+import io.github.minhhoang2608.devcaption.domain.ReadinessChecker
+import io.github.minhhoang2608.devcaption.domain.ReadinessRow
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
@@ -27,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -49,6 +54,13 @@ private data class NetworkState(
   val offlineReason: LiveWarning?,
 )
 
+/** What only the screen before listening shows. */
+private data class IdleInfo(
+  val readiness: List<ReadinessRow> = emptyList(),
+  val latestSession: SessionSummary? = null,
+  val nowMillis: Long = 0,
+)
+
 class LiveViewModel(
   private val controller: LiveSessionController,
   settings: SettingsRepository,
@@ -56,10 +68,16 @@ class LiveViewModel(
   usageCounter: UsageCounter? = null,
   clock: Clock = Clock.systemUTC(),
   rateLimiter: RateLimiter? = null,
+  private val readiness: ReadinessChecker? = null,
+  sessions: SessionRepository? = null,
 ) : ViewModel() {
   private val settingsRepository = settings
   private val micDenied = MutableStateFlow(false)
   private val tabVisible = MutableStateFlow(true)
+  private val idleRefreshes = MutableStateFlow(0)
+
+  /** What a granted microphone permission starts. */
+  private var onMicGranted: () -> Unit = controller::start
   private val _events = Channel<LiveEvent>(Channel.BUFFERED)
   val events = _events.receiveAsFlow()
 
@@ -102,7 +120,7 @@ class LiveViewModel(
       )
     }
 
-  /** Refreshed on start, after each caption batch and when the daily cap changes. */
+  /** Refreshed with the idle screen, after each caption batch and when the daily cap changes. */
   @OptIn(ExperimentalCoroutinesApi::class)
   private val remaining: Flow<Int?> =
     if (usageCounter == null) {
@@ -113,6 +131,7 @@ class LiveViewModel(
           controller.captions.map {},
           settings.settings.map {},
           controller.state.map {},
+          idleRefreshes.map {},
         )
         .mapLatest { usageCounter.usage(clock.instant()).remaining }
     }
@@ -124,6 +143,16 @@ class LiveViewModel(
     combine(remaining.onStart { emit(null) }, windowLeft.onStart { emit(null) }) { daily, window ->
       daily to window
     }
+
+  private val idle =
+    combine(
+        readiness?.rows ?: flowOf(emptyList<ReadinessRow>()),
+        sessions?.latestSession ?: flowOf<SessionSummary?>(null),
+        idleRefreshes,
+      ) { rows, latest, _ ->
+        IdleInfo(rows, latest, clock.millis())
+      }
+      .onStart { emit(IdleInfo()) }
 
   val state: StateFlow<LiveUiState> =
     combine(withSettings, network, controller.selfSpeaking, speakerDirectory.speakers, meters) {
@@ -144,24 +173,59 @@ class LiveViewModel(
           selfSpeaking = self,
         )
       }
+      .combine(idle) { ui, info ->
+        ui.copy(
+          readiness = info.readiness,
+          latestSession = info.latestSession,
+          nowMillis = info.nowMillis,
+        )
+      }
       .stateIn(viewModelScope, SharingStarted.Eagerly, LiveUiState())
+
+  init {
+    // A session that just ended used calls, so the rows are read again.
+    viewModelScope.launch {
+      controller.state.filter { it == ListenState.Idle }.collect { refreshIdle() }
+    }
+  }
+
+  private fun refreshIdle() {
+    readiness?.refresh()
+    idleRefreshes.update { it + 1 }
+  }
 
   fun onStartStop(hasPermission: Boolean) {
     when (controller.state.value) {
       ListenState.Listening,
       ListenState.Paused -> controller.stop()
-      ListenState.Idle ->
-        if (hasPermission) controller.start() else _events.trySend(LiveEvent.RequestMicPermission)
+      ListenState.Idle -> withMic(hasPermission) { controller.start() }
     }
+  }
+
+  /** "Nghe tiếp": goes on with the stored session [sessionId]. */
+  fun onContinue(sessionId: Long, hasPermission: Boolean) =
+    withMic(hasPermission) { controller.continueSession(sessionId) }
+
+  /** The microphone row: only asks for the permission, listening does not start. */
+  fun onFixMic() = requestMic {}
+
+  private fun withMic(hasPermission: Boolean, listen: () -> Unit) {
+    if (hasPermission) listen() else requestMic(listen)
+  }
+
+  private fun requestMic(granted: () -> Unit) {
+    onMicGranted = granted
+    _events.trySend(LiveEvent.RequestMicPermission)
   }
 
   fun onPermissionResult(granted: Boolean) {
     if (granted) {
       micDenied.value = false
-      controller.start()
+      onMicGranted()
     } else {
       micDenied.value = true
     }
+    refreshIdle()
   }
 
   /** On resume: a grant made in system settings clears the explanation; never auto-starts. */
@@ -190,6 +254,7 @@ class LiveViewModel(
 
   fun onVisibilityChanged(visible: Boolean) {
     tabVisible.value = visible
+    if (visible) refreshIdle()
   }
 
   companion object {
@@ -202,6 +267,8 @@ class LiveViewModel(
           container.usageCounter,
           container.clock,
           container.rateLimiter,
+          container.readinessChecker,
+          container.sessionRepository,
         )
       }
     }

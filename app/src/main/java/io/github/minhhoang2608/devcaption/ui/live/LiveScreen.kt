@@ -52,6 +52,7 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
+import io.github.minhhoang2608.devcaption.domain.ReadinessFix
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
@@ -95,6 +96,13 @@ fun LiveRoute(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     state = state,
     onStartStop = { vm.onStartStop(context.hasMicPermission()) },
     onOpenSettings = onOpenSettings,
+    onContinue = { vm.onContinue(it, context.hasMicPermission()) },
+    onFix = { fix ->
+      when (fix) {
+        ReadinessFix.MicPermission -> vm.onFixMic()
+        is ReadinessFix.KeyScreen -> onOpenSettings()
+      }
+    },
     onSelfSpeaking = vm::onSelfSpeaking,
     onSpeakerEdited = vm::onSpeakerEdited,
     // Read only inside the level bar, so a new level recomposes the bar alone.
@@ -122,6 +130,8 @@ fun LiveScreen(
   onSelfSpeaking: (Boolean) -> Unit = {},
   onSpeakerEdited: (Int, String, Boolean) -> Unit = { _, _, _ -> },
   audioLevel: () -> Float = { 0f },
+  onContinue: (Long) -> Unit = {},
+  onFix: (ReadinessFix) -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
   editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
@@ -145,97 +155,122 @@ fun LiveScreen(
         modifier = Modifier.testTag("live_reconnect_bar"),
       )
     }
-    Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-      if (state.micDenied) {
-        Column(Modifier.fillMaxWidth().testTag("live_mic_denied")) {
-          Text(
-            stringResource(R.string.live_mic_title),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-          )
-          Spacer(Modifier.height(8.dp))
-          Text(
-            stringResource(R.string.live_mic_body),
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Spacer(Modifier.height(16.dp))
-          PillButton(
-            stringResource(R.string.live_open_system_settings),
-            MaterialTheme.colorScheme.primary,
-            onOpenSystemSettings,
-            Modifier.testTag("live_open_system_settings"),
-          )
-        }
-      } else {
-        Box(Modifier.weight(1f).fillMaxWidth().testTag("live_captions_slot")) {
-          CaptionList(
-            state.captions,
-            state.captionSizeViSp,
-            state.captionSizeEnSp,
-            speakers = state.speakers,
-            showLatency = state.showLatency,
-            onSpeakerClick = { editing = it },
-          )
-        }
-        if (state.showLevel) {
-          LevelBar(audioLevel)
-          Spacer(Modifier.height(8.dp))
-        }
-        if (state.showStat) {
-          Row(
-            Modifier.fillMaxWidth()
-              .testTag("live_stat")
-              .clip(RoundedCornerShape(8.dp))
-              .background(MaterialTheme.colorScheme.surfaceVariant)
-              .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            if (state.showSonioxLabel) {
-              Text(
-                stringResource(R.string.live_using_soniox),
-                modifier = Modifier.testTag("live_soniox_label"),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-              )
-            } else {
-              Text(
-                stringResource(R.string.live_engine_deepgram),
-                modifier = Modifier.testTag("live_engine_label"),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-              )
-            }
-            if (state.showOfflineLabel) {
-              Text(
-                offlineText(state.offlineReason),
-                modifier = Modifier.testTag("live_offline_label"),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-              )
-            } else if (state.showRemainingLlm) {
-              Text(
-                stringResource(R.string.live_llm_remaining, state.remainingLlmCalls ?: 0),
-                modifier = Modifier.testTag("live_llm_remaining"),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-              )
-            }
-          }
-          Spacer(Modifier.height(8.dp))
-        }
-        if (state.showSelfSpeakingButton) {
-          SelfSpeakingButton(held = state.showSelfSpeakingStatus, onHold = onSelfSpeaking)
-          Spacer(Modifier.height(6.dp))
-        }
-        val idle = state.listen == ListenState.Idle
+    if (state.listen == ListenState.Idle && !state.micDenied) {
+      LiveIdleScreen(state, onStartStop, onFix, onContinue, Modifier.weight(1f))
+    } else {
+      ListeningContent(
+        state,
+        onStop = onStartStop,
+        onOpenSystemSettings = onOpenSystemSettings,
+        onSelfSpeaking = onSelfSpeaking,
+        onSpeakerClick = { editing = it },
+        audioLevel = audioLevel,
+        modifier = Modifier.weight(1f),
+      )
+    }
+  }
+}
+
+/** The captions and the controls while listening, or the missing microphone permission. */
+@Composable
+private fun ListeningContent(
+  state: LiveUiState,
+  onStop: () -> Unit,
+  onOpenSystemSettings: () -> Unit,
+  onSelfSpeaking: (Boolean) -> Unit,
+  onSpeakerClick: (Int) -> Unit,
+  audioLevel: () -> Float,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+    if (state.micDenied) {
+      Column(Modifier.fillMaxWidth().testTag("live_mic_denied")) {
+        Text(
+          stringResource(R.string.live_mic_title),
+          fontSize = 17.sp,
+          fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+          stringResource(R.string.live_mic_body),
+          fontSize = 14.sp,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
         PillButton(
-          stringResource(if (idle) R.string.live_start else R.string.live_stop),
-          if (idle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-          onStartStop,
-          Modifier.testTag("live_start_stop"),
+          stringResource(R.string.live_open_system_settings),
+          MaterialTheme.colorScheme.primary,
+          onOpenSystemSettings,
+          Modifier.testTag("live_open_system_settings"),
         )
       }
+    } else {
+      Box(Modifier.weight(1f).fillMaxWidth().testTag("live_captions_slot")) {
+        CaptionList(
+          state.captions,
+          state.captionSizeViSp,
+          state.captionSizeEnSp,
+          speakers = state.speakers,
+          showLatency = state.showLatency,
+          onSpeakerClick = onSpeakerClick,
+        )
+      }
+      if (state.showLevel) {
+        LevelBar(audioLevel)
+        Spacer(Modifier.height(8.dp))
+      }
+      if (state.showStat) {
+        Row(
+          Modifier.fillMaxWidth()
+            .testTag("live_stat")
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          if (state.showSonioxLabel) {
+            Text(
+              stringResource(R.string.live_using_soniox),
+              modifier = Modifier.testTag("live_soniox_label"),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          } else {
+            Text(
+              stringResource(R.string.live_engine_deepgram),
+              modifier = Modifier.testTag("live_engine_label"),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
+          if (state.showOfflineLabel) {
+            Text(
+              offlineText(state.offlineReason),
+              modifier = Modifier.testTag("live_offline_label"),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          } else if (state.showRemainingLlm) {
+            Text(
+              stringResource(R.string.live_llm_remaining, state.remainingLlmCalls ?: 0),
+              modifier = Modifier.testTag("live_llm_remaining"),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
+        }
+        Spacer(Modifier.height(8.dp))
+      }
+      if (state.showSelfSpeakingButton) {
+        SelfSpeakingButton(held = state.showSelfSpeakingStatus, onHold = onSelfSpeaking)
+        Spacer(Modifier.height(6.dp))
+      }
+      PillButton(
+        stringResource(R.string.live_stop),
+        MaterialTheme.colorScheme.onSurface,
+        onStop,
+        Modifier.testTag("live_start_stop"),
+      )
     }
   }
 }
