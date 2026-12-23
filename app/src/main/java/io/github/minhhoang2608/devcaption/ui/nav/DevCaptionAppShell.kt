@@ -117,7 +117,7 @@ fun DevCaptionAppShell(
   }
   val paddings = remember { ShellPaddings() }
   val topBarChips = remember { mutableStateMapOf<String, String>() }
-  // Taps on the source chip; one is dropped while the key guide covers Dịch.
+  // Taps on the source chip; one is dropped while the key entry covers Dịch.
   val engineSheetRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
   // By back stack entry: the old image screen is still leaving when the next one opens.
   val imageBars = remember { mutableStateMapOf<String, ImageTopBar>() }
@@ -235,7 +235,7 @@ fun DevCaptionAppShell(
     ) {
       composable(TopLevelTab.Translate.route) { entry ->
         ShellPage(TopLevelTab.Translate.route, paddings) {
-          KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
+          KeyGate(setOf(KeyService.OPENROUTER), keyStore) {
             val handle = entry.savedStateHandle
             val pickRequested by handle.getStateFlow(PICK_IMAGE_KEY, false).collectAsState()
             TranslateRoute(
@@ -251,7 +251,8 @@ fun DevCaptionAppShell(
       }
       composable(TopLevelTab.Live.route) {
         ShellPage(TopLevelTab.Live.route, paddings, listening) {
-          KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
+          // Without an OpenRouter key the captions are translated offline.
+          KeyGate(setOf(KeyService.DEEPGRAM), keyStore) {
             LiveRoute(
               onOpenSettings = openSettings,
               onOpenSession = { navController.navigate(transcriptRoute(it)) },

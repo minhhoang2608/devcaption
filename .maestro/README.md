@@ -10,8 +10,8 @@ maestro test .maestro             # all flows, as CI's e2e.yml does
 ```
 
 `subflows/save-keys.yaml` saves dummy OpenRouter and Deepgram keys through Cài đặt. Flows that need the
-Dịch or Trực tiếp screens run it right after `launchApp`, because those screens show the no-key guide
-until the keys exist. It lives in a subfolder so `maestro test .maestro` does not run it on its own.
+Dịch or Trực tiếp screens run it right after `launchApp`, because those screens ask for the missing key
+until it exists. It lives in a subfolder so `maestro test .maestro` does not run it on its own.
 
 Stopping a live session that has captions opens the "Đã lưu phiên" sheet over the screen. Wait for a caption before stopping, so the sheet always comes, then run `subflows/close-saved-sheet.yaml`.
 
