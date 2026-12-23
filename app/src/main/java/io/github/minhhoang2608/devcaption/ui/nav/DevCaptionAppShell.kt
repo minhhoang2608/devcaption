@@ -235,7 +235,7 @@ fun DevCaptionAppShell(
     ) {
       composable(TopLevelTab.Translate.route) { entry ->
         ShellPage(TopLevelTab.Translate.route, paddings) {
-          KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
+          KeyGate(setOf(KeyService.OPENROUTER), keyStore) {
             val handle = entry.savedStateHandle
             val pickRequested by handle.getStateFlow(PICK_IMAGE_KEY, false).collectAsState()
             TranslateRoute(
@@ -251,7 +251,8 @@ fun DevCaptionAppShell(
       }
       composable(TopLevelTab.Live.route) {
         ShellPage(TopLevelTab.Live.route, paddings, listening) {
-          KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
+          // Without an OpenRouter key the captions are translated offline.
+          KeyGate(setOf(KeyService.DEEPGRAM), keyStore) {
             LiveRoute(
               onOpenSettings = openSettings,
               onOpenSession = { navController.navigate(transcriptRoute(it)) },

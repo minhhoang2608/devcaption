@@ -1,0 +1,44 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Each missing key is typed on the tab that needs it; the tab then opens.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible:
+      id: "screen_no_key"
+    timeout: 20000
+- assertVisible: "Thêm API key OpenRouter để dịch hay hơn"
+- assertVisible: "Mở trang OpenRouter"
+- assertNotVisible:
+    id: "screen_translate"
+- tapOn:
+    id: "key_entry_input"
+- inputText: "sk-test-abcd"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "key_entry_save"
+- tapOn:
+    id: "key_entry_save"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 10000
+- assertNotVisible:
+    id: "screen_no_key"
+- tapOn:
+    id: "tab_live"
+- assertVisible: "Thêm API key Deepgram để bắt đầu nghe"
+- assertVisible: "Mở trang Deepgram"
+- tapOn:
+    id: "key_entry_input"
+- inputText: "sk-test-efgh"
+# Enter runs the field's Done action, which saves too.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Bắt đầu nghe"
+    timeout: 10000
+- assertNotVisible:
+    id: "screen_no_key"
