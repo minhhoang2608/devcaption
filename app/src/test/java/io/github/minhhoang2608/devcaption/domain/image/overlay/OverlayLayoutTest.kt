@@ -157,6 +157,29 @@ class OverlayLayoutTest {
   }
 
   @Test
+  fun grownCoversWithTallLinesNeverOverlapEachOther() {
+    val plan =
+      OverlayPlan.build(
+        tr(
+          block(1, "a", "Một bản dịch dài hơn hộp ban đầu rất nhiều", TextBox(10, 10, 60, 46)),
+          block(2, "b", "Một bản dịch khác cũng dài", TextBox(70, 10, 120, 46)),
+          block(3, "c", "Một bản dịch nữa cũng khá dài", TextBox(10, 54, 60, 90)),
+        ),
+        Flat(),
+        mono10,
+      )
+    val placed = OverlayLayout.place(plan, 1f, mono10)
+    val covered = placed.filter { it.covered }
+    for (p in covered) {
+      covered.filter { it !== p }.forEach { assertFalse(overlap(p.rect, it.rect)) }
+      plan.entries
+        .filter { it !== p.entry && !it.unchanged }
+        .forEach { assertFalse(overlap(p.rect, it.coverBox)) }
+      plan.obstacles.filter { it != p.entry.box }.forEach { assertFalse(overlap(p.rect, it)) }
+    }
+  }
+
+  @Test
   fun coverColourSampledOutsidePaddedBox() {
     val src =
       object : PixelSource {

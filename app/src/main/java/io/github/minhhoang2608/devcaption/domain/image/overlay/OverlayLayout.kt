@@ -40,9 +40,12 @@ object OverlayLayout {
         result += PlacedPiece(e, e.box, null, false)
         continue
       }
-      val obstacles = plan.obstacles.toMutableList().also { it.remove(e.box) } + placed
+      // Glyph boxes plus the covers other blocks have or will have: a cover never touches either.
+      val otherCovers = plan.entries.filter { it !== e && !it.unchanged }.map { it.coverBox }
+      val obstacles =
+        plan.obstacles.toMutableList().also { it.remove(e.box) } + otherCovers + placed
       // Prefer a full translation: grow right, down, up before settling for a cut one.
-      var rect = e.coverBox
+      var rect = clip(e.coverBox, e.box, otherCovers + placed)
       var fit = fitIn(e, rect)?.takeIf { !it.truncated }
       if (fit == null) {
         for (step in 0..2) {
@@ -60,6 +63,23 @@ object OverlayLayout {
       }
     }
     return result
+  }
+
+  /** Cuts [r] back (never past [keep]) so it no longer overlaps any of [others]. */
+  private fun clip(r: TextBox, keep: TextBox, others: List<TextBox>): TextBox {
+    var out = r
+    for (o in others) {
+      if (!(o.left < out.right && o.right > out.left && o.top < out.bottom && o.bottom > out.top)) {
+        continue
+      }
+      val options = ArrayList<TextBox>()
+      if (o.right <= keep.left) options += out.copy(left = maxOf(out.left, o.right))
+      if (o.left >= keep.right) options += out.copy(right = minOf(out.right, o.left))
+      if (o.bottom <= keep.top) options += out.copy(top = maxOf(out.top, o.bottom))
+      if (o.top >= keep.bottom) options += out.copy(bottom = minOf(out.bottom, o.top))
+      out = options.maxByOrNull { it.width.toLong() * it.height } ?: out
+    }
+    return out
   }
 
   /** Step 0 grows right, 1 down, 2 up, each up to the nearest obstacle or the image edge. */
