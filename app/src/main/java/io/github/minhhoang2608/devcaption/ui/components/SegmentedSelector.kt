@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -43,7 +44,8 @@ private val ThumbRadius = 22.dp
 
 /**
  * The two or three equal parts with a sliding thumb from the design. [label] names the group for
- * TalkBack. The parts grow with the font size instead of cutting their text.
+ * TalkBack. The parts grow with the font size instead of cutting their text. The default
+ * [containerColor] is for a selector inside a card; on the app background use `surface`.
  */
 @Composable
 fun <T> SegmentedSelector(
@@ -52,6 +54,7 @@ fun <T> SegmentedSelector(
   selected: T,
   onSelect: (T) -> Unit,
   modifier: Modifier = Modifier,
+  containerColor: Color = LocalDevCaptionColors.current.codeBg,
 ) {
   val colors = LocalDevCaptionColors.current
   val scheme = MaterialTheme.colorScheme
@@ -65,7 +68,7 @@ fun <T> SegmentedSelector(
   Row(
     modifier
       .fillMaxWidth()
-      .background(colors.codeBg, RoundedCornerShape(26.dp))
+      .background(containerColor, RoundedCornerShape(26.dp))
       .padding(4.dp)
       .height(IntrinsicSize.Min)
       .drawBehind {

@@ -35,11 +35,24 @@ data class ImageUiState(
   val overlay: OverlayContent? = null,
   /** Block index of the piece the user tapped in the overlay. */
   val selectedPiece: Int? = null,
+  /** The chosen image, shown while it is processed; null until decoded. */
+  val picture: ImagePicture? = null,
+  /** True when a vision model lays the image out; false hides that step. */
+  val usesAiLayout: Boolean = false,
 ) {
   /** Cancel is offered only while work is running. */
   val inProgress: Boolean
     get() =
       step == ImageStep.Reading || step == ImageStep.Layouting || step == ImageStep.Translating
+
+  /** The steps this image goes through, in order. */
+  val processingSteps: List<ImageStep>
+    get() =
+      listOfNotNull(
+        ImageStep.Reading,
+        ImageStep.Layouting.takeIf { usesAiLayout || step == ImageStep.Layouting },
+        ImageStep.Translating,
+      )
 }
 
 /** One-off things the screen reacts to. */
