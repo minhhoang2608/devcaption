@@ -506,7 +506,12 @@ class AppShellTest {
     assertTrue("Dịch did not scroll", before < start)
     rule.onNodeWithTag("action_settings").performClick()
     rule.onNodeWithTag("translate_input").assertDoesNotExist()
+    // Checked while the screen fades in. Without a touch screen (the mode of this test) Compose
+    // then
+    // focuses the first control and scrolls to it, which is not what is tested here.
+    rule.mainClock.autoAdvance = false
     rule.onNodeWithTag("action_back").performClick()
+    repeat(6) { rule.mainClock.advanceTimeByFrame() }
     assertEquals(before, topOf("translate_input"), 0.5f)
   }
 
