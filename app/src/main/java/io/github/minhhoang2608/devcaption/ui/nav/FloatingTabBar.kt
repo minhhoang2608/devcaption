@@ -1,10 +1,13 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,7 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,6 +34,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
+import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
+import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
+
+private val TabGap = 2.dp
+private val PillRadius = 22.dp
 
 /** Floating rounded bottom bar with the four top-level tabs (design README § Thành phần chung). */
 @Composable
@@ -37,39 +49,60 @@ fun FloatingTabBar(
   modifier: Modifier = Modifier,
 ) {
   val extra = LocalDevCaptionColors.current
-  Row(
+  val scheme = MaterialTheme.colorScheme
+  val position =
+    animateFloatAsState(
+      selected.ordinal.toFloat(),
+      LocalMotion.current.move(MotionTokens.SELECT_MS),
+      label = "tab pill",
+    )
+  Box(
     modifier
       .navigationBarsPadding()
       .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
       .fillMaxWidth()
       .background(extra.surface, RoundedCornerShape(28.dp))
-      .padding(6.dp),
-    horizontalArrangement = Arrangement.spacedBy(2.dp),
+      .padding(6.dp)
   ) {
+    // The pill is as wide as one tab. It is drawn once and its layer slides.
+    Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(TabGap)) {
+      Box(
+        Modifier.weight(1f)
+          .fillMaxHeight()
+          .graphicsLayer { translationX = position.value * (size.width + TabGap.toPx()) }
+          .testTag("tab_pill")
+          .drawWithCache {
+            val (start, end) = cssGradientLine(100f, size)
+            val brush =
+              Brush.linearGradient(
+                listOf(scheme.primaryContainer, extra.containerAlt),
+                start = start,
+                end = end,
+              )
+            onDrawBehind { drawRoundRect(brush, cornerRadius = CornerRadius(PillRadius.toPx())) }
+          }
+      )
+      repeat(TopLevelTab.entries.size - 1) { Spacer(Modifier.weight(1f)) }
+    }
+    Tabs(selected, onSelect)
+  }
+}
+
+@Composable
+private fun Tabs(selected: TopLevelTab, onSelect: (TopLevelTab) -> Unit) {
+  val scheme = MaterialTheme.colorScheme
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TabGap)) {
     TopLevelTab.entries.forEach { tab ->
       val isSelected = tab == selected
-      val shape = RoundedCornerShape(22.dp)
-      val pill =
-        if (isSelected)
-          Modifier.background(
-            Brush.linearGradient(
-              listOf(MaterialTheme.colorScheme.primaryContainer, extra.containerAlt)
-            ),
-            shape,
-          )
-        else Modifier
       Box(
         Modifier.weight(1f)
           .height(56.dp)
-          .clip(shape)
-          .then(pill)
+          .clip(RoundedCornerShape(PillRadius))
           .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) })
           .testTag(tab.testTag),
         contentAlignment = Alignment.Center,
       ) {
-        val color =
-          if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-          else MaterialTheme.colorScheme.onSurfaceVariant
+        val color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Icon(painterResource(tab.icon), contentDescription = null, Modifier.size(24.dp), color)
           Text(

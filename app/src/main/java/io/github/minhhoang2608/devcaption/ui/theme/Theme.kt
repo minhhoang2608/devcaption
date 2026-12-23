@@ -213,7 +213,10 @@ fun Modifier.devCaptionBackground(): Modifier {
 @Composable
 fun DevCaptionTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
   val extra = if (darkTheme) darkDevCaptionColors() else lightDevCaptionColors()
-  CompositionLocalProvider(LocalDevCaptionColors provides extra) {
+  CompositionLocalProvider(
+    LocalDevCaptionColors provides extra,
+    LocalMotion provides rememberSystemMotion(),
+  ) {
     MaterialTheme(
       colorScheme = if (darkTheme) darkDevCaptionScheme() else lightDevCaptionScheme(),
       typography = DevCaptionTypography,
