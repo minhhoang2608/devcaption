@@ -130,17 +130,21 @@ fun ImageScreen(
           .fillMaxWidth()
           .verticalScroll(rememberScrollState())
           .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement =
+          Arrangement.spacedBy(
+            12.dp,
+            if (state.step == ImageStep.NoText) Alignment.CenterVertically else Alignment.Top,
+          ),
       ) {
         when (state.step) {
-          ImageStep.Reading -> Progress(R.string.image_reading, onCancel)
-          ImageStep.Layouting -> Progress(R.string.image_layouting, onCancel)
-          ImageStep.Translating -> Progress(R.string.image_translating, onCancel)
+          ImageStep.Reading,
+          ImageStep.Layouting,
+          ImageStep.Translating -> ImageProcessingCard(state, onCancel)
           ImageStep.Done ->
             state.result?.let {
               Result(state, it, onSwap, onViewChange, onPieceTap, onCopy, onPickAnother)
             }
-          ImageStep.NoText -> Message(R.string.image_no_text, "image_no_text", onPickAnother)
+          ImageStep.NoText -> ImageNoText(onPickAnother)
           ImageStep.OpenFailed ->
             Message(R.string.image_open_failed, "image_open_failed", onPickAnother)
           ImageStep.Failed ->
@@ -154,23 +158,6 @@ fun ImageScreen(
       state.usage?.let { UsageBar(it, Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }
     }
   }
-}
-
-@Composable
-private fun Progress(text: Int, onCancel: () -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().testTag("image_progress"),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
-  }
-  ActionPill(
-    stringResource(R.string.image_cancel),
-    "image_cancel",
-    Modifier.clickable(role = Role.Button, onClick = onCancel),
-  )
 }
 
 @Composable

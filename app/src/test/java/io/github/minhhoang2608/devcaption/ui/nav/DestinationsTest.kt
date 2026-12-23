@@ -28,7 +28,8 @@ class DestinationsTest {
 
   @Test
   fun shellChrome_settingsStatsImage_showBackNoTabBar() {
-    for (route in listOf(SETTINGS_ROUTE, STATS_ROUTE, IMAGE_ROUTE)) {
+    for (route in
+      listOf(SETTINGS_ROUTE, IMAGE_ROUTE) + SettingsSubScreen.entries.map { it.route }) {
       val c = shellChrome(route)
       assertEquals(false, c.showTabBar)
       assertEquals(true, c.showBack)

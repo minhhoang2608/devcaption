@@ -97,6 +97,58 @@ class GlossaryViewModelTest {
     }
 
   @Test
+  fun addFromNoResult_prefillsTheTerm_andSaves() =
+    runTest(dispatcher) {
+      collect()
+      search("foobar")
+      vm.onEvent(GlossaryEvent.AddTermClicked(vm.state.value.noResultQuery!!))
+      runCurrent()
+      assertEquals(EditorState(term = "foobar"), vm.state.value.editor)
+      vm.onEvent(GlossaryEvent.Save)
+      advanceUntilIdle()
+      assertNull(vm.state.value.editor)
+      assertNull(vm.state.value.noResultQuery)
+      assertEquals(listOf("foobar"), vm.state.value.entries.map { it.term })
+    }
+
+  @Test
+  fun addFromNoResult_underTranslateVi_savesAnEntryTheFilterShows() =
+    runTest(dispatcher) {
+      collect()
+      vm.onEvent(GlossaryEvent.FilterChanged(GlossaryFilter.TRANSLATE_VI))
+      search("foobar")
+      vm.onEvent(GlossaryEvent.AddTermClicked(vm.state.value.noResultQuery!!))
+      runCurrent()
+      assertEquals(EditorState(term = "foobar", keepEnglish = false), vm.state.value.editor)
+      vm.onEvent(GlossaryEvent.Save)
+      advanceUntilIdle()
+      assertEquals(GlossaryFilter.TRANSLATE_VI, vm.state.value.filter)
+      assertEquals(listOf("foobar"), vm.state.value.entries.map { it.term })
+      assertNull(vm.state.value.noResultQuery)
+    }
+
+  @Test
+  fun addClicked_preselectsTheKindOfTheFilter() =
+    runTest(dispatcher) {
+      collect()
+      val kinds =
+        GlossaryFilter.entries.associateWith {
+          vm.onEvent(GlossaryEvent.FilterChanged(it))
+          vm.onEvent(GlossaryEvent.AddClicked)
+          runCurrent()
+          vm.state.value.editor?.keepEnglish
+        }
+      assertEquals(
+        mapOf(
+          GlossaryFilter.ALL to true,
+          GlossaryFilter.KEEP_EN to true,
+          GlossaryFilter.TRANSLATE_VI to false,
+        ),
+        kinds,
+      )
+    }
+
+  @Test
   fun save_newEntry_isStoredAndEditorCloses() =
     runTest(dispatcher) {
       collect()

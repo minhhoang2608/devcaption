@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.translate
 
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +12,8 @@ data class IncomingText(
   val text: String,
   val autoTranslate: Boolean,
   val preset: TranslateResult? = null,
+  /** A saved translation opened from Lịch sử: shown as it is, never translated again. */
+  val saved: HistoryItem? = null,
 )
 
 /**
@@ -25,6 +28,12 @@ class IncomingTextBus {
 
   fun publish(text: String, autoTranslate: Boolean, preset: TranslateResult? = null) {
     synchronized(this) { _pending.value = IncomingText(nextId++, text, autoTranslate, preset) }
+  }
+
+  fun publishSaved(item: HistoryItem) {
+    synchronized(this) {
+      _pending.value = IncomingText(nextId++, item.source, autoTranslate = false, saved = item)
+    }
   }
 
   /** Clears the pending item only if it is still [id], so a newer item is never lost. */

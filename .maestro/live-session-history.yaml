@@ -1,6 +1,6 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# A live session is recorded, shows up in Lịch sử > Phiên, can be renamed, and survives a restart.
+# A live session is recorded, shows up in Lịch sử > Phiên họp, can be renamed, and survives a restart.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
