@@ -240,7 +240,6 @@ fun DevCaptionAppShell(
             onCsvSheetDismiss = { glossaryCsvOpen = false },
           )
         }
-        ShellPage(TopLevelTab.Glossary.route, paddings) { GlossaryRoute() }
       }
       composable(TopLevelTab.History.route) {
         ShellPage(TopLevelTab.History.route, paddings) {
