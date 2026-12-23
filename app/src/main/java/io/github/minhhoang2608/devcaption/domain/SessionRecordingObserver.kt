@@ -2,8 +2,12 @@ package io.github.minhhoang2608.devcaption.domain
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -23,6 +27,16 @@ class SessionRecordingObserver(
   private val scope: CoroutineScope,
 ) {
   private var started = false
+
+  // Never makes the recorder wait for a slow reader; only the newest stop matters.
+  private val _savedSessions =
+    MutableSharedFlow<Long>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  /**
+   * The id of a session each time it has been stopped and its duration is stored. A session without
+   * any caption is left out.
+   */
+  val savedSessions: SharedFlow<Long> = _savedSessions.asSharedFlow()
 
   fun start() {
     if (started) return
@@ -60,7 +74,11 @@ class SessionRecordingObserver(
         } else if (now == ListenState.Idle && previous != ListenState.Idle) {
           observing?.cancel()
           observing = null
-          recorder?.stop()
+          recorder?.let {
+            it.stop()
+            val saved = sessions.session(it.sessionId).first()
+            if (saved != null && saved.segments.isNotEmpty()) _savedSessions.tryEmit(it.sessionId)
+          }
         }
         previous = now
       }

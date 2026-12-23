@@ -58,6 +58,7 @@ class SessionListTest {
   @Test
   fun rendersFixtureCard() {
     show()
+    rule.onNodeWithText("Tìm, gõ không dấu cũng được").assertIsDisplayed()
     rule.onNodeWithText("Sprint planning").assertIsDisplayed()
     rule.onNodeWithText("09:00", substring = true).assertIsDisplayed()
     rule.onNodeWithText("25 phút", substring = true).assertIsDisplayed()
@@ -183,7 +184,8 @@ class SessionListTest {
     show()
     val root = rule.onRoot().getUnclippedBoundsInRoot()
     val search = rule.onNodeWithTag("sessions_search").getUnclippedBoundsInRoot()
-    assertEquals(14.dp, search.left - root.left)
+    assertEquals(16.dp, search.left - root.left)
+    assertEquals(16.dp, root.right - search.right)
     assertEquals(12.dp, search.top - root.top)
     val row = rule.onNodeWithTag("session_item_1").getUnclippedBoundsInRoot()
     assertEquals(root.left, row.left)
