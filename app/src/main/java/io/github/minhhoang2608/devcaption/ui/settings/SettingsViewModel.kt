@@ -16,6 +16,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyStatus
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
+import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.PackState
@@ -27,10 +28,13 @@ import io.github.minhhoang2608.devcaption.domain.keyStatus
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -64,6 +68,7 @@ data class KeySectionState(
 enum class ModelAddError {
   NotFound,
   Unverified,
+  AlreadyInList,
 }
 
 /** Preferences and offline-pack sections of Cài đặt. */
@@ -74,10 +79,14 @@ data class PrefsState(
   /** `:free` models from OpenRouter that are not selected yet. */
   val catalogModels: List<String> = emptyList(),
   val unavailable: Set<String> = emptySet(),
+  /** "Thêm model" is open; [modelIdInput] and [modelAddError] belong to it. */
+  val modelSheetOpen: Boolean = false,
   val modelIdInput: String = "",
   val modelAddError: ModelAddError? = null,
   val captionViSp: Int = AppSettings().captionSizeViSp,
   val captionEnSp: Int = AppSettings().captionSizeEnSp,
+  /** The stored cap; [dailyCapInput] is what the field shows while the user types. */
+  val dailyCap: Int = AppSettings().dailyCap,
   val dailyCapInput: String = "",
   val dailyCapError: Boolean = false,
   val offlineOnly: Boolean = false,
@@ -92,16 +101,32 @@ data class PrefsState(
   val visionBackupModel: String? = null,
   /** Free vision models from the catalog that are not selected yet. */
   val visionCatalog: List<String> = emptyList(),
-)
+) {
+  /** The saved models of [kind] in try order. */
+  fun models(kind: ModelListKind): List<String> =
+    when (kind) {
+      ModelListKind.TRANSLATE -> selectedModels
+      ModelListKind.VISION -> listOfNotNull(visionModel, visionBackupModel)
+    }
+
+  /** The free models that can be added to [kind]. */
+  fun catalog(kind: ModelListKind): List<String> =
+    when (kind) {
+      ModelListKind.TRANSLATE -> catalogModels
+      ModelListKind.VISION -> visionCatalog
+    }
+}
 
 /** Callbacks of the preferences sections. */
 class PrefsActions(
   val onThemeMode: (ThemeMode) -> Unit = {},
   val onModelIdInput: (String) -> Unit = {},
-  val onAddTypedModel: () -> Unit = {},
-  val onAddCatalogModel: (String) -> Unit = {},
-  val onMoveModel: (String, Boolean) -> Unit = { _, _ -> },
-  val onRemoveModel: (String) -> Unit = {},
+  /** Opens (true) or closes "Thêm model". */
+  val onModelSheet: (Boolean) -> Unit = {},
+  val onAddTypedModel: (ModelListKind) -> Unit = {},
+  val onAddCatalogModel: (String, ModelListKind) -> Unit = { _, _ -> },
+  val onMoveModel: (String, Boolean, ModelListKind) -> Unit = { _, _, _ -> },
+  val onRemoveModel: (String, ModelListKind) -> Unit = { _, _ -> },
   val onCaptionSize: (Int) -> Unit = {},
   val onDailyCapInput: (String) -> Unit = {},
   val onOfflineOnly: (Boolean) -> Unit = {},
@@ -111,16 +136,21 @@ class PrefsActions(
   val onDownloadPack: () -> Unit = {},
   val onDeletePack: () -> Unit = {},
   val onVisionAi: (Boolean) -> Unit = {},
-  val onVisionMoveUp: () -> Unit = {},
-  val onVisionRemoveBackup: () -> Unit = {},
-  val onVisionAddCatalog: (String) -> Unit = {},
 )
 
 data class SettingsUiState(
   val keys: Map<KeyService, KeySectionState> =
     SETTINGS_KEY_SERVICES.associateWith { KeySectionState() },
   val prefs: PrefsState = PrefsState(),
+  /** LLM calls of the current UTC day; null until they are read. */
+  val callsToday: Int? = null,
+  /** "DevCaption 1.0.0-rc.7 (8)", from the installed build. */
+  val versionLine: String = "",
 )
+
+sealed interface SettingsEvent {
+  data object VersionCopied : SettingsEvent
+}
 
 /** Dot as thousands separator: 1000 → "1.000". */
 fun formatDailyCap(cap: Int): String =
@@ -139,9 +169,14 @@ class SettingsViewModel(
   /** The newest live translation timing lines, oldest first. */
   private val latencyLines: () -> List<String> = { emptyList() },
   private val clipboard: Clipboard = Clipboard {},
+  private val readCallsToday: suspend () -> Int? = { null },
+  private val versionLine: String = "",
 ) : ViewModel() {
-  private val _state = MutableStateFlow(SettingsUiState())
+  private val _state = MutableStateFlow(SettingsUiState(versionLine = versionLine))
   val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+  private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
+  val events = _events.receiveAsFlow()
 
   private var cachedModels: List<String> = emptyList()
   private var cachedVisionModels: List<String> = emptyList()
@@ -168,6 +203,7 @@ class SettingsViewModel(
                   selectedModels = s.models,
                   captionViSp = s.captionSizeViSp,
                   captionEnSp = s.captionSizeEnSp,
+                  dailyCap = s.dailyCap,
                   dailyCapInput =
                     if (typed == s.dailyCap) p.dailyCapInput else formatDailyCap(s.dailyCap),
                   dailyCapError = if (typed == s.dailyCap) p.dailyCapError else false,
@@ -239,6 +275,9 @@ class SettingsViewModel(
 
   fun onInputChange(service: KeyService, text: String) = update(service) { it.copy(input = text) }
 
+  /** Forgets what was typed and the last error, so the sheet of a key opens clean. */
+  fun onKeySheetClosed(service: KeyService) = update(service) { it.copy(input = "", result = null) }
+
   fun onSave(service: KeyService) {
     val key = _state.value.keys[service]?.input?.trim().orEmpty()
     if (key.isEmpty()) return
@@ -291,44 +330,62 @@ class SettingsViewModel(
     _state.update { it.copy(prefs = it.prefs.copy(modelIdInput = text, modelAddError = null)) }
   }
 
-  fun onAddTypedModel() {
-    val id = _state.value.prefs.modelIdInput.trim()
-    if (id.isEmpty()) return
-    addModel(id, typed = true)
-  }
+  private var addJob: Job? = null
 
-  fun onAddCatalogModel(id: String) = addModel(id, typed = false)
-
-  private fun addModel(id: String, typed: Boolean) {
-    viewModelScope.launch(dispatcher) {
-      val result =
-        try {
-          modelListManager.add(id)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          AddResult.Unverified
-        }
-      _state.update { cur ->
-        val p = cur.prefs
-        val next =
-          when (result) {
-            AddResult.Added ->
-              p.copy(modelAddError = null, modelIdInput = if (typed) "" else p.modelIdInput)
-            AddResult.NotFound -> p.copy(modelAddError = ModelAddError.NotFound)
-            AddResult.Unverified -> p.copy(modelAddError = ModelAddError.Unverified)
-          }
-        cur.copy(prefs = next)
-      }
+  /** Opens or closes "Thêm model", always clean. Closing it drops an add that still waits. */
+  fun onModelSheet(open: Boolean) {
+    addJob?.cancel()
+    _state.update {
+      it.copy(prefs = it.prefs.copy(modelSheetOpen = open, modelIdInput = "", modelAddError = null))
     }
   }
 
-  fun onMoveModel(id: String, up: Boolean) {
-    viewModelScope.launch(dispatcher) { settingsRepository.moveModel(id, up) }
+  fun onAddTypedModel(kind: ModelListKind = ModelListKind.TRANSLATE) =
+    addModel(_state.value.prefs.modelIdInput.trim(), kind)
+
+  fun onAddCatalogModel(id: String, kind: ModelListKind = ModelListKind.TRANSLATE) =
+    addModel(id, kind)
+
+  /** Closes the sheet when the model was added; otherwise it stays open with the reason. */
+  private fun addModel(id: String, kind: ModelListKind) {
+    // Not while the sheet slides out: a second tap would hit the row that moved up.
+    if (id.isEmpty() || !_state.value.prefs.modelSheetOpen || addJob?.isActive == true) return
+    _state.update { it.copy(prefs = it.prefs.copy(modelAddError = null)) }
+    addJob =
+      viewModelScope.launch(dispatcher) {
+        val result =
+          try {
+            modelListManager.add(id, kind)
+          } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            AddResult.Unverified
+          }
+        val error =
+          when (result) {
+            AddResult.Added -> null
+            AddResult.AlreadyInList -> ModelAddError.AlreadyInList
+            AddResult.NotFound -> ModelAddError.NotFound
+            AddResult.Unverified -> ModelAddError.Unverified
+          }
+        _state.update {
+          val p = it.prefs
+          it.copy(
+            prefs =
+              if (error == null)
+                p.copy(modelSheetOpen = false, modelIdInput = "", modelAddError = null)
+              else p.copy(modelAddError = error)
+          )
+        }
+      }
   }
 
-  fun onRemoveModel(id: String) {
-    viewModelScope.launch(dispatcher) { settingsRepository.removeModel(id) }
+  fun onMoveModel(id: String, up: Boolean, kind: ModelListKind = ModelListKind.TRANSLATE) {
+    viewModelScope.launch(dispatcher) { modelListManager.move(id, up, kind) }
+  }
+
+  fun onRemoveModel(id: String, kind: ModelListKind = ModelListKind.TRANSLATE) {
+    viewModelScope.launch(dispatcher) { modelListManager.remove(id, kind) }
   }
 
   fun onThemeMode(mode: ThemeMode) {
@@ -366,6 +423,25 @@ class SettingsViewModel(
     _state.update { it.copy(prefs = it.prefs.copy(latencyCopiedLines = lines.size)) }
   }
 
+  fun refreshCallsToday() {
+    viewModelScope.launch(dispatcher) {
+      val calls =
+        try {
+          readCallsToday()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          null
+        }
+      _state.update { it.copy(callsToday = calls) }
+    }
+  }
+
+  fun onCopyVersion() {
+    clipboard.setText(versionLine)
+    _events.trySend(SettingsEvent.VersionCopied)
+  }
+
   fun onSpeechSource(source: SpeechSource) {
     viewModelScope.launch(dispatcher) { settingsRepository.setSpeechSource(source) }
   }
@@ -376,21 +452,6 @@ class SettingsViewModel(
         if (on) VisionAiConsent.ALLOWED else VisionAiConsent.DENIED
       )
     }
-  }
-
-  /** The backup becomes the main vision model (the two swap). */
-  fun onVisionMoveUp() {
-    val backup = _state.value.prefs.visionBackupModel ?: return
-    viewModelScope.launch(dispatcher) { settingsRepository.setVisionModel(backup) }
-  }
-
-  fun onVisionRemoveBackup() {
-    viewModelScope.launch(dispatcher) { settingsRepository.setVisionBackupModel(null) }
-  }
-
-  /** Fills or replaces the backup; the main model is never replaced from the catalog. */
-  fun onVisionAddCatalog(id: String) {
-    viewModelScope.launch(dispatcher) { settingsRepository.setVisionBackupModel(id) }
   }
 
   fun onDownloadPack() {
@@ -423,6 +484,10 @@ class SettingsViewModel(
           app.container.offlinePackManager,
           latencyLines = app.container.latencyLog::lines,
           clipboard = app.container.clipboard,
+          readCallsToday = {
+            app.container.usageCounter.usage(app.container.clock.instant()).calls
+          },
+          versionLine = appVersionLine(app.resources, app.container.appVersionInfo),
         )
       }
     }

@@ -1,0 +1,31 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# The EMPTY scenario opens an image without text.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+      e2e_image_scenario: "EMPTY"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "translate_pick_image"
+- extendedWaitUntil:
+    visible:
+      id: "image_consent_deny"
+    timeout: 10000
+- tapOn:
+    id: "image_consent_deny"
+- extendedWaitUntil:
+    visible:
+      id: "image_no_text"
+    timeout: 10000
+- assertVisible: "Không tìm thấy chữ trong ảnh."
+- assertVisible: "Thử ảnh rõ hơn hoặc chụp gần hơn."
+- assertVisible: "Chọn ảnh khác"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "translate_input"

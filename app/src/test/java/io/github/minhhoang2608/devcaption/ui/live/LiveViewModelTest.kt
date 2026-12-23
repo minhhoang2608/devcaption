@@ -2,19 +2,27 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
+import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.ReadinessInput
+import io.github.minhhoang2608.devcaption.domain.ReadinessReason
+import io.github.minhhoang2608.devcaption.domain.SessionRecorder
+import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
+import io.github.minhhoang2608.devcaption.domain.virtualClock
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -218,7 +226,7 @@ class LiveViewModelTest {
       advanceTimeBy(3100)
       runCurrent()
       assertEquals(ListenState.Listening, vm.state.value.listen)
-      assertEquals("● 00:03", vm.state.value.timerLabel)
+      assertEquals("00:03", vm.state.value.timerLabel)
       vm.onStartStop(true)
       runCurrent()
       assertEquals(ListenState.Idle, vm.state.value.listen)
@@ -259,6 +267,264 @@ class LiveViewModelTest {
       vm.onPermissionResult(true)
       runCurrent()
       assertEquals(ListenState.Listening, vm.state.value.listen)
+      assertEquals(1, spy.starts)
+    }
+
+  private fun TestScope.idleVm(
+    readiness: FakeReadinessChecker = FakeReadinessChecker(),
+    sessions: FakeSessionRepository = FakeSessionRepository(),
+    counter: FakeUsageCounter? = null,
+  ): Pair<LiveViewModel, Spy> {
+    val spy = Spy(FakeLiveSessionController(backgroundScope))
+    return LiveViewModel(
+      spy,
+      FakeSettingsRepository(),
+      usageCounter = counter,
+      clock = clock,
+      readiness = readiness,
+      sessions = sessions,
+    ) to spy
+  }
+
+  @Test
+  fun readiness_isReadAgainWhenTheTabComesBackAndAfterASession() =
+    runTest(dispatcher) {
+      val checker = FakeReadinessChecker()
+      val counter = FakeUsageCounter(1000)
+      val (vm, _) = idleVm(checker, counter = counter)
+      runCurrent()
+      assertEquals(listOf(true, true, true), vm.state.value.readiness.map { it.ready })
+      assertEquals(1000, vm.state.value.remainingLlmCalls)
+      assertEquals(clock.millis(), vm.state.value.nowMillis)
+
+      checker.input = ReadinessInput(micGranted = false)
+      counter.record(clock.instant())
+      runCurrent()
+      assertTrue(vm.state.value.readiness[0].ready)
+      vm.onVisibilityChanged(false)
+      vm.onVisibilityChanged(true)
+      runCurrent()
+      assertEquals(ReadinessReason.MIC_PERMISSION_MISSING, vm.state.value.readiness[0].reason)
+      assertEquals(999, vm.state.value.remainingLlmCalls)
+
+      vm.onStartStop(true)
+      runCurrent()
+      checker.input = ReadinessInput(remainingCalls = 0)
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(ReadinessReason.DAILY_CAP_REACHED, vm.state.value.readiness[2].reason)
+    }
+
+  @Test
+  fun latestSession_comesFromTheRepository() =
+    runTest(dispatcher) {
+      val sessions = FakeSessionRepository.empty()
+      val (vm, _) = idleVm(sessions = sessions)
+      runCurrent()
+      assertEquals(null, vm.state.value.latestSession)
+      val id = sessions.startSession(clock.millis())
+      sessions.renameSession(id, "Sprint review API")
+      runCurrent()
+      assertEquals("Sprint review API", vm.state.value.latestSession?.title)
+      sessions.deleteSession(id)
+      runCurrent()
+      assertEquals(null, vm.state.value.latestSession)
+    }
+
+  @Test
+  fun continue_goesOnWithTheStoredSession_startBeginsANewOne() =
+    runTest(dispatcher) {
+      val (vm, spy) = idleVm()
+      runCurrent()
+      vm.onContinue(1, hasPermission = true)
+      runCurrent()
+      assertEquals(ListenState.Listening, vm.state.value.listen)
+      assertEquals(1L, spy.continuedSessionId.value)
+      assertEquals(0, spy.starts)
+      vm.onStartStop(true)
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(null, spy.continuedSessionId.value)
+      assertEquals(1, spy.starts)
+    }
+
+  @Test
+  fun continueWithoutPermission_asksFirst_thenContinuesThatSession() =
+    runTest(dispatcher) {
+      val (vm, spy) = idleVm()
+      runCurrent()
+      vm.onContinue(1, hasPermission = false)
+      runCurrent()
+      assertEquals(LiveEvent.RequestMicPermission, vm.events.first())
+      assertEquals(ListenState.Idle, vm.state.value.listen)
+      vm.onPermissionResult(true)
+      runCurrent()
+      assertEquals(1L, spy.continuedSessionId.value)
+      assertEquals(0, spy.starts)
+    }
+
+  /** The ViewModel together with the real recording, as in the app; nothing is stored yet. */
+  private fun TestScope.recordingVm(repo: FakeSessionRepository): Pair<LiveViewModel, Spy> {
+    val spy = Spy(FakeLiveSessionController(backgroundScope))
+    val observer =
+      SessionRecordingObserver(
+        spy.state,
+        spy.allCaptions,
+        spy.sessionNumber,
+        spy.continuedSessionId,
+        repo,
+        { SessionRecorder(repo, virtualClock()) { "Phiên mới" } },
+        backgroundScope,
+      )
+    observer.start()
+    val vm =
+      LiveViewModel(
+        spy,
+        FakeSettingsRepository(),
+        clock = clock,
+        sessions = repo,
+        savedSessions = observer.savedSessions,
+      )
+    runCurrent()
+    return vm to spy
+  }
+
+  private fun TestScope.listenAndStop(vm: LiveViewModel, ms: Long) {
+    vm.onStartStop(true)
+    runCurrent()
+    advanceTimeBy(ms)
+    vm.onStartStop(true)
+    runCurrent()
+  }
+
+  @Test
+  fun stopWithCaptions_opensTheSavedSheet_withItsDurationAndSpeakers() =
+    runTest(dispatcher) {
+      val repo = FakeSessionRepository.empty()
+      val (vm, _) = recordingVm(repo)
+      assertFalse(vm.state.value.showSavedSession)
+      listenAndStop(vm, 125_500)
+      assertTrue(vm.state.value.showSavedSession)
+      val saved = vm.state.value.savedSession!!
+      assertEquals(125, saved.durationSec)
+      assertEquals(2, saved.speakerCount)
+      assertEquals("Phiên mới", saved.title)
+    }
+
+  @Test
+  fun stopWithoutCaptions_showsNoSheet() =
+    runTest(dispatcher) {
+      val repo = FakeSessionRepository.empty()
+      val (vm, _) = recordingVm(repo)
+      listenAndStop(vm, 1_500)
+      assertEquals(1, repo.sessions("").first().size)
+      assertEquals(null, vm.state.value.savedSession)
+    }
+
+  @Test
+  fun savedSheet_renamesTheStoredSession_andClosingKeepsIt() =
+    runTest(dispatcher) {
+      val repo = FakeSessionRepository.empty()
+      val (vm, _) = recordingVm(repo)
+      listenAndStop(vm, 5_500)
+      val id = vm.state.value.savedSession!!.id
+      vm.onRenameSession(id, "   ")
+      runCurrent()
+      assertEquals("Phiên mới", repo.session(id).first()!!.summary.title)
+      vm.onRenameSession(id, " Họp API ")
+      runCurrent()
+      assertEquals("Họp API", vm.state.value.savedSession?.title)
+      vm.onSavedSessionClosed()
+      runCurrent()
+      assertFalse(vm.state.value.showSavedSession)
+      val stored = repo.session(id).first()!!
+      assertEquals("Họp API", stored.summary.title)
+      assertEquals(2, stored.segments.size)
+      assertEquals("Họp API", vm.state.value.latestSession?.title)
+    }
+
+  @Test
+  fun savedSheet_continue_closesIt_andGoesOnWithThatSession() =
+    runTest(dispatcher) {
+      val repo = FakeSessionRepository.empty()
+      val (vm, spy) = recordingVm(repo)
+      listenAndStop(vm, 5_500)
+      val id = vm.state.value.savedSession!!.id
+      vm.onContinue(id, hasPermission = true)
+      runCurrent()
+      assertEquals(id, spy.continuedSessionId.value)
+      assertEquals(ListenState.Listening, vm.state.value.listen)
+      assertEquals(null, vm.state.value.savedSession)
+      vm.onStartStop(true)
+      runCurrent()
+      // The session has its earlier captions, so stopping shows it again.
+      assertEquals(id, vm.state.value.savedSession?.id)
+      assertEquals(1, repo.sessions("").first().size)
+    }
+
+  @Test
+  fun newSession_neverBringsBackTheSheetOfTheOldOne() =
+    runTest(dispatcher) {
+      val saved = MutableSharedFlow<Long>()
+      val spy = Spy(FakeLiveSessionController(backgroundScope))
+      val vm =
+        LiveViewModel(
+          spy,
+          FakeSettingsRepository(),
+          clock = clock,
+          sessions = FakeSessionRepository(),
+          savedSessions = saved,
+        )
+      runCurrent()
+      saved.emit(1)
+      runCurrent()
+      assertEquals(1L, vm.state.value.savedSession?.id)
+      vm.onStartStop(true)
+      runCurrent()
+      // Reported late, when listening goes on already.
+      saved.emit(1)
+      runCurrent()
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(ListenState.Idle, vm.state.value.listen)
+      assertEquals(null, vm.state.value.savedSession)
+    }
+
+  @Test
+  fun speechError_isNotCoveredByTheSavedSheet() =
+    runTest(dispatcher) {
+      val (vm, spy) = recordingVm(FakeSessionRepository.empty())
+      vm.onStartStop(true)
+      advanceTimeBy(5_500)
+      fake(spy)
+        .failSpeech(
+          SpeechUnavailable(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.OutOfCredit)
+        )
+      runCurrent()
+      assertTrue(vm.state.value.showSpeechError)
+      assertFalse(vm.state.value.showSavedSession)
+    }
+
+  @Test
+  fun micRow_asksForThePermission_butNeverStartsListening() =
+    runTest(dispatcher) {
+      val checker = FakeReadinessChecker(ReadinessInput(micGranted = false))
+      val (vm, spy) = idleVm(checker)
+      runCurrent()
+      vm.onFixMic()
+      runCurrent()
+      assertEquals(LiveEvent.RequestMicPermission, vm.events.first())
+      checker.input = ReadinessInput()
+      vm.onPermissionResult(true)
+      runCurrent()
+      assertEquals(ListenState.Idle, vm.state.value.listen)
+      assertEquals(0, spy.starts)
+      assertTrue(vm.state.value.readiness[0].ready)
+      // The next tap on "Bắt đầu nghe" asks and starts as before.
+      vm.onStartStop(false)
+      vm.onPermissionResult(true)
+      runCurrent()
       assertEquals(1, spy.starts)
     }
 

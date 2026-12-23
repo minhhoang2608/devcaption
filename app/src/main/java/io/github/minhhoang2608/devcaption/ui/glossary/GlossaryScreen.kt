@@ -3,23 +3,17 @@ package io.github.minhhoang2608.devcaption.ui.glossary
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -27,23 +21,32 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 
 @Composable
-fun GlossaryRoute(onTopBarChip: (String) -> Unit = {}, modifier: Modifier = Modifier) {
+fun GlossaryRoute(
+  modifier: Modifier = Modifier,
+  csvSheetOpen: Boolean = false,
+  onCsvSheetDismiss: () -> Unit = {},
+) {
   val app = LocalContext.current.applicationContext as DevCaptionApp
   val vm: GlossaryViewModel = viewModel(factory = GlossaryViewModel.factory(app.container))
   val state = vm.state.collectAsStateWithLifecycle().value
@@ -51,8 +54,6 @@ fun GlossaryRoute(onTopBarChip: (String) -> Unit = {}, modifier: Modifier = Modi
   val undoLabel = stringResource(R.string.glossary_undo)
   val deletedFormat = stringResource(R.string.glossary_deleted, "%s")
   val context = LocalContext.current
-  val countChip = stringResource(R.string.glossary_count_chip, state.totalCount)
-  LaunchedEffect(countChip) { onTopBarChip(countChip) }
   LaunchedEffect(vm) {
     vm.effects.collect { effect ->
       when (effect) {
@@ -92,6 +93,8 @@ fun GlossaryRoute(onTopBarChip: (String) -> Unit = {}, modifier: Modifier = Modi
     snackbarHostState,
     vm::onEvent,
     modifier,
+    csvSheetOpen = csvSheetOpen,
+    onCsvSheetDismiss = onCsvSheetDismiss,
     onImportClick = {
       importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))
     },
@@ -111,90 +114,107 @@ fun GlossaryScreen(
   snackbarHostState: SnackbarHostState,
   onEvent: (GlossaryEvent) -> Unit,
   modifier: Modifier = Modifier,
+  csvSheetOpen: Boolean = false,
+  onCsvSheetDismiss: () -> Unit = {},
   onImportClick: () -> Unit = {},
   onExportClick: () -> Unit = {},
 ) {
-  Box(modifier = modifier.fillMaxSize().testTag("screen_glossary")) {
+  val noResultQuery = state.noResultQuery
+  var snackbarHeight by remember { mutableIntStateOf(0) }
+  Box(modifier = modifier.fillMaxSize().testTag("screen_glossary").imePadding()) {
     Column(modifier = Modifier.fillMaxSize()) {
-      OutlinedTextField(
-        value = state.query,
-        onValueChange = { onEvent(GlossaryEvent.QueryChanged(it)) },
-        placeholder = { Text(stringResource(R.string.glossary_search_hint)) },
-        singleLine = true,
-        shape = RoundedCornerShape(10.dp),
-        modifier =
-          Modifier.fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)
-            .testTag("glossary_search"),
+      GlossarySearchField(
+        query = state.query,
+        totalCount = state.totalCount,
+        onQueryChange = { onEvent(GlossaryEvent.QueryChanged(it)) },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
       )
-      if (state.entries.isEmpty()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-          Text(
-            stringResource(R.string.glossary_empty),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier =
-              Modifier.padding(horizontal = 14.dp, vertical = 16.dp).testTag("glossary_empty"),
-          )
-        }
-      } else {
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-          // No item key: a restored (undone) row must appear in place, not above the scroll anchor.
-          items(state.entries) { entry ->
-            GlossaryRow(
-              entry = entry,
-              onEdit = { onEvent(GlossaryEvent.EditClicked(entry)) },
-              onDelete = { onEvent(GlossaryEvent.Delete(entry)) },
-              modifier = Modifier.testTag("glossary_row_${entry.id}"),
-            )
-          }
-        }
+      // Without a match the design has no filters, but one that hides the matches must stay.
+      if (noResultQuery == null || state.filter != GlossaryFilter.ALL) {
+        GlossaryFilterChips(state.filter, { onEvent(GlossaryEvent.FilterChanged(it)) })
       }
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        GlossaryActionPill(
-          stringResource(R.string.glossary_add),
-          { onEvent(GlossaryEvent.AddClicked) },
-          "glossary_add",
-          Modifier.weight(1f),
+      if (noResultQuery != null) {
+        GlossaryNoResult(
+          query = noResultQuery,
+          onAdd = { onEvent(GlossaryEvent.AddTermClicked(noResultQuery)) },
+          modifier =
+            Modifier.weight(1f)
+              .padding(bottom = with(LocalDensity.current) { snackbarHeight.toDp() }),
         )
-        GlossaryActionPill(
-          stringResource(R.string.glossary_import),
-          onImportClick,
-          "glossary_import",
-          Modifier.weight(1f),
-        )
-        GlossaryActionPill(
-          stringResource(R.string.glossary_export),
-          onExportClick,
-          "glossary_export",
-          Modifier.weight(1f),
-        )
+      } else {
+        GlossaryList(state.entries, onEvent, Modifier.weight(1f).fillMaxWidth())
       }
     }
-    SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+    // The snackbar is below the button in the same column, so it pushes the button up.
+    Column(
+      modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 14.dp),
+      horizontalAlignment = Alignment.End,
+    ) {
+      if (noResultQuery == null) {
+        GlossaryGradientButton(
+          stringResource(R.string.glossary_add),
+          { onEvent(GlossaryEvent.AddClicked) },
+          Modifier.padding(horizontal = 16.dp)
+            .shadow(6.dp, PillShape)
+            .heightIn(min = 56.dp)
+            .testTag("glossary_add"),
+        )
+      }
+      SnackbarHost(
+        snackbarHostState,
+        modifier = Modifier.fillMaxWidth().onSizeChanged { snackbarHeight = it.height },
+      ) {
+        GlossarySnackbar(it)
+      }
+    }
     state.editor?.let { GlossaryEditorSheet(it, onEvent) }
+    if (csvSheetOpen) {
+      GlossaryCsvSheet(
+        totalCount = state.totalCount,
+        onImport = {
+          onCsvSheetDismiss()
+          onImportClick()
+        },
+        onExport = {
+          onCsvSheetDismiss()
+          onExportClick()
+        },
+        onDismiss = onCsvSheetDismiss,
+      )
+    }
   }
 }
 
 @Composable
-private fun GlossaryActionPill(
-  label: String,
-  onClick: () -> Unit,
-  tag: String,
+private fun GlossaryList(
+  entries: List<GlossaryEntry>,
+  onEvent: (GlossaryEvent) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  OutlinedButton(
-    onClick = onClick,
-    modifier = modifier.heightIn(min = 48.dp).testTag(tag),
-    shape = RoundedCornerShape(50),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    colors =
-      ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-    contentPadding = PaddingValues(horizontal = 10.dp),
+  LazyColumn(
+    modifier = modifier.testTag("glossary_list"),
+    // The last row can be scrolled clear of the floating button.
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp),
   ) {
-    Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    if (entries.isEmpty()) {
+      item {
+        Text(
+          stringResource(R.string.glossary_empty),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(vertical = 16.dp).testTag("glossary_empty"),
+        )
+      }
+    }
+    // No item key: a restored (undone) row must appear in place, not above the scroll anchor.
+    itemsIndexed(entries) { index, entry ->
+      GlossaryRow(
+        entry = entry,
+        onEdit = { onEvent(GlossaryEvent.EditClicked(entry)) },
+        onDelete = { onEvent(GlossaryEvent.Delete(entry)) },
+        isFirst = index == 0,
+        isLast = index == entries.lastIndex,
+        modifier = Modifier.testTag("glossary_row_${entry.id}"),
+      )
+    }
   }
 }

@@ -15,21 +15,30 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 20000
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "■ Dừng nghe"
+- assertVisible: "Dừng nghe"
 # The captions of the first run are gone.
 - assertNotVisible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
 - tapOn:
     id: "live_start_stop"
+- runFlow: subflows/close-saved-sheet.yaml
 - tapOn:
     id: "tab_history"
 - tapOn:
     id: "history_tab_sessions"
+# Row 1 is the seeded session, rows 2 and 3 are the two runs above.
 - extendedWaitUntil:
     visible:
-      id: "session_item_2"
+      id: "session_item_3"
     timeout: 10000
+- assertVisible:
+    id: "session_item_2"
+- assertVisible:
+    id: "session_item_1"
 - assertNotVisible:
-    id: "session_item_3"
+    id: "session_item_4"

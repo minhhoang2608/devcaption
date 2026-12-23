@@ -1,8 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.components
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -26,6 +24,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -34,19 +33,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
+import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
 
 /** One choice of a [SegmentedSelector]. */
 data class Segment<T>(val value: T, val label: String, val testTag: String)
 
-/** "Đổi ô chọn" in docs/design/README.md § Chuyển động. */
-private const val SLIDE_MS = 260
-private val SlideEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val ThumbRadius = 22.dp
 
 /**
  * The two or three equal parts with a sliding thumb from the design. [label] names the group for
- * TalkBack. The parts grow with the font size instead of cutting their text.
+ * TalkBack. The parts grow with the font size instead of cutting their text. The default
+ * [containerColor] is for a selector inside a card; on the app background use `surface`.
  */
 @Composable
 fun <T> SegmentedSelector(
@@ -55,16 +54,21 @@ fun <T> SegmentedSelector(
   selected: T,
   onSelect: (T) -> Unit,
   modifier: Modifier = Modifier,
+  containerColor: Color = LocalDevCaptionColors.current.codeBg,
 ) {
   val colors = LocalDevCaptionColors.current
   val scheme = MaterialTheme.colorScheme
   val index = segments.indexOfFirst { it.value == selected }.coerceAtLeast(0)
   val position by
-    animateFloatAsState(index.toFloat(), tween(SLIDE_MS, easing = SlideEasing), label = "thumb")
+    animateFloatAsState(
+      index.toFloat(),
+      LocalMotion.current.move(MotionTokens.SELECT_MS),
+      label = "thumb",
+    )
   Row(
     modifier
       .fillMaxWidth()
-      .background(colors.codeBg, RoundedCornerShape(26.dp))
+      .background(containerColor, RoundedCornerShape(26.dp))
       .padding(4.dp)
       .height(IntrinsicSize.Min)
       .drawBehind {

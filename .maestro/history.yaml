@@ -1,6 +1,7 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Translate once, then find the entry in Lịch sử, search it without diacritics and star it.
+# Translate once, then find the entry in Lịch sử, search it without diacritics, star it and open it
+# again in Dịch.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
@@ -24,6 +25,7 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "screen_history"
     timeout: 10000
+- assertVisible: "Hôm nay"
 - assertVisible:
     id: "history_item_1"
 - assertVisible: "Triển khai thất bại trên staging."
@@ -44,3 +46,28 @@ appId: io.github.minhhoang2608.devcaption
       id: "history_item_1"
     timeout: 10000
 - assertVisible: "Triển khai thất bại trên staging."
+# Other text in Dịch, so the saved pair below can only come from the tapped row.
+- tapOn:
+    id: "tab_translate"
+- tapOn:
+    id: "translate_input"
+- inputText: "Other text "
+- hideKeyboard
+- tapOn:
+    id: "tab_history"
+- tapOn:
+    id: "history_item_1"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 10000
+- assertVisible:
+    id: "translate_input"
+    text: "The deployment failed on staging."
+- assertVisible: "Triển khai thất bại trên staging."
+# Lịch sử is as it was left.
+- tapOn:
+    id: "tab_history"
+- assertVisible:
+    id: "history_search"
+    text: "trien khai"

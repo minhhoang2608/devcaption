@@ -14,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
+import io.github.minhhoang2608.devcaption.ui.processtext.ProcessTextActivity
 import io.github.minhhoang2608.devcaption.ui.theme.SavedModeTheme
 import io.github.minhhoang2608.devcaption.ui.theme.darkDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.isDark
@@ -76,6 +77,15 @@ class MainActivity : ComponentActivity() {
   private fun handleIncoming(intent: Intent?) {
     if (intent == null) return
     val container = (application as DevCaptionApp).container
+    // E2E only: Maestro cannot use the text-selection menu of another app either.
+    val e2eSelection = if (container.isE2E) intent.getStringExtra(E2E_PROCESS_TEXT) else null
+    if (e2eSelection != null) {
+      startActivity(
+        Intent(this, ProcessTextActivity::class.java)
+          .putExtra(Intent.EXTRA_PROCESS_TEXT, e2eSelection)
+      )
+      return
+    }
     // E2E only: Maestro cannot fire ACTION_SEND, so a launch argument stands in for one.
     val e2eShare = if (container.isE2E) intent.getStringExtra(E2E_SHARE_TEXT) else null
     val request =
@@ -99,6 +109,7 @@ class MainActivity : ComponentActivity() {
     private val DARK_NAV_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
     const val E2E_SHARE_TEXT = "e2e_share_text"
+    const val E2E_PROCESS_TEXT = "e2e_process_text"
     const val E2E_PREFILL_KEYS = "e2e_prefill_keys"
     const val E2E_SPEECH_SCENARIO = "e2e_speech_scenario"
     const val E2E_IMAGE_SCENARIO = "e2e_image_scenario"

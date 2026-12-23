@@ -56,18 +56,13 @@ fun SessionList(
 ) {
   var renaming by remember { mutableStateOf<SessionSummary?>(null) }
   Column(modifier.fillMaxSize()) {
-    OutlinedTextField(
-      value = state.query,
-      onValueChange = onQueryChange,
-      placeholder = { Text(stringResource(R.string.history_search)) },
-      singleLine = true,
-      shape = RoundedCornerShape(10.dp),
-      modifier =
-        Modifier.fillMaxWidth()
-          .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)
-          .testTag("sessions_search"),
+    HistorySearchField(
+      state.query,
+      onQueryChange,
+      Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
+        .testTag("sessions_search"),
     )
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize().testTag("sessions_list")) {
       items(state.sessions, key = { it.id }) { s ->
         SessionRow(s, zone, onOpen = { onOpen(s.id) }, onRename = { renaming = s })
         RowDivider(Modifier.testTag("session_divider_${s.id}"))

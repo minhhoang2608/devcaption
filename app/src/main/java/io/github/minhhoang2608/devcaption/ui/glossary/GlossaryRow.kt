@@ -21,73 +21,88 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 
+private val CardRadius = 24.dp
+
+/** One entry. The rows of a list form one card: [isFirst] and [isLast] round its corners. */
 @Composable
 fun GlossaryRow(
   entry: GlossaryEntry,
   onEdit: () -> Unit,
   onDelete: () -> Unit,
   modifier: Modifier = Modifier,
+  isFirst: Boolean = true,
+  isLast: Boolean = true,
 ) {
   val colors = LocalDevCaptionColors.current
+  val scheme = MaterialTheme.colorScheme
   val meaning = listOfNotNull(entry.translation.ifBlank { null }, entry.note?.ifBlank { null })
-  Column(modifier = modifier) {
+  val top = if (isFirst) CardRadius else 0.dp
+  val bottom = if (isLast) CardRadius else 0.dp
+  // Beside a large text the label would leave no room for the term.
+  val labelBelow = LocalDensity.current.fontScale >= 1.5f
+  Column(modifier.clip(RoundedCornerShape(top, top, bottom, bottom)).background(scheme.surface)) {
+    if (!isFirst) {
+      Box(
+        Modifier.fillMaxWidth()
+          .height(1.dp)
+          .background(colors.divider)
+          .testTag("glossary_divider_${entry.id}")
+      )
+    }
     Row(
       modifier =
         Modifier.fillMaxWidth()
-          .heightIn(min = 56.dp)
+          .heightIn(min = 64.dp)
           .clickable(onClick = onEdit)
-          .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+          .padding(start = 18.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Column(modifier = Modifier.weight(1f)) {
-        Text(entry.term, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text(
-          meaning.joinToString(" · "),
-          fontSize = 12.sp,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(entry.term, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+        if (meaning.isNotEmpty()) {
+          Text(
+            meaning.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+          )
+        }
+        if (labelBelow) GlossaryTag(entry.keepEnglish, Modifier.padding(top = 4.dp))
       }
-      val (bg, fg) = glossaryTagColors(entry.keepEnglish, MaterialTheme.colorScheme, colors)
-      val label =
-        if (entry.keepEnglish) R.string.glossary_keep_en else R.string.glossary_translate_vi
-      Text(
-        stringResource(label),
-        color = fg,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        modifier =
-          Modifier.clip(RoundedCornerShape(50))
-            .background(bg)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-      )
+      if (!labelBelow) GlossaryTag(entry.keepEnglish)
       IconButton(onClick = onDelete, modifier = Modifier.testTag("glossary_delete_${entry.id}")) {
         Icon(
           painterResource(R.drawable.ic_delete),
           contentDescription = stringResource(R.string.glossary_delete),
+          tint = scheme.onSurfaceVariant,
         )
       }
     }
-    // The design draws the row border inside the screen's 14dp inset.
-    Box(
-      Modifier.padding(horizontal = 14.dp)
-        .fillMaxWidth()
-        .height(1.dp)
-        .background(colors.divider)
-        .testTag("glossary_divider_${entry.id}")
-    )
   }
+}
+
+@Composable
+private fun GlossaryTag(keepEnglish: Boolean, modifier: Modifier = Modifier) {
+  val (bg, fg) =
+    glossaryTagColors(keepEnglish, MaterialTheme.colorScheme, LocalDevCaptionColors.current)
+  Text(
+    stringResource(if (keepEnglish) R.string.glossary_keep_en else R.string.glossary_translate_vi),
+    color = fg,
+    style = MaterialTheme.typography.labelMedium,
+    maxLines = 1,
+    modifier = modifier.background(bg, PillShape).padding(horizontal = 11.dp, vertical = 4.dp),
+  )
 }
 
 internal fun glossaryTagColors(

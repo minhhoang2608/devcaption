@@ -31,17 +31,12 @@ appId: io.github.minhhoang2608.devcaption
     id: "action_settings"
 - assertVisible:
     id: "screen_settings"
+# Rows in screen order, because scrollUntilVisible only scrolls down.
 - scrollUntilVisible:
     element:
-      id: "pref_vision_ai"
+      id: "settings_daily_cap"
 - tapOn:
-    id: "pref_vision_ai"
-- assertVisible: "Model xem ảnh"
-- scrollUntilVisible:
-    element:
-      id: "pref_offline_only"
-- tapOn:
-    id: "pref_offline_only"
+    id: "settings_daily_cap"
 - scrollUntilVisible:
     element:
       id: "pref_daily_cap"
@@ -51,12 +46,50 @@ appId: io.github.minhhoang2608.devcaption
 - inputText: "500"
 - hideKeyboard
 - assertVisible: "500"
+- assertVisible: "500 lượt, đặt lại lúc .*"
 - scrollUntilVisible:
     element:
-      id: "pack_download"
+      id: "pref_offline_only"
+- tapOn:
+    id: "pref_offline_only"
+- scrollUntilVisible:
+    element:
+      id: "settings_pack"
+- tapOn:
+    id: "settings_pack"
+- assertVisible:
+    id: "screen_settings_pack"
 - tapOn:
     id: "pack_download"
 - extendedWaitUntil:
     visible:
       id: "pack_delete"
     timeout: 10000
+- tapOn:
+    id: "action_back"
+- assertVisible: "Đã tải, sẵn sàng"
+- scrollUntilVisible:
+    element:
+      id: "pref_vision_ai"
+- tapOn:
+    id: "pref_vision_ai"
+- scrollUntilVisible:
+    element:
+      id: "settings_vision_models"
+- tapOn:
+    id: "settings_vision_models"
+- assertVisible:
+    id: "screen_settings_vision_models"
+- assertVisible: "Model xem ảnh"
+- assertVisible:
+    id: "pref_vision_model_0"
+- tapOn:
+    id: "pref_vision_model_menu_1"
+- tapOn: "Xoá"
+- assertNotVisible:
+    id: "pref_vision_model_1"
+- assertVisible: "Đang dùng"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "screen_settings"

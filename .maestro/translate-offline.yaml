@@ -20,18 +20,25 @@ appId: io.github.minhhoang2608.devcaption
     visible: "ML Kit · offline"
     timeout: 10000
 - assertVisible:
-    id: "top_chip_translate"
-    text: "ML Kit · offline"
+    id: "top_chip_translate_label"
+    text: "ML Kit"
 - assertVisible:
     id: "translate_source"
     text: "ML Kit · offline"
+- scrollUntilVisible:
+    element:
+      id: "translate_result"
 - assertVisible:
     id: "translate_result"
     text: "\\[VI\\] offline-test"
+- scrollUntilVisible:
+    element:
+      id: "translate_clear"
+    direction: UP
+- tapOn:
+    id: "translate_clear"
 - tapOn:
     id: "translate_input"
-    point: "95%,90%"
-- eraseText: 100
 - inputText: "pack-missing-test"
 - hideKeyboard
 - tapOn:

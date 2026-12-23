@@ -39,6 +39,9 @@ sealed interface GlossaryEvent {
 
   data object AddClicked : GlossaryEvent
 
+  /** Opens the editor for a new entry with [term] filled in. */
+  data class AddTermClicked(val term: String) : GlossaryEvent
+
   data class EditClicked(val entry: GlossaryEntry) : GlossaryEvent
 
   data class TermChanged(val value: String) : GlossaryEvent
