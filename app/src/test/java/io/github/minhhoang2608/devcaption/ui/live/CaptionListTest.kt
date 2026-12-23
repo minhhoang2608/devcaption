@@ -4,24 +4,36 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontStyle
@@ -190,6 +202,112 @@ class CaptionListTest {
     rule.waitForIdle()
     rule.onNodeWithText("Phụ đề 31").assertIsDisplayed()
     rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+  }
+
+  /** The scroll action that TalkBack uses. A negative [y] goes back to earlier captions. */
+  private fun scrollByAction(y: Float) {
+    rule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y) }
+  }
+
+  private fun scrollPosition(): Float =
+    rule
+      .onNode(hasScrollAction())
+      .fetchSemanticsNode()
+      .config[SemanticsProperties.VerticalScrollAxisRange]
+      .value()
+
+  /** New captions leave the list where it is, until "Mới nhất" is tapped. */
+  private fun checkStaysThenFollowsAgain() {
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_latest_button").assertIsDisplayed()
+    val position = scrollPosition()
+    val next = captions.last().id + 1
+    for (id in next..next + 2) {
+      captions = captions + fin(id)
+      rule.waitForIdle()
+      assertEquals(position, scrollPosition(), 0f)
+    }
+    rule.onNodeWithTag("live_latest_button").assertIsDisplayed()
+    rule.onNodeWithText("Mới nhất").performClick()
+    rule.waitForIdle()
+    rule.onNodeWithText("Phụ đề ${next + 2}").assertIsDisplayed()
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+    captions = captions + fin(next + 3)
+    rule.waitForIdle()
+    rule.onNodeWithText("Phụ đề ${next + 3}").assertIsDisplayed()
+  }
+
+  @Test
+  fun scrolledUpByTheSemanticsAction_newCaptionsDoNotMoveTheList() {
+    captions = (1L..30L).map { fin(it) }
+    show()
+    rule.waitForIdle()
+    scrollByAction(-600f)
+    checkStaysThenFollowsAgain()
+  }
+
+  @Test
+  fun scrolledBackToTheEndByTheSemanticsAction_followsAgain() {
+    captions = (1L..30L).map { fin(it) }
+    show()
+    rule.waitForIdle()
+    scrollByAction(-600f)
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_latest_button").assertIsDisplayed()
+    scrollByAction(5_000f)
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+    captions = captions + fin(31)
+    rule.waitForIdle()
+    rule.onNodeWithText("Phụ đề 31").assertIsDisplayed()
+  }
+
+  @Test
+  fun semanticsScroll_duringTheFollowAnimation_isNotCancelledByTheNextCaption() {
+    captions = (1L..30L).map { fin(it) }
+    show()
+    rule.waitForIdle()
+    rule.mainClock.autoAdvance = false
+    val before = scrollPosition()
+    captions = captions + fin(31)
+    rule.waitForIdle()
+    rule.mainClock.advanceTimeUntil { scrollPosition() > before }
+    // The follow animation is still running.
+    rule.onNodeWithTag("live_latest_button").assertDoesNotExist()
+    assertTrue(lastItemBottom() > listBottom() || !hasCaption("Phụ đề 31"))
+    scrollByAction(-600f)
+    captions = captions + fin(32)
+    rule.waitForIdle()
+    rule.mainClock.autoAdvance = true
+    checkStaysThenFollowsAgain()
+  }
+
+  private fun hasCaption(text: String) =
+    rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+  @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+  @Test
+  fun scrolledUpByTheKeyboard_newCaptionsDoNotMoveTheList() {
+    captions = (1L..30L).map { fin(it) }
+    // Names take the focus only while the device is not in touch mode.
+    val keyboard =
+      object : InputModeManager {
+        override val inputMode = InputMode.Keyboard
+
+        override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
+      }
+    rule.setContent {
+      CompositionLocalProvider(LocalInputModeManager provides keyboard) {
+        DevCaptionTheme { CaptionList(captions, 20, 14, onSpeakerClick = {}) }
+      }
+    }
+    rule.waitForIdle()
+    val names = rule.onAllNodesWithTag("caption_speaker")
+    val name = names[names.fetchSemanticsNodes().lastIndex]
+    name.performSemanticsAction(SemanticsActions.RequestFocus)
+    name.assertIsFocused()
+    name.performKeyInput { pressKey(Key.PageUp) }
+    checkStaysThenFollowsAgain()
   }
 
   @Test
