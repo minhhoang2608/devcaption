@@ -27,6 +27,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -83,6 +84,7 @@ class SettingsViewModelTest {
         FakeModelListManager(repo, availability, known),
         availability,
         pack,
+        CoroutineScope(dispatcher),
         dispatcher,
       )
       .also {
@@ -387,6 +389,68 @@ class SettingsViewModelTest {
       assertEquals(PackState.NotDownloaded, vm.state.value.prefs.pack)
     }
 
+  private fun TestScope.packVm() =
+    SettingsViewModel(
+      store,
+      checker,
+      history,
+      repo,
+      FakeModelCatalog(models),
+      FakeModelListManager(repo, availability, models.toSet()),
+      availability,
+      pack,
+      CoroutineScope(dispatcher),
+      dispatcher,
+    )
+
+  private fun clear(vm: SettingsViewModel) {
+    val owner = androidx.lifecycle.ViewModelStore()
+    owner.put("settings", vm)
+    owner.clear()
+  }
+
+  @Test
+  fun clearingViewModelDuringDownload_keepsDownloading() =
+    runTest(dispatcher) {
+      val vm = packVm()
+      vm.onDownloadPack()
+      runCurrent()
+      advanceTimeBy(150)
+      runCurrent()
+      assertEquals(PackState.Downloading(25), pack.state.first())
+      clear(vm)
+      advanceUntilIdle()
+      assertEquals(PackState.Downloaded, pack.state.first())
+    }
+
+  @Test
+  fun newViewModelAfterLeaving_showsProgressThenResult() =
+    runTest(dispatcher) {
+      val first = packVm()
+      first.onDownloadPack()
+      runCurrent()
+      advanceTimeBy(150)
+      runCurrent()
+      clear(first)
+      val second = packVm()
+      runCurrent()
+      assertEquals(PackState.Downloading(25), second.state.value.prefs.pack)
+      advanceUntilIdle()
+      assertEquals(PackState.Downloaded, second.state.value.prefs.pack)
+    }
+
+  @Test
+  fun clearingViewModelDuringDelete_stillDeletes() =
+    runTest(dispatcher) {
+      val vm = packVm()
+      vm.onDownloadPack()
+      advanceUntilIdle()
+      vm.onDeletePack()
+      clear(vm)
+      advanceUntilIdle()
+      assertEquals(PackState.NotDownloaded, pack.state.first())
+    }
+
   @Test
   fun pack_wifiRequiredAndFailed() =
     runTest(dispatcher) {
@@ -419,6 +483,7 @@ class SettingsViewModelTest {
           FakeModelListManager(repo, availability),
           availability,
           pack,
+          CoroutineScope(dispatcher),
           dispatcher,
         )
       vm.loadCatalog()
@@ -547,6 +612,7 @@ class SettingsViewModelTest {
       FakeModelListManager(repo, availability, models.toSet()),
       availability,
       pack,
+      CoroutineScope(dispatcher),
       dispatcher,
       clipboard = { copied += it },
       readCallsToday = calls,
@@ -592,6 +658,7 @@ class SettingsViewModelTest {
         FakeModelListManager(repo, availability, models.toSet()),
         availability,
         pack,
+        CoroutineScope(dispatcher),
         dispatcher,
         latencyLines = { lines },
         clipboard = { copied += it },
@@ -757,6 +824,7 @@ class SettingsViewModelTest {
         RealModelListManager(repo, catalog, availability),
         availability,
         pack,
+        CoroutineScope(dispatcher),
         dispatcher,
       )
       .also { advanceUntilIdle() }

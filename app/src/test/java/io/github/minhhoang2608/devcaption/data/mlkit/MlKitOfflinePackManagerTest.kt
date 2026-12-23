@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.domain.PackState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -50,6 +51,18 @@ class MlKitOfflinePackManagerTest {
   fun downloadAlwaysRequestsWifiCondition() = runTest {
     manager().download()
     assertEquals(listOf("en" to true, "vi" to true), store.downloads)
+  }
+
+  @Test
+  fun cancelledDownload_readsStoreAgainOnNextSubscribe() = runTest {
+    store.gate = CompletableDeferred()
+    val m = manager()
+    val job = launch { m.download() }
+    runCurrent()
+    job.cancel()
+    runCurrent()
+    store.present += listOf("en", "vi")
+    assertEquals(PackState.Downloaded, m.state.first())
   }
 
   @Test

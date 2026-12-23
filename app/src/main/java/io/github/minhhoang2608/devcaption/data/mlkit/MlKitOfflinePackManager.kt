@@ -77,6 +77,7 @@ class MlKitOfflinePackManager(
         mutableState.value = PackState.Downloaded
       } catch (e: CancellationException) {
         mutableState.value = PackState.NotDownloaded
+        initialized = false // the next subscriber reads ML Kit again
         throw e
       } catch (_: Exception) {
         mutableState.value = if (wifi.isOnWifi()) PackState.Failed else PackState.WifiRequired
