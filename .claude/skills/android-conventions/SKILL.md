@@ -33,8 +33,8 @@ AppContainer.kt   manual DI: builds real or fake implementations
 
 - One screen = `XxxScreen(state, onEvent)` stateless composable + `XxxRoute` that collects `viewModel.state` with `collectAsStateWithLifecycle()`. Previews use the stateless one.
 - One immutable `data class XxxUiState` per screen; one-off events through a `Channel`/`SharedFlow`, never stored in state.
-- Bottom navigation has three tabs: Dịch · Trực tiếp · Thuật ngữ. Lịch sử (clock) and Cài đặt (gear) are icons on the right of the top bar; Thống kê opens from Cài đặt (Navigation Compose).
-- Colours and type come from `ui/theme/` built from `docs/design/` (primary `#00a86b`, term highlight `#ffe1e8` on `#8a1c3a`, system font). Dark theme follows the system. Never hard-code a colour in a screen.
+- Bottom navigation has four tabs: Dịch · Trực tiếp · Lịch sử · Thuật ngữ. Cài đặt (gear) is the icon on the right of the top bar; Thống kê opens from Cài đặt (Navigation Compose).
+- Colours, type and motion come from `ui/theme/` built from `docs/design/README.md` (blue gradient and pastel tokens, light and dark; Be Vietnam Pro for titles, system font for the rest). The theme follows the user setting Sáng / Tối / Tự động (default: system). Never hard-code a colour or a duration in a screen. Animate only translation, scale, rotation and alpha, and read animated values in `graphicsLayer {}` or `drawBehind {}`.
 - Captions: Vietnamese 20sp, English 14sp by default, adjustable 16–32sp. Touch targets ≥ 48dp. Errors show as a thin bar, not a dialog.
 - Every user-visible string goes in `res/values/strings.xml` in Vietnamese, copied exactly from the docs. No string literals in composables.
 - Add `Modifier.testTag("…")` to everything an E2E flow touches; the root sets `testTagsAsResourceId = true`.

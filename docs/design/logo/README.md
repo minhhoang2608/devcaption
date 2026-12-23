@@ -1,17 +1,18 @@
 # Logo DevCaption
 
-Bong bóng phụ đề (nghe dịch trực tiếp) bọc cặp dấu code `‹ ›` (code giữ nguyên khi dịch). Bên trong: vạch đen là câu chữ, vạch hồng là thuật ngữ được tô màu như ở màn Dịch. Xem tất cả biến thể trong `preview.html`.
+Bong bóng phụ đề (nghe dịch trực tiếp) bọc cặp dấu code `‹ ›` (code giữ nguyên khi dịch). Bên trong: vạch xanh đêm là câu gốc, vạch xanh ngọc là câu dịch. Xem tất cả biến thể trong `preview.html`.
 
 ## Màu
 
-| Vai trò            | Mã        |
-| ------------------ | --------- |
-| Nền icon, dấu code | `#00a86b` |
-| Bong bóng          | `#ffffff` |
-| Vạch chữ           | `#04140d` |
-| Vạch thuật ngữ     | `#c2185b` |
-| Chữ "Dev" nền sáng | `#007a4e` |
-| Chữ "Dev" nền tối  | `#3fd69b` |
+| Vai trò            | Mã                                  |
+| ------------------ | ----------------------------------- |
+| Nền icon           | Gradient 135° `#1f6feb` → `#5b5fe8` |
+| Dấu code           | `#1d5bd6`                           |
+| Bong bóng          | `#ffffff`                           |
+| Vạch câu gốc       | `#0f1b33`                           |
+| Vạch câu dịch      | `#0e9f8e`                           |
+| Chữ "Dev" nền sáng | `#1d5bd6`                           |
+| Chữ "Dev" nền tối  | `#8fc0ff`                           |
 
 ## File
 
@@ -24,9 +25,9 @@ Bong bóng phụ đề (nghe dịch trực tiếp) bọc cặp dấu code `‹ �
 | `devcaption-wordmark-dark.svg`  | Logo kèm chữ trên nền tối                                            |
 | `android/*.xml`                 | Vector drawable để chép thẳng vào app (xem bên dưới)                 |
 
-Wordmark dùng font hệ thống (Roboto trên Android). Nếu in hoặc dùng ngoài app, hãy chuyển chữ thành đường viền trước.
+Wordmark dùng Be Vietnam Pro 700, thiếu font thì lùi về font hệ thống. Nếu in hoặc dùng ngoài app, hãy chuyển chữ thành đường viền trước.
 
-## Đưa vào app (ticket nền móng, `area:ui`)
+## Đưa vào app
 
 - `android/ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `ic_notification.xml` → `app/src/main/res/drawable/`
 - `android/ic_launcher.xml` → `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` và `ic_launcher_round.xml`
@@ -34,3 +35,7 @@ Wordmark dùng font hệ thống (Roboto trên Android). Nếu in hoặc dùng n
 - `ic_notification` là icon trên thanh trạng thái cho thông báo của `LiveCaptionService`.
 
 Mọi nét vẽ nằm trong vùng an toàn 66dp (hình tròn bán kính 33 ở tâm lưới 108), nên mask tròn, squircle hay bo góc đều không cắt mất chi tiết.
+
+## Màn mở app
+
+Dùng splash của Android: nền một màu `#3d67ea` (điểm giữa gradient, vì splash của Android chỉ nhận một màu nền), giữa màn là `ic_launcher_foreground`. Không có chữ, không chờ thêm. `../screens/Splash.html` minh hoạ màu và logo.

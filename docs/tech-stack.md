@@ -28,6 +28,7 @@ Dịch ảnh (F-20) có sơ đồ riêng ở mục 6.
 | Hạng mục           | Chọn                                                                                             | Lý do                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
 | Ngôn ngữ, UI       | Kotlin 2.x, Jetpack Compose, Material 3                                                          | Chuẩn hiện tại của Android, ít code giao diện              |
+| Font, splash       | Be Vietnam Pro 600 và 700 (giấy phép OFL) đóng gói trong app; `androidx.core:core-splashscreen`   | Tiêu đề tiếng Việt đẹp, không tải font từ mạng             |
 | Phiên bản Android  | minSdk 26 (Android 8), targetSdk 35                                                              | Phủ gần hết máy đang dùng                                  |
 | Kiến trúc          | MVVM, ViewModel + StateFlow, DI thủ công (`AppContainer`)                                        | App nhỏ, không cần Hilt                                    |
 | Mạng               | OkHttp (HTTP + WebSocket), kotlinx.serialization                                                 | Một thư viện cho OpenRouter, Deepgram và Soniox                 |
@@ -60,7 +61,7 @@ app/src/main/java/.../devcaption/
 │  ├─ history/      HistoryScreen, TranscriptView
 │  ├─ settings/     SettingsScreen (key, model, cỡ chữ), StatsScreen
 │  ├─ process/      ProcessTextActivity (bôi đen), cửa sổ nổi
-│  └─ theme/        màu, chữ theo docs/design
+│  └─ theme/        màu sáng và tối, chữ, chuyển động theo docs/design
 ├─ domain/
 │  ├─ TranslateEngine.kt   interface
 │  ├─ FallbackEngine.kt    LLM → ML Kit
@@ -86,6 +87,16 @@ app/src/main/java/.../devcaption/
 ```
 
 Lệnh Gradle mà CI gọi: `spotlessCheck`, `lintDebug`, `testDebugUnitTest`, `goldenTest`, `assembleDebug`, và `assembleDebug -Pe2e=true` cho bản E2E.
+
+### Giao diện v2 (F-21 … F-29)
+
+- **Chế độ màu:** lưu trong DataStore (`SYSTEM` mặc định, `LIGHT`, `DARK`), đọc trước khung hình đầu tiên để không nháy sai màu. Đổi chế độ chỉ đổi theme của Compose, không tạo lại Activity. Không dùng dynamic colour.
+- **Phiên bản đang cài:** lấy `versionName` và `versionCode` từ `BuildConfig` hoặc `PackageManager`.
+- **Chuyển động:** API có sẵn của Compose (`AnimatedVisibility`, `Animatable`, `Modifier.animateItem`, hiệu ứng của NavHost), không thêm Lottie hay thư viện khác. Thời lượng và easing khai báo một chỗ trong `ui/theme/`. Đọc giá trị hoạt ảnh trong `graphicsLayer {}` hoặc `drawBehind {}` để không recompose mỗi khung hình.
+- **Gradient nền:** tạo brush một lần theo kích thước (`drawWithCache`), dùng chung một lớp nền cho cả app. Không dùng `Modifier.blur` hay `RenderEffect`.
+- **Mức âm của mic:** là `State` riêng, chỉ vòng quanh nút dừng đọc và vẽ lại; danh sách phụ đề không recompose theo mức âm.
+- **Danh sách:** Lịch sử, transcript, phụ đề và thuật ngữ dùng `LazyColumn` với key ổn định.
+- Tầng `domain/` và `data/` không đổi, trừ phần đọc thêm cho giao diện: bản dịch gần đây, phiên gần nhất, kết quả kiểm tra key gần nhất, chế độ màu.
 
 ## 4. Luồng dịch văn bản
 
@@ -234,3 +245,4 @@ Giả định họp có 10–15 câu/phút, tức 600–900 lượt/giờ; gộp
 | Giá hoặc chính sách thay đổi                        | Trung bình | Engine là interface; Soniox đã có sẵn làm nguồn nhận dạng dự phòng (F-19), model khác chỉ cần thêm lớp mới |
 | Deepgram hết hạn mức giữa cuộc họp                  | Trung bình | Tự chuyển sang Soniox trong cùng phiên, nhãn "Đang dùng Soniox (dự phòng)", đếm giây từng nguồn |
 | Bản dịch ML Kit kém thuật ngữ IT                    | Thấp       | Thay thuật ngữ trong bảng trước và sau khi dịch offline                                         |
+| Giao diện mới làm app chậm hoặc tốn pin khi họp dài | Trung bình | Chỉ hoạt ảnh vị trí, tỉ lệ, xoay, độ mờ; màn Trực tiếp chỉ có vòng mức âm chạy liên tục; đo lại trên máy thật so với rc.7 (F-22 AC8) |

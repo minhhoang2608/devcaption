@@ -11,7 +11,7 @@ The project is built by an AI software factory. Read the source documents before
 
 | Document                           | Content                                                                                 |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `docs/plan-chuc-nang-giao-dien.md` | Scope, features F-01…F-18 with acceptance criteria, screens, milestones (Vietnamese)    |
+| `docs/plan-chuc-nang-giao-dien.md` | Scope, features F-01…F-29 with acceptance criteria, screens, milestones (Vietnamese)    |
 | `docs/tech-stack.md`               | Architecture, live flow, IT prompt, Room tables, permissions, costs, risks (Vietnamese) |
 | `docs/ai-software-factory.md`      | How the factory works (Vietnamese)                                                      |
 | `docs/factory-setup.md`            | Human setup checklist                                                                   |
