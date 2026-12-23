@@ -3,7 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.settings
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.DailyUsage
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
-import io.github.minhhoang2608.devcaption.domain.UsageToday
+import io.github.minhhoang2608.devcaption.domain.week
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -33,102 +34,83 @@ class UsageStatsViewModelTest {
 
   @AfterEach fun tearDown() = Dispatchers.resetMain()
 
-  private suspend fun TestScope.rows(c: UsageCounter = counter): List<UsageDayRow> {
+  private fun TestScope.state(c: UsageCounter = counter): UsageStatsUiState {
     val vm = UsageStatsViewModel(c, clock, dispatcher)
     advanceUntilIdle()
     assertFalse(vm.state.value.loading)
-    return vm.state.value.rows
+    return vm.state.value
   }
 
   @Test
-  fun showsCallsOnMatchingDays() =
+  fun barsShowCallsOnMatchingDays_todayLast() =
     runTest(dispatcher) {
       repeat(3) { counter.record(day1) }
       repeat(2) { counter.record(day2) }
-      val r = rows()
-      assertEquals(7, r.size)
-      assertEquals("2025-03-02", r[0].date)
-      assertEquals(2, r[0].llmCalls)
-      assertEquals("2025-03-01", r[1].date)
-      assertEquals(3, r[1].llmCalls)
-      assertEquals(0, r.drop(2).sumOf { it.llmCalls })
+      val s = state()
+      assertEquals(
+        listOf("24/02", "25/02", "26/02", "27/02", "28/02", "01/03", "02/03"),
+        s.bars.map { it.label },
+      )
+      assertEquals(listOf(0, 0, 0, 0, 0, 3, 2), s.bars.map { it.llmCalls })
+      assertEquals(listOf(6), s.bars.indices.filter { s.bars[it].isToday })
+      assertEquals("5", s.llmTotal)
     }
 
   @Test
-  fun offlineCallsSeparateFromLlm() =
+  fun totalsAreTheCountersNumbers() =
     runTest(dispatcher) {
       repeat(4) { counter.recordOffline(day2) }
-      counter.record(day2)
-      val r = rows()[0]
-      assertEquals(4, r.offlineCalls)
-      assertEquals(1, r.llmCalls)
-    }
-
-  @Test
-  fun deepgramSecondsAsMinutesOneDecimal() =
-    runTest(dispatcher) {
+      counter.recordOffline(day1)
+      repeat(3) { counter.record(day2) }
       counter.recordDeepgramSeconds(day2, 90)
-      counter.recordDeepgramSeconds(day1, 30)
-      val r = rows()
-      assertEquals("1.5", r[0].deepgramMinutes)
-      assertEquals("0.5", r[1].deepgramMinutes)
-      assertEquals("0.0", r[2].deepgramMinutes)
+      counter.recordDeepgramSeconds(day1, 600)
+      counter.recordSonioxSeconds(day1, 120)
+      val s = state()
+      val week = counter.week(clock.instant())
+      assertEquals(week.days.map { it.llmCalls }, s.bars.map { it.llmCalls })
+      assertEquals("${week.llmCalls}", s.llmTotal)
+      assertEquals("5", s.offlineCalls)
+      assertEquals(11.5, week.deepgramMinutes)
+      assertEquals("11,5", s.deepgramMinutes)
+      assertEquals("2", s.sonioxMinutes)
+      assertEquals(997, week.remainingToday)
+      assertEquals("997", s.remainingToday)
     }
 
   @Test
-  fun sonioxSecondsAsMinutesLikeDeepgram() =
+  fun unusedWeekShowsZerosAndTheWholeCap() =
     runTest(dispatcher) {
-      counter.recordSonioxSeconds(day2, 90)
-      counter.recordDeepgramSeconds(day2, 90)
-      counter.recordSonioxSeconds(day1, 30)
-      val r = rows()
-      assertEquals("1.5", r[0].sonioxMinutes)
-      assertEquals(r[0].deepgramMinutes, r[0].sonioxMinutes)
-      assertEquals("0.5", r[1].sonioxMinutes)
+      val s = state()
+      assertEquals(7, s.bars.size)
+      assertEquals(0, s.bars.sumOf { it.llmCalls })
+      assertEquals(
+        listOf("0", "0", "0", "0", "1.000"),
+        listOf(s.llmTotal, s.offlineCalls, s.deepgramMinutes, s.sonioxMinutes, s.remainingToday),
+      )
     }
 
   @Test
-  fun daysWithoutSonioxShowZero() =
-    runTest(dispatcher) {
-      counter.recordSonioxSeconds(day2, 60)
-      val r = rows()
-      assertEquals(7, r.size)
-      assertEquals("2025-03-02", r[0].date)
-      assertEquals(listOf("0.0"), r.drop(1).map { it.sonioxMinutes }.distinct())
-    }
+  fun minutesUseAVietnameseCommaAndDropAZeroDecimal() {
+    assertEquals("0", formatMinutes(0.0))
+    assertEquals("0,5", formatMinutes(0.5))
+    assertEquals("1,5", formatMinutes(1.5))
+    assertEquals("168", formatMinutes(168.0))
+    assertEquals("168", formatMinutes(168.04))
+    assertEquals("1.234,6", formatMinutes(1234.56))
+  }
 
   @Test
-  fun emptyCounterShowsSevenZeroRows() =
-    runTest(dispatcher) {
-      val r = rows()
-      assertEquals(7, r.size)
-      assertEquals("2025-02-24", r.last().date)
-      assertEquals(0, r.sumOf { it.llmCalls + it.offlineCalls })
-      assertEquals(listOf("0.0"), r.map { it.sonioxMinutes }.distinct())
-    }
-
-  @Test
-  fun lastDaysThrowsShowsZeros() =
+  fun failingCounterShowsEmptyDaysAndNoRemaining() =
     runTest(dispatcher) {
       val failing =
-        object : UsageCounter {
-          override suspend fun usage(now: Instant) = UsageToday(0, 0)
-
-          override suspend fun record(now: Instant) {}
-
-          override suspend fun recordOffline(now: Instant) {}
-
-          override suspend fun recordDeepgramSeconds(now: Instant, seconds: Int) {}
-
-          override suspend fun recordSonioxSeconds(now: Instant, seconds: Int) {}
-
+        object : UsageCounter by counter {
           override suspend fun lastDays(now: Instant, days: Int): List<DailyUsage> =
             throw IllegalStateException("db")
         }
-      val r = rows(failing)
-      assertEquals(7, r.size)
-      assertEquals("2025-03-02", r[0].date)
-      assertEquals(0, r.sumOf { it.llmCalls })
-      assertEquals(listOf("0.0"), r.map { it.sonioxMinutes }.distinct())
+      val s = state(failing)
+      assertEquals(7, s.bars.size)
+      assertEquals(UsageBar("02/03", 0, isToday = true), s.bars.last())
+      assertEquals("0", s.llmTotal)
+      assertNull(s.remainingToday)
     }
 }
