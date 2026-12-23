@@ -57,6 +57,9 @@ class DeepgramSocket(
       val request =
         Request.Builder().url(buildUrl(keyterms())).header("Authorization", "Token $key").build()
       val done = AtomicBoolean(false)
+      // Set once our audio ended; a normal close before that was not asked for by the app.
+      val audioDone = AtomicBoolean(false)
+      fun unexpected() = !audioDone.get() && !closed
       fun finish(failure: String?, kind: SpeechFailureKind = SpeechFailureKind.Network) {
         if (!done.compareAndSet(false, true)) return
         if (failure != null) trySend(SpeechEvent.Failed(failure, kind))
@@ -71,14 +74,14 @@ class DeepgramSocket(
           override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             webSocket.close(code.takeIf { it in 1000..4999 && it != 1005 } ?: 1000, null)
             finish(
-              closeFailure(code),
+              closeFailure(code, unexpected()),
               if (code == 1008) SpeechFailureKind.AuthRejected else SpeechFailureKind.Network,
             )
           }
 
           override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             finish(
-              closeFailure(code),
+              closeFailure(code, unexpected()),
               if (code == 1008) SpeechFailureKind.AuthRejected else SpeechFailureKind.Network,
             )
           }
@@ -114,6 +117,7 @@ class DeepgramSocket(
             ws.send(it.toByteString())
             frames.incrementAndGet()
           }
+          audioDone.set(true)
           ws.send("""{"type":"CloseStream"}""")
           ws.close(1000, null)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -155,11 +159,11 @@ class DeepgramSocket(
     active?.cancel()
   }
 
-  private fun closeFailure(code: Int): String? =
+  private fun closeFailure(code: Int, unexpected: Boolean): String? =
     when (code) {
       1000,
       1001,
-      1005 -> null
+      1005 -> if (unexpected) "Deepgram closed the connection ($code)" else null
       1008 -> "Deepgram rejected the request or API key (1008)"
       else -> "Deepgram connection closed abnormally ($code)"
     }

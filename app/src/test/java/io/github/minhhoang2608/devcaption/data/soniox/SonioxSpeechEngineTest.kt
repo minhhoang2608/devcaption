@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
 @Timeout(30)
 class SonioxSpeechEngineTest {
@@ -303,5 +304,32 @@ class SonioxSpeechEngineTest {
       awaitComplete()
     }
     assertEquals(0, server.requestCount)
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = [1000, 1001])
+  fun serverNormalCloseWhileAudioRunsYieldsRetryableFailure(code: Int) = runTest {
+    enqueueUpgrade()
+    engine().events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      server.takeRequest(5, TimeUnit.SECONDS)
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(code, null)
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertEquals(SpeechFailureKind.Network, failed.kind)
+      assertTrue(failed.retryable)
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun closeCalledThenServerCloses1000YieldsNoFailure() = runTest {
+    enqueueUpgrade()
+    val e = engine()
+    e.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      server.takeRequest(5, TimeUnit.SECONDS)
+      serverSocketFuture.get(5, TimeUnit.SECONDS)
+      Thread.sleep(100)
+      e.close()
+      cancelAndIgnoreRemainingEvents()
+    }
   }
 }

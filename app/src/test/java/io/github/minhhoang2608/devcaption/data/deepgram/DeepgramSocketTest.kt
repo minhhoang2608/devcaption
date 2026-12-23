@@ -35,6 +35,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Timeout(30)
@@ -385,8 +387,35 @@ class DeepgramSocketTest {
     s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
       awaitConnected()
       serverSocketFuture.get(5, TimeUnit.SECONDS).close(1000, null)
+      assertEquals(SpeechFailureKind.Network, (awaitItem() as SpeechEvent.Failed).kind)
       awaitComplete()
     }
     s.keepAlive()
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = [1000, 1001])
+  fun serverNormalCloseWhileAudioRunsYieldsRetryableFailure(code: Int) = runTest {
+    enqueueUpgrade()
+    socket().events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(code, null)
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertEquals(SpeechFailureKind.Network, failed.kind)
+      assertTrue(failed.retryable)
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun closeCalledThenServerCloses1000YieldsNoFailure() = runTest {
+    enqueueUpgrade()
+    val s = socket(interval = never)
+    s.events(flow { awaitCancellation() }).test(timeout = 10.seconds) {
+      awaitConnected()
+      s.close()
+      serverSocketFuture.get(5, TimeUnit.SECONDS).close(1000, null)
+      cancelAndIgnoreRemainingEvents()
+    }
   }
 }
