@@ -26,23 +26,6 @@ class LiveUiStateTest {
   }
 
   @Test
-  fun showNoCredit_onlyForDeepgramOutOfCreditWithoutSonioxKey() {
-    val deepgram = ActiveSpeechEngine.DEEPGRAM
-    val error = SpeechUnavailable(deepgram, SpeechUnavailableCause.OutOfCredit, true)
-    val state = LiveUiState(speechError = error)
-    assertTrue(state.showNoCredit)
-    assertFalse(state.copy(noCreditSeen = true).showNoCredit)
-    assertFalse(state.copy(listen = ListenState.Listening).showNoCredit)
-    assertFalse(LiveUiState().showNoCredit)
-    listOf(
-        error.copy(sonioxKeyMissing = false),
-        error.copy(engine = ActiveSpeechEngine.SONIOX),
-        error.copy(cause = SpeechUnavailableCause.Invalid),
-      )
-      .forEach { assertFalse("$it", LiveUiState(speechError = it).showNoCredit) }
-  }
-
-  @Test
   fun showRemainingLlm_falseWhenOfflineOrNull() {
     val s = LiveUiState(listen = ListenState.Listening, remainingLlmCalls = 5)
     assertTrue(s.showRemainingLlm)

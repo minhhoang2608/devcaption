@@ -316,12 +316,6 @@ class AppContainer(
     keyStore.save(KeyService.DEEPGRAM, "sk-e2e-dummy")
   }
 
-  /** E2E only: removes the seeded session, for the empty Phiên họp. Not for normal builds. */
-  suspend fun clearE2eSessions() {
-    if (!isE2E) return
-    sessionRepository.sessions("").first().forEach { sessionRepository.deleteSession(it.id) }
-  }
-
   val settingsRepository: SettingsRepository by lazy {
     val stored = DataStoreSettingsRepository(appContext.settingsDataStore)
     // The colour mode is on disk in E2E too, so a flow can restart the app and still see it.

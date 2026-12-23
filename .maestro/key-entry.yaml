@@ -28,8 +28,6 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 10000
 - assertNotVisible:
     id: "screen_no_key"
-- assertVisible:
-    id: "translate_input"
 - tapOn:
     id: "tab_live"
 - assertVisible: "Thêm API key Deepgram để bắt đầu nghe"

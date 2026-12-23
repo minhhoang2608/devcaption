@@ -1,11 +1,11 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# Nothing saved yet: both parts of Lịch sử say so. Their buttons open Dịch and Trực tiếp.
+# Nothing translated yet: Lịch sử says so and its button opens Dịch. The empty Phiên họp part is covered
+# by AppShellTest, because the E2E database always starts with one session.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
       e2e_prefill_keys: "true"
-      e2e_empty_sessions: "true"
 - extendedWaitUntil:
     visible:
       id: "screen_translate"
@@ -15,7 +15,6 @@ appId: io.github.minhhoang2608.devcaption
 - extendedWaitUntil:
     visible: "Chưa có bản dịch nào"
     timeout: 10000
-- assertVisible: "Mỗi lần dịch sẽ tự lưu ở đây để bạn tìm lại."
 - assertNotVisible:
     id: "history_search"
 - tapOn:
@@ -24,22 +23,3 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "translate_input"
     timeout: 10000
-- tapOn:
-    id: "tab_history"
-- tapOn:
-    id: "history_tab_sessions"
-- extendedWaitUntil:
-    visible: "Chưa có phiên nào"
-    timeout: 10000
-- assertVisible: "Bật nghe trong cuộc họp tới, transcript sẽ nằm ở đây."
-- assertNotVisible:
-    id: "sessions_search"
-- tapOn:
-    id: "sessions_empty_action"
-# Only opens the tab: listening does not start.
-- extendedWaitUntil:
-    visible:
-      id: "live_idle"
-    timeout: 10000
-- assertVisible: "Bắt đầu nghe"
-- assertNotVisible: "Dừng nghe"

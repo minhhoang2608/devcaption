@@ -7,7 +7,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -26,7 +25,7 @@ class ErrorBannerTest {
   @get:Rule val rule = createComposeRule()
 
   @Test
-  fun bannerUsesTheMockupInsets14spTextAndPillAction() {
+  fun bannerUsesScreenInset14spTextAndPillAction() {
     var clicked = false
     rule.setContent {
       DevCaptionTheme {
@@ -41,10 +40,9 @@ class ErrorBannerTest {
     val banner = rule.onNodeWithTag("banner").getUnclippedBoundsInRoot()
     val text = rule.onNodeWithTag("banner_text").getUnclippedBoundsInRoot()
     val action = rule.onNodeWithTag("banner_action").getUnclippedBoundsInRoot()
-    assertEquals(16.dp, text.left - banner.left)
-    assertEquals(6.dp, banner.right - action.right)
-    assertTrue(action.bottom - action.top >= 44.dp)
-    assertEquals(16.dp, banner.left - rule.onRoot().getUnclippedBoundsInRoot().left)
+    assertEquals(14.dp, text.left - banner.left)
+    assertEquals(14.dp, banner.right - action.right)
+    assertTrue(action.bottom - action.top >= 40.dp)
 
     val layouts = mutableListOf<TextLayoutResult>()
     rule

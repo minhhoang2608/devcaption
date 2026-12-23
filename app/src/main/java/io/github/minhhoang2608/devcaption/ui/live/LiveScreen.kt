@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
@@ -33,7 +32,6 @@ import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
-import io.github.minhhoang2608.devcaption.ui.components.EmptyState
 import io.github.minhhoang2608.devcaption.ui.theme.BannerAction
 import io.github.minhhoang2608.devcaption.ui.theme.ErrorBanner
 
@@ -65,8 +63,6 @@ fun LiveRoute(
     vm.onVisibilityChanged(true)
     onPauseOrDispose { vm.onVisibilityChanged(false) }
   }
-  // Stopped, not paused: a change before the end of the exit animation would be seen.
-  LifecycleStartEffect(vm) { onStopOrDispose { vm.onScreenHidden() } }
   val view = LocalView.current
   DisposableEffect(state.keepScreenOn) {
     view.keepScreenOn = state.keepScreenOn
@@ -173,13 +169,6 @@ fun LiveScreen(
         }
       }
       state.micDenied -> MicPermissionScreen(onOpenSystemSettings, content)
-      state.showNoCredit ->
-        EmptyState(
-          R.drawable.ic_tab_live,
-          stringResource(R.string.live_no_credit_title),
-          stringResource(R.string.live_no_credit_body),
-          content.testTag("live_no_credit"),
-        )
       else -> LiveIdleScreen(state, onStartStop, onFix, onContinue, content)
     }
   }

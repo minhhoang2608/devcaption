@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
     val settings = (application as DevCaptionApp).container.settingsRepository
     val initialMode = settings.themeModeNow()
     applyColorMode(initialMode.isDark(isSystemDark()))
-    if (savedInstanceState == null) prepareE2e()
+    if (savedInstanceState == null) prefillKeysForE2e()
     if (savedInstanceState == null) handleIncoming(intent)
     val modes = settings.settings.map { it.themeMode }
     setContent { SavedModeTheme(modes, initialMode, ::applyColorMode) { DevCaptionAppShell() } }
@@ -54,8 +54,8 @@ class MainActivity : ComponentActivity() {
     window.setBackgroundDrawable(ColorDrawable(colors.bgMid.toArgb()))
   }
 
-  /** E2E only: short writes that must finish before the first screen reads keys and sessions. */
-  private fun prepareE2e() {
+  /** E2E only: an in-memory write that must finish before the key gate first looks. */
+  private fun prefillKeysForE2e() {
     val container = (application as DevCaptionApp).container
     if (container.isE2E) {
       container.e2eSpeechScenario =
@@ -65,9 +65,6 @@ class MainActivity : ComponentActivity() {
     }
     if (container.isE2E && intent.getStringExtra(E2E_PREFILL_KEYS) == "true") {
       runBlocking { container.prefillE2eKeys() }
-    }
-    if (container.isE2E && intent.getStringExtra(E2E_EMPTY_SESSIONS) == "true") {
-      runBlocking { container.clearE2eSessions() }
     }
   }
 
@@ -114,7 +111,6 @@ class MainActivity : ComponentActivity() {
     const val E2E_SHARE_TEXT = "e2e_share_text"
     const val E2E_PROCESS_TEXT = "e2e_process_text"
     const val E2E_PREFILL_KEYS = "e2e_prefill_keys"
-    const val E2E_EMPTY_SESSIONS = "e2e_empty_sessions"
     const val E2E_SPEECH_SCENARIO = "e2e_speech_scenario"
     const val E2E_IMAGE_SCENARIO = "e2e_image_scenario"
   }
