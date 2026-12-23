@@ -59,7 +59,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Taps in the bottom sheet need native graphics; a focused field in a dialog needs legacy. */
+/**
+ * On Robolectric screens 360 to 411dp wide a dialog with a focused field never idles, so the rename
+ * tests use a narrower one.
+ */
+private const val RENAME_SCREEN = "w320dp-h640dp"
+
+/** Taps in the bottom sheet need native graphics. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h800dp")
 class TranscriptScreenTest {
@@ -228,6 +234,7 @@ class TranscriptScreenTest {
   // Rename dialog.
 
   @Test
+  @Config(qualifiers = RENAME_SCREEN)
   fun pen_opensTheRenameDialog_focusedWithTheTitleSelected() {
     openRename()
     rule.onNodeWithText("Đổi tên phiên").assertIsDisplayed()
@@ -247,6 +254,7 @@ class TranscriptScreenTest {
   }
 
   @Test
+  @Config(qualifiers = RENAME_SCREEN)
   fun save_renamesAndCloses() {
     openRename()
     rule.onNodeWithTag("session_rename_field").performTextReplacement("Retro")
@@ -256,6 +264,7 @@ class TranscriptScreenTest {
   }
 
   @Test
+  @Config(qualifiers = RENAME_SCREEN)
   fun doneKey_renamesAndCloses() {
     openRename()
     rule.onNodeWithTag("session_rename_field").performTextReplacement("Demo E2E")
@@ -265,6 +274,7 @@ class TranscriptScreenTest {
   }
 
   @Test
+  @Config(qualifiers = RENAME_SCREEN)
   fun emptyTitle_cannotBeSaved() {
     openRename()
     rule.onNodeWithTag("session_rename_save").assertIsEnabled()
@@ -276,6 +286,7 @@ class TranscriptScreenTest {
   }
 
   @Test
+  @Config(qualifiers = RENAME_SCREEN)
   fun cancel_closesWithoutRenaming() {
     openRename()
     rule.onNodeWithTag("session_rename_field").performTextReplacement("Retro")
@@ -285,6 +296,7 @@ class TranscriptScreenTest {
   }
 
   @Test
+  @Config(qualifiers = RENAME_SCREEN)
   fun renameDialog_buttonsAreReachableAtDoubleFontSize() {
     rule.setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
