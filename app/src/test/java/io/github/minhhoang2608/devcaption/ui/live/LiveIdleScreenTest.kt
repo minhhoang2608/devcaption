@@ -268,7 +268,13 @@ class LiveIdleScreenTest {
       val out = mutableListOf<TextLayoutResult>()
       node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
       val text = node.config[SemanticsProperties.Text].joinToString()
-      assertFalse("$text is cut", out.single().hasVisualOverflow)
+      // hasVisualOverflow is no use here: the paragraph of this layout is as wide as the space it
+      // was offered, so the flag is set for every text shorter than its line.
+      val layout = out.single()
+      val paragraph = layout.multiParagraph
+      assertFalse("$text loses lines", paragraph.didExceedMaxLines)
+      assertTrue("$text height", paragraph.height <= layout.size.height + 1f)
+      assertTrue("$text longest word", paragraph.minIntrinsicWidth <= layout.size.width + 1f)
     }
     rule.onNodeWithTag("live_continue").performScrollTo().assertIsDisplayed().performClick()
     assertEquals(listOf(7L), continued)
