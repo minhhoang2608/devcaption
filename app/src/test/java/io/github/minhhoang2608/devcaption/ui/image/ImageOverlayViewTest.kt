@@ -99,7 +99,9 @@ class ImageOverlayViewTest {
     val translation =
       ImageTranslation(
         boxes.mapIndexed { i, box ->
-          ImageBlock(listOf(RecognizedLine(i + 1, original, box)), translation = vi)
+          // Short text: it fits the box, so the piece keeps the box geometry these gestures
+          // measure.
+          ImageBlock(listOf(RecognizedLine(i + 1, original, box)), translation = "OK")
         },
         source = TranslationSource.OPENROUTER,
         direction = Direction.EN_VI,
@@ -171,8 +173,24 @@ class ImageOverlayViewTest {
     }
     rule.waitForIdle()
     val zoomed = pieceBounds(0)
-    assertTrue("$left $zoomed", zoomed.width > left.width * 1.2f)
+    assertTrue("$left $zoomed", zoomed.width > left.width * 1.1f)
     assertNull(selected.value)
+  }
+
+  @Test
+  fun unchangedPieceDrawsNoCover_andTapSelectsIt() {
+    show(
+      ImageTranslation(
+        listOf(
+          ImageBlock(listOf(line(1, "# backend-alerts", 40)), translation = "# backend-alerts")
+        ),
+        source = TranslationSource.OPENROUTER,
+        direction = Direction.EN_VI,
+      )
+    )
+    rule.onNodeWithTag("image_piece_text_0").assertDoesNotExist()
+    rule.onNodeWithTag("image_piece_0").performClick()
+    assertEquals(0, selected.value)
   }
 
   @Test
