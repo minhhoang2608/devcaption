@@ -2,14 +2,25 @@ package io.github.minhhoang2608.devcaption.ui.a11y
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
+import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStatus
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.PackState
+import io.github.minhhoang2608.devcaption.domain.ReadinessFix
+import io.github.minhhoang2608.devcaption.domain.ReadinessKind
+import io.github.minhhoang2608.devcaption.domain.ReadinessReason
+import io.github.minhhoang2608.devcaption.domain.ReadinessRow
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
@@ -24,8 +35,12 @@ import io.github.minhhoang2608.devcaption.ui.history.TranscriptScreen
 import io.github.minhhoang2608.devcaption.ui.history.TranscriptUiState
 import io.github.minhhoang2608.devcaption.ui.live.LiveScreen
 import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
-import io.github.minhhoang2608.devcaption.ui.settings.CheckUi
 import io.github.minhhoang2608.devcaption.ui.settings.KeySectionState
+import io.github.minhhoang2608.devcaption.ui.settings.KeySheetContent
+import io.github.minhhoang2608.devcaption.ui.settings.ModelAddSheetContent
+import io.github.minhhoang2608.devcaption.ui.settings.ModelListScreen
+import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackScreen
+import io.github.minhhoang2608.devcaption.ui.settings.PrefsActions
 import io.github.minhhoang2608.devcaption.ui.settings.PrefsState
 import io.github.minhhoang2608.devcaption.ui.settings.SETTINGS_KEY_SERVICES
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsScreen
@@ -56,6 +71,55 @@ internal fun BusyTranslate() =
     {},
   )
 
+/** Dịch before typing, with one saved translation in "Dịch gần đây". */
+@Composable
+internal fun EmptyTranslate() =
+  TranslateScreen(
+    TranslateUiState(
+      recent = listOf(HistoryItem(1, "Deploy", "Triển khai", Direction.EN_VI, "LLM", true, START))
+    ),
+    SnackbarHostState(),
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+  )
+
+/** Trực tiếp before listening, with two rows to fix and the latest session. */
+@Composable
+internal fun BusyLiveIdle() =
+  LiveScreen(
+    LiveUiState(
+      readiness =
+        listOf(
+          ReadinessRow(
+            ReadinessKind.MIC,
+            false,
+            ReadinessReason.MIC_PERMISSION_MISSING,
+            ReadinessFix.MicPermission,
+            null,
+          ),
+          ReadinessRow(
+            ReadinessKind.SPEECH,
+            false,
+            ReadinessReason.KEY_MISSING,
+            ReadinessFix.KeyScreen(KeyService.DEEPGRAM),
+            KeyService.DEEPGRAM,
+          ),
+          ReadinessRow(ReadinessKind.TRANSLATE, true, null, null, KeyService.OPENROUTER),
+        ),
+      remainingLlmCalls = 961,
+      latestSession = sprint,
+      nowMillis = sprint.startedAtMillis,
+    ),
+    {},
+    {},
+    {},
+  )
+
 /** Trực tiếp while listening, with one caption and "Tôi đang nói" held. */
 @Composable
 internal fun BusyLive() =
@@ -71,19 +135,24 @@ internal fun BusyLive() =
     {},
   )
 
+private const val START = 1_700_000_000_000
+
 @Composable
 internal fun BusyHistory() =
   HistoryScreen(
     HistoryUiState(
       items =
         listOf(
-          HistoryItem(1, "Deploy", "Triển khai", Direction.EN_VI, "LLM", true, 1_700_000_000_000),
-          HistoryItem(2, "Bản dựng", "Build", Direction.VI_EN, "LLM", false, 1_700_000_000_000),
-        )
+          HistoryItem(1, "Deploy", "Triển khai", Direction.EN_VI, "LLM", true, START),
+          HistoryItem(2, "Bản dựng", "Build", Direction.VI_EN, "LLM", false, START),
+        ),
+      nowMillis = START,
     ),
     {},
     {},
     { _, _ -> },
+    {},
+    {},
     {},
   )
 
@@ -97,6 +166,8 @@ internal fun BusySessions() =
     {},
     {},
     { _, _ -> },
+    {},
+    {},
     {},
     selectedTab = HistoryTab.Sessions,
     sessionsContent = {
@@ -118,7 +189,7 @@ internal fun BusyTranscript() =
   )
 
 @Composable
-internal fun BusyGlossary() =
+internal fun BusyGlossary(csvSheetOpen: Boolean = false) =
   GlossaryScreen(
     GlossaryUiState(
       entries =
@@ -130,32 +201,56 @@ internal fun BusyGlossary() =
     ),
     SnackbarHostState(),
     {},
+    csvSheetOpen = csvSheetOpen,
   )
 
-/** Cài đặt with saved keys, several models, free lists and a downloaded offline pack. */
+private val prefs =
+  PrefsState(
+    selectedModels = listOf("a/one:free", "b/two:free", "c/three:free"),
+    catalogModels = listOf("d/four:free"),
+    modelIdInput = "e/five",
+    dailyCapInput = "1.000",
+    showLatency = true,
+    latencyCopiedLines = 3,
+    pack = PackState.Downloaded,
+    visionAi = true,
+    visionModel = "v/one:free",
+    visionBackupModel = "v/two:free",
+    visionCatalog = listOf("v/three:free"),
+  )
+
+private val savedKey =
+  KeySectionState(input = "sk-new", masked = "sk-…abcd", status = KeyStatus.VALID)
+
+/** Cài đặt with saved keys. [openSettingsEditors] opens the two rows that hide an editor. */
 @Composable
 internal fun BusySettings() =
   SettingsScreen(
     SettingsUiState(
-      keys =
-        SETTINGS_KEY_SERVICES.associateWith {
-          KeySectionState(input = "sk-new", masked = "sk-…abcd", result = CheckUi.Valid)
-        },
-      prefs =
-        PrefsState(
-          selectedModels = listOf("a/one:free", "b/two:free", "c/three:free"),
-          catalogModels = listOf("d/four:free"),
-          modelIdInput = "e/five",
-          dailyCapInput = "1.000",
-          latencyCopiedLines = 3,
-          pack = PackState.Downloaded,
-          visionAi = true,
-          visionModel = "v/one:free",
-          visionBackupModel = "v/two:free",
-          visionCatalog = listOf("v/three:free"),
-        ),
+      keys = SETTINGS_KEY_SERVICES.associateWith { savedKey },
+      prefs = prefs,
+      callsToday = 3,
+      versionLine = "DevCaption 1.0.0-rc.7 (8)",
     ),
     { _, _ -> },
     {},
     {},
   )
+
+internal fun ComposeTestRule.openSettingsEditors() =
+  listOf("settings_daily_cap", "settings_speech_source").forEach {
+    onNodeWithTag(it).performScrollTo().performClick()
+  }
+
+@Composable
+internal fun BusyModels(kind: ModelListKind) = ModelListScreen(kind, prefs, PrefsActions())
+
+// The content of a sheet without its window, which would ignore an overridden LocalDensity.
+@Composable
+internal fun BusyKeySheet() =
+  KeySheetContent(KeyService.OPENROUTER, savedKey, {}, onSave = {}, onCheck = {})
+
+@Composable
+internal fun BusyModelSheet() = ModelAddSheetContent(ModelListKind.TRANSLATE, prefs, PrefsActions())
+
+@Composable internal fun BusyPack(pack: PackState) = OfflinePackScreen(pack, PrefsActions())
