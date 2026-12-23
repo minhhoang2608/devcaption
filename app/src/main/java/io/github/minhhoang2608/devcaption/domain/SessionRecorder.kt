@@ -5,6 +5,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -80,12 +81,15 @@ class SessionRecorder(
   private fun elapsedMs() = earlierMs + (if (running) clock.millis() - runStartedAt else 0L)
 
   /**
-   * Collects [captions] until cancelled. Interim captions are never stored. Pass the full list
-   * (including "Tôi" speakers hidden from the live view) so their finals reach the transcript.
+   * Collects [captions] until they end or this is cancelled. After [stop] late translations are
+   * still stored, but speaker changes are not: the directory is reset for the next session. Interim
+   * captions are never stored. Pass the full list (including "Tôi" speakers hidden from the live
+   * view) so their finals reach the transcript.
    */
   suspend fun observe(captions: Flow<List<Caption>>) = coroutineScope {
-    launch { speakers.collect { writeSpeakers(it) } }
+    val names = launch { speakers.takeWhile { running }.collect { writeSpeakers(it) } }
     captions.collect { list -> list.filterNot { it.isInterim }.forEach { record(it) } }
+    names.cancel()
   }
 
   /** Writes every speaker whose info changed since the last write, including removed ones. */
