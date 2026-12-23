@@ -78,7 +78,7 @@ class SessionListTest {
     rule.onNodeWithText("Tìm, gõ không dấu cũng được").assertIsDisplayed()
     val expected =
       mapOf(
-        4 to listOf("Retro", "Hôm nay, 08:15 · 0 phút", "LLM 0 · offline 0"),
+        4 to listOf("Retro", "Hôm nay, 08:15 · 59 giây", "LLM 0 · offline 0"),
         3 to listOf("Sprint review API", "Hôm qua, 14:00 · 47 phút", "LLM 212 · offline 9"),
         2 to listOf("Họp triển khai", "21/12, 09:30 · 16 phút", "LLM 74 · offline 0"),
         1 to listOf("Kick-off", "02/11/2025, 16:05 · 60 phút", "LLM 5 · offline 31"),

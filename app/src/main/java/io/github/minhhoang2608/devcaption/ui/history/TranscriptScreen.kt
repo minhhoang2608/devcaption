@@ -165,10 +165,7 @@ private fun SessionInfo(session: SessionSummary, zone: ZoneId) {
   Text(
     listOf(
         headerDate.withZone(zone).format(Instant.ofEpochMilli(session.startedAtMillis)),
-        stringResource(
-          R.string.session_duration,
-          SessionFormat.durationMinutes(session.durationSec),
-        ),
+        SessionFormat.durationText(session.durationSec),
         stringResource(R.string.live_saved_speakers, session.speakerCount),
       )
       .joinToString(" · "),

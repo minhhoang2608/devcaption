@@ -27,7 +27,7 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "Đã lưu phiên"
 - assertVisible:
     id: "live_saved_info"
-    text: "Phiên .* · [0-9]+ phút · [12] người nói"
+    text: "Phiên .* · [0-9]+ (phút|giây) · [12] người nói"
 # Nghe tiếp goes on with the same session.
 - tapOn:
     id: "live_saved_continue"
