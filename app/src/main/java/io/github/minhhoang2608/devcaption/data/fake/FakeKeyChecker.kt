@@ -13,4 +13,7 @@ class FakeKeyChecker : KeyChecker {
     checked += service
     return perService[service] ?: result
   }
+
+  /** Same scripted answer; [key] is not kept. */
+  override suspend fun check(service: KeyService, key: String): KeyCheckResult = check(service)
 }
