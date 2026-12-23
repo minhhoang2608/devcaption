@@ -59,6 +59,7 @@ class E2eNoNetworkTest {
         c.offlinePackManager,
         c.speechEngineFactory(),
         c.liveSessionController,
+        c.readinessChecker,
       )
     c.database.close()
     return list
