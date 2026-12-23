@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test
 class NoLegacyGreenTest {
   private val legacy = listOf("00a86b", "3fd69b", "e8f7f0", "006b44", "04140d", "0b2a1d", "0a2118")
 
-  /** Launcher icon vectors are replaced by #436 (new logo); until then they are skipped. */
-  private val skipped = setOf("ic_launcher_background.xml", "ic_launcher_foreground.xml")
+  /** LogoAssetsTest lists the old greens on purpose, to assert the new logo does not use them. */
+  private val skipped = setOf("LogoAssetsTest.kt", "NoLegacyGreenTest.kt")
 
   @Test
   fun noLegacyGreenInAppSources() {
@@ -17,7 +17,7 @@ class NoLegacyGreenTest {
     val hits =
       src
         .walkTopDown()
-        .filter { it.isFile && it.name !in skipped && it.name != "NoLegacyGreenTest.kt" }
+        .filter { it.isFile && it.name !in skipped }
         .filter { f ->
           val ext = f.extension
           ext in setOf("kt", "xml", "kts", "json", "md", "txt")
