@@ -14,6 +14,7 @@ import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateResult
+import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -52,6 +53,20 @@ class TranslateViewModel(
           bus.consume(it.id)
         }
       }
+    }
+    history?.let { repo ->
+      viewModelScope.launch {
+        repo
+          .observe("", favoritesOnly = false)
+          .map { it.take(3) }
+          .collect { items -> _state.update { it.copy(recent = items) } }
+      }
+    }
+    viewModelScope.launch {
+      settings.settings
+        .map { it.dailyCap }
+        .distinctUntilChanged()
+        .collect { cap -> _state.update { it.copy(dailyCap = cap) } }
     }
     viewModelScope.launch {
       settings.settings
@@ -177,6 +192,41 @@ class TranslateViewModel(
     val favorite = !current.favorite
     _state.update { if (it.historyId == id) it.copy(favorite = favorite) else it }
     viewModelScope.launch { repo.setFavorite(id, favorite) }
+  }
+
+  /** Same as [onToggleFavorite]; the name used by the redesigned screen. */
+  fun toggleFavourite() = onToggleFavorite()
+
+  /** Same as [onTextEngineChange]; applies to the next translation. */
+  fun setPreferredEngine(engine: TextEngine) = onTextEngineChange(engine)
+
+  /** Puts clipboard text in the input without translating; empty clipboard emits an event. */
+  fun pasteFromClipboard(text: String?) {
+    if (text.isNullOrBlank()) {
+      _events.trySend(TranslateEvent.ClipboardEmpty)
+      return
+    }
+    _state.update { it.copy(input = text) }
+  }
+
+  /** Shows a saved recent translation without calling any engine. */
+  fun openRecent(id: Long) {
+    val item = _state.value.recent.firstOrNull { it.id == id } ?: return
+    translateJob?.cancel()
+    translateJob = null
+    _state.update {
+      it.copy(
+        input = item.source,
+        result = item.result,
+        direction = item.direction,
+        source = TranslationSource.entries.firstOrNull { s -> s.label == item.engine },
+        historyId = item.id,
+        favorite = item.favorite,
+        error = null,
+        warning = null,
+        loading = false,
+      )
+    }
   }
 
   fun onOpenSettings() {

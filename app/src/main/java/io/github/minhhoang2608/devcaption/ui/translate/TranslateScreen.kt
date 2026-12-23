@@ -44,6 +44,7 @@ fun TranslateRoute(
   val state by vm.state.collectAsStateWithLifecycle()
   val snackbar = remember { SnackbarHostState() }
   val copied = stringResource(R.string.translate_copied)
+  val clipboardEmpty = stringResource(R.string.translate_clipboard_empty)
   val container = app.container
   // The camera Uri must survive process death while the camera app is open.
   val handler =
@@ -87,6 +88,7 @@ fun TranslateRoute(
       when (event) {
         TranslateEvent.Copied -> snackbar.showSnackbar(copied)
         TranslateEvent.OpenSettings -> onOpenSettings()
+        TranslateEvent.ClipboardEmpty -> snackbar.showSnackbar(clipboardEmpty)
       }
     }
   }
