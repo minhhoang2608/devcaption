@@ -3,11 +3,15 @@ package io.github.minhhoang2608.devcaption.ui.history
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
+import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -79,6 +83,24 @@ class HistoryViewModelTest {
       vm.onQueryChange("trien khai")
       assertEquals(listOf(a), ids())
       assertEquals("trien khai", vm.state.value.query)
+    }
+
+  @Test
+  fun queryIsShownBeforeItsResults() =
+    runTest(dispatcher) {
+      val slow =
+        object : HistoryRepository by repo {
+          override fun observe(query: String, favoritesOnly: Boolean): Flow<List<HistoryItem>> =
+            if (query.isEmpty()) repo.observe(query, favoritesOnly)
+            else flow { awaitCancellation() }
+        }
+      vm = HistoryViewModel(slow, Clock.fixed(Instant.ofEpochMilli(1234), ZoneOffset.UTC))
+      collect()
+      val a = repo.add(item("one", 1))
+      ids()
+      vm.onQueryChange("tw")
+      assertEquals(listOf(a), ids())
+      assertEquals("tw", vm.state.value.query)
     }
 
   @Test

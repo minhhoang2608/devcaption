@@ -144,7 +144,9 @@ class HistoryScreenTest {
       .assertIsNotSelected()
   }
 
+  // Touches on a clipped row with uneven corners need real paths, which legacy graphics lack.
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun sessions_hideTheFiltersAndRows_andTranslationsComeBack() {
     show()
     rule.onNodeWithTag("history_tab_sessions").performClick()
@@ -239,7 +241,9 @@ class HistoryScreenTest {
     rule.onNodeWithTag("history_item_5").assertIsDisplayed()
   }
 
+  // Native for the same reason as above.
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun interactionsCallBack() {
     show()
     rule.onNodeWithTag("history_search").performTextInput("x")

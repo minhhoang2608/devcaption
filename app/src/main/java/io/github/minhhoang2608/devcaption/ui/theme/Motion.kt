@@ -1,24 +1,15 @@
 package io.github.minhhoang2608.devcaption.ui.theme
 
-import android.content.Context
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.unit.dp
 
 /** Durations, distances and easings of docs/design/README.md § Chuyển động. */
@@ -71,27 +62,11 @@ fun motionFor(animatorDurationScale: Float) = Motion(enabled = animatorDurationS
 
 val LocalMotion = staticCompositionLocalOf { Motion() }
 
-/** The [Motion] of the current system setting; follows a change while the app is open. */
+/**
+ * The [Motion] of the current system setting. Compose already follows "remove animations" for its
+ * own animations and puts the scale in the composition's coroutine context; it is a snapshot state,
+ * so a change while the app is open recomposes this.
+ */
 @Composable
-internal fun rememberSystemMotion(): Motion {
-  val context = LocalContext.current.applicationContext
-  var scale by remember(context) { mutableFloatStateOf(animatorDurationScale(context)) }
-  DisposableEffect(context) {
-    val observer =
-      object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) {
-          scale = animatorDurationScale(context)
-        }
-      }
-    context.contentResolver.registerContentObserver(
-      Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-      false,
-      observer,
-    )
-    onDispose { context.contentResolver.unregisterContentObserver(observer) }
-  }
-  return motionFor(scale)
-}
-
-private fun animatorDurationScale(context: Context): Float =
-  Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+internal fun rememberSystemMotion(): Motion =
+  motionFor(rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)
