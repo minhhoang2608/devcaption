@@ -11,10 +11,11 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -48,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -127,6 +129,8 @@ class AppShellTest {
   }
 
   @Test
+  // The sheet is clipped to a path: without native graphics every touch in it misses.
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun glossaryMenu_opensTheCsvSheetWithTheRealCount() {
     useFakeContainer(extraTerms = 1)
     show()
@@ -136,7 +140,8 @@ class AppShellTest {
     rule
       .onNodeWithContentDescription("Nhập hoặc xuất CSV")
       .assertIsDisplayed()
-      .assertHeightIsAtLeast(48.dp)
+      .assertTouchHeightIsEqualTo(48.dp)
+      .assertTouchWidthIsEqualTo(48.dp)
       .performClick()
     rule.onNodeWithText("Bảng thuật ngữ").assertIsDisplayed()
     rule.onNodeWithText("Nhập CSV").assertIsDisplayed()
@@ -489,6 +494,49 @@ class AppShellTest {
     assertEquals(before, visibleRows("history_item_"))
   }
 
+  // At the end of a list there is nothing left to scroll, so a taller screen would move the rows.
+  @Test
+  fun lastGlossaryRow_openSettings_back_staysInPlace() {
+    useFakeContainer(extraTerms = 60)
+    show()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    val before = scrollTo("glossary_list", "glossary_row_", index = 65)
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("glossary_list").assertDoesNotExist()
+    rule.onNodeWithTag("action_back").performClick()
+    assertEquals(before, visibleRows("glossary_row_"))
+  }
+
+  @Test
+  fun lastSession_openTranscript_back_staysInPlace() {
+    show(sessions = manySessions())
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    val before = scrollTo("sessions_list", "session_item_", index = 59)
+    rule.onNodeWithTag(before.keys.last()).performClick()
+    rule.onNodeWithTag("screen_transcript").assertIsDisplayed()
+    rule.onNodeWithTag("action_back").performClick()
+    assertEquals(before, visibleRows("session_item_"))
+  }
+
+  @Test
+  fun translateScrolledToTheEnd_openSettings_back_staysInPlace() {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("translate_input").performTextInput("The deployment failed on staging.")
+    rule.onNodeWithTag("translate_button").performScrollTo().performClick()
+    rule.waitForTag("translate_keep_terms")
+    val start = topOf("translate_input")
+    rule.onNodeWithTag("translate_keep_terms").performScrollTo()
+    rule.waitForIdle()
+    val before = topOf("translate_input")
+    assertTrue("Dịch did not scroll", before < start)
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("translate_input").assertDoesNotExist()
+    rule.onNodeWithTag("action_back").performClick()
+    assertEquals(before, topOf("translate_input"), 0.5f)
+  }
+
   @Test
   fun sessionsSearchQuery_keptAfterTabSwitch() {
     show()
@@ -525,17 +573,20 @@ class AppShellTest {
     }
   }
 
-  /** Scrolls [list] to item 30 and returns the rows on screen with their positions. */
-  private fun scrollTo(list: String, rowPrefix: String): Map<String, Float> {
+  /** Scrolls [list] to item [index] and returns the rows on screen with their positions. */
+  private fun scrollTo(list: String, rowPrefix: String, index: Int = 30): Map<String, Float> {
     rule.waitForTag(list)
     rule.waitUntil(5_000) { visibleRows(rowPrefix).isNotEmpty() }
     val top = visibleRows(rowPrefix)
-    rule.onNodeWithTag(list).performScrollToIndex(30)
+    rule.onNodeWithTag(list).performScrollToIndex(index)
     rule.waitForIdle()
     val scrolled = visibleRows(rowPrefix)
     assertTrue("the list did not scroll", top.keys.first() !in scrolled)
     return scrolled
   }
+
+  private fun topOf(tag: String): Float =
+    rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
   private fun visibleRows(prefix: String): Map<String, Float> =
     rule

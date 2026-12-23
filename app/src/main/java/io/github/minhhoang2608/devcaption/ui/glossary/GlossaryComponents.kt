@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -76,7 +77,8 @@ internal fun GlossarySearchField(
       modifier
         .fillMaxWidth()
         .background(scheme.surface, PillShape)
-        .semantics { contentDescription = hint }
+        // With text in the field a description would replace the text for TalkBack.
+        .semantics { if (query.isEmpty()) contentDescription = hint }
         .testTag("glossary_search"),
     decorationBox = { field ->
       Row(
@@ -131,7 +133,7 @@ internal fun GlossaryFilterChips(
         }
       val (bg, fg) = filterChipColors(filter == selected, MaterialTheme.colorScheme)
       Box(
-        Modifier.heightIn(min = 48.dp)
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
           .clip(PillShape)
           .selectable(
             selected = filter == selected,

@@ -29,9 +29,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = DevCaptionApp::class)
+// Rows and sheets are clipped to a path: without native graphics every touch on them misses.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlossaryRouteTest {
   @get:Rule val rule = createComposeRule()
 
@@ -92,6 +95,7 @@ class GlossaryRouteTest {
     row("API gateway").assertIsDisplayed()
     row("api key").assertIsDisplayed()
     // N is the whole glossary, not the matches.
+    search("")
     rule.onNodeWithTag("glossary_search").assertContentDescriptionEquals("Tìm trong 150 thuật ngữ")
   }
 

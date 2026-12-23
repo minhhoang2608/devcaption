@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -17,15 +19,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,39 +50,48 @@ fun FloatingTabBar(
 ) {
   val extra = LocalDevCaptionColors.current
   val scheme = MaterialTheme.colorScheme
-  val position by
+  val position =
     animateFloatAsState(
       selected.ordinal.toFloat(),
       LocalMotion.current.move(MotionTokens.SELECT_MS),
       label = "tab pill",
     )
-  Row(
+  Box(
     modifier
       .navigationBarsPadding()
       .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
       .fillMaxWidth()
       .background(extra.surface, RoundedCornerShape(28.dp))
       .padding(6.dp)
-      .drawBehind {
-        val gap = TabGap.toPx()
-        val count = TopLevelTab.entries.size
-        val pill = Size((size.width - gap * (count - 1)) / count, size.height)
-        val (start, end) = cssGradientLine(100f, pill)
-        // Read here, so sliding only redraws.
-        translate(left = position * (pill.width + gap)) {
-          drawRoundRect(
-            Brush.linearGradient(
-              listOf(scheme.primaryContainer, extra.containerAlt),
-              start = start,
-              end = end,
-            ),
-            size = pill,
-            cornerRadius = CornerRadius(PillRadius.toPx()),
-          )
-        }
-      },
-    horizontalArrangement = Arrangement.spacedBy(TabGap),
   ) {
+    // The pill is as wide as one tab. It is drawn once and its layer slides.
+    Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(TabGap)) {
+      Box(
+        Modifier.weight(1f)
+          .fillMaxHeight()
+          .graphicsLayer { translationX = position.value * (size.width + TabGap.toPx()) }
+          .testTag("tab_pill")
+          .drawWithCache {
+            val (start, end) = cssGradientLine(100f, size)
+            val brush =
+              Brush.linearGradient(
+                listOf(scheme.primaryContainer, extra.containerAlt),
+                start = start,
+                end = end,
+              )
+            onDrawBehind { drawRoundRect(brush, cornerRadius = CornerRadius(PillRadius.toPx())) }
+          }
+      )
+      repeat(TopLevelTab.entries.size - 1) { Spacer(Modifier.weight(1f)) }
+    }
+    Tabs(selected, onSelect)
+  }
+}
+
+@Composable
+private fun Tabs(selected: TopLevelTab, onSelect: (TopLevelTab) -> Unit) {
+  val scheme = MaterialTheme.colorScheme
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TabGap)) {
     TopLevelTab.entries.forEach { tab ->
       val isSelected = tab == selected
       Box(

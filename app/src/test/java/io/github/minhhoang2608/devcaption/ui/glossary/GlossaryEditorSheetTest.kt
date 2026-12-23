@@ -34,6 +34,8 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
+// The sheet is clipped to a path: without native graphics every touch in it misses.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlossaryEditorSheetTest {
   @get:Rule val rule = createComposeRule()
 
@@ -170,7 +172,6 @@ class GlossaryEditorSheetTest {
   @Test
   // The window of the sheet ignores an overridden LocalDensity, so the scale is set here.
   @Config(fontScale = 2f)
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun largeFont_dark_everythingIsReachable() {
     show(EditorState(), dark = true)
     rule.onNodeWithTag("editor_save").assertIsDisplayed()
