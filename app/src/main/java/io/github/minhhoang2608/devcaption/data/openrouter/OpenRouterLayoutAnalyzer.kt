@@ -6,7 +6,9 @@ import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.image.LayoutAnalyzer
+import io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt
 import io.github.minhhoang2608.devcaption.domain.image.LayoutFailure
+import io.github.minhhoang2608.devcaption.domain.image.LayoutParser
 import io.github.minhhoang2608.devcaption.domain.image.LayoutResult
 import io.github.minhhoang2608.devcaption.domain.image.LoadedImage
 import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
@@ -64,33 +66,45 @@ class OpenRouterLayoutAnalyzer(
 
   override suspend fun analyze(image: LoadedImage, lines: List<RecognizedLine>): LayoutResult {
     val key = keyStore.read(KeyService.OPENROUTER)
-    if (key.isNullOrBlank()) return LayoutResult.Failed(LayoutFailure.OTHER)
-    if (usageCounter.usage(clock.instant()).remaining <= 0) {
-      return LayoutResult.Failed(LayoutFailure.RATE_LIMITED)
-    }
     val s = settings.settings.first()
+    if (key.isNullOrBlank()) return failed(s.visionModel, LayoutFailure.OTHER)
+    if (usageCounter.usage(clock.instant()).remaining <= 0) {
+      return failed(s.visionModel, LayoutFailure.RATE_LIMITED)
+    }
     val models = listOfNotNull(s.visionModel, s.visionBackupModel).distinct().take(MAX_MODELS)
     // Local CPU work, done before the 20 s clock starts so the clock covers the network only.
     val jpeg = withContext(Dispatchers.Default) { encoder.encode(image) }
+    val attempts = mutableListOf<LayoutAttempt>()
+    var inFlight: String? = models.firstOrNull()
     return try {
-      withTimeout(timeoutMillis) { run(key, models, jpeg, lines) }
+      withTimeout(timeoutMillis) { run(key, models, jpeg, lines, attempts) { inFlight = it } }
     } catch (_: TimeoutCancellationException) {
-      LayoutResult.Failed(LayoutFailure.TIMEOUT)
+      attempts += LayoutAttempt(inFlight, LayoutFailure.TIMEOUT)
+      LayoutResult.Failed(LayoutFailure.TIMEOUT, attempts.toList())
     }
   }
+
+  private fun failed(model: String?, reason: LayoutFailure, status: Int? = null) =
+    LayoutResult.Failed(reason, listOf(LayoutAttempt(model, reason, status)))
 
   private suspend fun run(
     key: String,
     models: List<String>,
     jpeg: ByteArray,
     lines: List<RecognizedLine>,
+    attempts: MutableList<LayoutAttempt>,
+    onModel: (String) -> Unit,
   ): LayoutResult {
     val dataUri = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg)
     val list = lines.joinToString("\n") { "[${it.index}] ${it.text}" }
     var failure = LayoutFailure.OTHER
     for (model in models) {
+      onModel(model)
       val now = clock.instant()
-      if (!rateLimiter.tryAcquire(now)) return LayoutResult.Failed(LayoutFailure.RATE_LIMITED)
+      if (!rateLimiter.tryAcquire(now)) {
+        attempts += LayoutAttempt(model, LayoutFailure.RATE_LIMITED)
+        return LayoutResult.Failed(LayoutFailure.RATE_LIMITED, attempts.toList())
+      }
       usageCounter.record(now)
       val reply =
         try {
@@ -99,22 +113,32 @@ class OpenRouterLayoutAnalyzer(
           throw e
         } catch (_: IOException) {
           failure = LayoutFailure.NETWORK
+          attempts += LayoutAttempt(model, failure)
           continue
         }
       when {
         reply.code in 200..299 -> {
           val content = content(reply.body)
-          if (content.isNullOrBlank()) failure = LayoutFailure.OTHER
-          else return LayoutResult.Reply(content)
+          if (content.isNullOrBlank()) {
+            failure = LayoutFailure.EMPTY_REPLY
+          } else if (LayoutParser.parse(content, lines).isNullOrEmpty()) {
+            failure = LayoutFailure.INVALID_REPLY
+          } else {
+            return LayoutResult.Reply(content, attempts.toList())
+          }
         }
         // The backup cannot work without a valid key.
-        reply.code == 401 -> return LayoutResult.Failed(LayoutFailure.OTHER)
+        reply.code == 401 -> {
+          attempts += LayoutAttempt(model, LayoutFailure.OTHER, reply.code)
+          return LayoutResult.Failed(LayoutFailure.OTHER, attempts.toList())
+        }
         reply.code == 429 -> failure = LayoutFailure.RATE_LIMITED
         reply.code in 500..599 || reply.code == 408 -> failure = LayoutFailure.NETWORK
         else -> failure = LayoutFailure.OTHER
       }
+      attempts += LayoutAttempt(model, failure, reply.code)
     }
-    return LayoutResult.Failed(failure)
+    return LayoutResult.Failed(failure, attempts.toList())
   }
 
   private suspend fun send(key: String, model: String, list: String, dataUri: String): Reply {

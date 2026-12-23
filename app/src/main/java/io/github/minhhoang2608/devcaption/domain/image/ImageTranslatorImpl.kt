@@ -31,6 +31,7 @@ class ImageTranslatorImpl(
   private val clock: Clock,
   private val settings: SettingsRepository,
   private val analyzer: LayoutAnalyzer,
+  private val layoutLog: LayoutLog = NoLayoutLog,
   private val maxTurnChars: Int = DEFAULT_TURN_CHARS,
   private val layoutTimeoutMillis: Long = LAYOUT_TIMEOUT_MILLIS,
 ) : ImageTranslator {
@@ -40,6 +41,7 @@ class ImageTranslatorImpl(
     val lines: List<RecognizedLine>,
     val blocks: List<ImageBlock>,
     val kind: LayoutKind,
+    val failures: List<LayoutAttempt>,
   )
 
   @Volatile private var lastRead: Read? = null
@@ -50,10 +52,12 @@ class ImageTranslatorImpl(
     val lines: List<RecognizedLine>
     val blocks: List<ImageBlock>
     val kind: LayoutKind
+    val failures: List<LayoutAttempt>
     if (cached != null) {
       lines = cached.lines
       blocks = cached.blocks
       kind = cached.kind
+      failures = cached.failures
     } else {
       val image =
         try {
@@ -68,13 +72,18 @@ class ImageTranslatorImpl(
         return@flow
       }
       var built: List<ImageBlock>? = null
+      var attempts = emptyList<LayoutAttempt>()
       if (canSendImage()) {
         emit(ImageProgress.Layouting)
-        built = aiLayout(image, lines)
+        val ai = aiLayout(image, lines)
+        built = ai.first
+        attempts = ai.second
       }
+      failures = if (built != null) emptyList() else attempts
+      failures.forEach { layoutLog.layoutFailed(it) }
       kind = if (built != null) LayoutKind.AI else LayoutKind.SIMPLE
       blocks = built ?: SimpleLayout.build(lines)
-      if (blocks.isNotEmpty()) lastRead = Read(ref, lines, blocks, kind)
+      if (blocks.isNotEmpty()) lastRead = Read(ref, lines, blocks, kind, failures)
     }
     val dir = direction ?: ImageDirection.detect(lines)
     if (blocks.isEmpty()) {
@@ -84,7 +93,7 @@ class ImageTranslatorImpl(
     emit(ImageProgress.Translating)
     val result =
       try {
-        translateBlocks(blocks, dir, kind)
+        translateBlocks(blocks, dir, kind, failures)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -100,23 +109,37 @@ class ImageTranslatorImpl(
     return ImageUploadPolicy.canSend(s, s.offlineOnly, s.textEngine == TextEngine.MLKIT)
   }
 
-  /** The AI blocks, or null for any failure so the caller uses the simple layout. */
-  private suspend fun aiLayout(image: LoadedImage, lines: List<RecognizedLine>): List<ImageBlock>? =
+  /**
+   * The AI blocks (null for any failure, so the caller uses the simple layout) and the failed
+   * attempts.
+   */
+  private suspend fun aiLayout(
+    image: LoadedImage,
+    lines: List<RecognizedLine>,
+  ): Pair<List<ImageBlock>?, List<LayoutAttempt>> =
     try {
       val reply = withTimeoutOrNull(layoutTimeoutMillis) { analyzer.analyze(image, lines) }
-      if (reply is LayoutResult.Reply) {
-        LayoutParser.parse(reply.json, lines)?.takeIf { it.isNotEmpty() }
-      } else null
+      when (reply) {
+        null -> null to listOf(LayoutAttempt(null, LayoutFailure.TIMEOUT))
+        is LayoutResult.Reply -> {
+          val blocks = LayoutParser.parse(reply.json, lines)?.takeIf { it.isNotEmpty() }
+          if (blocks != null) blocks to emptyList()
+          else null to (reply.attempts + LayoutAttempt(null, LayoutFailure.INVALID_REPLY))
+        }
+        is LayoutResult.Failed ->
+          null to reply.attempts.ifEmpty { listOf(LayoutAttempt(null, reply.reason)) }
+      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      null
+      null to listOf(LayoutAttempt(null, LayoutFailure.OTHER))
     }
 
   private suspend fun translateBlocks(
     blocks: List<ImageBlock>,
     dir: Direction,
     kind: LayoutKind,
+    failures: List<LayoutAttempt>,
   ): ImageTranslation {
     val translations = arrayOfNulls<String>(blocks.size)
     var allOnline = true
@@ -143,6 +166,7 @@ class ImageTranslatorImpl(
       source = if (allOnline) TranslationSource.OPENROUTER else TranslationSource.MLKIT,
       direction = dir,
       layoutKind = kind,
+      layoutFailures = failures,
     )
   }
 

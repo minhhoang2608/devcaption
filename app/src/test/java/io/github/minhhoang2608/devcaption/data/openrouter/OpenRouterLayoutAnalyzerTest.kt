@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt
 import io.github.minhhoang2608.devcaption.domain.image.LayoutFailure
 import io.github.minhhoang2608.devcaption.domain.image.LayoutResult
 import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
@@ -83,7 +84,9 @@ class OpenRouterLayoutAnalyzerTest {
     )
   }
 
-  private fun ok(content: String = "{\"blocks\":[]}") =
+  private val valid = """{"blocks":[{"type":"paragraph","lines":[1,2]}]}"""
+
+  private fun ok(content: String = valid) =
     MockResponse().setBody("""{"choices":[{"message":{"content":${JsonPrimitive(content)}}}]}""")
 
   private suspend fun analyzeReal(a: OpenRouterLayoutAnalyzer) =
@@ -93,9 +96,9 @@ class OpenRouterLayoutAnalyzerTest {
 
   @Test
   fun requestBodyShape() = runTest {
-    server.enqueue(ok("```json\n{\"blocks\":[]}\n```"))
+    server.enqueue(ok("```json\n$valid\n```"))
     val r = analyzeReal(analyzer())
-    assertEquals(LayoutResult.Reply("```json\n{\"blocks\":[]}\n```"), r)
+    assertEquals(LayoutResult.Reply("```json\n$valid\n```"), r)
     val req = server.takeRequest()
     assertEquals("/chat/completions", req.path)
     assertEquals("Bearer $key", req.getHeader("Authorization"))
@@ -128,8 +131,10 @@ class OpenRouterLayoutAnalyzerTest {
   @Test
   fun mainFailsBackupSucceeds() = runTest {
     server.enqueue(MockResponse().setResponseCode(500))
-    server.enqueue(ok("backup-answer"))
-    assertEquals(LayoutResult.Reply("backup-answer"), analyzeReal(analyzer()))
+    server.enqueue(ok())
+    val r = analyzeReal(analyzer()) as LayoutResult.Reply
+    assertEquals(valid, r.json)
+    assertEquals(listOf(LayoutAttempt("main/m:free", LayoutFailure.NETWORK, 500)), r.attempts)
     assertEquals(2, server.requestCount)
     server.takeRequest()
     val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
@@ -140,7 +145,7 @@ class OpenRouterLayoutAnalyzerTest {
   fun bothFailIsUnavailableAfterTwoCalls() = runTest {
     server.enqueue(MockResponse().setResponseCode(500))
     server.enqueue(MockResponse().setResponseCode(503))
-    assertEquals(LayoutResult.Failed(LayoutFailure.NETWORK), analyzeReal(analyzer()))
+    assertEquals(LayoutFailure.NETWORK, (analyzeReal(analyzer()) as LayoutResult.Failed).reason)
     assertEquals(2, server.requestCount)
   }
 
@@ -148,7 +153,7 @@ class OpenRouterLayoutAnalyzerTest {
   fun noBackupMeansOneCall() = runTest {
     settings = AppSettings(visionModel = "main/m:free", visionBackupModel = null)
     server.enqueue(MockResponse().setResponseCode(500))
-    assertEquals(LayoutResult.Failed(LayoutFailure.NETWORK), analyzeReal(analyzer()))
+    assertEquals(LayoutFailure.NETWORK, (analyzeReal(analyzer()) as LayoutResult.Failed).reason)
     assertEquals(1, server.requestCount)
   }
 
@@ -156,36 +161,72 @@ class OpenRouterLayoutAnalyzerTest {
   fun rateLimitedTwiceIsRateLimited() = runTest {
     server.enqueue(MockResponse().setResponseCode(429))
     server.enqueue(MockResponse().setResponseCode(429))
-    assertEquals(LayoutResult.Failed(LayoutFailure.RATE_LIMITED), analyzeReal(analyzer()))
+    assertEquals(
+      LayoutFailure.RATE_LIMITED,
+      (analyzeReal(analyzer()) as LayoutResult.Failed).reason,
+    )
     assertEquals(2, server.requestCount)
   }
 
   @Test
   fun unauthorizedDoesNotTryBackup() = runTest {
     server.enqueue(MockResponse().setResponseCode(401))
-    assertEquals(LayoutResult.Failed(LayoutFailure.OTHER), analyzeReal(analyzer()))
+    assertEquals(LayoutFailure.OTHER, (analyzeReal(analyzer()) as LayoutResult.Failed).reason)
     assertEquals(1, server.requestCount)
   }
 
   @Test
   fun emptyAnswerTriesBackup() = runTest {
     server.enqueue(MockResponse().setBody("""{"choices":[]}"""))
-    server.enqueue(ok("x"))
-    assertEquals(LayoutResult.Reply("x"), analyzeReal(analyzer()))
+    server.enqueue(ok())
+    val r = analyzeReal(analyzer()) as LayoutResult.Reply
+    assertEquals(listOf(LayoutAttempt("main/m:free", LayoutFailure.EMPTY_REPLY, 200)), r.attempts)
+  }
+
+  @Test
+  fun rejectedReplyTriesBackupAndKeepsReason() = runTest {
+    server.enqueue(ok("""{"blocks":[]}"""))
+    server.enqueue(ok())
+    val r = analyzeReal(analyzer()) as LayoutResult.Reply
+    assertEquals(2, server.requestCount)
+    assertEquals(listOf(LayoutAttempt("main/m:free", LayoutFailure.INVALID_REPLY, 200)), r.attempts)
+  }
+
+  @Test
+  fun failedAttemptsNameModelAndStatus() = runTest {
+    server.enqueue(MockResponse().setResponseCode(429))
+    server.enqueue(MockResponse().setResponseCode(503))
+    val r = analyzeReal(analyzer()) as LayoutResult.Failed
+    assertEquals(
+      listOf(
+        "layout_failed model=main/m:free reason=RATE_LIMITED http=429",
+        "layout_failed model=backup/b:free reason=NETWORK http=503",
+      ),
+      r.attempts.map { it.line() },
+    )
+  }
+
+  @Test
+  fun dropHasNoStatusAndTimeoutNamesModel() = runTest {
+    server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+    settings = AppSettings(visionModel = "main/m:free", visionBackupModel = null)
+    val r = analyzeReal(analyzer()) as LayoutResult.Failed
+    assertEquals(listOf(LayoutAttempt("main/m:free", LayoutFailure.NETWORK, null)), r.attempts)
   }
 
   @Test
   fun connectionDropIsNetwork() = runTest {
     server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
     server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
-    assertEquals(LayoutResult.Failed(LayoutFailure.NETWORK), analyzeReal(analyzer()))
+    assertEquals(LayoutFailure.NETWORK, (analyzeReal(analyzer()) as LayoutResult.Failed).reason)
   }
 
   @Test
   fun slowerThan20sIsTimeoutAndCancelled() = runTest {
     server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
     val r = analyzer().analyze(image, lines)
-    assertEquals(LayoutResult.Failed(LayoutFailure.TIMEOUT), r)
+    assertEquals(LayoutFailure.TIMEOUT, (r as LayoutResult.Failed).reason)
+    assertEquals("main/m:free", r.attempts.single().model)
     assertEquals(20_000, testScheduler.currentTime)
     // The call is cancelled at once, so the server may never see it.
     val deadline = System.nanoTime() + 5_000_000_000L
@@ -205,7 +246,10 @@ class OpenRouterLayoutAnalyzerTest {
   @Test
   fun deniedLimiterMakesNoRequest() = runTest {
     limiter.allow = false
-    assertEquals(LayoutResult.Failed(LayoutFailure.RATE_LIMITED), analyzeReal(analyzer()))
+    assertEquals(
+      LayoutFailure.RATE_LIMITED,
+      (analyzeReal(analyzer()) as LayoutResult.Failed).reason,
+    )
     assertEquals(0, server.requestCount)
     assertEquals(0, calls())
   }
@@ -213,7 +257,10 @@ class OpenRouterLayoutAnalyzerTest {
   @Test
   fun dailyCapReachedMakesNoRequest() = runTest {
     usage.dailyCap = 0
-    assertEquals(LayoutResult.Failed(LayoutFailure.RATE_LIMITED), analyzeReal(analyzer()))
+    assertEquals(
+      LayoutFailure.RATE_LIMITED,
+      (analyzeReal(analyzer()) as LayoutResult.Failed).reason,
+    )
     assertEquals(0, server.requestCount)
   }
 

@@ -440,6 +440,7 @@ class AppContainer(
         clock,
         settingsRepository,
         layoutAnalyzer,
+        latencyLog,
       )
   }
 

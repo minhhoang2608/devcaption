@@ -78,6 +78,8 @@ data class ImageTranslation(
   val layoutKind: LayoutKind = LayoutKind.SIMPLE,
   val source: TranslationSource,
   val direction: Direction,
+  /** Why the AI layout failed, one entry per failed call; empty when it worked or was not tried. */
+  val layoutFailures: List<LayoutAttempt> = emptyList(),
 ) {
   /** Translations in reading order (source text where a block has none), for "Sao chép". */
   fun plainText(): String = blocks.joinToString("\n") { it.translation ?: it.text }

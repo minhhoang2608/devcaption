@@ -118,8 +118,8 @@ class ImageTranslatorImplTest {
       clock,
       FakeSettingsRepository(imageSettings),
       analyzer,
-      maxTurnChars,
-      layoutTimeoutMillis,
+      maxTurnChars = maxTurnChars,
+      layoutTimeoutMillis = layoutTimeoutMillis,
     )
 
   private suspend fun run(

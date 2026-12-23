@@ -57,4 +57,20 @@ class RecentLatencyLogTest {
     assertEquals(50, log.lines().size)
     assertTrue(log.lines().first().contains("card=11 "))
   }
+
+  @Test
+  fun layoutFailureLineHasModelAndStatusOnly() {
+    val log = RecentLatencyLog(clock = clock, zone = ZoneOffset.UTC)
+    log.layoutFailed(
+      io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt(
+        "google/x:free",
+        io.github.minhhoang2608.devcaption.domain.image.LayoutFailure.RATE_LIMITED,
+        429,
+      )
+    )
+    assertEquals(
+      listOf("03:04:05 layout_failed model=google/x:free reason=RATE_LIMITED http=429"),
+      log.lines(),
+    )
+  }
 }

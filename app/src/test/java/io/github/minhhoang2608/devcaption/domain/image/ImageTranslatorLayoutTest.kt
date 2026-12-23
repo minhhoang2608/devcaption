@@ -96,6 +96,7 @@ class ImageTranslatorLayoutTest {
     analyzer: LayoutAnalyzer,
     s: AppSettings = allowed,
     lines: List<RecognizedLine> = LayoutFixtures.CHAT_LINES,
+    log: LayoutLog = NoLayoutLog,
   ) =
     ImageTranslatorImpl(
       Source(),
@@ -105,6 +106,7 @@ class ImageTranslatorLayoutTest {
       clock,
       FakeSettingsRepository(s),
       analyzer,
+      log,
     )
 
   private fun done(p: List<ImageProgress>) = (p.last() as ImageProgress.Done).result
@@ -189,6 +191,27 @@ class ImageTranslatorLayoutTest {
       assertEquals(LayoutKind.SIMPLE, r.layoutKind)
       assertTrue(r.blocks.isNotEmpty() && r.blocks.all { it.translation != null })
     }
+  }
+
+  @Test
+  fun failedAiLayoutKeepsReasonLogsItAndSurvivesSwap() = runTest {
+    val logged = mutableListOf<LayoutAttempt>()
+    val attempt = LayoutAttempt("main/m:free", LayoutFailure.RATE_LIMITED, 429)
+    val t =
+      translator(
+        Scripted { LayoutResult.Failed(LayoutFailure.RATE_LIMITED, listOf(attempt)) },
+        log = { logged += it },
+      )
+    assertEquals(listOf(attempt), done(run(t)).layoutFailures)
+    assertEquals(listOf(attempt), logged)
+    assertEquals(listOf(attempt), done(run(t, Direction.VI_EN)).layoutFailures)
+    assertEquals(1, logged.size)
+  }
+
+  @Test
+  fun successfulAiLayoutHasNoFailures() = runTest {
+    val r = done(run(translator(Scripted { LayoutResult.Reply(LayoutFixtures.CHAT_REPLY) })))
+    assertTrue(r.layoutFailures.isEmpty())
   }
 
   @Test

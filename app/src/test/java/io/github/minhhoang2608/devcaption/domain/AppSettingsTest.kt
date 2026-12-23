@@ -47,7 +47,7 @@ class AppSettingsTest {
     val s = AppSettings()
     assertEquals(VisionAiConsent.UNSET, s.visionAiConsent)
     assertEquals("google/gemma-4-31b-it:free", s.visionModel)
-    assertEquals("google/gemma-4-26b-a4b-it:free", s.visionBackupModel)
+    assertEquals("mistralai/mistral-small-3.1-24b-instruct:free", s.visionBackupModel)
   }
 
   @Test
