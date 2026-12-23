@@ -205,6 +205,8 @@
     <string name="key_other_error_no_code">Lỗi: %1$s</string>
     <string name="live_start">Bắt đầu nghe</string>
     <string name="live_stop">Dừng nghe</string>
+    <string name="live_minimise">Thu nhỏ, vẫn nghe tiếp</string>
+    <string name="live_listening">Đang nghe</string>
     <string name="live_self_speaking">Tôi đang nói</string>
     <string name="live_self_speaking_held">Đang giữ</string>
     <string name="live_text_size">Cỡ chữ</string>
