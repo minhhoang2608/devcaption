@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -129,6 +131,25 @@ class TranscriptScreenTest {
       .onNodeWithTag("transcript_header")
       .assertIsDisplayed()
       .assertTextEquals("01/12/2026 09:00 · 25 phút · 2 người nói")
+  }
+
+  @Test
+  fun header_showsSecondsUnderAMinute_andFlooredMinutesOtherwise() {
+    state = state.copy(summary = state.summary!!.copy(durationSec = 45))
+    show()
+    rule
+      .onNodeWithTag("transcript_header")
+      .assertTextEquals("01/12/2026 09:00 · 45 giây · 2 người nói")
+    rule.onAllNodesWithText("0 phút", substring = true).assertCountEquals(0)
+  }
+
+  @Test
+  fun header_showsTwelveMinutesFor750Seconds() {
+    state = state.copy(summary = state.summary!!.copy(durationSec = 750))
+    show()
+    rule
+      .onNodeWithTag("transcript_header")
+      .assertTextEquals("01/12/2026 09:00 · 12 phút · 2 người nói")
   }
 
   @Test

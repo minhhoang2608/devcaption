@@ -11,12 +11,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -184,6 +186,19 @@ class LiveIdleScreenTest {
       .performClick()
     assertEquals(listOf(7L), continued)
     assertEquals(0, starts)
+  }
+
+  @Test
+  fun latestSession_showsSecondsUnderAMinute() {
+    show({ state(latest = session().copy(durationSec = 45)) })
+    rule.onNodeWithText("Hôm qua, 14:00 · 45 giây").assertExists()
+    rule.onAllNodesWithText("0 phút", substring = true).assertCountEquals(0)
+  }
+
+  @Test
+  fun latestSession_showsTwelveMinutesFor750Seconds() {
+    show({ state(latest = session().copy(durationSec = 750)) })
+    rule.onNodeWithText("Hôm qua, 14:00 · 12 phút").assertExists()
   }
 
   @Test

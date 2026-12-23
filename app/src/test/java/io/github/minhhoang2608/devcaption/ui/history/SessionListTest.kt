@@ -94,6 +94,15 @@ class SessionListTest {
   }
 
   @Test
+  fun row_showsFlooredMinutesFor750Seconds_andSecondsFor45() {
+    show(
+      SessionsUiState("", listOf(today.copy(durationSec = 750), review.copy(durationSec = 45)), now)
+    )
+    unmerged("session_time_4").assertTextEquals("Hôm nay, 08:15 · 12 phút")
+    unmerged("session_time_3").assertTextEquals("Hôm qua, 14:00 · 45 giây")
+  }
+
+  @Test
   fun tapOnAnyRow_opensItsTranscript_andTypingSearches() {
     show()
     for (id in listOf(4, 3, 1)) rule.onNodeWithTag("session_item_$id").performClick()

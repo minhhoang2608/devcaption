@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -143,6 +145,16 @@ class SavedSessionSheetTest {
       .assertTextContains("Sprint review API")
     rule.onNodeWithTag("live_saved_continue").assertIsDisplayed().assertTextEquals("Nghe tiếp")
     rule.onNodeWithTag("live_saved_open").assertIsDisplayed().assertTextEquals("Xem lại")
+  }
+
+  @Test
+  fun sheet_showsSecondsUnderAMinute() {
+    state = state.copy(savedSession = session.copy(durationSec = 45))
+    showScreen()
+    rule
+      .onNodeWithTag("live_saved_info")
+      .assertTextEquals("Sprint review API · 45 giây · 3 người nói")
+    rule.onAllNodesWithText("0 phút", substring = true).assertCountEquals(0)
   }
 
   @Test
