@@ -147,7 +147,7 @@ class ModelListPersistenceTest {
     writeRc7()
     session {
       assertEquals(AddResult.NotFound, it.add("unknown", VISION))
-      assertEquals(AddResult.Added, it.add("v1:free", VISION))
+      assertEquals(AddResult.AlreadyInList, it.add("v1:free", VISION))
       assertEquals(listOf("v1:free", "v2:free"), it.models(VISION).first().map { m -> m.id })
       assertEquals(AddResult.Added, it.add(" v3:free ", VISION))
       assertEquals(listOf("v1:free", "v3:free"), it.models(VISION).first().map { m -> m.id })

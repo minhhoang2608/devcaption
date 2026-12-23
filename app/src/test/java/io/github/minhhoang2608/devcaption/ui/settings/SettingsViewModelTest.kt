@@ -17,6 +17,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStatus
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
+import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
@@ -71,7 +72,7 @@ class SettingsViewModelTest {
 
   private fun TestScope.vm(
     kc: KeyChecker = checker,
-    known: Set<String>? = models.toSet() + "openai/gpt-4o-mini",
+    known: Set<String>? = (models + visionIds).toSet() + "openai/gpt-4o-mini",
   ) =
     SettingsViewModel(
         store,
@@ -213,6 +214,7 @@ class SettingsViewModelTest {
       repo.setModels(listOf("a:free"))
       val vm = vm()
       assertEquals(listOf("b:free", "c:free", "d:free"), vm.state.value.prefs.catalogModels)
+      vm.onModelSheet(true)
       vm.onAddCatalogModel("c:free")
       advanceUntilIdle()
       assertEquals(listOf("a:free", "c:free"), vm.state.value.prefs.selectedModels)
@@ -224,6 +226,7 @@ class SettingsViewModelTest {
     runTest(dispatcher) {
       repo.setModels(listOf("a:free"))
       val vm = vm()
+      vm.onModelSheet(true)
       vm.onModelIdInput("  openai/gpt-4o-mini ")
       vm.onAddTypedModel()
       advanceUntilIdle()
@@ -237,6 +240,7 @@ class SettingsViewModelTest {
     runTest(dispatcher) {
       repo.setModels(listOf("a:free"))
       val vm = vm()
+      vm.onModelSheet(true)
       vm.onModelIdInput("foo/unknown")
       vm.onAddTypedModel()
       advanceUntilIdle()
@@ -252,6 +256,7 @@ class SettingsViewModelTest {
     runTest(dispatcher) {
       repo.setModels(listOf("a:free"))
       val vm = vm(known = null)
+      vm.onModelSheet(true)
       vm.onModelIdInput("openai/gpt-4o-mini")
       vm.onAddTypedModel()
       advanceUntilIdle()
@@ -645,28 +650,95 @@ class SettingsViewModelTest {
       repo.setVisionModel("v1:free")
       repo.setVisionBackupModel(null)
       val vm = vm()
-      vm.onVisionAddCatalog("v3:free")
+      vm.onModelSheet(true)
+      vm.onAddCatalogModel("v3:free", ModelListKind.VISION)
       advanceUntilIdle()
       val s = repo.settings.first()
       assertEquals("v1:free", s.visionModel)
       assertEquals("v3:free", s.visionBackupModel)
-      assertEquals("v3:free", vm.state.value.prefs.visionBackupModel)
+      assertEquals(listOf("v1:free", "v3:free"), vm.state.value.prefs.models(ModelListKind.VISION))
+      // The translate list is another list.
+      assertFalse("v3:free" in vm.state.value.prefs.selectedModels)
     }
 
   @Test
-  fun visionMoveUp_swaps_andRemoveBackupClears() =
+  fun visionMove_swaps_andRemovePromotesTheBackupAndKeepsTheLast() =
     runTest(dispatcher) {
       repo.setVisionModel("v1:free")
       repo.setVisionBackupModel("v2:free")
       val vm = vm()
-      vm.onVisionMoveUp()
+      fun shown() = vm.state.value.prefs.models(ModelListKind.VISION)
+      vm.onMoveModel("v2:free", true, ModelListKind.VISION)
       advanceUntilIdle()
-      assertEquals("v2:free", repo.settings.first().visionModel)
-      assertEquals("v1:free", repo.settings.first().visionBackupModel)
-      vm.onVisionRemoveBackup()
+      assertEquals(listOf("v2:free", "v1:free"), shown())
+      vm.onMoveModel("v2:free", false, ModelListKind.VISION)
       advanceUntilIdle()
-      assertNull(repo.settings.first().visionBackupModel)
-      assertNull(vm.state.value.prefs.visionBackupModel)
+      assertEquals(listOf("v1:free", "v2:free"), shown())
+      vm.onRemoveModel("v1:free", ModelListKind.VISION)
+      advanceUntilIdle()
+      assertEquals(listOf("v2:free"), shown())
+      vm.onRemoveModel("v2:free", ModelListKind.VISION)
+      advanceUntilIdle()
+      assertEquals(listOf("v2:free"), shown())
+    }
+
+  @Test
+  fun addTypedVisionModel_goesToTheVisionList() =
+    runTest(dispatcher) {
+      repo.setVisionModel("v1:free")
+      repo.setVisionBackupModel(null)
+      val vm = vm()
+      vm.onModelSheet(true)
+      vm.onModelIdInput(" openai/gpt-4o-mini ")
+      vm.onAddTypedModel(ModelListKind.VISION)
+      advanceUntilIdle()
+      assertEquals("openai/gpt-4o-mini", repo.settings.first().visionBackupModel)
+      assertFalse("openai/gpt-4o-mini" in repo.settings.first().models)
+    }
+
+  @Test
+  fun addModel_closesTheSheetOnlyWhenTheListChanged() =
+    runTest(dispatcher) {
+      repo.setModels(listOf("a:free"))
+      repo.setVisionModel("v1:free")
+      val vm = vm()
+      fun prefs() = vm.state.value.prefs
+      for ((id, kind) in
+        listOf("a:free" to ModelListKind.TRANSLATE, "v1:free" to ModelListKind.VISION)) {
+        vm.onModelSheet(true)
+        vm.onModelIdInput(id)
+        vm.onAddTypedModel(kind)
+        advanceUntilIdle()
+        assertTrue(prefs().modelSheetOpen)
+        assertEquals(ModelAddError.AlreadyInList, prefs().modelAddError)
+        assertEquals(id, prefs().modelIdInput)
+      }
+      vm.onModelIdInput("b:free")
+      vm.onAddTypedModel()
+      advanceUntilIdle()
+      assertFalse(prefs().modelSheetOpen)
+      assertEquals(listOf("a:free", "b:free"), prefs().selectedModels)
+    }
+
+  @Test
+  fun modelSheet_opensClean_andATapAfterItClosedAddsNothing() =
+    runTest(dispatcher) {
+      repo.setModels(listOf("a:free"))
+      val vm = vm()
+      vm.onModelSheet(true)
+      vm.onModelIdInput("foo/unknown")
+      vm.onAddTypedModel()
+      advanceUntilIdle()
+      vm.onModelSheet(false)
+      vm.onModelSheet(true)
+      assertEquals("", vm.state.value.prefs.modelIdInput)
+      assertNull(vm.state.value.prefs.modelAddError)
+      vm.onAddCatalogModel("b:free")
+      vm.onAddCatalogModel("c:free")
+      advanceUntilIdle()
+      vm.onAddCatalogModel("d:free")
+      advanceUntilIdle()
+      assertEquals(listOf("a:free", "b:free"), vm.state.value.prefs.selectedModels)
     }
 
   /** A screen opened on the stored data, without the catalog refresh of the model lists. */

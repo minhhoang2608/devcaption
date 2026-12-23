@@ -46,6 +46,7 @@ import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
@@ -60,7 +61,6 @@ import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsViewModel
 import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
-import io.github.minhhoang2608.devcaption.ui.settings.VisionModelListRoute
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
@@ -266,12 +266,12 @@ fun DevCaptionAppShell(
       composable(STATS_ROUTE) { ShellPage(STATS_ROUTE, paddings) { statsContent() } }
       composable(SettingsSubScreen.Models.route) { entry ->
         ShellPage(SettingsSubScreen.Models.route, paddings) {
-          ModelListRoute(rememberSettingsViewModel(entry, navController))
+          ModelListRoute(rememberSettingsViewModel(entry, navController), ModelListKind.TRANSLATE)
         }
       }
       composable(SettingsSubScreen.VisionModels.route) { entry ->
         ShellPage(SettingsSubScreen.VisionModels.route, paddings) {
-          VisionModelListRoute(rememberSettingsViewModel(entry, navController))
+          ModelListRoute(rememberSettingsViewModel(entry, navController), ModelListKind.VISION)
         }
       }
       composable(SettingsSubScreen.OfflinePack.route) { entry ->
