@@ -84,13 +84,17 @@ class SessionRecorder(
    * Collects [captions] until they end or this is cancelled. After [stop] late translations are
    * still stored, but speaker changes are not: the directory is reset for the next session. Interim
    * captions are never stored. Pass the full list (including "Tôi" speakers hidden from the live
-   * view) so their finals reach the transcript.
+   * view) so their finals reach the transcript. Speaker changes are also ignored from the moment
+   * [ownsSpeakers] is false, for a reset that comes before [stop].
    */
-  suspend fun observe(captions: Flow<List<Caption>>) = coroutineScope {
-    val names = launch { speakers.takeWhile { running }.collect { writeSpeakers(it) } }
-    captions.collect { list -> list.filterNot { it.isInterim }.forEach { record(it) } }
-    names.cancel()
-  }
+  suspend fun observe(captions: Flow<List<Caption>>, ownsSpeakers: () -> Boolean = { true }) =
+    coroutineScope {
+      val names = launch {
+        speakers.takeWhile { running && ownsSpeakers() }.collect { writeSpeakers(it) }
+      }
+      captions.collect { list -> list.filterNot { it.isInterim }.forEach { record(it) } }
+      names.cancel()
+    }
 
   /** Writes every speaker whose info changed since the last write, including removed ones. */
   private suspend fun writeSpeakers(current: Map<Int, SpeakerInfo>) {

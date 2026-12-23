@@ -164,4 +164,53 @@ class RealLiveSessionControllerRecordingTest {
       repo.segments(older).map { it.textEn to it.textVi },
     )
   }
+
+  @Test
+  fun stopAndStartAtOnce_recordsBothSessions() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val c = recordedController(repo)
+    c.start()
+    advanceTimeBy(4_000)
+    c.stop()
+    c.start()
+    advanceTimeBy(4_000)
+    c.stop()
+    advanceTimeBy(5_000)
+    runCurrent()
+
+    val stored = repo.sessions("").first().sortedBy { it.id }
+    assertEquals(listOf(4, 4), stored.map { it.durationSec })
+    assertEquals(
+      listOf(listOf("Sentence 1." to "vi:Sentence 1."), listOf("Sentence 2." to "vi:Sentence 2.")),
+      stored.map { s -> repo.segments(s.id).map { it.textEn to it.textVi } },
+    )
+  }
+
+  @Test
+  fun stopAndContinueAtOnce_recordsBothSessions() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val older = repo.startSession(1_000)
+    repo.finishSession(older, 30)
+    val c = recordedController(repo)
+    c.start()
+    advanceTimeBy(4_000)
+    c.stop()
+    c.continueSession(older)
+    advanceTimeBy(4_000)
+    c.stop()
+    advanceTimeBy(5_000)
+    runCurrent()
+
+    val stopped = repo.sessions("").first().single { it.id != older }
+    assertEquals(4, stopped.durationSec)
+    assertEquals(
+      listOf("Sentence 1." to "vi:Sentence 1."),
+      repo.segments(stopped.id).map { it.textEn to it.textVi },
+    )
+    assertEquals(34, repo.session(older).first()!!.summary.durationSec)
+    assertEquals(
+      listOf("Sentence 2." to "vi:Sentence 2."),
+      repo.segments(older).map { it.textEn to it.textVi },
+    )
+  }
 }

@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.domain
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -228,7 +229,11 @@ class SessionRecordingObserverTest {
     assertEquals(2, repo.sessions("").first().map { it.id }.distinct().size)
   }
 
-  private class Rig(scope: TestScope, val repo: FakeSessionRepository) {
+  private class Rig(
+    scope: TestScope,
+    val repo: FakeSessionRepository,
+    sessions: SessionRepository = repo,
+  ) {
     val state = MutableStateFlow(ListenState.Idle)
     val captions = MutableStateFlow(emptyList<Caption>())
     val number = MutableStateFlow(0)
@@ -240,8 +245,8 @@ class SessionRecordingObserverTest {
         captions,
         number,
         continued,
-        repo,
-        { SessionRecorder(repo, scope.virtualClock(), speakers) { "Phiên $it" } },
+        sessions,
+        { SessionRecorder(sessions, scope.virtualClock(), speakers) { "Phiên $it" } },
         scope.backgroundScope,
       )
 
@@ -351,5 +356,120 @@ class SessionRecordingObserverTest {
     r.begin()
     runCurrent()
     assertEquals(mapOf(0 to SpeakerInfo("Sarah")), r.repo.speakers(id).first())
+  }
+
+  /** Creating a session takes 100 ms, as with a busy database. */
+  private class SlowStartRepository(private val repo: FakeSessionRepository) :
+    SessionRepository by repo {
+    override suspend fun startSession(startedAtMillis: Long): Long {
+      delay(100)
+      return repo.startSession(startedAtMillis)
+    }
+  }
+
+  private suspend fun FakeSessionRepository.ids() = sessions("").first().map { it.id }.sorted()
+
+  private suspend fun FakeSessionRepository.english(id: Long) =
+    session(id).first()!!.segments.map { it.textEn }
+
+  private suspend fun FakeSessionRepository.duration(id: Long) =
+    session(id).first()!!.summary.durationSec
+
+  @Test
+  fun `stop and start without a pause records both sessions`() = runTest {
+    val r = Rig(this, FakeSessionRepository.empty())
+    val saved = mutableListOf<Long>()
+    backgroundScope.launch { r.observer.savedSessions.collect { saved += it } }
+    r.begin()
+    runCurrent()
+    r.speakers.value = mapOf(0 to SpeakerInfo("Sarah"))
+    r.captions.value = listOf(waiting)
+    runCurrent()
+    advanceTimeBy(10_000)
+
+    // The observer does not run between these two.
+    r.state.value = ListenState.Idle
+    r.begin()
+    runCurrent()
+    r.captions.value = listOf(translated.copy(english = "new session"))
+    runCurrent()
+    advanceTimeBy(5_000)
+    r.state.value = ListenState.Idle
+    runCurrent()
+
+    val (first, second) = r.repo.ids().also { assertEquals(2, it.size) }
+    assertEquals(listOf("last words"), r.repo.english(first))
+    assertEquals(listOf("new session"), r.repo.english(second))
+    assertEquals(10, r.repo.duration(first))
+    assertEquals(5, r.repo.duration(second))
+    assertEquals(listOf(first, second), saved)
+    // The start resets the speakers before the first session is closed.
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah")), r.repo.speakers(first).first())
+  }
+
+  @Test
+  fun `stop and continue without a pause records both sessions`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val older = repo.startSession(1_000)
+    repo.finishSession(older, 30)
+    val r = Rig(this, repo)
+    r.begin()
+    runCurrent()
+    r.captions.value = listOf(waiting)
+    runCurrent()
+    advanceTimeBy(10_000)
+
+    r.state.value = ListenState.Idle
+    r.begin(continuedId = older)
+    runCurrent()
+    r.captions.value = listOf(translated.copy(english = "more"))
+    runCurrent()
+    advanceTimeBy(5_000)
+    r.state.value = ListenState.Idle
+    runCurrent()
+
+    val stopped = repo.ids().single { it != older }
+    assertEquals(listOf("last words"), repo.english(stopped))
+    assertEquals(listOf("more"), repo.english(older))
+    assertEquals(10, repo.duration(stopped))
+    assertEquals(35, repo.duration(older))
+  }
+
+  @Test
+  fun `stop and start while a session is being created keeps the captions apart`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val r = Rig(this, repo, SlowStartRepository(repo))
+    r.begin()
+    runCurrent()
+    advanceTimeBy(50)
+    r.state.value = ListenState.Idle
+    r.begin()
+    r.captions.value = listOf(translated.copy(english = "new session"))
+    advanceTimeBy(1_000)
+    runCurrent()
+
+    val (first, second) = repo.ids().also { assertEquals(2, it.size) }
+    assertEquals(emptyList<String>(), repo.english(first))
+    assertEquals(listOf("new session"), repo.english(second))
+  }
+
+  @Test
+  fun `a session that ends while the one before is being created is recorded`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val r = Rig(this, repo, SlowStartRepository(repo))
+    r.begin()
+    runCurrent()
+    r.state.value = ListenState.Idle
+    runCurrent()
+    r.begin()
+    runCurrent()
+    r.captions.value = listOf(translated.copy(english = "short session"))
+    r.state.value = ListenState.Idle
+    advanceTimeBy(1_000)
+    runCurrent()
+
+    val (first, second) = repo.ids().also { assertEquals(2, it.size) }
+    assertEquals(emptyList<String>(), repo.english(first))
+    assertEquals(listOf("short session"), repo.english(second))
   }
 }

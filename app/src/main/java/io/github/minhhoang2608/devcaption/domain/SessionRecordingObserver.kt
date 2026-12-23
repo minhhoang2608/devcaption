@@ -4,20 +4,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
  * Starts a [SessionRecorder] when listening begins (Idle to Listening) and stops it when the state
- * returns to Idle. Pausing keeps the same session, and so does listening again while
- * [sessionNumber] is unchanged: the recorder resumes and its segments go to the same session. Does
- * not change the caption list.
+ * returns to Idle or [sessionNumber] shows that another session has begun. Pausing keeps the same
+ * session, and so does listening again while [sessionNumber] is unchanged: the recorder resumes and
+ * its segments go to the same session. Does not change the caption list.
  *
  * The last sentence is often still being translated when the session stops. The recorder therefore
  * goes on reading [captions] after the stop, until another session begins; [sessionNumber] must
@@ -51,45 +55,67 @@ class SessionRecordingObserver(
     scope.launch {
       var recorder: SessionRecorder? = null
       var recordedNumber = 0
+      var recording = false
       var observing: Job? = null
-      var previous = ListenState.Idle
-      state.collect { now ->
-        if (previous == ListenState.Idle && now != ListenState.Idle) {
-          val number = sessionNumber.value
-          val kept = recorder?.takeIf { number == recordedNumber }
-          val r =
-            if (kept != null) {
-              // One reader per recorder, or a caption could be stored twice.
-              observing?.cancelAndJoin()
-              kept.also { it.resume() }
-            } else {
-              val continued = continuedSessionId.value
-              recorderFactory().also { rec ->
-                if (continued == null) {
-                  rec.start()
-                } else {
-                  val detail = sessions.session(continued).first()
-                  rec.continueSession(
-                    continued,
-                    detail?.summary?.durationSec ?: 0,
-                    sessions.speakers(continued).first(),
-                  )
-                }
+      // StateFlow skips values, so a quick stop and start may show only as a new session number.
+      // The buffer keeps what happens while the database is busy.
+      merge(state.map {}, sessionNumber.map {})
+        .map { moment() }
+        .buffer(Channel.UNLIMITED)
+        .collect { now ->
+          val listening = now.state != ListenState.Idle
+          val old = recorder
+          if (old != null && recording && !(listening && now.number == recordedNumber)) {
+            recording = false
+            old.stop()
+            val saved = sessions.session(old.sessionId).first()
+            if (saved != null && saved.segments.isNotEmpty()) _savedSessions.tryEmit(old.sessionId)
+          }
+          if (listening && !recording) {
+            val r =
+              if (old != null && now.number == recordedNumber) {
+                // One reader per recorder, or a caption could be stored twice.
+                observing?.cancelAndJoin()
+                old.also { it.resume() }
+              } else {
+                newRecorder(now.continuedId)
               }
-            }
-          recorder = r
-          recordedNumber = number
-          val own = sessionNumber.value
-          observing = launch { r.observe(captions.takeWhile { sessionNumber.value == own }) }
-        } else if (now == ListenState.Idle && previous != ListenState.Idle) {
-          recorder?.let {
-            it.stop()
-            val saved = sessions.session(it.sessionId).first()
-            if (saved != null && saved.segments.isNotEmpty()) _savedSessions.tryEmit(it.sessionId)
+            recorder = r
+            recordedNumber = now.number
+            recording = true
+            // The number read before the setup: another session may have begun meanwhile.
+            observing = launch { observe(r, now.number) }
           }
         }
-        previous = now
-      }
     }
   }
+
+  private class Moment(val state: ListenState, val number: Int, val continuedId: Long?)
+
+  /** Reads the state first: a session's number and continued id are set before it listens. */
+  private fun moment(): Moment {
+    val listen = state.value
+    return Moment(listen, sessionNumber.value, continuedSessionId.value)
+  }
+
+  private suspend fun newRecorder(continuedId: Long?): SessionRecorder {
+    val recorder = recorderFactory()
+    if (continuedId == null) {
+      recorder.start()
+    } else {
+      val detail = sessions.session(continuedId).first()
+      recorder.continueSession(
+        continuedId,
+        detail?.summary?.durationSec ?: 0,
+        sessions.speakers(continuedId).first(),
+      )
+    }
+    return recorder
+  }
+
+  private suspend fun observe(recorder: SessionRecorder, number: Int) =
+    recorder.observe(captions.takeWhile { sessionNumber.value == number }) {
+      // The next start resets the speakers after the stop and before the number changes.
+      state.value != ListenState.Idle && sessionNumber.value == number
+    }
 }
