@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.theme
 
 import android.content.Context
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.TweenSpec
@@ -13,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -25,6 +27,7 @@ class MotionTest {
   private fun setSystemScale(scale: Float) {
     Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
     resolver.notifyChange(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), null)
+    shadowOf(Looper.getMainLooper()).idle()
   }
 
   @Test
