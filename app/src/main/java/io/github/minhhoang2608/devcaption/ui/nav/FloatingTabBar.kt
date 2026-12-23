@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
@@ -91,12 +92,16 @@ fun FloatingTabBar(
 @Composable
 private fun Tabs(selected: TopLevelTab, onSelect: (TopLevelTab) -> Unit) {
   val scheme = MaterialTheme.colorScheme
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TabGap)) {
+  Row(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(TabGap),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     TopLevelTab.entries.forEach { tab ->
       val isSelected = tab == selected
       Box(
         Modifier.weight(1f)
-          .height(56.dp)
+          .heightIn(min = 56.dp)
           .clip(RoundedCornerShape(PillRadius))
           .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) })
           .testTag(tab.testTag),
@@ -110,7 +115,7 @@ private fun Tabs(selected: TopLevelTab, onSelect: (TopLevelTab) -> Unit) {
             color = color,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
           )
         }
       }
