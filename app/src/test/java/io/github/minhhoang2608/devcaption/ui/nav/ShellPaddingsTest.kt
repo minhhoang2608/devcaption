@@ -6,18 +6,29 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -69,6 +80,37 @@ class ShellPaddingsTest {
     assertEquals(24f, content.top.value, 0.5f)
     assertEquals(48f, (window.right - content.right).value, 0.5f)
     assertEquals(16f, (window.bottom - content.bottom).value, 0.5f)
+  }
+
+  /** Draws a solid red area, [dx]/[dy] px away from a 100 x 100 page, through the page's clip. */
+  private fun drawnThroughClip(dx: Float, dy: Float): androidx.compose.ui.graphics.PixelMap {
+    val bitmap = ImageBitmap(300, 300)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), Size(100f, 100f)) {
+      translate(100f, 100f) {
+        clipToTopEdge { drawRect(Color.Red, Offset(dx, dy), Size(100f, 100f)) }
+      }
+    }
+    return bitmap.toPixelMap()
+  }
+
+  /** The bar is transparent: content scrolled above the page's top edge must not show through. */
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun clip_cutsTheTopEdge() {
+    val map = drawnThroughClip(dx = 0f, dy = -50f)
+    assertEquals(Color.Red, map[150, 110])
+    assertTrue((50..99).all { map[150, it] != Color.Red })
+  }
+
+  /** The navigation slide moves a page sideways and down, so those sides stay open. */
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun clip_leavesTheSidesAndBottomOpen() {
+    val map = drawnThroughClip(dx = 50f, dy = 50f)
+    assertEquals("right of the page", Color.Red, map[220, 160])
+    assertEquals("below the page", Color.Red, map[160, 220])
+    val left = drawnThroughClip(dx = -50f, dy = 0f)
+    assertEquals("left of the page", Color.Red, left[70, 150])
   }
 
   @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
