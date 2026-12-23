@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -316,9 +317,9 @@ class LiveScreenTest {
   }
 
   @Test
-  fun selfSpeakingButton_hiddenWhenPaused() {
+  fun selfSpeakingButton_shownButDisabledWhenPaused() {
     show(LiveUiState(listen = ListenState.Paused))
-    rule.onNodeWithTag("live_self_speaking").assertDoesNotExist()
+    rule.onNodeWithTag("live_self_speaking").assertIsDisplayed().assertIsNotEnabled()
   }
 
   @Test

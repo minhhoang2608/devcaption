@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -64,6 +65,7 @@ class LiveRunningScreenTest {
   private var level by mutableFloatStateOf(0f)
   private var stops = 0
   private var minimised = 0
+  private var resumes = 0
 
   /** The density is 1, so pixels are dp. */
   private fun show(dark: Boolean = false, fontScale: Float = 1f, motion: Motion = Motion()) =
@@ -78,6 +80,7 @@ class LiveRunningScreenTest {
               onOpenSystemSettings = {},
               audioLevel = { level },
               onMinimise = { minimised++ },
+              onResume = { resumes++ },
             )
           }
         }
@@ -180,7 +183,7 @@ class LiveRunningScreenTest {
     fun middle() = bounds("live_start_stop").let { (it.left + it.right).value / 2 }
     assertEquals(180f, middle(), 0.6f)
     state = listening.copy(listen = ListenState.Paused)
-    rule.onNodeWithTag("live_self_speaking").assertDoesNotExist()
+    rule.onNodeWithTag("live_self_speaking").assertIsNotEnabled()
     assertEquals(180f, middle(), 0.6f)
   }
 
@@ -342,5 +345,75 @@ class LiveRunningScreenTest {
     assertEquals(1, stops)
     rule.onNodeWithTag("live_text_size").assertIsDisplayed().performClick()
     rule.onNodeWithTag("live_text_size_sheet").assertIsDisplayed()
+  }
+
+  private val paused = listening.copy(listen = ListenState.Paused)
+
+  @Test
+  fun paused_showsThinBarAndResumeButton() {
+    state = paused
+    show()
+    rule.onNodeWithTag("live_paused_bar").assertIsDisplayed().assertTextEquals("Đã tạm dừng nghe")
+    rule.onNodeWithTag("live_resume").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    rule.onNodeWithTag("live_resume").performClick()
+    assertEquals(1, resumes)
+  }
+
+  @Test
+  fun paused_barWinsOverReconnectBar() {
+    state = paused.copy(reconnecting = true)
+    show()
+    rule.onNodeWithTag("live_paused_bar").assertIsDisplayed()
+    rule.onNodeWithTag("live_reconnect_bar").assertDoesNotExist()
+  }
+
+  @Test
+  fun paused_doesNotMoveTheCaptionList() {
+    show()
+    val before = bounds("live_captions_slot")
+    state = paused
+    rule.waitForIdle()
+    assertEquals(before, bounds("live_captions_slot"))
+  }
+
+  @Test
+  fun paused_stopAndTextSizeStillWork() {
+    state = paused
+    show()
+    rule.onNodeWithTag("live_start_stop").performClick()
+    assertEquals(1, stops)
+    rule.onNodeWithTag("live_text_size").assertHasClickAction()
+  }
+
+  @Test
+  fun paused_selfSpeakingIsShownButDisabled() {
+    state = paused
+    show()
+    rule.onNodeWithTag("live_self_speaking").assertIsDisplayed().assertIsNotEnabled()
+  }
+
+  @Test
+  fun timerColor_isMutedOnlyWhilePaused() {
+    var running = Color.Unspecified
+    var muted = Color.Unspecified
+    var scheme = Color.Unspecified
+    rule.setContent {
+      DevCaptionTheme {
+        running = timerColor(false)
+        muted = timerColor(true)
+        scheme = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+      }
+    }
+    assertEquals(scheme, muted)
+    assertTrue(running != muted)
+  }
+
+  @Test
+  fun paused_atLargeFont_showsChips() {
+    state = paused
+    show(fontScale = 1.6f)
+    rule.onNodeWithTag("live_paused_bar").assertIsDisplayed()
+    rule.onNodeWithTag("live_resume").assertIsDisplayed().performClick()
+    assertEquals(1, resumes)
   }
 }

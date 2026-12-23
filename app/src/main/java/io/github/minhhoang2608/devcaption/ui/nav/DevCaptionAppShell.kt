@@ -367,7 +367,8 @@ fun DevCaptionAppShell(
 @Composable
 private fun RunningSessionBar(controller: LiveSessionController, onOpen: () -> Unit) {
   val elapsed by controller.elapsedSeconds.collectAsStateWithLifecycle()
-  ListeningBar(elapsed, onOpen)
+  val state by controller.state.collectAsStateWithLifecycle()
+  ListeningBar(elapsed, onOpen, paused = state == ListenState.Paused)
 }
 
 /** The view model of the Cài đặt screen below [entry], so a sub-screen shows the same state. */

@@ -93,6 +93,7 @@ fun LiveRoute(
     onSpeakerEdited = vm::onSpeakerEdited,
     onCaptionSize = vm::onCaptionSize,
     onMinimise = onMinimise,
+    onResume = vm::onResume,
     // Read only inside the level ring, so a new level recomposes the ring alone.
     audioLevel = { level },
     onOpenSystemSettings = {
@@ -125,6 +126,7 @@ fun LiveScreen(
   onOpenSession: (Long) -> Unit = {},
   onCaptionSize: (Int) -> Unit = {},
   onMinimise: () -> Unit = {},
+  onResume: () -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
   editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
@@ -135,7 +137,7 @@ fun LiveScreen(
     }
   val running = state.listen != ListenState.Idle
   Column(modifier.fillMaxSize().testTag("screen_live")) {
-    if (running) LiveHeader(state, onMinimise)
+    if (running) LiveHeader(state, onMinimise, onResume = onResume)
     state.speechError?.let { error ->
       ErrorBanner(
         speechErrorText(error),

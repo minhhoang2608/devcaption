@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -47,12 +48,13 @@ class ListeningBarTest {
     dark: Boolean = false,
     fontScale: Float = 1f,
     motion: Motion = Motion(),
+    paused: Boolean = false,
   ) =
     rule.setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
         DevCaptionTheme(darkTheme = dark) {
           CompositionLocalProvider(LocalMotion provides motion) {
-            ListeningBar(seconds, { opened++ })
+            ListeningBar(seconds, { opened++ }, paused = paused)
           }
         }
       }
@@ -134,5 +136,15 @@ class ListeningBarTest {
   @Test
   fun bar_isInPlaceAtOnce_withAnimationsOff() {
     assertEquals(0f, topAfterThreeFrames(Motion(enabled = false)), 0.1f)
+  }
+
+  @Test
+  fun paused_saysDaTamDungAndKeepsTimerAndClick() {
+    show(paused = true)
+    rule.onNodeWithText("Đã tạm dừng").assertExists()
+    rule.onNodeWithText("Đang nghe").assertDoesNotExist()
+    rule.onNodeWithTag("listening_bar_timer", useUnmergedTree = true).assertTextEquals("42:10")
+    rule.onNodeWithTag("listening_bar").performClick()
+    assertEquals(1, opened)
   }
 }

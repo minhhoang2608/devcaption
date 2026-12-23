@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -65,6 +67,7 @@ internal fun StatusChipLine(
   state: LiveUiState,
   reasonOpen: Boolean,
   onOffline: () -> Unit,
+  onResume: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val colors = LocalDevCaptionColors.current
@@ -80,7 +83,24 @@ internal fun StatusChipLine(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         // The most important first, because the end of the line can be outside the screen.
-        if (reason != null) {
+        if (state.paused) {
+          Chip(
+            stringResource(R.string.live_notif_resume),
+            "live_resume",
+            colors.containerAlt,
+            colors.onContainerAlt,
+            singleLine = true,
+            onClick = onResume,
+          )
+          Chip(
+            stringResource(R.string.live_paused),
+            "live_paused_bar",
+            colors.warning,
+            colors.onWarning,
+            singleLine = true,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+          )
+        } else if (reason != null) {
           Chip(
             offlineText(reason),
             "live_offline_reason",
@@ -100,7 +120,7 @@ internal fun StatusChipLine(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
           )
         }
-        TranslationChip(state, onOffline, singleLine = true)
+        if (!state.paused) TranslationChip(state, onOffline, singleLine = true)
         EngineChip(state, singleLine = true)
       }
     }
@@ -113,9 +133,21 @@ internal fun StatusChipLine(
  * in [StatusChips].
  */
 @Composable
-internal fun StatusBarSlot(state: LiveUiState, reasonOpen: Boolean, modifier: Modifier = Modifier) {
+internal fun StatusBarSlot(
+  state: LiveUiState,
+  reasonOpen: Boolean,
+  onResume: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val colors = LocalDevCaptionColors.current
-  Box(modifier.padding(horizontal = 12.dp).fillMaxWidth().testTag("live_status_slot")) {
+  // At least the height of the paused bar with its 48dp button, so it never moves the captions.
+  Box(
+    modifier
+      .padding(horizontal = 12.dp)
+      .fillMaxWidth()
+      .heightIn(min = 48.dp)
+      .testTag("live_status_slot")
+  ) {
     val texts = LiveWarning.entries.map { offlineText(it) }
     (texts + stringResource(R.string.live_reconnecting)).forEach {
       TextSpace(
@@ -125,7 +157,9 @@ internal fun StatusBarSlot(state: LiveUiState, reasonOpen: Boolean, modifier: Mo
       )
     }
     val reason = state.offlineReason.takeIf { reasonOpen }
-    if (reason != null) {
+    if (state.paused) {
+      PausedBar(onResume)
+    } else if (reason != null) {
       ThinBar(
         offlineText(reason),
         colors.warning,
@@ -173,6 +207,36 @@ private fun TextSpace(
       layout(size.width, size.height) {}
     },
   )
+}
+
+/** "Đã tạm dừng nghe" with the button that does what the notification's "Tiếp tục" does. */
+@Composable
+private fun PausedBar(onResume: () -> Unit) {
+  val colors = LocalDevCaptionColors.current
+  Row(
+    Modifier.fillMaxWidth()
+      .heightIn(min = 48.dp)
+      .background(colors.warning, RoundedCornerShape(18.dp))
+      .padding(start = 16.dp, end = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      stringResource(R.string.live_paused),
+      modifier =
+        Modifier.weight(1f).testTag("live_paused_bar").semantics {
+          liveRegion = LiveRegionMode.Polite
+        },
+      style = MaterialTheme.typography.labelLarge,
+      color = colors.onWarning,
+    )
+    TextButton(
+      onResume,
+      Modifier.heightIn(min = 48.dp).testTag("live_resume"),
+      colors = ButtonDefaults.textButtonColors(contentColor = colors.onWarning),
+    ) {
+      Text(stringResource(R.string.live_notif_resume), style = MaterialTheme.typography.labelLarge)
+    }
+  }
 }
 
 @Composable

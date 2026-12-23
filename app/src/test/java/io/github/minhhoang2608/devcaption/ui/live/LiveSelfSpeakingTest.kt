@@ -4,9 +4,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.center
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
@@ -96,5 +98,23 @@ class LiveSelfSpeakingTest {
     }
     rule.waitForIdle()
     assertFalse(fake.selfSpeaking.value)
+  }
+
+  @Test
+  fun pausedFromTheNotification_showsBar_andResumeButtonListensAgain() {
+    val vm = LiveViewModel(fake, FakeSettingsRepository())
+    fake.start()
+    rule.setContent {
+      val state = vm.state.collectAsState()
+      DevCaptionTheme { LiveScreen(state.value, {}, {}, {}, onResume = vm::onResume) }
+    }
+    rule.onNodeWithTag("live_paused_bar").assertDoesNotExist()
+    fake.pause()
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_paused_bar").assertIsDisplayed().assertTextEquals("Đã tạm dừng nghe")
+    rule.onNodeWithTag("live_resume").performClick()
+    rule.waitForIdle()
+    assertEquals(ListenState.Listening, fake.state.value)
+    rule.onNodeWithTag("live_paused_bar").assertDoesNotExist()
   }
 }

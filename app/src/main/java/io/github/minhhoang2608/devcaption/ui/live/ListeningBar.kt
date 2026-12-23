@@ -36,7 +36,12 @@ import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 
 /** Sits above the tab bar while a minimised session runs (mockup LiveMiniBar). */
 @Composable
-fun ListeningBar(elapsedSeconds: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ListeningBar(
+  elapsedSeconds: Int,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  paused: Boolean = false,
+) {
   val content = MaterialTheme.colorScheme.inverseOnSurface
   val text = MaterialTheme.typography.labelLarge
   val motion = LocalMotion.current
@@ -62,7 +67,7 @@ fun ListeningBar(elapsedSeconds: Int, onClick: () -> Unit, modifier: Modifier = 
   ) {
     Icon(painterResource(R.drawable.ic_tab_live), null, Modifier.size(20.dp), content)
     Text(
-      stringResource(R.string.live_listening),
+      stringResource(if (paused) R.string.live_paused_short else R.string.live_listening),
       modifier = Modifier.weight(1f),
       style = text,
       color = content,
