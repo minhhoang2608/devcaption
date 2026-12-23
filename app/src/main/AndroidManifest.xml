@@ -25,6 +25,7 @@
         android:theme="@style/Theme.DevCaption">
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.DevCaption.Starting"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>
