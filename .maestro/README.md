@@ -13,6 +13,8 @@ maestro test .maestro             # all flows, as CI's e2e.yml does
 Dịch or Trực tiếp screens run it right after `launchApp`, because those screens show the no-key guide
 until the keys exist. It lives in a subfolder so `maestro test .maestro` does not run it on its own.
 
+Stopping a live session that has captions opens the "Đã lưu phiên" sheet over the screen. Wait for a caption before stopping, so the sheet always comes, then run `subflows/close-saved-sheet.yaml`.
+
 Flows that don't test key saving can instead launch with `arguments: {e2e_prefill_keys: "true"}`; the E2E build then pre-fills dummy keys (ignored outside E2E). Without it the key store starts empty.
 
 Flows that test the speech failover launch with `arguments: {e2e_speech_scenario: "deepgram_quota"}` (Deepgram runs out of credit after the first caption, Soniox continues) or `"network_drop"` (Deepgram drops once and reconnects after about 20 s; Soniox is never used). Without it the normal scripted conversation plays. Ignored outside the E2E build.

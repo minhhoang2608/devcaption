@@ -1,8 +1,13 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -42,6 +47,23 @@ class SessionsViewModelTest {
       advanceUntilIdle()
       assertEquals("Retro", vm.state.value.sessions.single().title)
       job.cancel()
+    }
+
+  @Test
+  fun queryIsShownBeforeItsResults() =
+    runTest(dispatcher) {
+      val slow =
+        object : SessionRepository by repo {
+          override fun sessions(query: String): Flow<List<SessionSummary>> =
+            if (query.isEmpty()) repo.sessions(query) else flow { awaitCancellation() }
+        }
+      vm = SessionsViewModel(slow)
+      vm.state.launchIn(backgroundScope)
+      advanceUntilIdle()
+      vm.onQueryChange("re")
+      advanceUntilIdle()
+      assertEquals("re", vm.state.value.query)
+      assertEquals(listOf(1L), vm.state.value.sessions.map { it.id })
     }
 
   @Test
