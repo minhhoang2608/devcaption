@@ -37,7 +37,7 @@ appId: io.github.minhhoang2608.devcaption
     id: "live_start_stop"
 - assertVisible: "Bắt đầu nghe"
 - tapOn:
-    id: "action_history"
+    id: "tab_history"
 - tapOn:
     id: "history_tab_sessions"
 - extendedWaitUntil:
@@ -91,7 +91,7 @@ appId: io.github.minhhoang2608.devcaption
       id: "screen_translate"
     timeout: 20000
 - tapOn:
-    id: "action_history"
+    id: "tab_history"
 - tapOn:
     id: "history_tab_sessions"
 - extendedWaitUntil:
