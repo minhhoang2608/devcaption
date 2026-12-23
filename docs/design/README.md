@@ -42,8 +42,8 @@ Tên token là tên biến CSS trong mockup.
 | `grad-start` → `grad-end` | `#1f6feb` → `#5b5fe8` | `#7db8ff` → `#a3a6ff` | Nút chính: gradient 100° |
 | `on-grad` | `#ffffff` | `#0a1a3f` | Chữ và icon trên nút chính |
 | `container` / `on-container` | `#bfdaff` / `#123f94` | `#1e427a` / `#d3e6ff` | Nút phụ, chip đang chọn, nhãn "Giữ EN", đoạn khớp khi tìm |
-| `container-alt` / `on-container-alt` | `#d9d6ff` / `#3a349c` | `#38387a` / `#deddff` | Chip nguồn dịch online, cuối gradient của tab và ô đang chọn |
-| `alert` / `on-alert` | `#ffdde8` / `#8a1c46` | `#5a273f` / `#ffc7da` | Thanh lỗi, nhãn "Dịch VI", nhãn "Không hợp lệ" |
+| `container-alt` / `on-container-alt` | `#d9d6ff` / `#3a349c` | `#38387a` / `#deddff` | Chip nguồn dịch online, nhãn "Dịch VI", cuối gradient của tab và ô đang chọn |
+| `alert` / `on-alert` | `#ffdde8` / `#8a1c46` | `#5a273f` / `#ffc7da` | Thanh lỗi, nhãn "Không hợp lệ", nút "Xoá thuật ngữ" |
 | `warning` / `on-warning` | `#ffedb3` / `#644600` | `#4c3c13` / `#ffe29a` | Offline, Soniox dự phòng, "Đang giữ", nhãn "Chưa có" |
 | `success` / `on-success` | `#d2f0df` / `#0b5138` | `#1f4735` / `#aeefd0` | "Hợp lệ", dòng đã sẵn sàng |
 | `divider` | `#dce5f2` | `#38476a` | Đường kẻ trong thẻ, nền thanh tiến độ |
@@ -52,7 +52,7 @@ Tên token là tên biến CSS trong mockup.
 
 Mọi cặp chữ và nền ở bảng trên đạt từ 4.5:1. Tab và ô đang chọn dùng gradient 100° từ `container` đến `container-alt`, chữ `on-container`. Không dùng màu động của Android.
 
-Bộ token cũ đổi sang: `primary-container` → `container`, `term-bg`/`term-fg` → `alert`/`on-alert` (chỉ cho nhãn "Dịch VI", không tô thuật ngữ trong kết quả), `outline` → `muted` cho ô nhập và `divider` cho đường kẻ, `surface-variant` → `code-bg`, `result-bg`/`result-outline` → `surface` không viền.
+Bộ token cũ đổi sang: `primary-container` → `container`, `term-bg`/`term-fg` → `container-alt`/`on-container-alt` (chỉ cho nhãn "Dịch VI", không tô thuật ngữ trong kết quả), `outline` → `muted` cho ô nhập và `divider` cho đường kẻ, `surface-variant` → `code-bg`, `result-bg`/`result-outline` → `surface` không viền.
 
 ### Chữ
 
@@ -77,9 +77,10 @@ Phụ đề: tiếng Việt mặc định **20sp** (500), câu mới nhất lớ
 
 ## Thành phần chung
 
+- **Thanh trên (tab và màn con):** nền trong suốt, gradient của app chạy liền từ mép trên màn hình qua sau thanh trạng thái và tiêu đề, không có đường cắt.
 - **Thanh trên của tab:** tiêu đề 26sp bên trái; bên phải là chip hoặc icon của màn, rồi Cài đặt.
 - **Thanh trên của màn con:** nút quay lại, tiêu đề 20sp, icon thao tác bên phải.
-- **Thanh tab:** nổi, bo tròn, bốn ô bằng nhau, icon trên chữ dưới, viên nền trượt theo tab đang chọn.
+- **Thanh tab:** nổi, bo tròn, bốn ô bằng nhau, icon trên chữ dưới, viên nền trượt theo tab đang chọn. Danh sách cuộn tiếp phía sau thanh tab, không bị cắt ngang ở mép trên của thanh; cuộn hết thì mục cuối nằm trọn phía trên thanh tab và nút nổi.
 - **Ô chọn hai, ba phần** (Bản dịch / Phiên họp, Theo bố cục / Đè lên ảnh, Sáng / Tối / Tự động): nền `surface`, viên nền trượt.
 - **Bảng từ dưới lên:** dùng cho chọn, nhập nhanh và xuất. Vuốt xuống, bấm ra ngoài hoặc nút Back để đóng. **Hộp thoại** chỉ dùng khi cần trả lời (gửi ảnh cho AI) hoặc đổi tên.
 - **Thanh mỏng:** ngay dưới thanh trên, tối đa một thanh, có thể kèm một nút. Nền `alert` cho lỗi, `warning` cho chuyển sang dự phòng.
