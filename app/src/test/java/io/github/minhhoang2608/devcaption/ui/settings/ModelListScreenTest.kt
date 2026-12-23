@@ -8,17 +8,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -210,8 +213,12 @@ class ModelListScreenTest {
     texts.forEach { (error, text) ->
       prefs = prefs.copy(modelAddError = error)
       rule.onNodeWithTag("pref_model_error").assertTextEquals(text).assertIsDisplayed()
-      // A node of its own, not part of the field.
-      rule.onNodeWithTag("pref_model_id_input").assertTextEquals("Thêm model theo ID", "")
+      // A node of its own, not part of the field. The sheet may focus the field when it opens, so
+      // the field can also show its placeholder.
+      rule
+        .onNodeWithTag("pref_model_id_input")
+        .assertTextContains("Thêm model theo ID")
+        .assert(!hasText(text, substring = true))
     }
   }
 
