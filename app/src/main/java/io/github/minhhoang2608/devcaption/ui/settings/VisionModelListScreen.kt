@@ -1,55 +1,38 @@
 package io.github.minhhoang2608.devcaption.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
-/** The "Dùng AI xem ảnh" switch and the vision model list (main, backup, free catalog). */
+/** "Model xem ảnh". Shares the view model of Cài đặt; the free list loads when it opens. */
 @Composable
-fun VisionSettingsSection(prefs: PrefsState, actions: PrefsActions) {
+fun VisionModelListRoute(vm: SettingsViewModel, modifier: Modifier = Modifier) {
+  val state by vm.state.collectAsStateWithLifecycle()
+  LaunchedEffect(vm) { vm.loadCatalog() }
+  VisionModelListScreen(state.prefs, vm.prefsActions(), modifier)
+}
+
+/** The vision models: main, backup and the free catalog. */
+@Composable
+fun VisionModelListScreen(prefs: PrefsState, actions: PrefsActions, modifier: Modifier = Modifier) {
   val models = listOfNotNull(prefs.visionModel, prefs.visionBackupModel)
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(
-      modifier =
-        Modifier.fillMaxWidth()
-          .toggleable(
-            value = prefs.visionAi,
-            role = Role.Switch,
-            onValueChange = actions.onVisionAi,
-          )
-          .testTag("pref_vision_ai"),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Text(
-        stringResource(R.string.pref_vision_ai),
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.weight(1f),
-      )
-      Switch(checked = prefs.visionAi, onCheckedChange = null)
-    }
-    Text(
-      stringResource(R.string.pref_vision_models_title),
-      style = MaterialTheme.typography.titleMedium,
-    )
+  SettingsSubScreenColumn(modifier.testTag("screen_settings_vision_models")) {
     models.forEachIndexed { i, id ->
       Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(

@@ -37,7 +37,9 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -49,6 +51,7 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
@@ -57,10 +60,12 @@ import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
 import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
-import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
-import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
+import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
+import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
+import io.github.minhhoang2608.devcaption.ui.settings.SettingsViewModel
 import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
+import io.github.minhhoang2608.devcaption.ui.settings.VisionModelListRoute
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
@@ -79,7 +84,9 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.keyStore,
   liveSessionController: LiveSessionController =
     (LocalContext.current.applicationContext as DevCaptionApp).container.liveSessionController,
-  settingsContent: @Composable (onOpenStats: () -> Unit) -> Unit = { SettingsRoute(it) },
+  settingsContent: @Composable (onOpen: (SettingsSubScreen) -> Unit) -> Unit = {
+    SettingsRoute(it)
+  },
   statsContent: @Composable () -> Unit = { UsageStatsRoute() },
   /** Top-bar window insets; an injection point for tests (Robolectric reports zero insets). */
   windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
@@ -92,6 +99,8 @@ fun DevCaptionAppShell(
   LaunchedEffect(incomingTextBus, navController) {
     incomingTextBus.pending.filterNotNull().collect {
       glossaryCsvOpen = false
+      // Lịch sử switches the tab itself, which keeps its own search and scroll.
+      if (it.saved != null) return@collect
       // Translate is the start destination: pop everything above it (other tab, History, Settings).
       if (!navController.popBackStack(TopLevelTab.Translate.route, inclusive = false)) {
         navController.navigate(TopLevelTab.Translate.route) { launchSingleTop = true }
@@ -102,13 +111,14 @@ fun DevCaptionAppShell(
   val topBarChips = remember { mutableStateMapOf<String, String>() }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
-  val onStats = currentRoute == STATS_ROUTE
-  val onSettings = currentRoute == SETTINGS_ROUTE || onStats
+  val settingsSubScreen = SettingsSubScreen.of(currentRoute)
   val currentTab =
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
   val onImage = currentRoute == IMAGE_ROUTE
-  val chrome = shellChrome(currentRoute)
+  val listenState by liveSessionController.state.collectAsState()
+  val listening = listenState != ListenState.Idle
+  val chrome = shellChrome(currentRoute, listening)
   val onTab = chrome.isTab
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
@@ -125,8 +135,8 @@ fun DevCaptionAppShell(
                 stringResource(
                   when {
                     onImage -> R.string.image_title
-                    onStats -> R.string.stats_title
-                    onSettings -> R.string.action_settings
+                    settingsSubScreen != null -> settingsSubScreen.title
+                    currentRoute == SETTINGS_ROUTE -> R.string.action_settings
                     else -> currentTab.label
                   }
                 ),
@@ -140,12 +150,6 @@ fun DevCaptionAppShell(
                   Spacer(Modifier.width(8.dp))
                   TopBarChip(it, "top_chip_translate")
                 }
-              }
-              if (currentRoute == TopLevelTab.Live.route) {
-                val listen by liveSessionController.state.collectAsState()
-                val elapsed by liveSessionController.elapsedSeconds.collectAsState()
-                Spacer(Modifier.width(8.dp))
-                LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
               }
             }
           },
@@ -220,9 +224,12 @@ fun DevCaptionAppShell(
         }
       }
       composable(TopLevelTab.Live.route) {
-        ShellPage(TopLevelTab.Live.route, paddings) {
+        ShellPage(TopLevelTab.Live.route, paddings, listening) {
           KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
-            LiveRoute(onOpenSettings = openSettings)
+            LiveRoute(
+              onOpenSettings = openSettings,
+              onOpenSession = { navController.navigate(transcriptRoute(it)) },
+            )
           }
         }
       }
@@ -233,12 +240,17 @@ fun DevCaptionAppShell(
             onCsvSheetDismiss = { glossaryCsvOpen = false },
           )
         }
+        ShellPage(TopLevelTab.Glossary.route, paddings) { GlossaryRoute() }
       }
       composable(TopLevelTab.History.route) {
         ShellPage(TopLevelTab.History.route, paddings) {
           HistoryRoute(
             historyRepository,
             sessionRepository,
+            onOpenItem = {
+              incomingTextBus.publishSaved(it)
+              navController.switchTab(TopLevelTab.Translate)
+            },
             onOpenSession = { navController.navigate(transcriptRoute(it)) },
           )
         }
@@ -272,10 +284,36 @@ fun DevCaptionAppShell(
       }
       composable(SETTINGS_ROUTE) {
         ShellPage(SETTINGS_ROUTE, paddings) {
-          settingsContent { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
+          settingsContent { navController.navigate(it.route) { launchSingleTop = true } }
         }
       }
       composable(STATS_ROUTE) { ShellPage(STATS_ROUTE, paddings) { statsContent() } }
+      composable(SettingsSubScreen.Models.route) { entry ->
+        ShellPage(SettingsSubScreen.Models.route, paddings) {
+          ModelListRoute(rememberSettingsViewModel(entry, navController))
+        }
+      }
+      composable(SettingsSubScreen.VisionModels.route) { entry ->
+        ShellPage(SettingsSubScreen.VisionModels.route, paddings) {
+          VisionModelListRoute(rememberSettingsViewModel(entry, navController))
+        }
+      }
+      composable(SettingsSubScreen.OfflinePack.route) { entry ->
+        ShellPage(SettingsSubScreen.OfflinePack.route, paddings) {
+          OfflinePackRoute(rememberSettingsViewModel(entry, navController))
+        }
+      }
     }
   }
 }
+
+/** The view model of the Cài đặt screen below [entry], so a sub-screen shows the same state. */
+@Composable
+private fun rememberSettingsViewModel(
+  entry: NavBackStackEntry,
+  navController: NavController,
+): SettingsViewModel =
+  remember(entry) {
+    ViewModelProvider(navController.getBackStackEntry(SETTINGS_ROUTE), SettingsViewModel.Factory)[
+      SettingsViewModel::class.java]
+  }

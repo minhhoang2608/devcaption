@@ -1,17 +1,22 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import android.Manifest
+import android.content.ClipboardManager
+import android.os.Looper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
@@ -28,19 +33,27 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.ReadinessInput
+import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import java.time.Duration
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,6 +61,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -63,7 +77,7 @@ class AppShellTest {
     keys: Map<KeyService, String> = bothKeys,
     windowInsets: WindowInsets = WindowInsets(0.dp),
     history: FakeHistoryRepository = FakeHistoryRepository(),
-    sessions: FakeSessionRepository = FakeSessionRepository(),
+    sessions: SessionRepository = FakeSessionRepository(),
   ) =
     rule.setContent {
       DevCaptionTheme {
@@ -72,6 +86,7 @@ class AppShellTest {
           keyStore = InMemoryKeyStore(keys),
           historyRepository = history,
           sessionRepository = sessions,
+          liveSessionController = app().container.liveSessionController,
         )
       }
     }
@@ -94,15 +109,130 @@ class AppShellTest {
   }
 
   @Test
-  fun timerChip_showsOnLiveTabOnly() {
+  fun listening_hidesTheTabBar_andShowsTimerSourceAndCallsLeft() {
+    useFakeContainer()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    val live = app().container.liveSessionController
+    val tabs = listOf("tab_translate", "tab_live", "tab_history", "tab_glossary")
+    val topItems = listOf("live_timer", "live_engine_label", "live_llm_remaining")
     show()
-    rule.onNodeWithTag("live_timer").assertDoesNotExist()
     rule.onNodeWithTag("tab_live").performClick()
-    rule.onNodeWithTag("live_timer").assertIsDisplayed()
-    rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
-    rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
-    rule.onNodeWithTag("tab_glossary").performClick()
-    rule.onNodeWithTag("live_timer").assertDoesNotExist()
+    rule.waitForTag("live_idle")
+    // The screen before listening has only its title and Cài đặt.
+    topItems.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+    tabs.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+    try {
+      rule.runOnUiThread { live.start() }
+      rule.waitForTag("live_llm_remaining")
+      topItems.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+      rule.onNodeWithTag("live_control_bar").assertIsDisplayed()
+      (tabs + "top_bar").forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+      // Other tabs keep the tab bar while the session goes on.
+      rule.runOnUiThread { app().container.incomingTextBus.publish("The build is flaky.", false) }
+      rule.waitForTag("screen_translate")
+      tabs.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+      topItems.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+      assertEquals(ListenState.Listening, live.state.value)
+      rule.onNodeWithTag("tab_live").performClick()
+      rule.waitForTag("live_control_bar")
+      tabs.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+    } finally {
+      rule.runOnUiThread { live.stop() }
+    }
+    rule.waitForTag("live_idle")
+    tabs.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+  }
+
+  @Test
+  fun textSizeButton_opensSettings_andTheSessionGoesOn() {
+    useFakeContainer()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    val live = app().container.liveSessionController
+    show()
+    rule.onNodeWithTag("tab_live").performClick()
+    try {
+      rule.runOnUiThread { live.start() }
+      rule.waitForTag("live_text_size")
+      rule.onNodeWithTag("live_text_size").performClick()
+      rule.waitForTag("screen_settings")
+      assertEquals(ListenState.Listening, live.state.value)
+      rule.onNodeWithTag("action_back").performClick()
+      rule.waitForTag("live_control_bar")
+    } finally {
+      rule.runOnUiThread { live.stop() }
+    }
+  }
+
+  @Test
+  fun missingKeyRow_opensSettings_backReturnsToLive() {
+    useFakeContainer()
+    (app().container.readinessChecker as FakeReadinessChecker).input =
+      ReadinessInput(
+        speechSource = SpeechSource.SONIOX,
+        savedKeys = setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM),
+      )
+    show()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_ready_speech")
+    rule
+      .onNodeWithTag("live_ready_speech")
+      .performScrollTo()
+      .assertTextContains("Soniox")
+      .assertTextContains("Chưa có key")
+      .performClick()
+    rule.onNodeWithTag("screen_settings").assertExists()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("live_idle").assertIsDisplayed()
+  }
+
+  @Test
+  fun continueButton_continuesTheLatestSession() {
+    useFakeContainer()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    show()
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_continue")
+    val live = app().container.liveSessionController
+    try {
+      rule.onNodeWithTag("live_continue").performScrollTo().performClick()
+      assertEquals(1L, live.continuedSessionId.value)
+      assertEquals(ListenState.Listening, live.state.value)
+    } finally {
+      live.stop()
+    }
+  }
+
+  // Legacy graphics can't tell whether a tap is inside the rounded sheet.
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun stoppedSession_isNamedInTheSheet_andOpensItsTranscript() {
+    useFakeContainer()
+    val container = app().container
+    container.sessionRecordingObserver.start()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    show(sessions = container.sessionRepository)
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_continue")
+    val live = container.liveSessionController
+    try {
+      rule.onNodeWithTag("live_continue").performScrollTo().performClick()
+      // The stored 25 minutes are loaded and one more second has passed.
+      rule.waitUntil(10_000) { live.elapsedSeconds.value > 1500 }
+      rule.onNodeWithTag("live_start_stop").performClick()
+      rule.waitForTag("live_saved_sheet")
+      rule.onNodeWithTag("live_saved_name").performTextInput("Họp API")
+      rule.onNodeWithTag("live_saved_open").performScrollTo().performClick()
+      rule.waitForTag("screen_transcript")
+      rule.onNodeWithTag("live_saved_sheet").assertDoesNotExist()
+      rule.waitUntil(5_000) {
+        runBlocking { container.sessionRepository.session(1).first() }?.summary?.title == "Họp API"
+      }
+      rule.onNodeWithTag("action_back").performClick()
+      rule.waitForTag("live_idle")
+      rule.onNodeWithTag("live_saved_sheet").assertDoesNotExist()
+    } finally {
+      live.stop()
+    }
   }
 
   @Test
@@ -276,7 +406,11 @@ class AppShellTest {
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
           settingsContent = { open ->
-            Box(Modifier.fillMaxSize().testTag("screen_settings").clickable { open() })
+            Box(
+              Modifier.fillMaxSize().testTag("screen_settings").clickable {
+                open(SettingsSubScreen.Stats)
+              }
+            )
           },
           statsContent = { Box(Modifier.fillMaxSize().testTag("screen_usage_stats")) },
         )
@@ -289,6 +423,112 @@ class AppShellTest {
     rule.onNodeWithText("Thống kê").assertIsDisplayed()
     rule.onNodeWithTag("action_back").performClick()
     rule.onNodeWithTag("screen_settings").assertExists()
+  }
+
+  private fun openSettings() {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.onNodeWithTag("screen_settings").assertIsDisplayed()
+  }
+
+  @Test
+  fun settingsRows_openTheirScreens_andBackReturns() {
+    openSettings()
+    listOf(
+        Triple("settings_models", "screen_settings_models", "Model dịch"),
+        Triple("settings_pack", "screen_settings_pack", "Gói dịch offline"),
+        Triple("settings_vision_models", "screen_settings_vision_models", "Model xem ảnh"),
+        Triple("settings_stats", "screen_usage_stats", "Thống kê"),
+      )
+      .forEach { (row, screen, title) ->
+        rule.onNodeWithTag(row).performScrollTo().performClick()
+        rule.onNodeWithTag(screen).assertIsDisplayed()
+        rule.onNodeWithTag("top_bar_title").assertTextEquals(title)
+        assertBackAndNoTabBar()
+        rule.onNodeWithTag("action_back").performClick()
+        rule.onNodeWithTag("screen_settings").assertIsDisplayed()
+      }
+  }
+
+  @Test
+  fun settingsAndItsSubScreens_startBelowTheTopBar() {
+    useFakeContainer()
+    show(windowInsets = WindowInsets(top = 24.dp))
+    rule.onNodeWithTag("action_settings").performClick()
+    fun assertStartsBelowTopBar(screen: String) {
+      rule.waitForIdle()
+      val bar = rule.onNodeWithTag("top_bar").fetchSemanticsNode().boundsInRoot
+      assertTrue("top bar has a height", bar.height > 0f)
+      // Position, not clipped bounds: the exact edge the content is laid out at.
+      assertEquals(screen, bar.bottom, topOf(screen), 0.5f)
+    }
+    assertStartsBelowTopBar("screen_settings")
+    listOf(
+        "settings_models" to "screen_settings_models",
+        "settings_pack" to "screen_settings_pack",
+        "settings_vision_models" to "screen_settings_vision_models",
+        "settings_stats" to "screen_usage_stats",
+      )
+      .forEach { (row, screen) ->
+        rule.onNodeWithTag(row).performScrollTo().performClick()
+        assertStartsBelowTopBar(screen)
+        rule.onNodeWithTag("action_back").performClick()
+      }
+  }
+
+  @Test
+  fun modelAddedInTheSubScreen_isCountedInSettings() {
+    openSettings()
+    rule.onNodeWithTag("settings_models").performScrollTo().assertTextContains("1 model")
+    rule.onNodeWithTag("settings_models").performClick()
+    rule.waitForTag("pref_catalog_add_0")
+    rule.onNodeWithTag("pref_catalog_add_0").performScrollTo().performClick()
+    rule.waitForTag("pref_model_1")
+    rule.onNodeWithTag("action_back").performClick()
+    rule
+      .onNodeWithTag("settings_models")
+      .performScrollTo()
+      .assertTextContains("2 model, tự chuyển khi lỗi")
+  }
+
+  @Test
+  fun packDownload_goesOnAfterLeavingItsScreen() {
+    openSettings()
+    rule.onNodeWithTag("settings_pack").performScrollTo().performClick()
+    rule.onNodeWithTag("pack_download").performClick()
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("screen_settings").assertIsDisplayed()
+    // Runs the delays of the Fake download on the main looper.
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+    rule.waitForIdle()
+    rule.onNodeWithTag("settings_pack").performScrollTo().assertTextContains("Đã tải, sẵn sàng")
+  }
+
+  @Test
+  fun settingsBottom_showsUsageAndVersion_andATapCopiesTheVersion() {
+    openSettings()
+    rule.onNodeWithTag("settings_stats").performScrollTo().assertTextContains("3 lượt hôm nay")
+    val line = "DevCaption 1.0.0-rc.7 (8)"
+    rule.onNodeWithTag("settings_version").performScrollTo().assertTextEquals(line).performClick()
+    rule.onNodeWithText("Đã sao chép").assertIsDisplayed()
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    val clip = app.getSystemService(ClipboardManager::class.java).primaryClip
+    assertEquals(line, clip?.getItemAt(0)?.text?.toString())
+  }
+
+  @Test
+  fun repeatedVersionTaps_doNotQueueSnackbars() {
+    openSettings()
+    rule.onNodeWithTag("settings_version").performScrollTo()
+    // The action itself: a touch would hit the snackbar, which covers the line once it shows.
+    repeat(3) {
+      rule.onNodeWithTag("settings_version").performSemanticsAction(SemanticsActions.OnClick)
+    }
+    rule.onNodeWithText("Đã sao chép").assertIsDisplayed()
+    // One short snackbar takes 4 s; three queued ones would take 12 s.
+    rule.mainClock.advanceTimeBy(6_000)
+    rule.onNodeWithText("Đã sao chép").assertDoesNotExist()
   }
 
   @Test
@@ -380,7 +620,11 @@ class AppShellTest {
           historyRepository = FakeHistoryRepository(),
           sessionRepository = FakeSessionRepository(),
           settingsContent = { open ->
-            Box(Modifier.fillMaxSize().testTag("screen_settings").clickable { open() })
+            Box(
+              Modifier.fillMaxSize().testTag("screen_settings").clickable {
+                open(SettingsSubScreen.Stats)
+              }
+            )
           },
           statsContent = { Box(Modifier.fillMaxSize().testTag("screen_usage_stats")) },
         )
@@ -543,6 +787,38 @@ class AppShellTest {
   }
 
   @Test
+  fun historyRow_opensInTranslateWithoutEngineCall_andHistoryKeepsItsSearch() {
+    useFakeContainer()
+    val saved =
+      HistoryItem(
+        id = 1,
+        source = "We will roll out later.",
+        result = "bản dịch đã lưu",
+        direction = Direction.EN_VI,
+        engine = "OpenRouter · free",
+        createdAt = 1,
+      )
+    show(history = FakeHistoryRepository(listOf(saved)))
+    rule.onNodeWithTag("translate_input").performTextInput("typed before")
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_search").performTextInput("ban dich")
+    rule.waitForTag("history_item_1")
+    rule.onNodeWithTag("history_item_1").performScrollTo().performClick()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_translate").assertIsSelected()
+    rule.onNodeWithTag("translate_input").assertTextEquals("We will roll out later.")
+    // A new translation would give the fake engine's text and be saved in the app's own history.
+    rule.onNodeWithTag("translate_result").assertTextEquals("bản dịch đã lưu")
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    assertTrue(
+      runBlocking { app.container.historyRepository.observe("", favoritesOnly = false).first() }
+        .isEmpty()
+    )
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_search").assertTextContains("ban dich")
+  }
+
+  @Test
   fun sessionsSearchQuery_keptAfterTabSwitch() {
     show()
     rule.onNodeWithTag("tab_history").performClick()
@@ -553,11 +829,15 @@ class AppShellTest {
     rule.onNodeWithText("zzq").assertIsDisplayed()
   }
 
+  private fun app() = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+
   /** Every engine and repository of the app is a Fake: no network, no seeding in the background. */
   private fun useFakeContainer(extraTerms: Int = 0) {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     app.container = AppContainer(app, isE2E = true)
     runBlocking {
+      // The session controller reads its own key store: without a key it stops listening at once.
+      app.container.prefillE2eKeys()
       repeat(extraTerms) {
         app.container.glossaryRepository.add(GlossaryEntry(0, "term %02d".format(it), "từ $it"))
       }
