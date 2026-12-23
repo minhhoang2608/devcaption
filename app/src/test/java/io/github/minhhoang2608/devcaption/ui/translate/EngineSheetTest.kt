@@ -134,7 +134,10 @@ class EngineSheetTest {
     rule.onNodeWithTag("translate_engine_openrouter").assertIsSelected()
     rule.onNodeWithTag("translate_engine_mlkit").performClick()
     rule.waitUntil(5_000) { count("translate_engine_sheet") == 0 }
-    rule.onNodeWithTag("top_chip_translate").assertTextEquals("ML Kit")
+    // The settings are a file here, so its first value may still arrive after the tap.
+    rule.waitUntil(5_000) {
+      runCatching { rule.onNodeWithTag("top_chip_translate").assertTextEquals("ML Kit") }.isSuccess
+    }
 
     rule.onNodeWithTag("translate_button").performScrollTo().performClick()
     waitForTag("translate_source")
