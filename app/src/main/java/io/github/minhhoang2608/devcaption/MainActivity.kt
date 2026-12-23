@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
@@ -15,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    installSplashScreen()
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     if (savedInstanceState == null) prefillKeysForE2e()

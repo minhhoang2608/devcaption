@@ -70,6 +70,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.core.splashscreen)
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -127,6 +128,7 @@ tasks.withType<Test>().configureEach {
   dependsOn(copyRobolectricDeps)
   systemProperty("robolectric.offline", "true")
   systemProperty("robolectric.dependency.dir", robolectricDepsDir.get().asFile.absolutePath)
+  systemProperty("repo.root", rootProject.projectDir.absolutePath)
   systemProperty("e2e", (findProperty("e2e") == "true").toString())
   systemProperty("debug.keystore", file("debug.keystore").absolutePath)
 }
