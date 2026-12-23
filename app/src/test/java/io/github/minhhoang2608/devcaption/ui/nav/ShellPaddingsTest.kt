@@ -70,4 +70,13 @@ class ShellPaddingsTest {
     assertEquals(48f, (window.right - content.right).value, 0.5f)
     assertEquals(16f, (window.bottom - content.bottom).value, 0.5f)
   }
+
+  @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+  @Test
+  fun shellTopBarColors_containerAndScrolledAreTransparent() {
+    lateinit var colors: androidx.compose.material3.TopAppBarColors
+    rule.setContent { colors = shellTopBarColors() }
+    assertEquals(androidx.compose.ui.graphics.Color.Transparent, colors.containerColor)
+    assertEquals(androidx.compose.ui.graphics.Color.Transparent, colors.scrolledContainerColor)
+  }
 }
