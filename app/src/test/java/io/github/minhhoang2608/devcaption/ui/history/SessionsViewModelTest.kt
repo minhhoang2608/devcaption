@@ -3,6 +3,9 @@ package io.github.minhhoang2608.devcaption.ui.history
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -23,12 +26,13 @@ import org.junit.jupiter.api.Test
 class SessionsViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val repo = FakeSessionRepository()
+  private val clock = Clock.fixed(Instant.ofEpochMilli(5_000), ZoneOffset.UTC)
   private lateinit var vm: SessionsViewModel
 
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(dispatcher)
-    vm = SessionsViewModel(repo)
+    vm = SessionsViewModel(repo, clock)
   }
 
   @AfterEach
@@ -37,16 +41,11 @@ class SessionsViewModelTest {
   }
 
   @Test
-  fun renameUpdatesCard() =
+  fun stateCarriesTheClockTimeForTheDayLabels() =
     runTest(dispatcher) {
-      val job = vm.state.launchIn(backgroundScope)
-      vm.onRename(1, "  Retro  ")
+      vm.state.launchIn(backgroundScope)
       advanceUntilIdle()
-      assertEquals("Retro", vm.state.value.sessions.single().title)
-      vm.onRename(1, "   ")
-      advanceUntilIdle()
-      assertEquals("Retro", vm.state.value.sessions.single().title)
-      job.cancel()
+      assertEquals(5_000L, vm.state.value.nowMillis)
     }
 
   @Test
@@ -57,7 +56,7 @@ class SessionsViewModelTest {
           override fun sessions(query: String): Flow<List<SessionSummary>> =
             if (query.isEmpty()) repo.sessions(query) else flow { awaitCancellation() }
         }
-      vm = SessionsViewModel(slow)
+      vm = SessionsViewModel(slow, clock)
       vm.state.launchIn(backgroundScope)
       advanceUntilIdle()
       vm.onQueryChange("re")

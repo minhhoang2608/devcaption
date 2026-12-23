@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
@@ -637,6 +638,22 @@ class AppShellTest {
   }
 
   @Test
+  fun sessionRenamedInItsTranscript_showsTheNameThereAndInTheList() {
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.onNodeWithTag("session_item_1").performClick()
+    rule.waitForTag("transcript_segment_1")
+    rule.onNodeWithTag("transcript_rename").performClick()
+    rule.onNodeWithTag("session_rename_field").performTextReplacement("Demo E2E")
+    rule.onNodeWithTag("session_rename_save").performScrollTo().performClick()
+    rule.onNodeWithTag("session_rename_field").assertDoesNotExist()
+    rule.onNodeWithTag("transcript_title").assertTextEquals("Demo E2E")
+    rule.onNodeWithTag("action_back").performClick()
+    rule.onNodeWithTag("session_title_1", useUnmergedTree = true).assertTextEquals("Demo E2E")
+  }
+
+  @Test
   fun transcript_hidesTabBar_showsBack() {
     show()
     rule.onNodeWithTag("tab_history").performClick()
@@ -807,7 +824,9 @@ class AppShellTest {
     assertEquals(before, visibleRows("glossary_row_"))
   }
 
+  // Native: legacy graphics can't tell whether a tap is inside the rounded end of the card.
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun lastSession_openTranscript_back_staysInPlace() {
     show(sessions = manySessions())
     rule.onNodeWithTag("tab_history").performClick()

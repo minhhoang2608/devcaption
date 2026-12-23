@@ -60,6 +60,12 @@ class TranscriptViewModel(
     query.value = value
   }
 
+  fun rename(title: String) {
+    val trimmed = title.trim()
+    if (trimmed.isEmpty()) return
+    viewModelScope.launch { repository.renameSession(sessionId, trimmed) }
+  }
+
   /** Exports the full transcript, whatever the search box currently filters. */
   fun export(format: ExportFormat) {
     viewModelScope.launch {

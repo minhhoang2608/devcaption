@@ -29,4 +29,14 @@ class SpeakerLabelsTest {
     assertEquals("Bob", labels.displayName(1, SpeakerInfo(name = "Bob", isMe = true), "Tôi"))
     assertEquals("Người 3", labels.displayName(2, null, "Tôi"))
   }
+
+  @Test
+  fun avatarText_isTheNumberOfAnUnnamedSpeaker_elseTheFirstLetter() {
+    assertEquals("2", labels.avatarText(1, "Người 2"))
+    assertEquals("12", labels.avatarText(11, "Người 12"))
+    assertEquals("S", labels.avatarText(0, "sarah"))
+    assertEquals("Đ", labels.avatarText(0, " đạt "))
+    assertEquals("T", labels.avatarText(2, "Tôi"))
+    assertEquals("1", labels.avatarText(0, " "))
+  }
 }
