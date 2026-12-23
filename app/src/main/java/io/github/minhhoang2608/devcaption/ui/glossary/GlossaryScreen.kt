@@ -57,15 +57,6 @@ fun GlossaryRoute(
   LaunchedEffect(vm) {
     vm.effects.collect { effect ->
       when (effect) {
-        is GlossaryEffect.ShowUndo -> {
-          val result =
-            snackbarHostState.showSnackbar(
-              message = deletedFormat.replace("%s", effect.entry.term),
-              actionLabel = undoLabel,
-              duration = SnackbarDuration.Short,
-            )
-          if (result == SnackbarResult.ActionPerformed) vm.onEvent(GlossaryEvent.Undo(effect.entry))
-        }
         is GlossaryEffect.ImportDone ->
           snackbarHostState.showSnackbar(importMessage(context, effect))
         is GlossaryEffect.ExportDone ->
@@ -78,6 +69,20 @@ fun GlossaryRoute(
           snackbarHostState.showSnackbar(context.getString(R.string.glossary_export_failed))
       }
     }
+  }
+  // The view model closes the offer after its window, which cancels this effect and the snackbar.
+  LaunchedEffect(state.undo) {
+    val entry = state.undo ?: return@LaunchedEffect
+    val result =
+      snackbarHostState.showSnackbar(
+        message = deletedFormat.replace("%s", entry.term),
+        actionLabel = undoLabel,
+        duration = SnackbarDuration.Indefinite,
+      )
+    vm.onEvent(
+      if (result == SnackbarResult.ActionPerformed) GlossaryEvent.Undo
+      else GlossaryEvent.UndoDismissed
+    )
   }
   val importLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

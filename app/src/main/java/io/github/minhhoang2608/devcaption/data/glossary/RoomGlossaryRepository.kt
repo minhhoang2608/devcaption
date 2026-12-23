@@ -29,7 +29,12 @@ class RoomGlossaryRepository(private val db: AppDatabase) : GlossaryRepository {
 
   override suspend fun delete(entry: GlossaryEntry) = dao.deleteById(entry.id)
 
-  override suspend fun restore(entry: GlossaryEntry) = dao.upsert(entry.toEntity())
+  override suspend fun restore(entry: GlossaryEntry): Boolean =
+    db.withTransaction {
+      val clash = dao.findByTermFolded(entry.term.trim().fold())
+      if (clash != null && clash.id != entry.id) false
+      else dao.insertOrIgnore(entry.toEntity()) != -1L
+    }
 
   override suspend fun upsertByTerm(entry: GlossaryEntry): Long =
     db.withTransaction {

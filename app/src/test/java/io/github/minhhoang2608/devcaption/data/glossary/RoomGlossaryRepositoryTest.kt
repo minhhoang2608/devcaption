@@ -91,6 +91,29 @@ class RoomGlossaryRepositoryTest {
   }
 
   @Test
+  fun restore_whenTermWasAddedAgain_keepsNewRow_returnsFalse() = runBlocking {
+    repo.add(GlossaryEntry(term = "triển khai", translation = "cũ"))
+    val old = repo.all().single()
+    repo.delete(old)
+    repo.add(GlossaryEntry(term = "Trien khai", translation = "mới"))
+    assertEquals(false, repo.restore(old))
+    assertEquals(listOf("mới"), repo.all().map { it.translation })
+    repo.delete(repo.all().single())
+    repo.add(GlossaryEntry(term = "TRIỂN KHAI", translation = "mới2"))
+    assertEquals(false, repo.restore(old))
+    assertEquals(listOf("mới2"), repo.all().map { it.translation })
+  }
+
+  @Test
+  fun restore_returnsTrue_whenFree() = runBlocking {
+    repo.add(GlossaryEntry(term = "mock", translation = "giả lập"))
+    val old = repo.all().single()
+    repo.delete(old)
+    assertEquals(true, repo.restore(old))
+    assertEquals(listOf(old), repo.all())
+  }
+
+  @Test
   fun restore_withNullNoteAndTranslateVi_roundTrips() = runBlocking {
     repo.add(GlossaryEntry(term = "mock", translation = "giả lập", keepEnglish = false))
     val original = repo.observe("").first().single()

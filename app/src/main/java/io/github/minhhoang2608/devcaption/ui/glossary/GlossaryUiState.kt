@@ -30,6 +30,8 @@ data class GlossaryUiState(
   val filter: GlossaryFilter = GlossaryFilter.ALL,
   /** The applied (debounced) non-blank query when nothing matches it, else null. */
   val noResultQuery: String? = null,
+  /** The last deleted entry while its undo is on offer, else null. */
+  val undo: GlossaryEntry? = null,
 )
 
 sealed interface GlossaryEvent {
@@ -58,7 +60,10 @@ sealed interface GlossaryEvent {
 
   data class Delete(val entry: GlossaryEntry) : GlossaryEvent
 
-  data class Undo(val entry: GlossaryEntry) : GlossaryEvent
+  data object Undo : GlossaryEvent
+
+  /** The user swiped the delete message away. */
+  data object UndoDismissed : GlossaryEvent
 
   /** [uri] is null when the user cancelled the picker. */
   data class ImportFilePicked(val uri: String?) : GlossaryEvent
@@ -67,8 +72,6 @@ sealed interface GlossaryEvent {
 }
 
 sealed interface GlossaryEffect {
-  data class ShowUndo(val entry: GlossaryEntry) : GlossaryEffect
-
   data class ImportDone(val total: Int, val updated: Int, val skipped: Int) : GlossaryEffect
 
   data class ExportDone(val count: Int) : GlossaryEffect
