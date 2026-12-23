@@ -298,4 +298,115 @@ class GlossaryViewModelTest {
         effects.toList(),
       )
     }
+
+  private fun TestScope.filterBy(f: GlossaryFilter): List<String> {
+    vm.onEvent(GlossaryEvent.FilterChanged(f))
+    runCurrent()
+    return vm.state.value.entries.map { it.term }
+  }
+
+  private suspend fun seedApi() {
+    repo.add(GlossaryEntry(0, "API gateway", "cổng API", keepEnglish = true))
+    repo.add(GlossaryEntry(0, "REST api", "api REST", keepEnglish = true))
+    repo.add(GlossaryEntry(0, "api key", "khóa api", keepEnglish = false))
+  }
+
+  @Test
+  fun totalCount_is150_for150Entries() =
+    runTest(dispatcher) {
+      repeat(144) { repo.add(GlossaryEntry(0, "term $it", "t $it")) }
+      collect()
+      assertEquals(150, vm.state.value.totalCount)
+      search("term 1")
+      filterBy(GlossaryFilter.KEEP_EN)
+      assertEquals(150, vm.state.value.totalCount)
+    }
+
+  @Test
+  fun filterKeepEn_andSearchApi_listsOnlyKeepEnMatches() =
+    runTest(dispatcher) {
+      seedApi()
+      collect()
+      filterBy(GlossaryFilter.KEEP_EN)
+      assertEquals(setOf("API gateway", "REST api"), search("ÁPI").toSet())
+    }
+
+  @Test
+  fun filterTranslateVi_combinesWithSearch() =
+    runTest(dispatcher) {
+      seedApi()
+      collect()
+      filterBy(GlossaryFilter.TRANSLATE_VI)
+      assertEquals(listOf("api key"), search("api"))
+    }
+
+  @Test
+  fun filterAll_isDefault_andFilterChangeIsImmediate() =
+    runTest(dispatcher) {
+      collect()
+      assertEquals(GlossaryFilter.ALL, vm.state.value.filter)
+      assertEquals(6, vm.state.value.entries.size)
+      assertEquals(listOf("triển khai"), filterBy(GlossaryFilter.KEEP_EN))
+      assertEquals(5, filterBy(GlossaryFilter.TRANSLATE_VI).size)
+      assertEquals(6, filterBy(GlossaryFilter.ALL).size)
+    }
+
+  @Test
+  fun noResultQuery_setForUnmatchedSearch_andNullOtherwise() =
+    runTest(dispatcher) {
+      collect()
+      assertNull(vm.state.value.noResultQuery)
+      search(" Foobar ")
+      assertEquals("Foobar", vm.state.value.noResultQuery)
+      search("deploy")
+      assertNull(vm.state.value.noResultQuery)
+      search("   ")
+      assertNull(vm.state.value.noResultQuery)
+    }
+
+  @Test
+  fun noResultQuery_nullDuringDebounce() =
+    runTest(dispatcher) {
+      collect()
+      vm.onEvent(GlossaryEvent.QueryChanged("foobar"))
+      advanceTimeBy(100)
+      runCurrent()
+      assertNull(vm.state.value.noResultQuery)
+      advanceTimeBy(250)
+      runCurrent()
+      assertEquals("foobar", vm.state.value.noResultQuery)
+    }
+
+  @Test
+  fun noResultQuery_setWhenFilterHidesAllMatches() =
+    runTest(dispatcher) {
+      collect()
+      filterBy(GlossaryFilter.KEEP_EN)
+      search("backlog")
+      assertEquals("backlog", vm.state.value.noResultQuery)
+    }
+
+  @Test
+  fun delete_thenUndo_listsEntryAgainWithIdenticalFields() =
+    runTest(dispatcher) {
+      repo.add(GlossaryEntry(0, "hotfix", "bản vá nóng", keepEnglish = true, note = "urgent"))
+      collect()
+      val entry = repo.all().first { it.term == "hotfix" }
+      vm.onEvent(GlossaryEvent.Delete(entry))
+      advanceUntilIdle()
+      assertTrue(vm.state.value.entries.none { it.id == entry.id })
+      vm.onEvent(GlossaryEvent.Undo(entry))
+      advanceUntilIdle()
+      assertEquals(entry, vm.state.value.entries.first { it.id == entry.id })
+    }
+
+  @Test
+  fun export_countEqualsExportedEntries() =
+    runTest(dispatcher) {
+      val effects = effects()
+      vm.onEvent(GlossaryEvent.ExportFilePicked("f"))
+      settle()
+      val rows = fileIo.files.getValue("f").lines().drop(1).count { it.isNotBlank() }
+      assertEquals(GlossaryEffect.ExportDone(rows), effects.single())
+    }
 }

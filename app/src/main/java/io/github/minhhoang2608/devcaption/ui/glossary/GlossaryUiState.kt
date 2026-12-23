@@ -16,15 +16,26 @@ data class EditorState(
   val error: EditorError? = null,
 )
 
+enum class GlossaryFilter {
+  ALL,
+  KEEP_EN,
+  TRANSLATE_VI,
+}
+
 data class GlossaryUiState(
   val query: String = "",
   val entries: List<GlossaryEntry> = emptyList(),
   val editor: EditorState? = null,
   val totalCount: Int = 0,
+  val filter: GlossaryFilter = GlossaryFilter.ALL,
+  /** The applied (debounced) non-blank query when nothing matches it, else null. */
+  val noResultQuery: String? = null,
 )
 
 sealed interface GlossaryEvent {
   data class QueryChanged(val query: String) : GlossaryEvent
+
+  data class FilterChanged(val filter: GlossaryFilter) : GlossaryEvent
 
   data object AddClicked : GlossaryEvent
 
