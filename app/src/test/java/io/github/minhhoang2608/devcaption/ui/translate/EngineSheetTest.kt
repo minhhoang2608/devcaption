@@ -109,7 +109,6 @@ class EngineSheetTest {
   fun chip_opensTheSheet_andThePickIsUsedForTheNextTranslation() {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     app.container = AppContainer(app, isE2E = true)
-    app.container.incomingTextBus.publish("The deployment failed on staging.", false)
     rule.setContent {
       DevCaptionTheme {
         DevCaptionAppShell(
@@ -118,6 +117,11 @@ class EngineSheetTest {
       }
     }
     waitForTag("top_chip_translate")
+    // Not before setContent: the test dispatcher would handle it before NavHost has set its graph.
+    rule.runOnUiThread {
+      app.container.incomingTextBus.publish("The deployment failed on staging.", false)
+    }
+    rule.waitForIdle()
     val chip = rule.onNodeWithTag("top_chip_translate")
     chip.assertTextEquals("OpenRouter")
     val node = chip.fetchSemanticsNode()
