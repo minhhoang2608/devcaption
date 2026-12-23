@@ -6,6 +6,9 @@ appId: io.github.minhhoang2608.devcaption
     id: "action_settings"
 - assertVisible:
     id: "screen_settings"
+- scrollUntilVisible:
+    element:
+      id: "key_input_openrouter"
 - tapOn:
     id: "key_input_openrouter"
 - inputText: "sk-test-abcd"
@@ -13,6 +16,9 @@ appId: io.github.minhhoang2608.devcaption
     id: "key_save_openrouter"
 - assertVisible: "Đã lưu: sk-…abcd"
 - assertNotVisible: "sk-test-abcd"
+- scrollUntilVisible:
+    element:
+      id: "key_check_openrouter"
 - tapOn:
     id: "key_check_openrouter"
 - assertVisible: "Hợp lệ"
