@@ -32,6 +32,9 @@ appId: io.github.minhhoang2608.devcaption
       id: "settings_speech_source"
 - tapOn:
     id: "settings_speech_source"
+- scrollUntilVisible:
+    element:
+      id: "pref_speech_source_soniox"
 - tapOn:
     id: "pref_speech_source_soniox"
 - pressKey: back
