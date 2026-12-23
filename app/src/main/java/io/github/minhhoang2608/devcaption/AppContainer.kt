@@ -292,7 +292,8 @@ class AppContainer(
           )
         }
       },
-      scope = appScope,
+      // One thread: SessionRecorder is not thread-safe.
+      scope = singleThreadScope(),
     )
   }
 
@@ -526,6 +527,13 @@ class AppContainer(
       )
   }
 
+  private fun singleThreadScope() =
+    CoroutineScope(
+      appScope.coroutineContext +
+        (appScope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
+          .limitedParallelism(1)
+    )
+
   /** Real controller in both modes; E2E feeds it fake speech and a fake translator, no network. */
   val liveSessionController: LiveSessionController by lazy {
     RealLiveSessionController(
@@ -535,11 +543,7 @@ class AppContainer(
       rateLimiter,
       AndroidLiveServiceLauncher(appContext),
       // One thread: LiveContext and CaptionQueue are not thread-safe.
-      CoroutineScope(
-        appScope.coroutineContext +
-          (appScope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
-            .limitedParallelism(1)
-      ),
+      singleThreadScope(),
       usageCounter,
       clock,
       settingsRepository,
