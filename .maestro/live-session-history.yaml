@@ -35,7 +35,7 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 20000
 - tapOn:
     id: "live_start_stop"
-- runFlow: subflows/close-saved-sheet.yaml
+- assertVisible: "Bắt đầu nghe"
 - tapOn:
     id: "tab_history"
 - tapOn:

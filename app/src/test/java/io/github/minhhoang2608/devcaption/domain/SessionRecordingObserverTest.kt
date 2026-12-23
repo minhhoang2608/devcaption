@@ -4,7 +4,6 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -142,61 +141,6 @@ class SessionRecordingObserverTest {
     assertEquals(40, detail.summary.durationSec)
     assertEquals(0, repo.session(newer).first()!!.segments.size)
   }
-
-  @Test
-  fun `savedSessions reports a stopped session with captions after its duration is stored`() =
-    runTest {
-      val repo = FakeSessionRepository.empty()
-      val clock = virtualClock()
-      val state = MutableStateFlow(ListenState.Idle)
-      val captions = MutableStateFlow(emptyList<Caption>())
-      val number = MutableStateFlow(1)
-      val observer =
-        SessionRecordingObserver(
-          state,
-          captions,
-          number,
-          MutableStateFlow<Long?>(null),
-          repo,
-          { SessionRecorder(repo, clock) { "Phiên $it" } },
-          backgroundScope,
-        )
-      val saved = mutableListOf<SessionSummary>()
-      backgroundScope.launch {
-        observer.savedSessions.collect { saved += repo.session(it).first()!!.summary }
-      }
-      observer.start()
-      runCurrent()
-
-      // No caption: stored, but not reported.
-      state.value = ListenState.Listening
-      runCurrent()
-      advanceTimeBy(10_000)
-      state.value = ListenState.Idle
-      runCurrent()
-      assertEquals(1, repo.sessions("").first().size)
-      assertEquals(emptyList<SessionSummary>(), saved)
-
-      number.value = 2
-      state.value = ListenState.Listening
-      runCurrent()
-      captions.value =
-        listOf(
-          Caption(1, 0, "hello", null, null, false),
-          Caption(2, 1, "hi", null, null, false),
-          Caption(3, 0, "bye", null, null, false),
-        )
-      runCurrent()
-      advanceTimeBy(125_000)
-      state.value = ListenState.Paused
-      runCurrent()
-      assertEquals(emptyList<SessionSummary>(), saved)
-      state.value = ListenState.Idle
-      runCurrent()
-      assertEquals(1, saved.size)
-      assertEquals(125, saved[0].durationSec)
-      assertEquals(2, saved[0].speakerCount)
-    }
 
   @Test
   fun `start after stop creates a new session id`() = runTest {

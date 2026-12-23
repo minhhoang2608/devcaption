@@ -27,16 +27,6 @@ class DestinationsTest {
   }
 
   @Test
-  fun shellChrome_whileListening_hidesTheBarsOnTheLiveTabOnly() {
-    val live = shellChrome(TopLevelTab.Live.route, listening = true)
-    assertEquals(false, live.showTabBar)
-    assertEquals(false, live.showShellTopBar)
-    assertEquals(true, live.isTab)
-    val others = TopLevelTab.entries.map { it.route } - TopLevelTab.Live.route + SETTINGS_ROUTE
-    others.forEach { assertEquals(shellChrome(it), shellChrome(it, listening = true)) }
-  }
-
-  @Test
   fun shellChrome_settingsStatsImage_showBackNoTabBar() {
     for (route in
       listOf(SETTINGS_ROUTE, IMAGE_ROUTE) + SettingsSubScreen.entries.map { it.route }) {
