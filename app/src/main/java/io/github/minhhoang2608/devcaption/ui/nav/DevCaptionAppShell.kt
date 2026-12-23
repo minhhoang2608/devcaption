@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -210,9 +209,7 @@ fun DevCaptionAppShell(
       composable(TopLevelTab.Glossary.route) {
         ShellPage(TopLevelTab.Glossary.route, paddings) {
           // The tab bar already covers part of the keyboard's height.
-          GlossaryRoute(
-            modifier = Modifier.consumeWindowInsets(paddings.of(TopLevelTab.Glossary.route))
-          )
+          GlossaryRoute()
         }
       }
       composable(TopLevelTab.History.route) {
