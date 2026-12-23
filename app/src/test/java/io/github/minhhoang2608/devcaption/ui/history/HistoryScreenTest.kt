@@ -319,7 +319,11 @@ class HistoryScreenTest {
     assertFalse(message.layout().hasVisualOverflow)
     val undo = rule.onNodeWithTag("history_undo").assertIsDisplayed().assertTextEquals("Hoàn tác")
     undo.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
-    assertFalse(undo.layout().hasVisualOverflow)
+    // hasVisualOverflow is always true for a text that wraps its width: the layout read here has a
+    // paragraph as wide as the space on offer. So check that the whole line fits the label.
+    val label = undo.layout()
+    assertTrue("undo width", label.multiParagraph.maxIntrinsicWidth <= label.size.width + 1f)
+    assertTrue("undo height", label.multiParagraph.height <= label.size.height + 1f)
     assertEquals(listOf("undo"), calls)
   }
 
