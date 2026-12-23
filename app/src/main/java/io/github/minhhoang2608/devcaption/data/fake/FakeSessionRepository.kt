@@ -38,6 +38,7 @@ class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
       durationSec = s.durationSec,
       llmCalls = own.count { it.engine == CaptionSource.Online },
       offlineCalls = own.count { it.engine == CaptionSource.Offline },
+      speakerCount = own.map { it.speakerIndex }.distinct().size,
     )
   }
 

@@ -71,6 +71,8 @@ class HistoryRecordingTranslateEngineTest {
 
     override suspend fun setFavorite(id: Long, favorite: Boolean) = Unit
 
+    override suspend fun restore(item: HistoryItem) = Unit
+
     override suspend fun delete(id: Long) = Unit
   }
 

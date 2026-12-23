@@ -8,6 +8,8 @@ data class SessionSummary(
   val durationSec: Int,
   val llmCalls: Int,
   val offlineCalls: Int,
+  /** Distinct `speakerIndex` values among the session's segments. */
+  val speakerCount: Int = 0,
 )
 
 /** One speaker turn of a transcript. [engine] is null while the translation is pending. */

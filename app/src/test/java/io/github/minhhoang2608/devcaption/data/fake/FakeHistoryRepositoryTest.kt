@@ -105,4 +105,16 @@ class FakeHistoryRepositoryTest {
     assertEquals(setOf(a, b), repo.observe("", false).first().map { it.id }.toSet())
     assertEquals(listOf(b, a), repo.observe("", false).first().map { it.id })
   }
+
+  @Test
+  fun restoreKeepsIdCreatedAtAndFavorite() = runTest {
+    val id = repo.add(item("Deploy", "Triển khai", 5).copy(favorite = true))
+    val saved = repo.observe("", false).first().single()
+    repo.delete(id)
+    assertTrue(repo.observe("", false).first().isEmpty())
+    repo.restore(saved)
+    assertEquals(listOf(saved), repo.observe("", true).first())
+    assertEquals(listOf(saved), repo.observe("trien khai", false).first())
+    assertTrue(repo.add(item("x", "y", 6)) > id)
+  }
 }

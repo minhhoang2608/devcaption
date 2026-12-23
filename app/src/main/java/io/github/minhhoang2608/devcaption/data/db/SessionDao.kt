@@ -13,8 +13,8 @@ abstract class SessionDao {
 
   @Insert abstract suspend fun insertSegmentRow(entity: SegmentEntity): Long
 
-  @Query("SELECT * FROM session ORDER BY startedAt DESC, id DESC")
-  abstract fun observeAllSessions(): Flow<List<SessionEntity>>
+  @Query("SELECT s.*, $SPEAKER_COUNT FROM session s ORDER BY s.startedAt DESC, s.id DESC")
+  abstract fun observeAllSessions(): Flow<List<SessionWithCounts>>
 
   /** [match] is a ready FTS4 expression over the folded segment columns. */
   @Query(
@@ -30,8 +30,8 @@ abstract class SessionDao {
   )
   abstract fun observeCandidatesLike(pattern: String): Flow<List<SegmentEntity>>
 
-  @Query("SELECT * FROM session WHERE id = :id")
-  abstract fun observeSession(id: Long): Flow<SessionEntity?>
+  @Query("SELECT s.*, $SPEAKER_COUNT FROM session s WHERE s.id = :id")
+  abstract fun observeSession(id: Long): Flow<SessionWithCounts?>
 
   @Query("SELECT * FROM segment WHERE sessionId = :id ORDER BY startMs, id")
   abstract fun observeSegments(id: Long): Flow<List<SegmentEntity>>
@@ -127,3 +127,6 @@ abstract class SessionDao {
     deleteSessionRow(id)
   }
 }
+
+private const val SPEAKER_COUNT =
+  "(SELECT COUNT(DISTINCT speaker) FROM segment WHERE sessionId = s.id) AS speakerCount"

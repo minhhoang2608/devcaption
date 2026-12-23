@@ -18,6 +18,11 @@ class FakeHistoryRepository(initial: List<HistoryItem> = emptyList()) : HistoryR
     return id
   }
 
+  override suspend fun restore(item: HistoryItem) {
+    items.value = items.value.filterNot { it.id == item.id } + item
+    if (item.id >= nextId) nextId = item.id + 1
+  }
+
   override fun observe(query: String, favoritesOnly: Boolean): Flow<List<HistoryItem>> {
     val q = query.fold()
     return items.map { list ->

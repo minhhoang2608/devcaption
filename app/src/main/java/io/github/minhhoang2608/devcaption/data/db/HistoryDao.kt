@@ -2,12 +2,16 @@ package io.github.minhhoang2608.devcaption.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface HistoryDao {
   @Insert suspend fun insert(entity: HistoryEntity): Long
+
+  /** Keeps [HistoryEntity.id]; replaces a row with the same id. */
+  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertWithId(entity: HistoryEntity)
 
   @Query("UPDATE history SET favorite = :favorite WHERE id = :id")
   suspend fun setFavorite(id: Long, favorite: Boolean)

@@ -36,7 +36,9 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
           .filter { it.textEnFolded.contains(q) || it.textViFolded.contains(q) }
           .map { it.sessionId }
           .toSet()
-      rows.filter { it.titleFolded.contains(q) || it.id in hits }.map { it.toSummary() }
+      rows
+        .filter { it.session.titleFolded.contains(q) || it.session.id in hits }
+        .map { it.toSummary() }
     }
   }
 
@@ -117,8 +119,16 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
   private fun like(q: String) =
     "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
-  private fun SessionEntity.toSummary() =
-    SessionSummary(id, title, startedAt, durationSec, llmCalls, offlineCalls)
+  private fun SessionWithCounts.toSummary() =
+    SessionSummary(
+      session.id,
+      session.title,
+      session.startedAt,
+      session.durationSec,
+      session.llmCalls,
+      session.offlineCalls,
+      speakerCount,
+    )
 
   private fun SegmentEntity.toDomain() =
     TranscriptSegment(
