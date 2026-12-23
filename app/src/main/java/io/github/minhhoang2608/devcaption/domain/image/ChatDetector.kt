@@ -96,18 +96,28 @@ object ChatDetector {
     // 4. Header rows.
     val headers = HashMap<Int, ChatHeader>() // row position -> header
     val headerBoxes = HashMap<Int, TextBox>()
+    val stackedNames = mutableSetOf<Int>() // row positions of names stacked above a time line
     for ((r, row) in active.withIndex()) {
       val last = lines[row.last()]
       val m = TIME.find(last.text.trim()) ?: continue
       val time = m.value
       val before = last.text.trim().substring(0, m.range.first).trim()
+      var stacked: List<Int>? = null
       val header =
         when {
           before.isNotEmpty() ->
             if (row.size == 1 && wordCount(before) <= MAX_NAME_WORDS)
               ChatHeader(before, time, row.last(), row.last())
             else null
-          row.size == 1 -> ChatHeader(null, time, null, row.last())
+          row.size == 1 -> {
+            val nameRow = stackedNameRow(lines, active, headers, r, h)
+            if (nameRow != null) {
+              stacked = nameRow
+              ChatHeader(lines[nameRow.single()].text.trim(), time, nameRow.single(), row.last())
+            } else {
+              ChatHeader(null, time, null, row.last())
+            }
+          }
           row.size == 2 -> {
             val nameLine = lines[row.first()]
             val gap = last.box.left - nameLine.box.right
@@ -117,8 +127,9 @@ object ChatDetector {
           }
           else -> null
         } ?: continue
-      val box = union(row.map { lines[it].box })
+      val box = union((stacked.orEmpty() + row).map { lines[it].box })
       if (side(box, areaLeft0) == null) continue // centred: a date divider
+      if (stacked != null) stackedNames += r - 1
       headers[r] = header
       headerBoxes[r] = box
     }
@@ -138,6 +149,7 @@ object ChatDetector {
     val drafts = mutableListOf<Draft>()
     var cur: Draft? = null
     for ((r, row) in active.withIndex()) {
+      if (r in stackedNames) continue
       val header = headers[r]
       if (header != null) {
         cur = Draft(header, headerBoxes.getValue(r)).also { drafts += it }
@@ -210,6 +222,35 @@ object ChatDetector {
     }
     val leftovers = lines.indices.filter { it !in used }.map { lines[it] }
     return ChatDetection(messages, leftovers)
+  }
+
+  /**
+   * The row of a short name stacked directly above the time-only row [r], or null. The time must
+   * also have a single text line directly under it (a lone time is not a header, so a message above
+   * it keeps its time).
+   */
+  private fun stackedNameRow(
+    lines: List<RecognizedLine>,
+    active: List<List<Int>>,
+    headers: Map<Int, ChatHeader>,
+    r: Int,
+    h: Double,
+  ): List<Int>? {
+    val nameRow =
+      active.getOrNull(r - 1)?.takeIf { it.size == 1 && (r - 1) !in headers } ?: return null
+    val next = active.getOrNull(r + 1)?.takeIf { it.size == 1 } ?: return null
+    val name = lines[nameRow.single()]
+    val time = lines[active[r].single()]
+    val under = lines[next.single()]
+    val ok =
+      TIME.find(name.text.trim()) == null &&
+        wordCount(name.text) <= MAX_NAME_WORDS &&
+        !SimpleLayout.isCode(name.text) &&
+        time.box.top - name.box.bottom < MESSAGE_GAP_H * h &&
+        Math.abs(name.box.left - time.box.left) <= MESSAGE_ALIGN_H * h &&
+        under.box.top - time.box.bottom < MESSAGE_GAP_H * h &&
+        !SimpleLayout.isCode(under.text)
+    return if (ok) nameRow else null
   }
 
   private fun wordCount(s: String) = s.trim().split(Regex("\\s+")).count { it.isNotEmpty() }

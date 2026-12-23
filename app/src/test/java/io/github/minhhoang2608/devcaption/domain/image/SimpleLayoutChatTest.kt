@@ -111,6 +111,103 @@ class SimpleLayoutChatTest {
     assertTrue(blocks.none { it.type == BlockType.MESSAGE })
   }
 
+  private fun stackedInput() =
+    arrayOf(
+      line("# backend-alerts", 40),
+      line("alice", 100),
+      line("10:42", 122),
+      line("Deploy failed on staging", 146),
+      line("Checking the logs now", 168),
+      line("bob", 240),
+      line("10:43", 262),
+      line("Rollback started", 286),
+      line("It is done", 308),
+      line("alice", 380),
+      line("10:45", 402),
+      line("Thanks, looks good", 426),
+      line("Closing the alert", 448),
+    )
+
+  @Test
+  fun stackedNameAndTime_giveThreeMessagesUnderTitle() {
+    val blocks = build(*stackedInput())
+    assertEquals(
+      listOf(BlockType.PARAGRAPH, BlockType.MESSAGE, BlockType.MESSAGE, BlockType.MESSAGE),
+      blocks.map { it.type },
+    )
+    val msgs = blocks.drop(1)
+    assertEquals(listOf("alice", "bob", "alice"), msgs.map { it.message?.sender })
+    assertEquals(listOf("alice", "bob", "alice"), msgs.map { it.message?.senderLine?.text })
+    assertEquals(listOf("10:42", "10:43", "10:45"), msgs.map { it.message?.timeLine?.text })
+    assertEquals("Deploy failed on staging", msgs[0].lines.first().text)
+    assertEquals(2, msgs[0].lines.size)
+  }
+
+  @Test
+  fun sameLineNameAndTime_giveSameResultAsStacked() {
+    val blocks =
+      build(
+        line("# backend-alerts", 40),
+        line("alice 10:42", 100),
+        line("Deploy failed on staging", 124),
+        line("Checking the logs now", 146),
+        line("bob 10:43", 220),
+        line("Rollback started", 244),
+        line("It is done", 266),
+        line("alice 10:45", 340),
+        line("Thanks, looks good", 364),
+        line("Closing the alert", 386),
+      )
+    val stacked = build(*stackedInput())
+    assertEquals(stacked.map { it.type }, blocks.map { it.type })
+    assertEquals(stacked.map { it.message?.sender }, blocks.map { it.message?.sender })
+    assertEquals(
+      stacked.map { b -> b.lines.map { it.text } },
+      blocks.map { b -> b.lines.map { it.text } },
+    )
+  }
+
+  @Test
+  fun singleStackedMessage_staysParagraphs() {
+    val blocks =
+      build(line("alice", 100), line("10:42", 122), line("Hi team", 146), line("ok", 168))
+    assertTrue(blocks.none { it.type == BlockType.MESSAGE })
+  }
+
+  @Test
+  fun shortLineAboveTimeWithNoTextBelow_staysParagraphs() {
+    val blocks = build(line("alice", 100), line("10:42", 122), line("Far below", 200))
+    assertTrue(blocks.none { it.type == BlockType.MESSAGE })
+  }
+
+  @Test
+  fun zaloTimeBelowMessage_belongsToMessageAbove() {
+    val blocks =
+      build(
+        line("Did the build pass", 100, width = 200),
+        line("10:42", 122, width = 60),
+        line("Yes it is green now", 220, left = 150, width = 200),
+        line("10:43", 242, left = 150, width = 60),
+      )
+    // The message text is never taken as a sender name (existing step-8 behaviour for the times).
+    assertTrue(blocks.all { it.message?.senderLine == null })
+    assertTrue(blocks.flatMap { b -> b.lines.map { it.text } }.contains("Did the build pass"))
+  }
+
+  @Test
+  fun stackedLinesMisaligned_doNotFormHeader() {
+    val blocks =
+      build(
+        line("alice", 100, width = 40),
+        line("10:42", 122, left = 200, width = 60),
+        line("Hi team", 146),
+        line("bob", 220, width = 40),
+        line("10:43", 242, left = 200, width = 60),
+        line("Pushed the fix", 266),
+      )
+    assertTrue(blocks.none { it.message?.senderLine != null })
+  }
+
   @Test
   fun shortUnnamedExchange_staysParagraphs() {
     val blocks =
