@@ -93,6 +93,16 @@ class FailoverSpeechEngine(
           inner.close()
         }
         val failure = failed ?: break
+        if (
+          engine == ActiveSpeechEngine.DEEPGRAM &&
+            failure.kind == SpeechFailureKind.QuotaExhausted &&
+            !hasKey(KeyService.SONIOX)
+        ) {
+          // Name the real problem (no Deepgram credit), not the missing backup key.
+          fail(engine, SpeechUnavailableCause.OutOfCredit, sonioxKeyMissing = true)
+          send(failure)
+          break
+        }
         if (engine == ActiveSpeechEngine.DEEPGRAM && source == SpeechSource.AUTO) {
           // Quota or auth problem: continue on Soniox with the same audio and event flow.
           engine = ActiveSpeechEngine.SONIOX
@@ -108,8 +118,12 @@ class FailoverSpeechEngine(
     }
   }
 
-  private fun fail(engine: ActiveSpeechEngine, cause: SpeechUnavailableCause) {
-    _speechError.value = SpeechUnavailable(engine, cause)
+  private fun fail(
+    engine: ActiveSpeechEngine,
+    cause: SpeechUnavailableCause,
+    sonioxKeyMissing: Boolean = false,
+  ) {
+    _speechError.value = SpeechUnavailable(engine, cause, sonioxKeyMissing)
   }
 
   private fun causeOf(kind: SpeechFailureKind) =

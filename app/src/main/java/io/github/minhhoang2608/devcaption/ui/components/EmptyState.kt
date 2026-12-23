@@ -26,14 +26,14 @@ import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
 
-/** Nothing here yet: an icon in a circle, a title, one sentence and the [action] to start with. */
+/** Nothing here yet: an icon in a circle, a title, one sentence and an optional [action]. */
 @Composable
 internal fun EmptyState(
   @DrawableRes icon: Int,
   title: String,
   body: String,
   modifier: Modifier = Modifier,
-  action: @Composable () -> Unit,
+  action: @Composable () -> Unit = {},
 ) {
   val scheme = MaterialTheme.colorScheme
   val containerAlt = LocalDevCaptionColors.current.containerAlt
