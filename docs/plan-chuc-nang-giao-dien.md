@@ -2,6 +2,7 @@
 
 > Nguồn sự thật về sản phẩm. Agent chỉ đọc, không sửa. Kỹ thuật chi tiết ở `tech-stack.md`, thiết kế ở `design/`.
 > Lập ngày 09/12/2026. Lộ trình: thứ Hai 14/12/2026 → Chủ nhật 17/01/2027.
+> **Phiên bản 2 (23/12/2026): giao diện mới, F-21 … F-29, mốc M6.** Mục 3.D mô tả giao diện mới và thay phần giao diện của F-01 … F-20; cách dịch, nghe và lưu dữ liệu giữ nguyên.
 
 ## 1. Tổng quan
 
@@ -24,6 +25,13 @@ Một người dùng, không đăng nhập, không máy chủ riêng, không th�
 - Tự chuyển sang dịch offline khi hết lượt free hoặc mạng chập chờn.
 - Lịch sử, transcript cuộc họp, thống kê lượt đã dùng.
 - Dịch nội dung trong ảnh chụp hoặc ảnh từ thư viện (F-20, sau v1.0).
+
+### Làm (v2, giao diện mới)
+
+- Thiết kế lại toàn bộ màn hình: gradient xanh dương và pastel, bốn tab, thao tác chính nằm trong tầm ngón cái.
+- Chế độ màu Sáng, Tối, Tự động (theo điện thoại).
+- Chuyển động ngắn, nhẹ, không làm chậm app. Tốc độ được ưu tiên hơn hiệu ứng.
+- Hiện phiên bản đang cài trong Cài đặt.
 
 ### Không làm
 
@@ -73,7 +81,7 @@ deploy, merge, rollback, pull request… giữ tiếng Anh; có công tắc "Gi�
 
 - AC1: Công tắc "Giữ thuật ngữ: bật" (mặc định) → các thuật ngữ IT phổ biến giữ tiếng Anh.
 - AC2: Tắt công tắc → thuật ngữ được dịch sang tiếng Việt, trừ các mục trong bảng đánh dấu "Giữ EN".
-- AC3: Trong kết quả, thuật ngữ khớp bảng được tô nền hồng `term-bg` (`#ffe1e8`, xem `design/README.md`).
+- AC3: Trong kết quả, thuật ngữ hiện như chữ thường, không tô nền, không đổi màu hay độ đậm (người dùng quyết định ngày 12/12/2026).
 
 #### F-04 · Bảng thuật ngữ (M1)
 
@@ -226,22 +234,140 @@ Các loại khối:
 - AC14: _(máy thật)_ Ảnh chụp màn hình Slack, một bài blog, một hộp thoại lỗi và một ảnh chụp màn hình laptop bằng camera: đọc đúng chữ, bố cục nhận ra được như ảnh gốc, có kết quả trong 15 giây khi mạng tốt.
 - AC15: Trong "Bố cục đơn giản", app tự nhận ảnh chat ngay trên máy theo vị trí chữ (không gọi AI, không tốn lượt) và hiện bong bóng trái/phải, tên và màu như AC3. Nhận là chat khi có ít nhất hai tin kèm giờ gửi, trong đó có tên người gửi (kiểu Slack, Teams, nhóm Zalo), hoặc khi mỗi bên có ít nhất hai tin (kiểu Messenger). Không đủ dấu hiệu thì giữ dạng đoạn văn. Tin bên trái không đọc được tên thì ghi "Người A", kể cả khi thật ra có nhiều người. Blog, hộp thoại lỗi, bảng, terminal và màn cài đặt không bị dựng thành chat.
 
+### D. Giao diện mới (v2)
+
+F-21 … F-29 là việc mới, cần ticket mới, kể cả khi ticket F-01 … F-20 đã đóng. Các mục này chỉ thay giao diện và cách thao tác; quy tắc dịch, dự phòng, giới hạn lượt, key và dữ liệu đã lưu của F-01 … F-20 không đổi. Chỗ nào AC cũ nói khác về giao diện thì theo mục D.
+
+Mockup từng màn ở `design/screens/`, ảnh tổng hợp sáng và tối ở `design/overview/`, token và chuyển động ở `design/README.md`. Làm F-21 trước, rồi F-22; F-23 … F-29 dựa trên hai mục đó.
+
+**Áp dụng cho mọi mục F-21 … F-29:**
+
+- Mọi màn đúng ở cả hai chế độ sáng và tối; chữ đạt tương phản từ 4.5:1; nút chạm từ 48dp; icon không có chữ đi kèm phải có nhãn cho TalkBack.
+- Cỡ chữ hệ thống 200% vẫn đọc và bấm được: nội dung cuộn, không cắt mất nút.
+- Mỗi mục cập nhật luôn các luồng Maestro có thao tác bị đổi. Không bỏ bớt điều đang được kiểm tra.
+- Dữ liệu và cài đặt của bản đang cài còn nguyên sau khi cập nhật.
+
+#### F-21 · Màu, chữ, logo và chế độ Sáng / Tối / Tự động (M6)
+
+- AC1: Toàn app dùng bộ màu xanh dương trong `design/README.md`. Không còn màu xanh lá cũ (`#00a86b` và các màu đi kèm) ở màn hình, icon launcher hay thông báo.
+- AC2: Cài đặt có mục "Giao diện", ô "Chế độ màu" với ba lựa chọn "Sáng", "Tối", "Tự động". Mặc định là "Tự động", đổi theo chế độ sáng, tối của điện thoại.
+- AC3: Chọn xong thì đổi màu ngay, không khởi động lại app, không mất nội dung đang nhập và không ngắt phiên đang nghe. Mở lại app vẫn giữ lựa chọn; không có khung hình nào hiện sai chế độ lúc mở.
+- AC4: Dòng giải thích dưới ô chọn: "Luôn dùng nền sáng", "Luôn dùng nền tối" hoặc "Theo chế độ sáng, tối của điện thoại". Cửa sổ nổi khi bôi đen cũng theo lựa chọn này. Biểu tượng trên thanh trạng thái của điện thoại luôn đọc được trên nền app.
+- AC5: Tiêu đề dùng font Be Vietnam Pro đóng gói trong app, không tải từ mạng; nội dung dùng Roboto; code dùng font monospace.
+- AC6: Icon launcher, icon theo theme và màn mở app dùng logo mới trong `design/logo/`. Màn mở app là màn splash của Android, không chờ thêm để khoe logo.
+
+#### F-22 · Điều hướng bốn tab, chuyển động và tốc độ (M6)
+
+- AC1: Dưới đáy có bốn tab **Dịch · Trực tiếp · Lịch sử · Thuật ngữ**, dạng thanh nổi bo tròn. Thanh trên của bốn tab có tiêu đề và nút **Cài đặt** (bánh răng) ở góc phải; không còn biểu tượng Lịch sử trên thanh trên.
+- AC2: Màn con (Cài đặt, Thống kê, Dịch ảnh, transcript) có nút quay lại và không hiện thanh tab. Quay lại đúng tab trước đó, đúng vị trí cuộn.
+- AC3: Đổi tab rồi quay lại thì nội dung đang nhập, kết quả, ô tìm kiếm và vị trí cuộn vẫn còn.
+- AC4: Khoảng trống phía trên tiêu đề giống nhau ở mọi màn, không bị cộng hai lần khoảng trống của thanh trạng thái (lỗi của rc.7 ở màn Dịch).
+- AC5: Chuyển động đúng thời lượng và kiểu trong `design/README.md` § Chuyển động. Bấm tiếp được ngay khi hiệu ứng còn đang chạy.
+- AC6: Khi Android tắt hiệu ứng (tỉ lệ thời lượng hoạt ảnh bằng 0), app hiện thẳng trạng thái cuối.
+- AC7: Hiệu ứng chỉ đổi vị trí, tỉ lệ, độ xoay và độ mờ. Không làm mờ nền (blur), không gradient chuyển động, không thư viện hoạt ảnh mới.
+- AC8: _(máy thật)_ Trên cùng máy và cùng cách đo với bản 1.0.0-rc.7 (mở nguội 177 ms, 0,92% khung hình giật, p50 5 ms, p99 8 ms): mở nguội không quá 220 ms, khung hình giật không quá 1,5%, p99 không quá 12 ms khi đổi tab, cuộn Lịch sử và chạy phụ đề.
+
+#### F-23 · Màn Dịch và cửa sổ nổi (M6)
+
+Mockup: `TranslateEmpty`, `TranslateLoading`, `Translate`, `TranslateViEn`, `TranslateEngineSheet`, `TranslateOffline`, `TranslateNoPack`, `ProcessText`.
+
+- AC1: Một thẻ nhập chứa đủ: chiều dịch và nút ⇄, ô nhập (gợi ý "Nhập hoặc dán nội dung cần dịch"), nút xoá nhanh ✕ khi có chữ, ba icon **Dán**, **Chụp ảnh**, **Chọn ảnh**, và nút "Dịch". Chưa có chữ thì nút "Dịch" mờ và không bấm được.
+- AC2: "Dán" chép clipboard vào ô nhập, chưa dịch. Clipboard rỗng hoặc không phải chữ thì ô nhập giữ nguyên và hiện "Clipboard không có chữ".
+- AC3: Khi chưa nhập gì, bên dưới có "Dịch gần đây" với tối đa 3 bản dịch mới nhất. Bấm một dòng thì mở lại bản gốc và bản dịch đã lưu, không gọi dịch lại. Chưa có lịch sử thì ẩn mục này.
+- AC4: Đang dịch thì hiện ba vạch chờ ở chỗ kết quả. Thẻ kết quả chỉ hiện khi có kết quả, gồm nguồn dịch ("OpenRouter · free" hoặc "ML Kit · offline"), bản dịch, nút "Sao chép", icon **Yêu thích** và **Chia sẻ**. "Yêu thích" chính là yêu thích trong Lịch sử; "Chia sẻ" mở bảng chia sẻ của Android với bản dịch.
+- AC5: Bấm "Sao chép" thì nút đổi thành "Đã sao chép" trong 1,6 giây.
+- AC6: Chip nguồn dịch trên thanh trên mở bảng "Dịch bằng" từ dưới lên với "OpenRouter" ("Hiểu ngữ cảnh IT. Hôm nay còn N lượt.") và "ML Kit (offline)" ("Dịch ngay trên máy, không cần mạng."). Chọn xong thì bảng đóng và áp dụng cho lần dịch sau.
+- AC7: Công tắc "Giữ thuật ngữ tiếng Anh" nằm dưới kết quả, tác dụng như F-03.
+- AC8: Thanh lượt dùng ở cuối màn: "Hôm nay: N lượt", "Còn M" và vạch tiến độ.
+- AC9: Lỗi hiện bằng thanh mỏng dưới thanh trên, dùng đúng câu trong `design/README.md`. Chưa tải gói offline thì thanh có nút "Cài đặt". Nội dung đang nhập luôn còn.
+- AC10: Bôi đen chữ ở app khác → bản dịch hiện trong bảng ở cuối màn hình (không che đoạn đang bôi nếu đoạn đó ở nửa trên), có nguồn dịch, nút "Sao chép", "Mở trong app" và đóng.
+
+#### F-24 · Màn Dịch ảnh (M6)
+
+Mockup: `ImageConsent`, `ImageProcessing`, `Image`, `ImageArticle`, `ImageOverlay`, `ImageOriginalSheet`, `ImageNoText`. Quy tắc đọc và dựng ảnh giữ nguyên như F-20.
+
+- AC1: Khi đang xử lý, màn hiện ảnh đã chọn với vệt sáng quét ngang và ba bước "Đang đọc chữ…", "Đang dựng bố cục…", "Đang dịch…"; bước chưa tới thì mờ. Bước không chạy (không dùng AI xem ảnh) thì không hiện. Có nút "Huỷ".
+- AC2: Hộp hỏi gửi ảnh: tiêu đề "Gửi ảnh cho AI để dựng đúng bố cục?", nội dung "Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt.", hai nút "Chỉ đọc trên máy" và "Cho phép".
+- AC3: Có kết quả: ô chọn "Theo bố cục" / "Đè lên ảnh", nút ⇄ trên thanh trên, nút "Sao chép" và "Ảnh khác" ngay dưới nội dung.
+- AC4: Theo bố cục dùng màu và kiểu khối trong `design/README.md` § Màn Dịch ảnh.
+- AC5: Đè lên ảnh có dòng "Chạm vào một đoạn để xem chữ gốc. Chụm hai ngón để phóng to." Chạm một đoạn → bảng từ dưới lên có bản dịch, bản gốc và nút "Sao chép đoạn này".
+- AC6: Ảnh không có chữ → "Không tìm thấy chữ trong ảnh.", dòng phụ "Thử ảnh rõ hơn hoặc chụp gần hơn." và nút "Chọn ảnh khác".
+
+#### F-25 · Màn Trực tiếp (M6)
+
+Mockup: `LiveIdle`, `LiveStarting`, `Live`, `LiveNewCaption`, `LiveSelfSpeaking`, `LiveTextSize`, `LiveSpeakerRename`, `LiveReconnecting`, `LiveSoniox`, `LiveMiniBar`, `LiveNotification`, `LiveStopped`.
+
+- AC1: Trước khi nghe: nút micro tròn lớn "Bắt đầu nghe", câu "Đặt điện thoại cạnh loa laptop. Phụ đề tiếng Việt hiện theo từng người nói.", ba dòng sẵn sàng **Micro**, **Deepgram** (hoặc **Soniox** khi chọn "Chỉ Soniox"), **Dịch online**. Dòng nào chưa sẵn sàng thì hiện lý do ngắn, bấm vào để đi sửa. Xem ba dòng này không gọi mạng thêm.
+- AC2: "Phiên gần nhất" hiện tên, thời gian, thời lượng và nút "Nghe tiếp" để nối vào phiên đó. "Bắt đầu nghe" luôn tạo phiên mới, nên không còn nút "Phiên mới". Chưa có phiên nào thì ẩn mục này.
+- AC3: Đang nghe: thanh tab ẩn; trên cùng là đồng hồ phiên, chip nguồn nhận dạng và chip "LLM còn N"; dưới cùng là thanh điều khiển gồm "Cỡ chữ", nút dừng tròn và "Tôi đang nói" (giữ để ngừng gửi âm thanh, F-15).
+- AC4: Vòng quanh nút dừng phồng theo mức âm thật của mic, thay thanh mức âm cũ. Im lặng hoặc đang giữ "Tôi đang nói" thì vòng đứng yên.
+- AC5: Câu mới nhất nằm trong thẻ, chữ lớn hơn các câu trước 2sp. Mỗi câu có ảnh đại diện tròn (chữ cái đầu của tên hoặc số người nói), tên cùng màu, câu tiếng Việt và câu tiếng Anh. Chữ tạm nằm riêng ở dòng cuối, in nghiêng.
+- AC6: "Cỡ chữ" mở bảng có câu mẫu và thanh trượt 16–32sp, áp dụng ngay cho phụ đề phía sau và là cùng một giá trị với Cài đặt.
+- AC7: Nút thu nhỏ (mũi tên xuống) và nút Back của điện thoại đưa về tab đang mở trước đó, phiên vẫn chạy. Khi đó mọi tab có thanh "Đang nghe" kèm đồng hồ ngay trên thanh tab; bấm vào thanh này hoặc tab Trực tiếp thì quay lại màn phụ đề.
+- AC8: Bấm dừng → bảng "Đã lưu phiên": thời lượng, số người nói, ô "Tên phiên" sửa được, nút "Nghe tiếp" và "Xem lại" (mở transcript). Đóng bảng thì phiên vẫn được lưu. Phiên không có câu nào thì không hiện bảng.
+- AC9: Bấm tên người nói mở hộp "Đổi tên Người 2" với ô "Tên" và công tắc "Đây là tôi" ("Ẩn câu của tôi khỏi phụ đề, vẫn lưu lại").
+- AC10: Mất kết nối, dùng Soniox, dịch offline hiện bằng thanh mỏng hoặc chip màu bơ, danh sách phụ đề không bị che hay nhảy vị trí. Lý do offline cụ thể đang có ở v1 vẫn xem được khi bấm vào chip.
+- AC11: Thông báo khi chạy nền có đồng hồ, câu tiếng Việt mới nhất, "Tạm dừng" và "Dừng". Trên màn khoá, câu phụ đề bị ẩn nếu điện thoại đặt ẩn nội dung nhạy cảm.
+- AC12: Nút dừng đọc rõ ở cả hai chế độ màu (rc.7 bị chữ trắng trên nền nhạt ở chế độ tối).
+
+#### F-26 · Lịch sử và transcript (M6)
+
+Mockup: `History`, `HistoryFavorites`, `HistorySearch`, `HistoryUndo`, `Sessions`, `Transcript`, `TranscriptExport`, `TranscriptRename`.
+
+- AC1: Lịch sử là một tab, có ô chọn "Bản dịch" / "Phiên họp", ô tìm "Tìm, gõ không dấu cũng được", và hai bộ lọc "Tất cả", "Yêu thích" cho bản dịch.
+- AC2: Bản dịch gom theo ngày: "Hôm nay", "Hôm qua", rồi ngày cụ thể. Mỗi dòng có bản dịch, bản gốc, chiều dịch, nguồn dịch, giờ và nút yêu thích. Bấm vào thì mở lại ở tab Dịch, không gọi dịch lại.
+- AC3: Khi tìm, đoạn khớp được tô nền, kể cả khi gõ không dấu ("trien khai" tô "triển khai").
+- AC4: Vuốt ngang để xoá, hiện "Đã xoá 1 bản dịch" và "Hoàn tác" trong 5 giây; hoàn tác trả lại đúng mục, đúng trạng thái yêu thích. Với TalkBack, xoá được bằng thao tác tuỳ chỉnh của dòng.
+- AC5: Dòng phiên họp có tên, thời gian, thời lượng, "LLM N · offline M".
+- AC6: Transcript có tên phiên, ngày giờ, thời lượng, số người nói, ô "Tìm trong phiên", các câu kèm ảnh đại diện, tên và thời điểm. Icon bút mở "Đổi tên phiên", icon chia sẻ mở "Xuất transcript" với "Văn bản .txt" và "Markdown .md".
+
+#### F-27 · Bảng thuật ngữ (M6)
+
+Mockup: `Glossary`, `GlossaryEdit`, `GlossaryCsv`, `GlossaryUndo`, `GlossaryNoResult`.
+
+- AC1: Ô tìm ghi "Tìm trong N thuật ngữ" với N là số mục thật; bộ lọc "Tất cả", "Giữ EN", "Dịch VI" kết hợp được với tìm kiếm.
+- AC2: Nút nổi "Thêm" ở góc dưới phải. Thêm và sửa bằng bảng từ dưới lên: "Thuật ngữ", "Nghĩa", hai lựa chọn "Giữ EN" / "Dịch VI" kèm ví dụ kết quả, "Ghi chú", nút "Lưu". Bàn phím mở không che ô đang nhập và nút "Lưu".
+- AC3: Nhập và xuất CSV nằm trong menu ⋮, mở bảng "Bảng thuật ngữ" với "Nhập CSV" ("Trùng thuật ngữ thì cập nhật") và "Xuất CSV" ("N thuật ngữ").
+- AC4: Xoá có "Hoàn tác" và nút "Thêm" không bị che lúc đó.
+- AC5: Không tìm thấy → "Không tìm thấy thuật ngữ" và nút "Thêm “từ đang tìm”"; bấm thì mở bảng thêm đã điền sẵn từ đó.
+
+#### F-28 · Cài đặt, thống kê và mã phiên bản (M6)
+
+Mockup: `Settings`, `SettingsKey`, `SettingsModels`, `SettingsOfflinePack`, `UsageStats`.
+
+- AC1: Cài đặt chia nhóm theo thứ tự: "Giao diện", "API key", "Dịch", "Phụ đề trực tiếp", "Thống kê". Mọi cài đặt của v1 vẫn còn, kể cả "Hiện thời gian dịch" và "Sao chép log thời gian dịch" (hiện dưới công tắc đó khi đang bật).
+- AC2: Cuối Cài đặt hiện tên và phiên bản đang cài dạng "DevCaption 1.0.0-rc.7 (8)", gồm `versionName` và `versionCode` đọc từ chính bản đang cài, không viết cứng. Bấm vào thì chép dòng đó và hiện "Đã sao chép".
+- AC3: Mỗi key một dòng, có dạng rút gọn và nhãn "Hợp lệ", "Chưa có", "Không hợp lệ" hoặc "Chưa kiểm tra". Nhãn là kết quả lần kiểm tra gần nhất, mở Cài đặt không tự gọi mạng. Bấm dòng thì mở bảng nhập key với "Kiểm tra" và "Lưu"; key đầy đủ không bao giờ hiện lại.
+- AC4: "Model dịch" và "Model xem ảnh" là màn con: danh sách đánh số theo thứ tự dùng, "Đang dùng" và "Dự phòng", menu ⋮ để "Lên trên", "Xuống dưới", "Xoá", nút "Thêm model" (từ danh sách miễn phí hoặc theo ID như v1).
+- AC5: "Gói dịch offline" là màn con, có tiến độ tải và nút xoá.
+- AC6: Thống kê có tổng lượt LLM 7 ngày, biểu đồ cột từng ngày (hôm nay màu đậm hơn), bốn ô "Lượt offline", "Phút Deepgram", "Phút Soniox", "Còn lại hôm nay". Số liệu giống F-18 và đọc được bằng TalkBack.
+
+#### F-29 · Lần đầu dùng, màn trống và lỗi (M6)
+
+Mockup: `NoKeyTranslate`, `NoKeyLive`, `MicPermission`, `LiveNoCredit`, `HistoryEmpty`, `SessionsEmpty`.
+
+- AC1: Chưa có key → nhập được ngay tại tab cần key: tiêu đề "Thêm API key OpenRouter để dịch hay hơn" hoặc "Thêm API key Deepgram để bắt đầu nghe", dòng "Key được mã hoá và chỉ nằm trên điện thoại này.", nút "Mở trang OpenRouter" / "Mở trang Deepgram" (mở trình duyệt), ô "API key" và nút "Lưu và kiểm tra". Hợp lệ thì vào thẳng màn dùng được; không hợp lệ hoặc không có mạng thì báo ngay dưới ô nhập và giữ nội dung ô.
+- AC2: Khi đã chọn "Chỉ dùng offline" hoặc chọn ML Kit và đã tải gói thì tab Dịch dùng được mà không cần key.
+- AC3: Chưa có quyền micro → "Cần quyền micro", "DevCaption cần micro để nghe cuộc họp và hiện phụ đề tiếng Việt.", nút "Mở Cài đặt hệ thống". Cấp quyền rồi quay lại thì màn tự cập nhật.
+- AC4: Hết credit Deepgram và chưa có key Soniox → thanh "Hết credit Deepgram." có nút "Mở Cài đặt", giữa màn là "Thêm key Soniox để nghe tiếp" và "Hoặc nạp thêm credit Deepgram. Transcript của các phiên cũ vẫn còn nguyên."
+- AC5: Lịch sử trống → "Chưa có bản dịch nào", "Mỗi lần dịch sẽ tự lưu ở đây để bạn tìm lại." và nút "Dịch thử một câu" (sang tab Dịch); "Chưa có phiên nào", "Bật nghe trong cuộc họp tới, transcript sẽ nằm ở đây." và nút "Bắt đầu nghe" (sang tab Trực tiếp, chưa tự nghe).
+
 ## 4. Màn hình
 
-Điều hướng dưới đáy có ba tab: **Dịch · Trực tiếp · Thuật ngữ**. Thanh trên có hai biểu tượng góc phải: **Lịch sử** (đồng hồ) và **Cài đặt** (bánh răng); Thống kê mở từ Cài đặt. Mockup và token màu ở `design/`.
+Điều hướng dưới đáy có bốn tab: **Dịch · Trực tiếp · Lịch sử · Thuật ngữ**. Nút **Cài đặt** (bánh răng) ở góc phải thanh trên; Thống kê mở từ Cài đặt. Khi đang nghe, thanh tab nhường chỗ cho thanh điều khiển. Mockup, token và chuyển động ở `design/`.
 
-| Màn hình                    | Tính năng              | Thiết kế                         |
-| --------------------------- | ---------------------- | -------------------------------- |
-| Dịch                        | F-01, F-02, F-03, F-05 | `design/screens/Translate.html`  |
-| Dịch ảnh (mở từ màn Dịch)   | F-20                   | `design/screens/Image.html`      |
-| Trực tiếp                   | F-09 … F-15, F-19      | `design/screens/Live.html`       |
-| Thuật ngữ                   | F-04                   | `design/screens/Glossary.html`   |
-| Lịch sử (bản dịch, phiên)   | F-08, F-16             | theo token chung, như Thuật ngữ  |
-| Cài đặt, Thống kê           | F-17 … F-20            | theo token chung                 |
-| Cửa sổ nổi khi bôi đen      | F-06                   | thẻ kết quả của màn Dịch         |
-| Hướng dẫn khi chưa có key   | F-17                   | theo token chung                 |
+| Màn hình                    | Tính năng                     | Thiết kế (`design/screens/`)                          |
+| --------------------------- | ----------------------------- | ----------------------------------------------------- |
+| Dịch                        | F-01, F-02, F-03, F-05, F-23  | `Translate.html` và các trạng thái `Translate*.html`  |
+| Cửa sổ nổi khi bôi đen      | F-06, F-23                    | `ProcessText.html`                                    |
+| Dịch ảnh (mở từ màn Dịch)   | F-20, F-24                    | `Image.html` và `Image*.html`                         |
+| Trực tiếp                   | F-09 … F-15, F-19, F-25       | `LiveIdle.html`, `Live.html` và `Live*.html`          |
+| Lịch sử (bản dịch, phiên)   | F-08, F-16, F-26              | `History*.html`, `Sessions.html`, `Transcript*.html`  |
+| Thuật ngữ                   | F-04, F-27                    | `Glossary.html` và `Glossary*.html`                   |
+| Cài đặt, Thống kê           | F-17 … F-21, F-28             | `Settings*.html`, `UsageStats.html`                   |
+| Lần đầu, trống, lỗi         | F-17, F-29                    | `NoKey*.html`, `MicPermission.html`, `LiveNoCredit.html`, `*Empty.html` |
 
-Nguyên tắc: phụ đề đọc được từ 50 cm; luôn hiện nguồn dịch; nút chạm tối thiểu 48dp; lỗi mạng hiện thanh mỏng, không chặn màn hình; chế độ tối theo hệ thống.
+Nguyên tắc: phụ đề đọc được từ 50 cm; luôn hiện nguồn dịch; nút chạm tối thiểu 48dp; lỗi mạng hiện thanh mỏng, không chặn màn hình; chế độ Sáng, Tối, Tự động; tốc độ được ưu tiên hơn hiệu ứng.
 
 ## 5. Milestone
 
@@ -255,10 +381,11 @@ Mỗi milestone là một bản APK có tiêu chí "xong khi" kiểm tra đượ
 | M3  | v0.3 · Nghe trực tiếp | 10/01/2027 | Phụ đề tiếng Việt chạy liên tục trong cuộc họp, chạy nền           | Chạy nền 60 phút liên tục không lỗi; phụ đề tiếng Việt trễ ≤ 3 giây   |
 | M4  | v1.0 · Phát hành   | 17/01/2027 | Hoàn thiện transcript, ổn định và dùng trong họp thật                 | 3 cuộc họp thật không mất phụ đề; APK v1.0 trên GitHub Releases      |
 | M5  | v1.1 · Dịch ảnh    | 31/01/2027 | Dịch ảnh chụp và ảnh từ thư viện, theo bố cục hoặc đè lên ảnh         | Ảnh chat, blog, hộp thoại lỗi và ảnh chụp laptop đều ra bản dịch đúng bố cục (F-20 AC14) |
+| M6  | v2.0 · Giao diện mới | 14/02/2027 | Giao diện xanh dương mới, bốn tab, sáng/tối/tự động, chuyển động nhẹ | Mọi màn khớp mockup ở cả hai chế độ màu; tốc độ đạt F-22 AC8 trên máy thật |
 
-Tính năng theo mốc: M1 = F-01…F-05, F-17 · M2 = F-06, F-07, F-08, F-18 · M3 = F-09…F-13 · M4 = F-14, F-15, F-16, F-19 · M5 = F-20.
+Tính năng theo mốc: M1 = F-01…F-05, F-17 · M2 = F-06, F-07, F-08, F-18 · M3 = F-09…F-13 · M4 = F-14, F-15, F-16, F-19 · M5 = F-20 · M6 = F-21…F-29.
 
-## 6. Thứ tự ticket gợi ý (T-01 … T-29)
+## 6. Thứ tự ticket gợi ý (T-01 … T-39)
 
 Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). Bảng này là gợi ý thứ tự và phụ thuộc. Cỡ S = 1, M = 3, L = 5 điểm. Ticket đánh dấu **người** là việc đo đạc ở M0, không giao cho agent.
 
@@ -293,6 +420,16 @@ Ticket thật do BA tạo (tính năng) và Tech Lead chia nhỏ (ticket con). B
 | T-27   | M5  | L  | Nút chụp/chọn ảnh, màn Dịch ảnh "Theo bố cục", hỏi đồng ý, mục trong Cài đặt | F-20 | T-25, T-26 |
 | T-28   | M5  | M  | Cách xem "Đè lên ảnh": che nền, co chữ, phóng to, chạm xem gốc | F-20 | T-27            |
 | T-29   | M5  | M  | Tự nhận ảnh chat trên máy trong bố cục đơn giản (AC15)    | F-20 | T-25            |
+| T-30   | M6  | M  | Bộ màu, font, logo, splash; chế độ Sáng / Tối / Tự động   | F-21 | –               |
+| T-31   | M6  | M  | Bốn tab, thanh trên, màn con, chuyển động dùng chung      | F-22 | T-30            |
+| T-32   | M6  | M  | Màn Dịch mới, bảng chọn nguồn dịch, cửa sổ nổi            | F-23 | T-31            |
+| T-33   | M6  | M  | Màn Dịch ảnh mới                                          | F-24 | T-31            |
+| T-34   | M6  | L  | Màn Trực tiếp: trước khi nghe, đang nghe, thu nhỏ, kết thúc, thông báo | F-25 | T-31 |
+| T-35   | M6  | M  | Tab Lịch sử, vuốt xoá, tô đoạn tìm, transcript            | F-26 | T-31            |
+| T-36   | M6  | M  | Thuật ngữ: bộ lọc, bảng thêm sửa, menu CSV                | F-27 | T-31            |
+| T-37   | M6  | M  | Cài đặt chia nhóm, mã phiên bản, màn model, thống kê      | F-28 | T-31            |
+| T-38   | M6  | M  | Nhập key tại chỗ, quyền micro, màn trống                  | F-29 | T-32, T-34, T-35 |
+| T-39   | M6  | S  | **Người:** đo tốc độ trên máy thật, so với rc.7           | F-22 | T-30 … T-38     |
 
 ## 7. Quy trình phát hành
 

@@ -3,61 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DevCaption – Trực tiếp</title>
+<title>DevCaption – Đang nghe</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
 <style>
-:root{--primary:#00a86b;--primary-dark:#007a4e;--primary-container:#e8f7f0;--on-primary-container:#006b44;--term-bg:#ffe1e8;--term-fg:#8a1c3a;--ink:#111111;--muted:#5d6762;--outline:#d6dbd8;--divider:#e6e9e7;--surface-variant:#f1f3f2;--result-bg:#f3fbf7;--result-outline:#bfe8d4;--code-bg:#e9ecea;--speaker-1:#007a4e;--speaker-2:#b0204a}
-*{box-sizing:border-box}
-body{margin:0;padding:24px;background:#eef1ef;font-family:Roboto,"Segoe UI",system-ui,sans-serif;display:grid;justify-items:center;gap:12px}
-.phone{border:10px solid #121614;border-radius:34px;background:#fff;color:var(--ink);overflow:hidden;width:360px;font-size:13.5px;line-height:1.45;display:grid;grid-template-rows:auto auto 1fr auto}
-.sb{display:flex;justify-content:space-between;padding:6px 16px 4px;font-size:12px;font-weight:700}
-.ab{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px 10px;border-bottom:1px solid var(--divider)}
-.ab b{font-size:17px;flex:1}
-.ab i{font-style:normal;font-size:12px;background:var(--primary-container);color:var(--on-primary-container);padding:2px 8px;border-radius:99px;font-weight:700}
-.ab .ic{width:28px;height:28px;display:grid;place-items:center;color:var(--muted);font-size:16px}
-.scr{padding:12px 14px;display:grid;gap:10px;min-height:470px;align-content:start}
-.lang{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;text-align:center;font-weight:700}
-.lang span{background:var(--surface-variant);border-radius:8px;padding:7px}
-.lang em{font-style:normal;color:var(--primary);font-size:18px}
-.ta{border:1px solid var(--outline);border-radius:10px;padding:10px;min-height:96px}
-.ta.out{background:var(--result-bg);border-color:var(--result-outline)}
-code{background:var(--code-bg);color:var(--ink);font-size:12px;font-family:"JetBrains Mono",ui-monospace,monospace;border-radius:3px;padding:0 3px}
-.k{background:var(--term-bg);color:var(--term-fg);border-radius:3px;padding:0 3px;font-weight:600}
-.btns{display:flex;gap:6px;flex-wrap:wrap}
-.btns span{border:1px solid var(--outline);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
-.cap{border-left:4px solid var(--c);padding:4px 0 4px 10px}
-.cap b{color:var(--c);font-size:12px}
-.cap div{font-size:20px;font-weight:600;line-height:1.35}
-.cap small{display:block;color:var(--muted);font-size:14px}
-.cap.live div{color:var(--muted);font-weight:400;font-style:italic;font-size:14px}
-.stat{display:flex;justify-content:space-between;font-size:12px;background:var(--surface-variant);border-radius:8px;padding:6px 10px;font-weight:600}
-.stop{background:var(--ink);color:#fff;text-align:center;border-radius:99px;padding:14px;font-weight:800;margin-top:6px;min-height:48px}
-.gl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;border-bottom:1px solid #eceeed;padding:7px 0}
-.gl b{font-size:14px}
-.gl span{font-size:12px;color:var(--muted);grid-column:1}
-.gl i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--primary-container);color:var(--on-primary-container)}
-.gl i.vi{background:var(--term-bg);color:var(--term-fg)}
-.nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--divider);padding:6px 8px 10px;text-align:center;font-size:12px;font-weight:600;color:var(--muted)}
-.nav span{display:grid;gap:2px;justify-items:center;padding:4px 0;min-height:48px;align-content:center}
-.nav span::before{content:"";width:56px;height:26px;border-radius:99px}
-.nav span.on{color:var(--ink)}
-.nav span.on::before{background:var(--primary-container)}
-.note{max-width:360px;font-size:13px;color:var(--muted);text-align:center;margin:0}
+:root{--bg-top:#D6E8FF;--bg-mid:#EEF5FF;--bg-bottom:#E6E6FF;--surface:#FFFFFF;--ink:#0F1B33;--muted:#4B5A75;--primary:#1D5BD6;--grad-start:#1F6FEB;--grad-end:#5B5FE8;--on-grad:#FFFFFF;--container:#BFDAFF;--on-container:#123F94;--container-alt:#D9D6FF;--on-container-alt:#3A349C;--alert:#FFDDE8;--on-alert:#8A1C46;--warning:#FFEDB3;--on-warning:#644600;--success:#D2F0DF;--on-success:#0B5138;--divider:#DCE5F2;--code-bg:#EEF3FB;--speaker-1:#1D5BD6;--speaker-2:#0A6B66;--speaker-3:#8A3FA8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg-top:#12264A;--bg-mid:#111A30;--bg-bottom:#171731;--surface:#1E2A44;--ink:#EDF3FF;--muted:#B4C1D8;--primary:#8FC0FF;--grad-start:#7DB8FF;--grad-end:#A3A6FF;--on-grad:#0A1A3F;--container:#1E427A;--on-container:#D3E6FF;--container-alt:#38387A;--on-container-alt:#DEDDFF;--alert:#5A273F;--on-alert:#FFC7DA;--warning:#4C3C13;--on-warning:#FFE29A;--success:#1F4735;--on-success:#AEEFD0;--divider:#38476A;--code-bg:#101829;--speaker-1:#8FC0FF;--speaker-2:#6FD8CF;--speaker-3:#E3B0F5}}
+:root[data-theme="dark"]{--bg-top:#12264A;--bg-mid:#111A30;--bg-bottom:#171731;--surface:#1E2A44;--ink:#EDF3FF;--muted:#B4C1D8;--primary:#8FC0FF;--grad-start:#7DB8FF;--grad-end:#A3A6FF;--on-grad:#0A1A3F;--container:#1E427A;--on-container:#D3E6FF;--container-alt:#38387A;--on-container-alt:#DEDDFF;--alert:#5A273F;--on-alert:#FFC7DA;--warning:#4C3C13;--on-warning:#FFE29A;--success:#1F4735;--on-success:#AEEFD0;--divider:#38476A;--code-bg:#101829;--speaker-1:#8FC0FF;--speaker-2:#6FD8CF;--speaker-3:#E3B0F5}
+body{margin:0}a{color:#1D5BD6}a:hover{color:#123F94}
+button{font:inherit;border:0;background:none;color:inherit;padding:0;cursor:pointer;transition:transform .12s ease-out}button:active{transform:scale(.96)}button:focus-visible{outline:3px solid #123F94;outline-offset:2px}
+.scr>*{flex:none}
+input::placeholder{color:var(--muted);opacity:1}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}@keyframes fade{from{opacity:0}}@keyframes push{from{opacity:0;transform:translateX(28px)}}@keyframes sheet{from{transform:translateY(100%)}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.18)}}@keyframes ring{0%,100%{transform:scale(1)}30%{transform:scale(1.22)}60%{transform:scale(1.08)}80%{transform:scale(1.28)}}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}@keyframes grow{from{transform:scaleY(0)}}@keyframes slide{0%,30%{transform:translateX(0)}50%,80%{transform:translateX(100%)}100%{transform:translateX(0)}}
+@keyframes kA{0%{opacity:0}8%,38%{opacity:1}44%,100%{opacity:0}}@keyframes kB{0%,42%{opacity:0;transform:translateY(16px)}50%,100%{opacity:1;transform:none}}@keyframes meet{from{opacity:0;transform:scale(.5)}}@keyframes chevL{from{transform:translateX(14px)}}@keyframes chevR{from{transform:translateX(-14px)}}
+@keyframes loopup{0%{opacity:0;transform:translateY(14px)}14%,86%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes looppop{0%,60%,100%{transform:scale(1)}8%{transform:scale(.7)}18%{transform:scale(1.2)}26%{transform:scale(1)}}@keyframes loopspin{0%,20%{transform:rotate(0)}40%,70%{transform:rotate(180deg)}90%,100%{transform:rotate(360deg)}}@keyframes looppush{0%,20%{transform:translateX(100%)}38%,82%{transform:none}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="phone">
-  <div class="sb"><span>10:12</span><span>Wi-Fi ▮▮▮</span></div>
-  <div class="ab"><b>Trực tiếp</b><i>● 00:42:10</i><span class="ic" title="Lịch sử">🕘</span><span class="ic" title="Cài đặt">⚙</span></div>
-  <div class="scr">
-    <div class="cap" style="--c:var(--speaker-1)"><b>Sarah</b><div>Chúng ta có thể dời ngày release sang thứ Năm không?</div><small>Can we move the release to Thursday?</small></div>
-    <div class="cap" style="--c:var(--speaker-2)"><b>Người 2</b><div>Bản build trên staging vẫn còn hai bug P1.</div><small>The staging build still has two P1 bugs.</small></div>
-    <div class="cap" style="--c:var(--speaker-1)"><b>Sarah</b><div>Vậy ai sẽ lo phần hotfix cho API gateway?</div><small>So who's taking the hotfix for the API gateway?</small></div>
-    <div class="cap live" style="--c:var(--speaker-2)"><b>Người 2</b><div>I can pick that up after the stand…</div></div>
-    <div class="stat"><span>Deepgram · Nova-3</span><span>LLM còn 412 lượt</span></div>
-    <div class="stop">■ Dừng nghe</div>
-  </div>
-  <nav class="nav"><span class="">Dịch</span><span class="on">Trực tiếp</span><span class="">Thuật ngữ</span></nav>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;font-family:Roboto,sans-serif;font-size:15px;line-height:1.45;color:var(--ink);background:linear-gradient(165deg,var(--bg-top) 0%,var(--bg-mid) 48%,var(--bg-bottom) 100%)">
+<div style="display:flex;align-items:center;gap:8px;padding:34px 12px 8px 8px;flex:none"><button aria-label="Thu nhỏ, vẫn nghe tiếp" style="width:48px;height:48px;border-radius:24px;display:grid;place-items:center;flex:none;"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex:none;display:block;"><path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"></path></svg></button><span style="font-family:'Be Vietnam Pro',Roboto,sans-serif;font-weight:700;font-size:20px;flex:1;font-variant-numeric:tabular-nums">42:10</span><span style="display:inline-flex;align-items:center;gap:6px;background:var(--container-alt);color:var(--on-container-alt);border-radius:99px;padding:4px 11px;font-size:13px;font-weight:500;white-space:nowrap;">Deepgram</span><span style="display:inline-flex;align-items:center;gap:6px;background:var(--container);color:var(--on-container);border-radius:99px;padding:4px 11px;font-size:13px;font-weight:500;white-space:nowrap;">LLM còn 961</span></div><div style="flex:1;min-height:0;overflow:hidden;padding:8px 12px 14px;display:flex;flex-direction:column;justify-content:flex-end;gap:18px;zoom:1"><div style="display:flex;gap:12px;padding:0 4px 0 12px;animation:up .22s cubic-bezier(0,0,.2,1)"><span aria-hidden="true" style="flex:none;width:32px;height:32px;border-radius:16px;background:var(--speaker-1);color:var(--surface);display:grid;place-items:center;font-size:14px;font-weight:700">S</span><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;color:var(--speaker-1)">Sarah</div><div style="font-size:20px;line-height:1.35;font-weight:500">Chúng ta có thể dời ngày release sang thứ Năm không?</div><div style="font-size:14px;color:var(--muted);margin-top:2px">Can we move the release to Thursday?</div></div></div><div style="display:flex;gap:12px;padding:0 4px 0 12px;animation:up .22s cubic-bezier(0,0,.2,1)"><span aria-hidden="true" style="flex:none;width:32px;height:32px;border-radius:16px;background:var(--speaker-2);color:var(--surface);display:grid;place-items:center;font-size:14px;font-weight:700">2</span><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;color:var(--speaker-2)">Người 2</div><div style="font-size:20px;line-height:1.35;font-weight:500">Bản build trên staging vẫn còn hai bug P1.</div><div style="font-size:14px;color:var(--muted);margin-top:2px">The staging build still has two P1 bugs.</div></div></div><div style="display:flex;gap:12px;padding:14px 16px 14px 12px;background:var(--surface);border-radius:24px;animation:up .22s cubic-bezier(0,0,.2,1)"><span aria-hidden="true" style="flex:none;width:32px;height:32px;border-radius:16px;background:var(--speaker-1);color:var(--surface);display:grid;place-items:center;font-size:14px;font-weight:700">S</span><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;color:var(--speaker-1)">Sarah</div><div style="font-size:22px;line-height:1.35;font-weight:500">Vậy ai sẽ lo phần hotfix cho API gateway?</div><div style="font-size:14px;color:var(--muted);margin-top:2px">So who's taking the hotfix for the API gateway?</div></div></div><div style="padding:0 16px 0 56px;font-size:16px;font-style:italic;color:var(--muted);min-height:24px">I can pick that up after the stand…</div></div><div style="flex:none;margin:0 12px 12px;background:var(--surface);border-radius:32px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between"><button style="width:104px;min-height:64px;border-radius:20px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:500;touch-action:none"><span style="font-family:'Be Vietnam Pro',Roboto,sans-serif;font-size:20px;font-weight:700;line-height:24px">Aa</span>Cỡ chữ</button><div style="position:relative;width:76px;height:76px;display:grid;place-items:center"><span aria-hidden="true" style="position:absolute;inset:4px;border-radius:50%;background:var(--container);animation:none;transform:scale(1.18)"></span><button aria-label="Dừng nghe" style="position:relative;width:64px;height:64px;border-radius:32px;background:var(--ink);color:var(--surface);display:grid;place-items:center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" style="flex:none;display:block;"><path fill="currentColor" d="M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"></path></svg></button></div><button style="width:104px;min-height:64px;border-radius:20px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:500;touch-action:none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex:none;display:block;"><path fill="currentColor" d="M12,14c1.66,0 3,-1.34 3,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11L5,11c0,3.41 2.72,6.23 6,6.72L11,21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z"></path></svg>Tôi đang nói</button></div>
 </div>
-<p class="note">Nghe trực tiếp: dòng nghiêng là chữ tạm tiếng Anh; câu chốt hiện tiếng Việt 20sp, tiếng Anh 14sp.</p>
 </body>
 </html>

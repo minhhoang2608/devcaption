@@ -22,7 +22,7 @@ Single user, no login, no backend, free first. The app calls the services direct
 | Cài đặt          | API keys (OpenRouter, Deepgram, optional Soniox) with a key check, model list in try order, caption size, daily cap, offline only, speech source, offline language pack.    |
 | Thống kê         | Usage for the last 7 days: LLM calls, offline calls, Deepgram and Soniox minutes.                                                                                           |
 
-The full scope, with acceptance criteria for features F-01 to F-19, is in [`docs/plan-chuc-nang-giao-dien.md`](docs/plan-chuc-nang-giao-dien.md) (Vietnamese).
+The full scope, with acceptance criteria for features F-01 to F-29, is in [`docs/plan-chuc-nang-giao-dien.md`](docs/plan-chuc-nang-giao-dien.md) (Vietnamese).
 
 ## Services and limits
 

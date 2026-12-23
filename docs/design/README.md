@@ -1,92 +1,139 @@
-# DevCaption – Thiết kế
+# DevCaption – Thiết kế (phiên bản 2)
 
-Nguồn thiết kế cho agent (agent trong CI không mở được link artifact trên claude.ai). Material 3, chữ lớn dễ đọc khi họp. Nội dung chữ trong mockup là ví dụ minh hoạ; chuỗi giao diện chính thức nằm trong `docs/plan-chuc-nang-giao-dien.md`.
+Nguồn thiết kế cho agent (agent trong CI không mở được link artifact trên claude.ai). Phiên bản 2, ngày 23/12/2026, thay toàn bộ thiết kế xanh lá cũ. Yêu cầu từng màn ở `docs/plan-chuc-nang-giao-dien.md` mục 3.D (F-21 … F-29).
+
+- `screens/*.html`: mỗi file một màn hoặc một trạng thái, khung 390 × 844. Mở trực tiếp bằng trình duyệt; màu theo chế độ sáng, tối của máy. Ép một chế độ bằng cách đặt `data-theme="light"` hoặc `data-theme="dark"` ở thẻ `<html>`.
+- `overview/<nhóm>-light.jpg` và `-dark.jpg`: ảnh tổng hợp để xem nhanh cả hai chế độ.
+
+Nội dung câu dịch, tên người, tên phiên, con số và tên model trong mockup là ví dụ. Chữ giao diện (tiêu đề, nút, nhãn, thông báo) là chữ thật. Khi khác nhau: plan trước, rồi README này, rồi mockup.
+
+`1px` trong mockup là `1dp`, cỡ chữ `1px` là `1sp`. Khoảng 34px phía trên tiêu đề đã gồm thanh trạng thái của điện thoại; trong app dùng window insets, không viết cứng.
 
 ## Màn hình
 
-| Màn hình  | File                       | Tính năng              |
-| --------- | -------------------------- | ---------------------- |
-| Dịch      | `screens/Translate.html`   | F-01, F-02, F-03, F-05 |
-| Dịch ảnh  | `screens/Image.html`       | F-20                   |
-| Trực tiếp | `screens/Live.html`        | F-09 … F-13            |
-| Thuật ngữ | `screens/Glossary.html`    | F-04                   |
+| Màn hình | File trong `screens/` | Tính năng |
+| -------- | --------------------- | --------- |
+| Dịch | `Translate` (có kết quả), `TranslateEmpty` (lúc mở), `TranslateLoading`, `TranslateViEn`, `TranslateEngineSheet`, `TranslateOffline`, `TranslateNoPack` | F-23 |
+| Cửa sổ nổi khi bôi đen | `ProcessText` | F-23 |
+| Dịch ảnh | `Image` (ảnh chat), `ImageArticle`, `ImageOverlay`, `ImageOriginalSheet`, `ImageProcessing`, `ImageConsent`, `ImageNoText` | F-24 |
+| Trực tiếp | `LiveIdle` (trước khi nghe), `LiveStarting`, `Live` (đang nghe), `LiveNewCaption`, `LiveSelfSpeaking`, `LiveTextSize`, `LiveSpeakerRename`, `LiveReconnecting`, `LiveSoniox`, `LiveMiniBar`, `LiveNotification`, `LiveStopped` | F-25 |
+| Lịch sử | `History`, `HistoryFavorites`, `HistorySearch`, `HistoryUndo`, `Sessions` | F-26 |
+| Transcript | `Transcript`, `TranscriptExport`, `TranscriptRename` | F-26 |
+| Thuật ngữ | `Glossary`, `GlossaryEdit`, `GlossaryCsv`, `GlossaryUndo`, `GlossaryNoResult` | F-27 |
+| Cài đặt, Thống kê | `Settings`, `SettingsKey`, `SettingsModels`, `SettingsOfflinePack`, `UsageStats` | F-28 |
+| Lần đầu, trống, lỗi | `NoKeyTranslate`, `NoKeyLive`, `MicPermission`, `LiveNoCredit`, `HistoryEmpty`, `SessionsEmpty` | F-29 |
+| Nhận diện, chuyển động | `Logo`, `Splash`, `Motion` | F-21, F-22 |
 
-Các màn chưa có mockup (Lịch sử, Transcript, Cài đặt, Thống kê, cửa sổ nổi khi bôi đen, hướng dẫn khi chưa có key, giải thích quyền mic) dùng cùng token và thành phần dưới đây: thanh trên, danh sách dạng `gl` như màn Thuật ngữ, thẻ kết quả như màn Dịch, nút dạng viên thuốc.
-
-## Bố cục chung
-
-- **Thanh trên:** tiêu đề màn (17sp, đậm), một chip trạng thái (nguồn dịch, đồng hồ phiên hoặc số mục), rồi hai biểu tượng **Lịch sử** và **Cài đặt** ở góc phải.
-- **Điều hướng dưới đáy:** ba tab **Dịch · Trực tiếp · Thuật ngữ** (Material 3 `NavigationBar`, chỉ báo tab đang chọn màu `primary-container`).
-- **Thanh trạng thái phụ** (`stat`) ở cuối nội dung: lượt đã dùng / còn lại, hoặc nguồn nhận dạng và số lượt LLM còn.
-- Lỗi mạng: thanh mỏng ngay dưới thanh trên, không dùng hộp thoại.
-- Câu trên thanh lỗi khi dịch thất bại (màn Dịch), mỗi loại lỗi một câu; ô nhập giữ nguyên:
-  - Hết lượt (vượt 18 lượt/phút hoặc hạn mức ngày): "Đã hết lượt dịch hôm nay, chuyển sang dịch offline."
-  - Hết credit OpenRouter: "Hết credit OpenRouter."
-  - Sai API key: "API key không hợp lệ, kiểm tra trong Cài đặt."
-  - Quá giờ hoặc lỗi mạng: "Lỗi mạng, thử lại sau."
-  - Chưa tải gói ML Kit: "Chưa tải gói dịch offline."
-
-## Màn Dịch ảnh (F-20)
-
-- Mở từ nút "Chụp ảnh" hoặc "Chọn ảnh" dưới ô nhập của màn Dịch; thanh trên có nút quay lại, không hiện điều hướng dưới đáy.
-- Chọn cách xem bằng hai nút liền nhau "Theo bố cục" và "Đè lên ảnh", nút đang chọn nền `primary-container`.
-- **Tiêu đề:** cấp 1 là 20sp, cấp 2 là 17sp, cấp 3 là 15sp, đều đậm. **Đoạn văn, danh sách:** 14sp.
-- **Tin nhắn:** bong bóng bo 14dp, rộng tối đa 82% màn. Bên trái nền `surface-variant`, bên phải nền `primary-container`. Tên 12sp đậm theo màu người nói (`speaker-1`, `speaker-2`…), giờ gửi 12sp màu `muted`. Tin liên tiếp của cùng một người chỉ hiện tên một lần.
-- **Code:** nền `code-bg`, bo 8dp, monospace 12sp, cuộn ngang. **Bảng:** viền `outline`, hàng đầu nền `surface-variant`.
-- **Giao diện:** mỗi nhãn một ô viền `outline` bo 8dp, bản dịch 14sp, chữ gốc 12sp màu `muted` bên dưới.
-- **Đè lên ảnh:** ảnh nằm trọn chiều ngang; chữ dịch đen hoặc trắng tuỳ nền để đạt tương phản 4.5:1.
-- Nhãn "Bố cục đơn giản" dùng thanh `stat`, hiện cả khi app tự nhận ra ảnh chat; bong bóng vẽ giống hệt khi có AI. Câu hỏi đồng ý gửi ảnh là hộp thoại Material 3, hai lựa chọn ngang nhau.
+Trạng thái chưa có mockup thì ghép từ các thành phần dưới đây.
 
 ## Token
 
-### Màu (chế độ sáng)
+### Màu
 
-| Token                    | Giá trị   | Dùng cho                                         |
-| ------------------------ | --------- | ------------------------------------------------ |
-| `primary`                | `#00a86b` | Màu chính, nút ⇄, icon                           |
-| `primary-dark`           | `#007a4e` | Chữ "Dev" trong logo, người nói 1                |
-| `primary-container`      | `#e8f7f0` | Chip trạng thái, nhãn "Giữ EN", tab đang chọn    |
-| `on-primary-container`   | `#006b44` | Chữ trên `primary-container`                     |
-| `term-bg` / `term-fg`    | `#ffe1e8` / `#8a1c3a` | Tô thuật ngữ trong kết quả, nhãn "Dịch VI" (plan gọi màu thuật ngữ là `#ffd6e0`, mockup dùng `#ffe1e8` cho nền chữ; dùng `#ffe1e8`) |
-| `ink`                    | `#111111` | Chữ chính, nút "Dừng nghe"                       |
-| `muted`                  | `#5d6762` | Chữ phụ, câu tiếng Anh dưới phụ đề, chữ tạm      |
-| `outline`                | `#d6dbd8` | Viền ô nhập, nút viên thuốc                      |
-| `divider`                | `#e6e9e7` | Đường kẻ dưới thanh trên                         |
-| `surface-variant`        | `#f1f3f2` | Nền chọn ngôn ngữ, thanh `stat`                  |
-| `result-bg` / `result-outline` | `#f3fbf7` / `#bfe8d4` | Ô kết quả dịch                       |
-| `code-bg`                | `#e9ecea` | Nền `inline code` và code block                  |
-| `speaker-1`, `speaker-2` | `#007a4e`, `#b0204a` | Màu người nói; thêm người thì lấy tiếp từ bảng: `#1565c0`, `#8e24aa`, `#ef6c00`, `#00838f` |
+Tên token là tên biến CSS trong mockup.
 
-### Màu (chế độ tối, theo hệ thống)
+| Token | Sáng | Tối | Dùng cho |
+| ----- | ---- | --- | -------- |
+| `bg-top`, `bg-mid`, `bg-bottom` | `#d6e8ff`, `#eef5ff`, `#e6e6ff` | `#12264a`, `#111a30`, `#171731` | Nền app: gradient 165°, điểm dừng 0%, 48%, 100% |
+| `surface` | `#ffffff` | `#1e2a44` | Thẻ, thanh tab, bảng từ dưới lên, hộp thoại |
+| `ink` | `#0f1b33` | `#edf3ff` | Chữ chính; nền nút dừng, thanh "Đang nghe", thông báo hoàn tác (chữ trên đó dùng `surface`) |
+| `muted` | `#4b5a75` | `#b4c1d8` | Chữ phụ, câu tiếng Anh dưới phụ đề, chữ tạm, viền ô nhập |
+| `primary` | `#1d5bd6` | `#8fc0ff` | Icon thao tác, công tắc bật, liên kết |
+| `grad-start` → `grad-end` | `#1f6feb` → `#5b5fe8` | `#7db8ff` → `#a3a6ff` | Nút chính: gradient 100° |
+| `on-grad` | `#ffffff` | `#0a1a3f` | Chữ và icon trên nút chính |
+| `container` / `on-container` | `#bfdaff` / `#123f94` | `#1e427a` / `#d3e6ff` | Nút phụ, chip đang chọn, nhãn "Giữ EN", đoạn khớp khi tìm |
+| `container-alt` / `on-container-alt` | `#d9d6ff` / `#3a349c` | `#38387a` / `#deddff` | Chip nguồn dịch online, cuối gradient của tab và ô đang chọn |
+| `alert` / `on-alert` | `#ffdde8` / `#8a1c46` | `#5a273f` / `#ffc7da` | Thanh lỗi, nhãn "Dịch VI", nhãn "Không hợp lệ" |
+| `warning` / `on-warning` | `#ffedb3` / `#644600` | `#4c3c13` / `#ffe29a` | Offline, Soniox dự phòng, "Đang giữ", nhãn "Chưa có" |
+| `success` / `on-success` | `#d2f0df` / `#0b5138` | `#1f4735` / `#aeefd0` | "Hợp lệ", dòng đã sẵn sàng |
+| `divider` | `#dce5f2` | `#38476a` | Đường kẻ trong thẻ, nền thanh tiến độ |
+| `code-bg` | `#eef3fb` | `#101829` | `inline code`, code block, ô lựa chọn chưa chọn |
+| `speaker-1` … `speaker-6` | `#1d5bd6`, `#0a6b66`, `#8a3fa8`, `#a3470b`, `#b3265e`, `#3f6b1d` | `#8fc0ff`, `#6fd8cf`, `#e3b0f5`, `#ffb77a`, `#ff9dbb`, `#b5db8b` | Màu người nói; quá 6 người thì lặp lại |
 
-Nền `#04140d`, bề mặt `#0a2118`, chữ `#e6f2ec`, chữ phụ `#9db3a8`, viền `#1e3a2e`, `primary` `#3fd69b`, `primary-container` `#0b2a1d`, thuật ngữ nền `#3a1a25` chữ `#ffb3c6`, code `#0a1d15`. Màu người nói dùng bản sáng hơn (`#3fd69b`, `#ff8fab`…) để đạt tương phản 4.5:1.
+Mọi cặp chữ và nền ở bảng trên đạt từ 4.5:1. Tab và ô đang chọn dùng gradient 100° từ `container` đến `container-alt`, chữ `on-container`. Không dùng màu động của Android.
+
+Bộ token cũ đổi sang: `primary-container` → `container`, `term-bg`/`term-fg` → `alert`/`on-alert` (chỉ cho nhãn "Dịch VI", không tô thuật ngữ trong kết quả), `outline` → `muted` cho ô nhập và `divider` cho đường kẻ, `surface-variant` → `code-bg`, `result-bg`/`result-outline` → `surface` không viền.
 
 ### Chữ
 
-- Font hệ thống (Roboto); code dùng font monospace hệ thống.
-- Phụ đề: tiếng Việt **20sp** (đậm vừa), tiếng Anh **14sp** (màu `muted`), chỉnh được 16–32sp trong Cài đặt (tiếng Anh luôn bằng 70% tiếng Việt).
-- Chữ tạm (chưa chốt): 14sp, nghiêng, màu `muted`.
-- Nội dung thường 14sp; nhãn nhỏ 12sp.
+| Kiểu | Font | Cỡ |
+| ---- | ---- | -- |
+| Tiêu đề tab | Be Vietnam Pro 700 | 26sp |
+| Tiêu đề màn con, bảng, đồng hồ phiên | Be Vietnam Pro 700 | 20sp |
+| Tiêu đề nhóm | Be Vietnam Pro 700 | theo mockup |
+| Nội dung | Roboto 400, 500 | 15sp, giãn dòng 1.45 |
+| Chữ phụ, chip | Roboto 400, 500 | 13sp, không nhỏ hơn 12sp |
+| Code | monospace | theo mockup |
+
+Phụ đề: tiếng Việt mặc định **20sp** (500), câu mới nhất lớn hơn **2sp**, tiếng Anh bằng 70% tiếng Việt (mặc định 14sp). Chỉnh được 16–32sp. Chữ tạm 16sp, nghiêng, màu `muted`.
 
 ### Hình khối
 
-- Bo góc: ô nhập 10dp, chip/ô nhỏ 8dp, nút và nhãn dạng viên thuốc 99dp.
-- Phụ đề: vạch trái 4dp màu người nói, tên người nói 12sp cùng màu.
-- Nút chạm tối thiểu **48dp**; nút "Dừng nghe" rộng hết màn, cao 48dp.
+- Thẻ, hộp thoại bo 24dp; bảng từ dưới lên bo 28dp ở hai góc trên; ô nhập bo 16dp; nút, chip, ô tìm, thanh tab dạng viên thuốc.
+- Thẻ không viền, không bóng. Chỉ nút nổi "Thêm" có bóng nhẹ.
+- Lề màn 12–20dp, khoảng cách giữa các thẻ 12dp.
+- Nút và icon có vùng chạm từ **48dp**. Nút dừng nghe 64dp, nút bắt đầu nghe 120dp.
+- Icon theo bộ Material Symbols dạng đặc như trong mockup, không dùng emoji.
+
+## Thành phần chung
+
+- **Thanh trên của tab:** tiêu đề 26sp bên trái; bên phải là chip hoặc icon của màn, rồi Cài đặt.
+- **Thanh trên của màn con:** nút quay lại, tiêu đề 20sp, icon thao tác bên phải.
+- **Thanh tab:** nổi, bo tròn, bốn ô bằng nhau, icon trên chữ dưới, viên nền trượt theo tab đang chọn.
+- **Ô chọn hai, ba phần** (Bản dịch / Phiên họp, Theo bố cục / Đè lên ảnh, Sáng / Tối / Tự động): nền `surface`, viên nền trượt.
+- **Bảng từ dưới lên:** dùng cho chọn, nhập nhanh và xuất. Vuốt xuống, bấm ra ngoài hoặc nút Back để đóng. **Hộp thoại** chỉ dùng khi cần trả lời (gửi ảnh cho AI) hoặc đổi tên.
+- **Thanh mỏng:** ngay dưới thanh trên, tối đa một thanh, có thể kèm một nút. Nền `alert` cho lỗi, `warning` cho chuyển sang dự phòng.
+- **Màn trống:** icon trong vòng tròn, một tiêu đề, một câu giải thích, nhiều nhất một nút.
+
+### Câu trên thanh lỗi
+
+Ô nhập luôn giữ nguyên nội dung.
+
+- Hết lượt (vượt 18 lượt/phút hoặc hạn mức ngày): "Đã hết lượt dịch hôm nay, chuyển sang dịch offline."
+- Hết credit OpenRouter: "Hết credit OpenRouter."
+- Sai API key: "API key không hợp lệ, kiểm tra trong Cài đặt."
+- Quá giờ hoặc lỗi mạng: "Lỗi mạng, thử lại sau."
+- Chưa tải gói ML Kit: "Chưa tải gói dịch offline."
+- Mất kết nối khi đang nghe: "Mất kết nối, đang thử lại" (tự kết nối lại sau 1, 2, 4, 8 giây).
+
+Các câu lỗi khác đang có trong app giữ nguyên.
+
+## Màn Dịch ảnh
+
+- **Tiêu đề:** cấp 1 là 20sp, cấp 2 là 17sp, cấp 3 là 15sp, đều đậm. **Đoạn văn, danh sách:** 14sp.
+- **Tin nhắn:** bong bóng bo 18dp, rộng tối đa 82% màn, chữ `ink`. Bên phải nền `container`. Bên trái mỗi người một màu nền theo thứ tự xuất hiện: `container-alt`, `success`, `warning`, `alert`, quá 4 người thì lặp lại. Tên 12sp đậm và giờ gửi 12sp dùng màu `on-…` của nền đó. Tin liên tiếp của cùng một người chỉ hiện tên một lần.
+- **Code:** nền `code-bg`, bo 12dp, monospace 12sp, cuộn ngang. **Bảng:** viền `divider`, hàng đầu nền `code-bg`.
+- **Giao diện:** mỗi nhãn một ô nền `code-bg` bo 12dp, bản dịch 14sp, chữ gốc 12sp màu `muted` bên dưới.
+- **Đè lên ảnh:** ảnh nằm trọn chiều ngang; chữ dịch đen hoặc trắng tuỳ nền để đạt tương phản 4.5:1.
+- Nhãn "Bố cục đơn giản" là chip `warning` dưới ô chọn cách xem, hiện cả khi app tự nhận ra ảnh chat.
+
+## Chuyển động
+
+Xem `screens/Motion.html` (các mẫu lặp lại chỉ để minh hoạ, trong app mỗi hiệu ứng chạy một lần).
+
+| Khi nào | Hiệu ứng | Thời lượng |
+| ------- | -------- | ---------- |
+| Đổi tab, đổi ô chọn | Viên nền trượt sang, nội dung mờ dần 160 ms | 260 ms |
+| Mở màn con | Trượt 28dp từ phải và rõ dần | 240 ms, quay lại 180 ms |
+| Có bản dịch | Thẻ kết quả nhích lên 14dp và rõ dần | 240 ms |
+| Đang chờ dịch | Vệt sáng chạy qua ba vạch chờ, dừng khi có kết quả | lặp 1,1 s |
+| Đổi chiều dịch | Mũi tên xoay nửa vòng, rung nhẹ | 260 ms |
+| Câu phụ đề mới | Câu chốt nhích lên, câu trước về cỡ thường, danh sách cuộn theo | 220 ms |
+| Mức âm | Vòng quanh nút dừng phồng theo mic, tỉ lệ 1 đến 1,28 | theo âm thanh |
+| Yêu thích, sao chép | Icon nảy một lần, rung nhẹ | 280 ms |
+| Đang đọc ảnh | Vệt sáng quét ngang ảnh, dừng khi đọc xong | lặp 1,2 s |
+| Bảng từ dưới lên | Trượt lên | mặc định Material 3 |
+
+Easing: vào `cubic-bezier(0, 0, .2, 1)`, chuyển vị trí `cubic-bezier(.2, 0, 0, 1)`.
+
+Quy tắc: chỉ đổi vị trí, tỉ lệ, độ xoay, độ mờ; không làm mờ nền; không gradient chuyển động ngoài vệt sáng khi chờ; thao tác không chờ hiệu ứng; màn Trực tiếp chỉ có vòng mức âm chạy liên tục; Android tắt hiệu ứng thì hiện thẳng kết quả.
 
 ## Nguyên tắc
 
 - Phụ đề đọc được từ khoảng cách 50 cm.
-- Luôn hiện nguồn dịch (LLM hay ML Kit "offline").
-- Lỗi mạng hiện thanh mỏng, không chặn màn hình.
-- Có chế độ tối theo hệ thống.
-
-## Trạng thái cần thiết kế
-
-- Chưa nhập API key: hướng dẫn từng bước.
-- Chưa cấp quyền mic: màn giải thích.
-- Hết lượt LLM: nhãn "đang dùng offline".
-- Mất kết nối Deepgram: "Mất kết nối, đang thử lại", tự kết nối lại (1, 2, 4, 8 giây).
+- Luôn hiện nguồn dịch.
+- Lỗi mạng không chặn màn hình.
+- Tốc độ được ưu tiên hơn hiệu ứng.
 
 ## Logo
 
