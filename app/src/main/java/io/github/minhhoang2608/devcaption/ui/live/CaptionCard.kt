@@ -35,9 +35,9 @@ import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
-private val AvatarSize = 32.dp
-private val AvatarStart = 12.dp
-private val AvatarGap = 12.dp
+internal val AvatarSize = 32.dp
+internal val AvatarStart = 12.dp
+internal val AvatarGap = 12.dp
 
 /** How much larger the Vietnamese text of the newest sentence is. */
 private const val NEWEST_EXTRA_SP = 2

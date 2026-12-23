@@ -228,6 +228,8 @@
     <string name="live_mic_body">DevCaption cần micro để nghe cuộc họp và hiện phụ đề tiếng Việt.</string>
     <string name="live_open_system_settings">Mở Cài đặt hệ thống</string>
     <string name="live_speaker_label">Người %d</string>
+    <string name="live_hidden_own">Câu của tôi đã ẩn</string>
+    <string name="live_hidden_own_a11y">Câu của tôi đã ẩn. Bấm để hiện lại</string>
     <string name="live_speaker_me">Tôi</string>
     <string name="live_speaker_rename_title">Đổi tên %1$s</string>
     <string name="live_speaker_name">Tên</string>

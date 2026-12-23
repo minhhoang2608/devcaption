@@ -91,6 +91,7 @@ fun LiveRoute(
     },
     onSelfSpeaking = vm::onSelfSpeaking,
     onSpeakerEdited = vm::onSpeakerEdited,
+    onHiddenEdited = vm::onHiddenEdited,
     onCaptionSize = vm::onCaptionSize,
     onMinimise = onMinimise,
     onResume = vm::onResume,
@@ -118,6 +119,7 @@ fun LiveScreen(
   modifier: Modifier = Modifier,
   onSelfSpeaking: (Boolean) -> Unit = {},
   onSpeakerEdited: (Int, String, Boolean) -> Unit = { _, _, _ -> },
+  onHiddenEdited: (Int, Int, String, Boolean) -> Unit = { _, _, _, _ -> },
   audioLevel: () -> Float = { 0f },
   onContinue: (Long) -> Unit = {},
   onFix: (ReadinessFix) -> Unit = {},
@@ -129,6 +131,17 @@ fun LiveScreen(
   onResume: () -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+  // [speakerIndex, connection] of a "Câu của tôi đã ẩn" row; Hidden itself is not saveable.
+  var editingHidden by rememberSaveable { mutableStateOf<IntArray?>(null) }
+  editingHidden?.let { (index, connection) ->
+    SpeakerEditDialog(
+      index,
+      state.speakers,
+      { editingHidden = null },
+      { i, name, me -> onHiddenEdited(i, connection, name, me) },
+      initialMeOverride = true,
+    )
+  }
   editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
   state.savedSession
     ?.takeIf { state.showSavedSession }
@@ -162,6 +175,7 @@ fun LiveScreen(
           onTextSize = { textSizeOpen = true },
           onSelfSpeaking = onSelfSpeaking,
           onSpeakerClick = { editing = it },
+          onHiddenClick = { editingHidden = intArrayOf(it.speakerIndex, it.connection) },
           audioLevel = audioLevel,
           modifier = content,
         )
@@ -193,13 +207,14 @@ private fun SpeakerEditDialog(
   speakers: Map<Int, SpeakerInfo>,
   onDismiss: () -> Unit,
   onSave: (Int, String, Boolean) -> Unit,
+  initialMeOverride: Boolean? = null,
 ) {
   val info = speakers[index]
   val label = info?.name ?: SpeakerLabels(stringResource(R.string.live_speaker_label)).label(index)
   SpeakerDialog(
     currentLabel = label,
     initialName = info?.name.orEmpty(),
-    initialMe = info?.isMe ?: false,
+    initialMe = initialMeOverride ?: info?.isMe ?: false,
     onDismiss = onDismiss,
     onSave = { name, me ->
       onSave(index, name, me)

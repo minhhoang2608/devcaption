@@ -25,5 +25,26 @@ appId: io.github.minhhoang2608.devcaption
     id: "speaker_save"
 - assertVisible: "Sarah"
 - assertNotVisible: "Người 1"
+# Mark the speaker as the user: their captions collapse into a tappable placeholder.
+- tapOn: "Sarah"
+- tapOn:
+    id: "speaker_me_switch"
+- tapOn:
+    id: "speaker_save"
+- extendedWaitUntil:
+    visible: "Câu của tôi đã ẩn"
+    timeout: 20000
+# Tapping the placeholder opens the dialog with the switch on; turning it off shows the lines.
+- tapOn: "Câu của tôi đã ẩn"
+- assertVisible: "Đổi tên Sarah"
+- assertVisible:
+    id: "speaker_me_switch"
+    checked: true
+- tapOn:
+    id: "speaker_me_switch"
+- tapOn:
+    id: "speaker_save"
+- assertNotVisible: "Câu của tôi đã ẩn"
+- assertVisible: "Sarah"
 - tapOn:
     id: "live_start_stop"

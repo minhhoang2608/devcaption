@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 
 /**
  * The top while listening (mockup Live): minimise, timer, chips and the place of the thin status
@@ -120,6 +121,7 @@ internal fun LiveRunningContent(
   onSpeakerClick: (Int) -> Unit,
   audioLevel: () -> Float,
   modifier: Modifier = Modifier,
+  onHiddenClick: (LiveCaptionItem.Hidden) -> Unit = {},
 ) {
   Column(modifier.fillMaxWidth()) {
     Box(
@@ -129,12 +131,13 @@ internal fun LiveRunningContent(
         .testTag("live_captions_slot")
     ) {
       CaptionList(
-        state.captions,
+        state.captionItems,
         state.captionSizeViSp,
         state.captionSizeEnSp,
         speakers = state.speakers,
         showLatency = state.showLatency,
         onSpeakerClick = onSpeakerClick,
+        onHiddenClick = onHiddenClick,
       )
     }
     if (state.showSelfSpeakingStatus) {

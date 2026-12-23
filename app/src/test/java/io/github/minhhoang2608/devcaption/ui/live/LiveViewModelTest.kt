@@ -8,6 +8,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
+import io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
@@ -17,6 +18,8 @@ import io.github.minhhoang2608.devcaption.domain.ReadinessReason
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import io.github.minhhoang2608.devcaption.domain.virtualClock
@@ -168,6 +171,59 @@ class LiveViewModelTest {
       assertFalse(vm.state.value.showReconnectBar)
       assertEquals(captions, vm.state.value.captions)
       assertEquals(elapsed, vm.state.value.elapsedSeconds)
+    }
+
+  @Test
+  fun onHiddenEdited_off_showsHiddenAndClearsTheMark() =
+    runTest(dispatcher) {
+      val shown = mutableListOf<Pair<Int, Int>>()
+      val spy =
+        object : LiveSessionController by FakeLiveSessionController(backgroundScope) {
+          override fun showHidden(connection: Int, speakerIndex: Int) {
+            shown += connection to speakerIndex
+          }
+        }
+      val dir =
+        InMemorySpeakerDirectory(SpeakerLabels("Người %d"), mapOf(1 to SpeakerInfo(isMe = true)))
+      val vm = LiveViewModel(spy, FakeSettingsRepository(), dir)
+      vm.onHiddenEdited(1, 3, "Sarah", false)
+      assertEquals(listOf(3 to 1), shown)
+      assertFalse(dir.isMe(1))
+      assertEquals("Sarah", dir.displayName(1))
+    }
+
+  @Test
+  fun onHiddenEdited_on_keepsTheMarkAndRenames() =
+    runTest(dispatcher) {
+      val shown = mutableListOf<Pair<Int, Int>>()
+      val spy =
+        object : LiveSessionController by FakeLiveSessionController(backgroundScope) {
+          override fun showHidden(connection: Int, speakerIndex: Int) {
+            shown += connection to speakerIndex
+          }
+        }
+      val dir =
+        InMemorySpeakerDirectory(SpeakerLabels("Người %d"), mapOf(1 to SpeakerInfo(isMe = true)))
+      val vm = LiveViewModel(spy, FakeSettingsRepository(), dir)
+      vm.onHiddenEdited(1, 3, "Sarah", true)
+      assertTrue(shown.isEmpty())
+      assertTrue(dir.isMe(1))
+      assertEquals("Sarah", dir.displayName(1))
+    }
+
+  @Test
+  fun onHiddenEdited_off_leavesOtherSpeakersMarkAlone() =
+    runTest(dispatcher) {
+      val spy = FakeLiveSessionController(backgroundScope)
+      val dir =
+        InMemorySpeakerDirectory(
+          SpeakerLabels("Người %d"),
+          mapOf(0 to SpeakerInfo(isMe = true), 1 to SpeakerInfo(isMe = true)),
+        )
+      val vm = LiveViewModel(spy, FakeSettingsRepository(), dir)
+      vm.onHiddenEdited(1, 3, "", false)
+      assertTrue(dir.isMe(0))
+      assertFalse(dir.isMe(1))
     }
 
   @Test
