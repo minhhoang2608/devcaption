@@ -42,6 +42,8 @@
     <string name="history_yesterday">Hôm qua</string>
     <string name="history_favorite">Yêu thích</string>
     <string name="history_delete">Xoá</string>
+    <string name="history_deleted">Đã xoá 1 bản dịch</string>
+    <string name="history_undo">Hoàn tác</string>
     <string name="history_tab_translations">Bản dịch</string>
     <string name="history_tab_sessions">Phiên họp</string>
     <string name="session_default_title">Phiên %1$s</string>

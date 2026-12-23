@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -74,8 +76,10 @@ internal fun HistoryRow(
   last: Boolean,
   onOpen: () -> Unit,
   onToggleFavorite: (Long, Boolean) -> Unit,
+  onDelete: () -> Unit,
 ) {
   val colors = LocalDevCaptionColors.current
+  val deleteLabel = stringResource(R.string.history_delete)
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   val top = if (first) CardRadius else 0.dp
   val bottom = if (last) CardRadius else 0.dp
@@ -92,6 +96,16 @@ internal fun HistoryRow(
     Row(
       Modifier.fillMaxWidth()
         .clickable(onClick = onOpen)
+        // TalkBack users cannot swipe the row.
+        .semantics {
+          customActions =
+            listOf(
+              CustomAccessibilityAction(deleteLabel) {
+                onDelete()
+                true
+              }
+            )
+        }
         .testTag("history_item_${item.id}")
         .padding(start = 18.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
     ) {

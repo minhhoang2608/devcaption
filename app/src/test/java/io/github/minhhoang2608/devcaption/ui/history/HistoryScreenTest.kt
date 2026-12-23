@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,6 +29,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -110,6 +115,8 @@ class HistoryScreenTest {
             onFavoritesOnlyChange = { calls += "fav:$it" },
             onToggleFavorite = { id, f -> calls += "star:$id:$f" },
             onOpen = { calls += "open:${it.id}" },
+            onDelete = { calls += "delete:${it.id}" },
+            onUndo = { calls += "undo" },
             selectedTab = tab,
             onTabChange = { tab = it },
             zone = zone,
@@ -261,6 +268,63 @@ class HistoryScreenTest {
     }
     unmerged("history_divider_4").assertHeightIsEqualTo(1.dp)
     for (id in listOf(5, 3, 2)) unmerged("history_divider_$id").assertDoesNotExist()
+  }
+
+  @Test
+  fun swipeToEitherSide_deletesTheRow() {
+    show()
+    rule.onNodeWithTag("history_item_4").performTouchInput { swipeLeft() }
+    rule.onNodeWithTag("history_item_3").performTouchInput { swipeRight() }
+    rule.waitForIdle()
+    assertEquals(listOf("delete:4", "delete:3"), calls)
+  }
+
+  @Test
+  fun shortSlowSwipe_goesBack() {
+    show()
+    rule.onNodeWithTag("history_item_4").performTouchInput {
+      swipe(center, center - Offset(100f, 0f), durationMillis = 1_000)
+    }
+    rule.waitForIdle()
+    assertTrue(calls.isEmpty())
+    assertEquals(16.dp, bounds("history_item_4").left)
+  }
+
+  @Test
+  fun rowHasADeleteActionForTalkBack() {
+    show()
+    val action =
+      rule
+        .onNodeWithTag("history_item_4")
+        .fetchSemanticsNode()
+        .config[SemanticsActions.CustomActions]
+        .single()
+    assertEquals("Xoá", action.label)
+    rule.runOnUiThread { assertTrue(action.action()) }
+    assertEquals(listOf("delete:4"), calls)
+  }
+
+  @Test
+  fun undoMessage_showsOnlyAfterADelete() {
+    show()
+    rule.onNodeWithText("Đã xoá 1 bản dịch").assertDoesNotExist()
+    rule.onNodeWithTag("history_undo").assertDoesNotExist()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun undoMessage_isTouchableAndNotCut_atDoubleFontSize() {
+    show(HistoryUiState(items = items, nowMillis = now, deleted = rollout), fontScale = 2f)
+    val message = rule.onNodeWithText("Đã xoá 1 bản dịch").assertIsDisplayed()
+    assertFalse(message.layout().hasVisualOverflow)
+    val undo = rule.onNodeWithTag("history_undo").assertIsDisplayed().assertTextEquals("Hoàn tác")
+    undo.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
+    // hasVisualOverflow is always true for a text that wraps its width: the layout read here has a
+    // paragraph as wide as the space on offer. So check that the whole line fits the label.
+    val label = undo.layout()
+    assertTrue("undo width", label.multiParagraph.maxIntrinsicWidth <= label.size.width + 1f)
+    assertTrue("undo height", label.multiParagraph.height <= label.size.height + 1f)
+    assertEquals(listOf("undo"), calls)
   }
 
   private fun SemanticsNodeInteraction.layout(): TextLayoutResult {

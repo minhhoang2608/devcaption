@@ -1,0 +1,109 @@
+package io.github.minhhoang2608.devcaption.ui.history
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
+import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
+import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w400dp-h800dp")
+class HistoryRouteTest {
+  @get:Rule val rule = createComposeRule()
+
+  private val starred =
+    HistoryItem(
+      id = 1,
+      source = "We will roll out later.",
+      result = "Mình sẽ triển khai sau.",
+      direction = Direction.EN_VI,
+      engine = "OpenRouter · free",
+      favorite = true,
+      createdAt = 1_000,
+    )
+  private val other = starred.copy(id = 2, favorite = false, createdAt = 2_000)
+  private val repository = FakeHistoryRepository(listOf(starred, other))
+
+  private fun stored() = runBlocking { repository.observe("", favoritesOnly = false).first() }
+
+  private fun show() {
+    rule.setContent {
+      DevCaptionTheme {
+        HistoryRoute(
+          repository,
+          FakeSessionRepository(),
+          onOpenItem = {},
+          onOpenSession = {},
+          clock = Clock.fixed(Instant.ofEpochMilli(3_000), ZoneOffset.UTC),
+        )
+      }
+    }
+    waitForRow(1, present = true)
+  }
+
+  private fun waitForRow(id: Int, present: Boolean) =
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("history_item_$id").fetchSemanticsNodes().isNotEmpty() == present
+    }
+
+  @Test
+  fun swipeThenUndo_bringsTheSameRowBackInPlace() {
+    show()
+    rule.onNodeWithTag("history_item_1").performTouchInput { swipeLeft() }
+    waitForRow(1, present = false)
+    assertEquals(listOf(other), stored())
+    rule.onNodeWithText("Đã xoá 1 bản dịch").assertIsDisplayed()
+    rule.onNodeWithTag("history_undo").performClick()
+    waitForRow(1, present = true)
+    assertEquals(listOf(other, starred), stored())
+    // Not left where the swipe ended.
+    val row = rule.onNodeWithTag("history_item_1").assertIsDisplayed()
+    assertEquals(16.dp, row.getUnclippedBoundsInRoot().left)
+    rule.onNodeWithTag("history_star_1").assertIsOn()
+    rule.onNodeWithText("Đã xoá 1 bản dịch").assertDoesNotExist()
+  }
+
+  @Test
+  fun talkBackDelete_offersUndoForFiveSeconds() {
+    show()
+    val delete =
+      rule
+        .onNodeWithTag("history_item_1")
+        .fetchSemanticsNode()
+        .config[SemanticsActions.CustomActions]
+        .single()
+    rule.runOnUiThread { assertTrue(delete.action()) }
+    waitForRow(1, present = false)
+    rule.onNodeWithText("Đã xoá 1 bản dịch").assertIsDisplayed()
+    ShadowLooper.idleMainLooper(HistoryViewModel.UNDO_MILLIS, TimeUnit.MILLISECONDS)
+    rule.waitForIdle()
+    rule.onNodeWithText("Đã xoá 1 bản dịch").assertDoesNotExist()
+    assertEquals(listOf(other), stored())
+  }
+}

@@ -8,4 +8,6 @@ data class HistoryUiState(
   val items: List<HistoryItem> = emptyList(),
   /** When [items] were read; decides what "Hôm nay" is. */
   val nowMillis: Long = 0,
+  /** The last deleted item while it can still be restored. */
+  val deleted: HistoryItem? = null,
 )
