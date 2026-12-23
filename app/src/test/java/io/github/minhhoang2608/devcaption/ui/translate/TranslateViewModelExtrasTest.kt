@@ -159,6 +159,63 @@ class TranslateViewModelExtrasTest {
   }
 
   @Test
+  fun clearGoesBackToTheEmptyScreen() {
+    val vm = vm(FakeHistoryRepository(listOf(item(1, 10))))
+    vm.openRecent(1)
+    vm.onClear()
+    val s = vm.state.value
+    assertEquals("", s.input)
+    assertEquals("", s.result)
+    assertNull(s.source)
+    assertNull(s.historyId)
+    assertTrue(s.showRecent)
+  }
+
+  @Test
+  fun clearDropsARunningTranslation() {
+    val vm = vm()
+    vm.onInputChange("The deployment failed on staging.")
+    vm.onTranslate()
+    vm.onClear()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertFalse(vm.state.value.loading)
+    assertEquals("", vm.state.value.result)
+  }
+
+  @Test
+  fun swapWithoutResultKeepsTheTypedText() {
+    val vm = vm()
+    vm.onInputChange("keep me")
+    vm.onSwap()
+    assertEquals("keep me", vm.state.value.input)
+    assertEquals("", vm.state.value.result)
+    assertEquals(Direction.VI_EN, vm.state.value.direction)
+  }
+
+  @Test
+  fun offlineResultWithNoCallsLeft_saysTheLimitIsReached() {
+    engine.fake.source = TranslationSource.MLKIT
+    val vm = vm()
+    vm.onInputChange("hello")
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertNull(vm.state.value.bar)
+
+    usage.dailyCap = 0
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(TranslateErrorKind.RATE_LIMITED, vm.state.value.bar)
+    vm.onErrorDismiss()
+    assertNull(vm.state.value.bar)
+
+    // ML Kit picked on purpose is not a fallback.
+    vm.setPreferredEngine(TextEngine.MLKIT)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertNull(vm.state.value.bar)
+  }
+
+  @Test
   fun shareText() {
     val vm = vm()
     assertNull(vm.state.value.shareText)

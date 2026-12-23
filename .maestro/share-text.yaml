@@ -13,3 +13,12 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "The build is flaky on CI."
 - assertVisible: "[VI] The build is flaky on CI."
 - assertVisible: "OpenRouter · free"
+# The result card with its actions, and the share button for the way out.
+- scrollUntilVisible:
+    element:
+      id: "translate_share"
+- assertVisible:
+    id: "translate_result"
+    text: "\\[VI\\] The build is flaky on CI\\."
+- assertVisible:
+    id: "translate_copy"
