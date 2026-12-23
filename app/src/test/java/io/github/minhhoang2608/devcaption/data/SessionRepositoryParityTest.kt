@@ -101,4 +101,49 @@ class SessionRepositoryParityTest {
       db.close()
     }
   }
+
+  private suspend fun countsScenario(repo: SessionRepository): List<Any?> {
+    val id = repo.startSession(1000)
+    for ((i, engine) in listOf(0 to CaptionSource.Online, 1 to CaptionSource.Online).withIndex()) {
+      repo.appendSegment(
+        id,
+        TranscriptSegment(0, id, engine.first, i * 1000L, "e$i", "v$i", engine.second),
+      )
+    }
+    repo.appendSegment(id, TranscriptSegment(0, id, 0, 3000, "e2", "v2", CaptionSource.Online))
+    repo.appendSegment(id, TranscriptSegment(0, id, 0, 4000, "e3", "v3", CaptionSource.Offline))
+    repo.appendSegment(id, TranscriptSegment(0, id, 1, 5000, "e4", "v4", CaptionSource.Offline))
+    repo.finishSession(id, 1500)
+    val out = mutableListOf<Any?>()
+    out.add(repo.sessions("").first().single())
+    out.add(repo.latestSession.first())
+    out.add(repo.session(id).first()?.summary)
+    repo.appendSegment(id, TranscriptSegment(0, id, 2, 6000, "e5", "v5", CaptionSource.Online))
+    out.add(repo.session(id).first()?.summary)
+    return out
+  }
+
+  @Test
+  fun sessionCountsAndSpeakerCountMatch() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = AppDatabase.inMemory(context)
+    try {
+      val room = countsScenario(RoomSessionRepository(db.sessionDao()))
+      val fake = countsScenario(FakeSessionRepository.empty())
+      assertEquals(fake, room)
+      val s = room[0] as io.github.minhhoang2608.devcaption.domain.SessionSummary
+      assertEquals(3, s.llmCalls)
+      assertEquals(2, s.offlineCalls)
+      assertEquals(2, s.speakerCount)
+      assertEquals(1500, s.durationSec)
+      assertEquals(room[0], room[1])
+      assertEquals(room[0], room[2])
+      assertEquals(
+        3,
+        (room[3] as io.github.minhhoang2608.devcaption.domain.SessionSummary).speakerCount,
+      )
+    } finally {
+      db.close()
+    }
+  }
 }

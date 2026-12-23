@@ -20,6 +20,12 @@ interface HistoryRepository {
   /** Does nothing for an unknown [id]. */
   suspend fun setFavorite(id: Long, favorite: Boolean)
 
+  /**
+   * Puts back a deleted [item] (undo): keeps its id, createdAt, favorite and every other field. An
+   * existing row with the same id is replaced. Search finds it again.
+   */
+  suspend fun restore(item: HistoryItem)
+
   /** Does nothing for an unknown [id]. */
   suspend fun delete(id: Long)
 }

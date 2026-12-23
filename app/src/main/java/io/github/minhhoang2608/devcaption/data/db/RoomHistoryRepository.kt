@@ -16,18 +16,21 @@ import kotlinx.coroutines.flow.map
  * the LIKE path, so FTS results are a subset of the Fake's for such queries.
  */
 class RoomHistoryRepository(private val dao: HistoryDao) : HistoryRepository {
-  override suspend fun add(item: HistoryItem): Long =
-    dao.insert(
-      HistoryEntity(
-        source = item.source,
-        result = item.result,
-        sourceFolded = item.source.fold(),
-        resultFolded = item.result.fold(),
-        direction = item.direction.name,
-        engine = item.engine,
-        favorite = item.favorite,
-        createdAt = item.createdAt,
-      )
+  override suspend fun add(item: HistoryItem): Long = dao.insert(item.toEntity(id = 0))
+
+  override suspend fun restore(item: HistoryItem) = dao.insertWithId(item.toEntity(id = item.id))
+
+  private fun HistoryItem.toEntity(id: Long) =
+    HistoryEntity(
+      id = id,
+      source = source,
+      result = result,
+      sourceFolded = source.fold(),
+      resultFolded = result.fold(),
+      direction = direction.name,
+      engine = engine,
+      favorite = favorite,
+      createdAt = createdAt,
     )
 
   override fun observe(query: String, favoritesOnly: Boolean): Flow<List<HistoryItem>> {

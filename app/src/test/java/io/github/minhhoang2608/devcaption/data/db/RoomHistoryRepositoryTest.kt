@@ -157,4 +157,15 @@ class RoomHistoryRepositoryTest {
     context.deleteDatabase(name)
     assertEquals(listOf(saved.copy(id = id)), items)
   }
+
+  @Test
+  fun restoreKeepsIdCreatedAtFavoriteAndSearch() = runBlocking {
+    val id = repo.add(item("Deploy", "Triển khai", 7, fav = true))
+    val saved = repo.observe("", false).first().single()
+    repo.delete(id)
+    assertEquals(emptyList<Long>(), repo.ids())
+    repo.restore(saved)
+    assertEquals(listOf(saved), repo.observe("", true).first())
+    assertEquals(listOf(id), repo.ids("trien khai"))
+  }
 }
