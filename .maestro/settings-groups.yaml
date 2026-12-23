@@ -64,6 +64,9 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "Sao chép log thời gian dịch"
 - tapOn:
     id: "pref_copy_latency"
+- scrollUntilVisible:
+    element:
+      id: "pref_copy_latency_result"
 - assertVisible:
     id: "pref_copy_latency_result"
 - scrollUntilVisible:
