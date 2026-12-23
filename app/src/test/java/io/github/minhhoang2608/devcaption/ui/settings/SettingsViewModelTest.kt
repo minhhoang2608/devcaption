@@ -22,6 +22,9 @@ import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.ThemeMode
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -508,6 +511,70 @@ class SettingsViewModelTest {
       advanceUntilIdle()
       assertTrue(repo.settings.first().showLatency)
       assertTrue(vm.state.value.prefs.showLatency)
+    }
+
+  @Test
+  fun dailyCap_keepsTheStoredValueNextToTheTypedText() =
+    runTest(dispatcher) {
+      val vm = vm()
+      vm.onDailyCapInput("500")
+      advanceUntilIdle()
+      vm.onDailyCapInput("")
+      advanceUntilIdle()
+      assertEquals(500, vm.state.value.prefs.dailyCap)
+      assertEquals("", vm.state.value.prefs.dailyCapInput)
+    }
+
+  @Test
+  fun dailyResetTime_isMidnightUtcOnTheLocalClock() {
+    val now = Instant.parse("2026-12-23T18:30:00Z")
+    assertEquals("7:00", dailyResetTime(ZoneId.of("Asia/Ho_Chi_Minh"), now))
+    assertEquals("0:00", dailyResetTime(ZoneOffset.UTC, now))
+  }
+
+  private fun bottomOfSettings(copied: MutableList<String>, calls: suspend () -> Int?) =
+    SettingsViewModel(
+      store,
+      checker,
+      history,
+      repo,
+      FakeModelCatalog(models),
+      FakeModelListManager(repo, availability, models.toSet()),
+      availability,
+      pack,
+      dispatcher,
+      clipboard = { copied += it },
+      readCallsToday = calls,
+      versionLine = "DevCaption 1.0.0-rc.7 (8)",
+    )
+
+  @Test
+  fun copyVersion_copiesTheShownLine_andSendsTheEvent() =
+    runTest(dispatcher) {
+      val copied = mutableListOf<String>()
+      val vm = bottomOfSettings(copied) { null }
+      assertEquals("DevCaption 1.0.0-rc.7 (8)", vm.state.value.versionLine)
+      vm.onCopyVersion()
+      assertEquals(listOf("DevCaption 1.0.0-rc.7 (8)"), copied)
+      assertEquals(SettingsEvent.VersionCopied, vm.events.first())
+    }
+
+  @Test
+  fun callsToday_isReadAgainOnEachRefresh_andHiddenWhenItFails() =
+    runTest(dispatcher) {
+      var calls: Int? = 3
+      val vm = bottomOfSettings(mutableListOf()) { calls ?: error("db closed") }
+      vm.refreshCallsToday()
+      advanceUntilIdle()
+      assertEquals(3, vm.state.value.callsToday)
+      calls = 4
+      vm.refreshCallsToday()
+      advanceUntilIdle()
+      assertEquals(4, vm.state.value.callsToday)
+      calls = null
+      vm.refreshCallsToday()
+      advanceUntilIdle()
+      assertNull(vm.state.value.callsToday)
     }
 
   private fun TestScope.vmWithLatency(lines: List<String>, copied: MutableList<String>) =
