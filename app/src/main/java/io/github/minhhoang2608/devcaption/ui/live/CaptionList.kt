@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.Caption
+import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
@@ -41,7 +42,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+/** The list of plain captions, none hidden. */
 @Composable
+@JvmName("CaptionListOfCaptions")
 fun CaptionList(
   captions: List<Caption>,
   viSp: Int,
@@ -51,13 +54,31 @@ fun CaptionList(
   onSpeakerClick: ((Int) -> Unit)? = null,
   showLatency: Boolean = false,
 ) {
+  val items = remember(captions) { captions.map { LiveCaptionItem.Card(it) } }
+  CaptionList(items, viSp, enSp, modifier, speakers, onSpeakerClick, showLatency)
+}
+
+@Composable
+fun CaptionList(
+  items: List<LiveCaptionItem>,
+  viSp: Int,
+  enSp: Int,
+  modifier: Modifier = Modifier,
+  speakers: Map<Int, SpeakerInfo> = emptyMap(),
+  onSpeakerClick: ((Int) -> Unit)? = null,
+  showLatency: Boolean = false,
+  onHiddenClick: ((LiveCaptionItem.Hidden) -> Unit)? = null,
+) {
   val listState = rememberLazyListState()
   // Remembered: a new instance on every recomposition would make every row recompose too.
   val labelFormat = stringResource(R.string.live_speaker_label)
   val speakerLabels = remember(labelFormat) { SpeakerLabels(labelFormat) }
   // An interim update leaves every parameter of the finished rows as it was, so only the interim
   // line recomposes.
-  val newestId = captions.lastOrNull { !it.isInterim }?.id
+  val newestId =
+    items
+      .lastOrNull { it is LiveCaptionItem.Card && !it.caption.isInterim }
+      ?.let { (it as LiveCaptionItem.Card).caption.id }
   val motion = LocalMotion.current
   val atBottom by remember {
     derivedStateOf {
@@ -137,20 +158,34 @@ fun CaptionList(
       modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
       verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-      items(captions, key = { it.id }, contentType = { it.isInterim }) {
-        if (it.isInterim) {
-          InterimCaption(it, viSp, enSp, speakerLabels, speakers)
-        } else {
-          CaptionCard(
-            it,
-            newest = it.id == newestId,
-            viSp,
-            enSp,
-            speakerLabels,
-            speakers,
-            onSpeakerClick,
-            showLatency,
-          )
+      items(
+        items,
+        key = { it.key },
+        contentType = {
+          when {
+            it is LiveCaptionItem.Hidden -> "hidden"
+            (it as LiveCaptionItem.Card).caption.isInterim -> "interim"
+            else -> "card"
+          }
+        },
+      ) { item ->
+        when (item) {
+          is LiveCaptionItem.Hidden -> HiddenOwnRow(onClick = { onHiddenClick?.invoke(item) })
+          is LiveCaptionItem.Card ->
+            if (item.caption.isInterim) {
+              InterimCaption(item.caption, viSp, enSp, speakerLabels, speakers)
+            } else {
+              CaptionCard(
+                item.caption,
+                newest = item.caption.id == newestId,
+                viSp,
+                enSp,
+                speakerLabels,
+                speakers,
+                onSpeakerClick,
+                showLatency,
+              )
+            }
         }
       }
     }

@@ -311,6 +311,17 @@ class LiveViewModel(
     speakerDirectory.setMe(index, isMe)
   }
 
+  /**
+   * Saves the dialog of a "Câu của tôi đã ẩn" row. The name is always kept. Switching "Đây là tôi"
+   * off shows the lines of that connection again and clears the current mark of the speaker too.
+   */
+  fun onHiddenEdited(index: Int, connection: Int, name: String, isMe: Boolean) {
+    speakerDirectory.rename(index, name)
+    if (isMe) return
+    controller.showHidden(connection, index)
+    if (speakerDirectory.isMe(index)) speakerDirectory.setMe(index, false)
+  }
+
   /** Writes the shared caption size (Cài đặt reads the same value); clamped to 16–32. */
   fun onCaptionSize(sp: Int) {
     viewModelScope.launch {

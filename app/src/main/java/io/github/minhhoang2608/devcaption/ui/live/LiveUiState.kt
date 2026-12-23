@@ -18,7 +18,7 @@ data class LiveUiState(
   val tabVisible: Boolean = true,
   val captions: List<Caption> = emptyList(),
   /** The caption list with placeholders for hidden "Đây là tôi" captions. */
-  val captionItems: List<LiveCaptionItem> = emptyList(),
+  val captionItems: List<LiveCaptionItem> = captions.map { LiveCaptionItem.Card(it) },
   val captionSizeViSp: Int = 20,
   val captionSizeEnSp: Int = 14,
   /** "Hiện thời gian dịch": show each card's translation time. */
