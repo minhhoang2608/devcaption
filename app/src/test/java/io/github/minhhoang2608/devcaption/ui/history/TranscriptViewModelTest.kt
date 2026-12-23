@@ -65,6 +65,17 @@ class TranscriptViewModelTest {
     }
 
   @Test
+  fun renameTrimsTheTitle_andIgnoresABlankOne() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      vm.rename("  Retro  ")
+      assertEquals("Retro", vm.state.value.summary?.title)
+      vm.rename("   ")
+      assertEquals("Retro", vm.state.value.summary?.title)
+      assertEquals("Retro", repo.sessions("").first().single().title)
+    }
+
+  @Test
   fun exportMarkdown() =
     runTest(dispatcher) {
       vm.export(ExportFormat.Md)

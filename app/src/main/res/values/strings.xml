@@ -43,10 +43,13 @@
     <string name="glossary_error_empty">Thuật ngữ không được để trống</string>
     <string name="glossary_error_duplicate">Thuật ngữ đã có trong bảng</string>
     <string name="transcript_export">Xuất</string>
-    <string name="transcript_export_txt" translatable="false">.txt</string>
-    <string name="transcript_export_md" translatable="false">.md</string>
+    <string name="transcript_export_title">Xuất transcript</string>
+    <string name="transcript_export_txt">Văn bản .txt</string>
+    <string name="transcript_export_txt_hint">Dán vào chat, email</string>
+    <string name="transcript_export_md">Markdown .md</string>
+    <string name="transcript_export_md_hint">Dán vào wiki, ticket</string>
+    <string name="transcript_search_hint">Tìm trong phiên</string>
     <string name="history_title">Lịch sử</string>
-    <string name="history_search">Tìm kiếm</string>
     <string name="history_search_hint">Tìm, gõ không dấu cũng được</string>
     <string name="history_filter_all">Tất cả</string>
     <string name="history_today">Hôm nay</string>
@@ -58,7 +61,10 @@
     <string name="history_tab_translations">Bản dịch</string>
     <string name="history_tab_sessions">Phiên họp</string>
     <string name="session_default_title">Phiên %1$s</string>
-    <string name="session_rename">Tiêu đề</string>
+    <string name="session_rename">Đổi tên</string>
+    <string name="session_rename_title">Đổi tên phiên</string>
+    <string name="session_rename_field">Tiêu đề</string>
+    <string name="session_cancel">Huỷ</string>
     <string name="session_save">Lưu</string>
     <string name="session_duration">%1$d phút</string>
     <string name="session_counts">LLM %1$d · offline %2$d</string>

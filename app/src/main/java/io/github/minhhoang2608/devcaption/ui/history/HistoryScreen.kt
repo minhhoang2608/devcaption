@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -76,7 +75,7 @@ fun HistoryRoute(
   val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(repository, clock))
   val state by vm.state.collectAsStateWithLifecycle()
   val sessionsVm: SessionsViewModel =
-    viewModel(factory = SessionsViewModel.factory(sessionRepository))
+    viewModel(factory = SessionsViewModel.factory(sessionRepository, clock))
   val sessionsState by sessionsVm.state.collectAsStateWithLifecycle()
   var tab by rememberSaveable { mutableStateOf(HistoryTab.Translations) }
   HistoryScreen(
@@ -93,7 +92,6 @@ fun HistoryRoute(
       SessionList(
         state = sessionsState,
         onQueryChange = sessionsVm::onQueryChange,
-        onRename = sessionsVm::onRename,
         onOpen = onOpenSession,
       )
     },
@@ -316,14 +314,4 @@ private fun FilterPill(
           .padding(horizontal = 14.dp, vertical = 8.dp),
     )
   }
-}
-
-/** 1dp list row divider inside the 14dp screen inset, as the Thuật ngữ rows (`.gl` border). */
-@Composable
-internal fun RowDivider(modifier: Modifier = Modifier) {
-  HorizontalDivider(
-    Modifier.padding(horizontal = 14.dp).then(modifier),
-    thickness = 1.dp,
-    color = LocalDevCaptionColors.current.divider,
-  )
 }
