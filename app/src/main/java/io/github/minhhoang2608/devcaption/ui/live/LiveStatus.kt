@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,15 +21,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
@@ -41,11 +43,9 @@ import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 @Composable
 internal fun StatusChips(state: LiveUiState, onOffline: () -> Unit, modifier: Modifier = Modifier) {
   Box(modifier, contentAlignment = Alignment.CenterEnd) {
-    Reserved {
-      ChipFlow {
-        SonioxChip()
-        OfflineChip(onClick = null)
-      }
+    ChipFlow {
+      ChipSpace(stringResource(R.string.live_using_soniox))
+      ChipSpace(stringResource(R.string.live_using_offline))
     }
     if (state.showStat) {
       ChipFlow(Modifier.testTag("live_stat")) {
@@ -72,7 +72,7 @@ internal fun StatusChipLine(
   val reason = state.offlineReason.takeIf { reasonOpen }
   LaunchedEffect(reason, state.showReconnectBar) { scroll.scrollTo(0) }
   Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-    Reserved { OfflineChip(onClick = null, singleLine = true) }
+    ChipSpace(stringResource(R.string.live_using_offline), singleLine = true)
     if (state.showStat) {
       Row(
         Modifier.horizontalScroll(scroll).testTag("live_stat").heightIn(min = 48.dp),
@@ -116,9 +116,13 @@ internal fun StatusChipLine(
 internal fun StatusBarSlot(state: LiveUiState, reasonOpen: Boolean, modifier: Modifier = Modifier) {
   val colors = LocalDevCaptionColors.current
   Box(modifier.padding(horizontal = 12.dp).fillMaxWidth().testTag("live_status_slot")) {
-    Reserved {
-      ThinBar(stringResource(R.string.live_reconnecting), Color.Unspecified, Color.Unspecified)
-      LiveWarning.entries.forEach { ThinBar(offlineText(it), Color.Unspecified, Color.Unspecified) }
+    val texts = LiveWarning.entries.map { offlineText(it) }
+    (texts + stringResource(R.string.live_reconnecting)).forEach {
+      TextSpace(
+        it,
+        MaterialTheme.typography.labelLarge,
+        Modifier.fillMaxWidth().padding(barPadding),
+      )
     }
     val reason = state.offlineReason.takeIf { reasonOpen }
     if (reason != null) {
@@ -139,10 +143,36 @@ internal fun StatusBarSlot(state: LiveUiState, reasonOpen: Boolean, modifier: Mo
   }
 }
 
-/** Takes the space of [content] but shows it neither on the screen nor to TalkBack. */
+private val chipPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)
+private val barPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp)
+
+/** Takes the space of a [Chip] with [text]. */
 @Composable
-private fun Reserved(content: @Composable () -> Unit) {
-  Box(Modifier.clearAndSetSemantics {}.drawWithContent {}) { content() }
+private fun ChipSpace(text: String, singleLine: Boolean = false) {
+  TextSpace(
+    text,
+    MaterialTheme.typography.labelMedium,
+    Modifier.padding(chipPadding),
+    softWrap = !singleLine,
+  )
+}
+
+/** Takes the space of [text] without a text node, so there is nothing to draw or to read out. */
+@Composable
+private fun TextSpace(
+  text: String,
+  style: TextStyle,
+  modifier: Modifier = Modifier,
+  softWrap: Boolean = true,
+) {
+  val measurer = rememberTextMeasurer()
+  Layout(
+    modifier = modifier,
+    measurePolicy = { _, constraints ->
+      val size = measurer.measure(text, style, softWrap = softWrap, constraints = constraints).size
+      layout(size.width, size.height) {}
+    },
+  )
 }
 
 @Composable
@@ -154,7 +184,7 @@ private fun ThinBar(text: String, container: Color, content: Color, modifier: Mo
         .fillMaxWidth()
         .semantics { liveRegion = LiveRegionMode.Polite }
         .background(container, RoundedCornerShape(18.dp))
-        .padding(horizontal = 16.dp, vertical = 11.dp),
+        .padding(barPadding),
     style = MaterialTheme.typography.labelLarge,
     color = content,
   )
@@ -257,7 +287,7 @@ private fun Chip(
           if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
           else Modifier
         )
-        .padding(horizontal = 11.dp, vertical = 4.dp),
+        .padding(chipPadding),
     style = MaterialTheme.typography.labelMedium,
     color = content,
     softWrap = !singleLine,

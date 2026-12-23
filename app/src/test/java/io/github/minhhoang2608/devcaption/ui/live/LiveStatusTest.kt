@@ -234,30 +234,49 @@ class LiveStatusTest {
 
   @Test fun captionsStayInPlace_atDoubleFont() = checkCaptionsStay(2f)
 
+  /** After an hour the timer "1:02:05" leaves the least room for the chips. */
+  @Test
+  @Config(qualifiers = "w320dp-h640dp")
+  fun captionsStayInPlace_afterAnHour_onASmallPhone() = checkCaptionsStay(1f, 3725, "1:02:05")
+
+  @Test
+  @Config(qualifiers = "w320dp-h640dp")
+  fun captionsStayInPlace_afterAnHour_onASmallPhone_atALargerFont() =
+    checkCaptionsStay(1.3f, 3725, "1:02:05")
+
   /** The list itself and every caption on the screen, by position. */
   private fun captionBounds(): List<Rect> =
     listOf("live_captions_slot", "caption_item").flatMap { tag ->
       rule.onAllNodesWithTag(tag).fetchSemanticsNodes().map { it.boundsInRoot }
     }
 
-  private fun checkCaptionsStay(fontScale: Float) {
+  private fun checkCaptionsStay(
+    fontScale: Float,
+    seconds: Int = 42 * 60 + 10,
+    timer: String = "42:10",
+  ) {
+    val base = listening.copy(elapsedSeconds = seconds)
+    state = base
     show(fontScale)
     rule.waitForIdle()
+    rule.onNodeWithTag("live_timer").assertIsDisplayed().assertTextEquals(timer)
     val atTheEnd = captionBounds()
     assertTrue("captions on the screen", atTheEnd.size > 1)
-    checkEveryStatus(atTheEnd, chipLine = fontScale > 1.3f)
+    checkEveryStatus(base, atTheEnd, chipLine = fontScale > 1.3f)
     rule.onNodeWithTag("live_captions_slot").performTouchInput { swipeDown() }
     rule.waitForIdle()
     val scrolledUp = captionBounds()
     assertNotEquals("the list scrolled", atTheEnd, scrolledUp)
-    checkEveryStatus(scrolledUp, chipLine = fontScale > 1.3f)
+    checkEveryStatus(base, scrolledUp, chipLine = fontScale > 1.3f)
   }
 
-  private fun checkEveryStatus(before: List<Rect>, chipLine: Boolean) {
+  private fun checkEveryStatus(base: LiveUiState, before: List<Rect>, chipLine: Boolean) {
+    val offline = base.copy(usingOffline = true, offlineReason = LiveWarning.DailyCap)
     val soniox = ActiveSpeechEngine.SONIOX
     listOf(
-        "reconnecting" to listening.copy(reconnecting = true),
-        "soniox" to listening.copy(activeEngine = soniox),
+        "one chip" to base.copy(remainingLlmCalls = null),
+        "reconnecting" to base.copy(reconnecting = true),
+        "soniox" to base.copy(activeEngine = soniox),
         "offline" to offline,
         "all" to offline.copy(activeEngine = soniox, reconnecting = true),
       )
@@ -270,7 +289,7 @@ class LiveStatusTest {
           rule.onNodeWithTag("live_offline_reason").assertIsDisplayed()
           assertEquals("$name, reason open", before, captionBounds())
         }
-        update(listening)
+        update(base)
         assertEquals("$name gone", before, captionBounds())
       }
   }
