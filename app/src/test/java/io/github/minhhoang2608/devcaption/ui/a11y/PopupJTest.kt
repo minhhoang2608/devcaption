@@ -17,9 +17,9 @@ import org.robolectric.annotation.GraphicsMode
  * font size of the device, so it is set there and not through LocalDensity.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp", fontScale = 2f)
+@Config(sdk = [34], qualifiers = "w360dp-h470dp", fontScale = 2f)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class PopupATest {
+class PopupJTest {
   @get:Rule val rule = createComposeRule()
 
   // With native graphics the focused field keeps the dialog's window busy and the test never idles.
