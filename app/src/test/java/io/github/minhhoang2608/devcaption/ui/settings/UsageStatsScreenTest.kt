@@ -88,6 +88,7 @@ class UsageStatsScreenTest {
   }
 
   @Test
+  @Config(qualifiers = "w400dp-h800dp")
   fun sevenDaysFitWithoutScrollingAtTheNormalFontSize() {
     rule.setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
