@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -202,5 +203,73 @@ class HistoryViewModelTest {
       vm.onUndo()
       runCurrent()
       assertEquals(listOf(b), vm.state.value.items)
+    }
+
+  @Test
+  fun nothingSaved_onlyAfterTheUnfilteredListWasRead() =
+    runTest(dispatcher) {
+      assertFalse(vm.state.value.nothingSaved)
+      collect()
+      runCurrent()
+      assertTrue(vm.state.value.nothingSaved)
+      val a = repo.add(item("one", 1))
+      runCurrent()
+      assertFalse(vm.state.value.nothingSaved)
+      vm.onQueryChange("zzz")
+      runCurrent()
+      assertEquals(emptyList<HistoryItem>(), vm.state.value.items)
+      assertFalse(vm.state.value.nothingSaved)
+      vm.onQueryChange("")
+      vm.onFavoritesOnlyChange(true)
+      runCurrent()
+      assertEquals(emptyList<HistoryItem>(), vm.state.value.items)
+      assertFalse(vm.state.value.nothingSaved)
+      vm.onFavoritesOnlyChange(false)
+      repo.delete(a)
+      runCurrent()
+      assertTrue(vm.state.value.nothingSaved)
+    }
+
+  @Test
+  fun clearedSearch_doesNotLookLikeNothingSaved_whileTheListIsRead() =
+    runTest(dispatcher) {
+      val slow =
+        object : HistoryRepository by repo {
+          override fun observe(query: String, favoritesOnly: Boolean): Flow<List<HistoryItem>> =
+            if (query.isEmpty()) flow { awaitCancellation() }
+            else repo.observe(query, favoritesOnly)
+        }
+      vm = HistoryViewModel(slow, Clock.fixed(Instant.ofEpochMilli(1234), ZoneOffset.UTC))
+      collect()
+      vm.onQueryChange("zzz")
+      runCurrent()
+      vm.onQueryChange("")
+      runCurrent()
+      assertEquals("", vm.state.value.query)
+      assertFalse(vm.state.value.nothingSaved)
+    }
+
+  @Test
+  fun nothingSaved_isForgottenAfterTheScreenIsLeft() =
+    runTest(dispatcher) {
+      val screen = vm.state.launchIn(backgroundScope)
+      runCurrent()
+      assertTrue(vm.state.value.nothingSaved)
+      screen.cancel()
+      advance(5_001)
+      repo.add(item("one", 1))
+      // What the screen shows first when it opens again.
+      assertFalse(vm.state.value.nothingSaved)
+    }
+
+  @Test
+  fun savedRows_areKeptAfterTheScreenIsLeft() =
+    runTest(dispatcher) {
+      val a = repo.add(item("one", 1))
+      val screen = vm.state.launchIn(backgroundScope)
+      runCurrent()
+      screen.cancel()
+      advance(5_001)
+      assertEquals(listOf(a), vm.state.value.items.map { it.id })
     }
 }
