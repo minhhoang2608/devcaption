@@ -1,24 +1,38 @@
 package io.github.minhhoang2608.devcaption.ui.glossary
 
+import android.os.Looper
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
+import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import java.time.Duration
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = DevCaptionApp::class)
+// The rows are clipped to a path: without native graphics every touch on them misses.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlossaryRouteTest {
   @get:Rule val rule = createComposeRule()
 
@@ -30,6 +44,67 @@ class GlossaryRouteTest {
       isAccessible = true
       set(app, AppContainer(app, isE2E = true))
     }
+  }
+
+  /** Lets the 300 ms search debounce run out. */
+  private fun settle() {
+    rule.waitForIdle()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+    rule.waitForIdle()
+  }
+
+  private fun search(text: String) {
+    rule.onNodeWithTag("glossary_search").performTextReplacement(text)
+    settle()
+  }
+
+  private fun filter(name: String) {
+    rule.onNodeWithTag("glossary_filter_$name").performClick()
+    settle()
+  }
+
+  private fun row(term: String) = rule.onNode(hasText(term) and hasClickAction())
+
+  @Test
+  fun field_showsCountOf150_andFiltersCombineWithSearch() {
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    val repository = app.container.glossaryRepository
+    runBlocking {
+      repository.add(GlossaryEntry(0, "API gateway", "cổng API", keepEnglish = true))
+      repository.add(GlossaryEntry(0, "api key", "khoá API", keepEnglish = false))
+      repeat(150 - repository.all().size) {
+        repository.add(GlossaryEntry(0, "term $it", "từ $it", keepEnglish = true))
+      }
+    }
+    rule.setContent { DevCaptionTheme { GlossaryRoute() } }
+    settle()
+    rule.onNodeWithText("Tìm trong 150 thuật ngữ").assertIsDisplayed()
+    search("api")
+    row("API gateway").assertIsDisplayed()
+    row("api key").assertIsDisplayed()
+    filter("keep_en")
+    row("API gateway").assertIsDisplayed()
+    row("api key").assertDoesNotExist()
+    rule.onNodeWithText("term 0").assertDoesNotExist()
+    filter("translate_vi")
+    row("API gateway").assertDoesNotExist()
+    row("api key").assertIsDisplayed()
+    filter("all")
+    row("API gateway").assertIsDisplayed()
+    row("api key").assertIsDisplayed()
+    // N is the whole glossary, not the matches.
+    search("")
+    rule.onNodeWithTag("glossary_search").assertContentDescriptionEquals("Tìm trong 150 thuật ngữ")
+  }
+
+  @Test
+  fun searchWithoutMatch_opensTheEditorWithTheTerm() {
+    rule.setContent { DevCaptionTheme { GlossaryRoute() } }
+    search("foobar")
+    rule.onNodeWithText("Không tìm thấy thuật ngữ").assertIsDisplayed()
+    rule.onNodeWithText("Thêm “foobar”").assertIsDisplayed().performClick()
+    settle()
+    rule.onNodeWithTag("editor_term").assertTextContains("foobar")
   }
 
   private fun rowCount() = rule.onAllNodes(hasTestTag("glossary_row_3")).fetchSemanticsNodes().size
