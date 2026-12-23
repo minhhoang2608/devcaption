@@ -35,18 +35,32 @@ appId: io.github.minhhoang2608.devcaption
     id: "settings_stats"
 - assertVisible:
     id: "screen_usage_stats"
+# The seeded E2E usage: 3 calls today and 5 two days ago, 3 offline, 690 s of Deepgram.
+- assertVisible: "8 lượt LLM"
+- assertVisible:
+    id: "usage_chart"
 - assertVisible:
     id: "usage_day_0"
-- scrollUntilVisible:
-    element:
-      id: "usage_soniox_0"
-- assertVisible:
-    id: "usage_soniox_0"
-- scrollUntilVisible:
-    element:
-      id: "usage_day_6"
 - assertVisible:
     id: "usage_day_6"
+- scrollUntilVisible:
+    element:
+      id: "usage_offline"
+- assertVisible: "Lượt offline"
+- scrollUntilVisible:
+    element:
+      id: "usage_deepgram"
+- assertVisible: "11,5"
+- assertVisible: "Phút Deepgram"
+- scrollUntilVisible:
+    element:
+      id: "usage_soniox"
+- assertVisible: "Phút Soniox"
+- scrollUntilVisible:
+    element:
+      id: "usage_remaining"
+- assertVisible: "997"
+- assertVisible: "Còn lại hôm nay"
 - tapOn:
     id: "action_back"
 - assertVisible:
