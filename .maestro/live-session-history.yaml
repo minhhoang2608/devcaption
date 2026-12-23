@@ -1,6 +1,6 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# A live session is recorded, shows up in Lịch sử > Phiên, can be renamed, and survives a restart.
+# A live session is recorded, shows up in Lịch sử > Phiên họp, can be renamed in its transcript, and survives a restart.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
@@ -35,7 +35,7 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 20000
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml
 - tapOn:
     id: "tab_history"
 - tapOn:
@@ -45,7 +45,14 @@ appId: io.github.minhhoang2608.devcaption
       id: "session_item_2"
     timeout: 10000
 - tapOn:
-    id: "session_rename_2"
+    id: "session_item_2"
+- extendedWaitUntil:
+    visible:
+      id: "screen_transcript"
+    timeout: 10000
+# The pen opens "Đổi tên phiên".
+- tapOn:
+    id: "transcript_rename"
 # The dialog opens with the field focused and the old title selected, so typing replaces all of it.
 # A tap on the field would move the cursor into the old title and eraseText would leave the rest,
 # so the tap below is only a fallback for a dialog that did not take focus.
@@ -74,7 +81,14 @@ appId: io.github.minhhoang2608.devcaption
           id: "session_rename_save"
 - assertNotVisible:
     id: "session_rename_field"
-# The card node merges its children and has no text of its own; the title has its own tag.
+- extendedWaitUntil:
+    visible:
+      id: "transcript_title"
+      text: "Demo E2E"
+    timeout: 10000
+- tapOn:
+    id: "action_back"
+# The row node merges its children and has no text of its own; the title has its own tag.
 - extendedWaitUntil:
     visible:
       id: "session_title_2"
@@ -113,6 +127,7 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "Can we move the release to Thursday?"
 - tapOn:
     id: "transcript_export"
+- assertVisible: "Xuất transcript"
 - tapOn:
     id: "transcript_export_txt"
 - pressKey: back

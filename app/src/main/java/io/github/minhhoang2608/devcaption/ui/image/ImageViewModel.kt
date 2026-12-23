@@ -7,7 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.ImageUploadPolicy
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import io.github.minhhoang2608.devcaption.domain.image.ImageProgress
@@ -49,9 +51,15 @@ class ImageViewModel(
 
   private var job: Job? = null
   private var overlayJob: Job? = null
+  private var pictureJob: Job? = null
   private var loadingFor: ImageTranslation? = null
 
   init {
+    pictureJob =
+      viewModelScope.launch {
+        val picture = overlayLoader.picture(ref)
+        _state.update { it.copy(picture = picture) }
+      }
     // The first translation waits for the consent answer, so it already honours the choice.
     viewModelScope.launch {
       val consent = settings.settings.first().visionAiConsent
@@ -78,6 +86,11 @@ class ImageViewModel(
     job =
       viewModelScope.launch {
         try {
+          // A swap reuses the layout it already has.
+          if (direction == null) {
+            val usesAiLayout = canSendImage()
+            _state.update { it.copy(usesAiLayout = usesAiLayout) }
+          }
           translator.translate(ref, direction).collect { onProgress(it) }
         } catch (e: CancellationException) {
           throw e
@@ -87,14 +100,29 @@ class ImageViewModel(
       }
   }
 
+  /** The same rule the translator applies before it sends an image. */
+  private suspend fun canSendImage(): Boolean {
+    val s = settings.settings.first()
+    return ImageUploadPolicy.canSend(s, s.offlineOnly, s.textEngine == TextEngine.MLKIT)
+  }
+
   private suspend fun onProgress(progress: ImageProgress) {
     when (progress) {
       ImageProgress.Reading ->
         // A swap re-translates without reading again: keep showing "Đang dịch…".
         _state.update { if (it.result != null) it else it.copy(step = ImageStep.Reading) }
-      ImageProgress.Layouting -> _state.update { it.copy(step = ImageStep.Layouting, error = null) }
+      ImageProgress.Layouting ->
+        _state.update { it.copy(step = ImageStep.Layouting, usesAiLayout = true, error = null) }
       ImageProgress.Translating ->
-        _state.update { it.copy(step = ImageStep.Translating, error = null) }
+        _state.update {
+          // Reading went straight to translating: the layout step was skipped.
+          val skippedLayout = it.step == ImageStep.Reading
+          it.copy(
+            step = ImageStep.Translating,
+            usesAiLayout = it.usesAiLayout && !skippedLayout,
+            error = null,
+          )
+        }
       is ImageProgress.Done -> {
         _state.update {
           it.copy(
@@ -128,11 +156,20 @@ class ImageViewModel(
     if (view == ImageView.Overlay) loadOverlay()
   }
 
-  /** Taps a piece of the overlay; tapping the selected piece again clears it. */
+  /** Opens the sheet with the original text of a piece of the overlay. */
   fun onPieceTap(blockIndex: Int) {
-    _state.update {
-      it.copy(selectedPiece = if (it.selectedPiece == blockIndex) null else blockIndex)
-    }
+    _state.update { it.copy(selectedPiece = blockIndex) }
+  }
+
+  fun onPieceClose() {
+    _state.update { it.copy(selectedPiece = null) }
+  }
+
+  /** Copies the translation of the open piece only. */
+  fun onPieceCopy() {
+    val block = _state.value.selectedBlock ?: return
+    clipboard.setText(block.translation ?: block.text)
+    _events.trySend(ImageEvent.Copied)
   }
 
   private fun loadOverlay() {
@@ -154,6 +191,7 @@ class ImageViewModel(
   fun onCancel() {
     job?.cancel()
     overlayJob?.cancel()
+    pictureJob?.cancel()
     _events.trySend(ImageEvent.Close)
   }
 

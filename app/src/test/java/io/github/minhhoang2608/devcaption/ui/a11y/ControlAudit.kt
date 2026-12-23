@@ -71,7 +71,10 @@ internal fun ComposeTestRule.checkControl(matcher: SemanticsMatcher, name: Strin
   )
   // Compose extends a small target to 48dp, which only helps while nothing else is there.
   controls()
-    .filter { it.id != node.id && it.top() == node.top() && !it.isIn(node) && !node.isIn(it) }
+    .filter { it.id != node.id && it.top().id == node.top().id }
+    .filter { !it.isIn(node) && !node.isIn(it) }
+    // The dark area behind a bottom sheet fills the window and lies below everything else.
+    .filter { it.size != it.top().size }
     .forEach {
       assertTrue(
         "$name touch target is covered by ${it.describe()}",
@@ -113,8 +116,8 @@ private fun SemanticsNode.withParents() = generateSequence(this) { it.parent }
 
 private fun SemanticsNode.isIn(other: SemanticsNode) = withParents().any { it.id == other.id }
 
-/** Id of the window's root node. A dialog or menu is its own window. */
-private fun SemanticsNode.top() = withParents().last().id
+/** The window's root node. A dialog, menu or sheet is its own window. */
+private fun SemanticsNode.top() = withParents().last()
 
 private fun SemanticsNode.labels(): List<String> =
   config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +

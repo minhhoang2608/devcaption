@@ -19,15 +19,15 @@ class TranslateScreenPaddingTest {
   @get:Rule val rule = createComposeRule()
 
   @Test
-  fun content_hasDesignHorizontalPadding_14dp() {
+  fun content_hasDesignHorizontalPadding_16dp() {
     rule.setContent {
       DevCaptionTheme {
         TranslateScreen(TranslateUiState(), SnackbarHostState(), {}, {}, {}, {}, {}, {}, {})
       }
     }
     val screen = rule.onNodeWithTag("screen_translate").getUnclippedBoundsInRoot()
-    val input = rule.onNodeWithTag("translate_input").getUnclippedBoundsInRoot()
-    assertEquals(14.dp, input.left - screen.left)
-    assertEquals(14.dp, screen.right - input.right)
+    val card = rule.onNodeWithTag("translate_input_card").getUnclippedBoundsInRoot()
+    assertEquals(16.dp, card.left - screen.left)
+    assertEquals(16.dp, screen.right - card.right)
   }
 }

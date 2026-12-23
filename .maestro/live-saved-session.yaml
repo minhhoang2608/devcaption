@@ -1,0 +1,77 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# The "Đã lưu phiên" sheet after stopping: go on with the session, name it, open its transcript.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_live"
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible:
+      id: "live_saved_sheet"
+    timeout: 10000
+- assertVisible: "Đã lưu phiên"
+- assertVisible:
+    id: "live_saved_info"
+    text: "Phiên .* · [0-9]+ phút · [12] người nói"
+# Nghe tiếp goes on with the same session.
+- tapOn:
+    id: "live_saved_continue"
+- assertVisible: "Dừng nghe"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible:
+      id: "live_saved_sheet"
+    timeout: 10000
+- tapOn:
+    id: "live_saved_name"
+- inputText: "Demo sheet"
+# Enter runs the field's Done action: it saves the name and closes the keyboard.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "live_saved_info"
+      text: "Demo sheet · .*"
+    timeout: 5000
+- tapOn:
+    id: "live_saved_open"
+- extendedWaitUntil:
+    visible:
+      id: "screen_transcript"
+    timeout: 10000
+- assertVisible: "Can we move the release to Thursday?"
+- tapOn:
+    id: "action_back"
+- assertVisible: "Bắt đầu nghe"
+- assertNotVisible:
+    id: "live_saved_sheet"
+# One new row (row 1 is seeded), with the new name.
+- tapOn:
+    id: "tab_history"
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible:
+      id: "session_title_2"
+      text: "Demo sheet"
+    timeout: 10000
+- assertNotVisible:
+    id: "session_item_3"

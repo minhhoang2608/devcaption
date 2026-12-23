@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import io.github.minhhoang2608.devcaption.ui.processtext.ProcessTextActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -14,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -75,6 +77,19 @@ class MainActivityShareTest {
     val intent = Intent(app, MainActivity::class.java).putExtra(MainActivity.E2E_SHARE_TEXT, "x")
     Robolectric.buildActivity(MainActivity::class.java, intent).create()
     assertNull(bus.pending.value)
+  }
+
+  @Test
+  fun e2eSelectionOpensThePanel_onlyInE2e() {
+    val intent = Intent(app, MainActivity::class.java).putExtra(MainActivity.E2E_PROCESS_TEXT, "x")
+    val normal = Robolectric.buildActivity(MainActivity::class.java, intent).create().get()
+    assertNull(shadowOf(normal).nextStartedActivity)
+
+    app.container = AppContainer(app, isE2E = true)
+    val e2e = Robolectric.buildActivity(MainActivity::class.java, intent).create().get()
+    val started = shadowOf(e2e).nextStartedActivity
+    assertEquals(ProcessTextActivity::class.java.name, started.component?.className)
+    assertEquals("x", started.getStringExtra(Intent.EXTRA_PROCESS_TEXT))
   }
 
   @Test

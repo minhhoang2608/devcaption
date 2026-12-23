@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -16,6 +17,8 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.domain.ModelListKind
+import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.nav.TopLevelTab
 import org.junit.Assert.assertEquals
@@ -38,56 +41,84 @@ class TouchTargetAndLabelsTest {
 
   private val context = ApplicationProvider.getApplicationContext<Context>()
 
-  private fun assertIconLabel(tag: String, @StringRes label: Int) {
-    rule.onNodeWithTag(tag).assertContentDescriptionEquals(context.getString(label))
+  private fun string(@StringRes id: Int, vararg args: Any) = context.getString(id, *args)
+
+  private fun assertIconLabel(tag: String, label: String) {
+    rule.onNodeWithTag(tag).assertContentDescriptionEquals(label)
   }
 
-  private fun audit(vararg icons: Pair<String, Int>, screen: @Composable () -> Unit) {
+  private fun audit(vararg icons: Pair<String, String>, screen: @Composable () -> Unit) {
     rule.showAt(1f, screen)
     icons.forEach { (tag, label) -> assertIconLabel(tag, label) }
     rule.auditControls()
   }
 
-  @Test fun translate() = audit("translate_swap" to R.string.translate_swap) { BusyTranslate() }
+  @Test
+  fun translate() =
+    audit(
+      "translate_swap" to string(R.string.translate_swap),
+      "translate_clear" to string(R.string.translate_clear),
+      "translate_paste" to string(R.string.translate_paste),
+      "translate_take_photo" to string(R.string.translate_take_photo),
+      "translate_pick_image" to string(R.string.translate_pick_image),
+      "translate_favorite" to string(R.string.history_favorite),
+      "translate_share" to string(R.string.translate_share),
+    ) {
+      BusyTranslate()
+    }
 
-  @Test fun live() = audit { BusyLive() }
+  @Test fun translateEmpty() = audit { EmptyTranslate() }
+
+  @Test fun liveIdle() = audit { BusyLiveIdle() }
+
+  @Test fun live() = audit("live_start_stop" to string(R.string.live_stop)) { BusyLive() }
 
   @Test
   fun historyTranslations() =
-    audit(
-      "history_star_1" to R.string.history_favorite,
-      "history_delete_1" to R.string.history_delete,
-    ) {
-      BusyHistory()
-    }
+    audit("history_star_1" to string(R.string.history_favorite)) { BusyHistory() }
 
   @Test
-  fun historySessions() = audit("session_rename_1" to R.string.session_rename) { BusySessions() }
+  fun historySessions() =
+    audit("session_rename_1" to string(R.string.session_rename)) { BusySessions() }
 
   @Test
   fun transcript() =
     audit(
-      "action_back" to R.string.action_back,
-      "transcript_export" to R.string.transcript_export,
+      "action_back" to string(R.string.action_back),
+      "transcript_export" to string(R.string.transcript_export),
     ) {
       BusyTranscript()
     }
 
-  @Test fun glossary() = audit("glossary_delete_1" to R.string.glossary_delete) { BusyGlossary() }
+  @Test
+  fun glossary() = audit("glossary_delete_1" to string(R.string.glossary_delete)) { BusyGlossary() }
 
   @Test
-  fun settings() =
-    audit(
-      "pref_model_up_1" to R.string.pref_move_up,
-      "pref_model_down_1" to R.string.pref_move_down,
-      "pref_model_remove_1" to R.string.pref_model_remove,
-      "pref_catalog_add_0" to R.string.pref_model_add,
-      "pref_vision_up_1" to R.string.pref_move_up,
-      "pref_vision_remove_1" to R.string.pref_model_remove,
-      "pref_vision_catalog_add_0" to R.string.pref_model_add,
-    ) {
-      BusySettings()
+  fun settings() {
+    rule.showAt(1f) { BusySettings() }
+    rule.openSettingsEditors()
+    rule.auditControls()
+  }
+
+  @Test fun settingsKeySheet() = audit { BusyKeySheet() }
+
+  @Test
+  fun settingsModels() =
+    audit("pref_model_menu_1" to string(R.string.settings_model_menu, "b/two:free")) {
+      BusyModels(ModelListKind.TRANSLATE)
     }
+
+  @Test
+  fun settingsVisionModels() =
+    audit("pref_vision_model_menu_1" to string(R.string.settings_model_menu, "v/two:free")) {
+      BusyModels(ModelListKind.VISION)
+    }
+
+  @Test fun settingsModelSheet() = audit { BusyModelSheet() }
+
+  @Test fun settingsPack_downloaded() = audit { BusyPack(PackState.Downloaded) }
+
+  @Test fun settingsPack_notDownloaded() = audit { BusyPack(PackState.NotDownloaded) }
 
   @Test fun shell() = auditShell(1f)
 
@@ -103,13 +134,17 @@ class TouchTargetAndLabelsTest {
         settingsContent = { _ -> Box(Modifier.fillMaxSize().testTag("screen_settings")) },
       )
     }
-    assertIconLabel("action_settings", R.string.action_settings)
+    assertIconLabel("action_settings", string(R.string.action_settings))
+    // The key gate reads the keys and the offline settings before it shows the guide.
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("screen_no_key").fetchSemanticsNodes().isNotEmpty()
+    }
     val expected =
       TopLevelTab.entries.map { it.testTag } + "action_settings" + "no_key_open_settings"
     assertEquals(emptySet<String>(), expected.toSet() - rule.auditControls())
 
     rule.onNodeWithTag("action_settings").performClick()
-    assertIconLabel("action_back", R.string.action_back)
+    assertIconLabel("action_back", string(R.string.action_back))
     rule.auditControls()
   }
 }

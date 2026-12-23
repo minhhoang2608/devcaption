@@ -1,0 +1,97 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Each tab keeps its text when another tab is opened, and a sub-screen goes back to the tab it came from.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+# Backstop only (state is reset in subflows/reset-state.yaml): the new process can be killed right after
+# the reset by the removal of the old task, so the app never draws a frame.
+- runFlow:
+    when:
+      notVisible:
+        id: "screen_translate"
+    commands:
+      - stopApp
+      - launchApp:
+          arguments:
+            e2e_prefill_keys: "true"
+      - extendedWaitUntil:
+          visible:
+            id: "screen_translate"
+          timeout: 20000
+- tapOn:
+    id: "translate_input"
+- inputText: "Keep this text"
+- hideKeyboard
+- tapOn:
+    id: "tab_history"
+- extendedWaitUntil:
+    visible:
+      id: "screen_history"
+    timeout: 10000
+- tapOn:
+    id: "history_search"
+- inputText: "keep query"
+- hideKeyboard
+- tapOn:
+    id: "tab_glossary"
+- assertVisible:
+    id: "screen_glossary"
+- tapOn:
+    id: "tab_translate"
+- assertVisible:
+    id: "translate_input"
+    text: "Keep this text"
+- tapOn:
+    id: "tab_history"
+- assertVisible:
+    id: "history_search"
+    text: "keep query"
+# Cài đặt has a back button and no tab bar, and goes back to Lịch sử.
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+- assertVisible:
+    id: "action_back"
+- assertNotVisible:
+    id: "tab_history"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "screen_history"
+- assertVisible:
+    id: "tab_history"
+- assertNotVisible:
+    id: "action_back"
+- assertVisible:
+    id: "history_search"
+    text: "keep query"
+# The same for a transcript.
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible:
+      id: "session_item_1"
+    timeout: 10000
+- tapOn:
+    id: "session_item_1"
+- assertVisible:
+    id: "screen_transcript"
+- assertVisible:
+    id: "action_back"
+- assertNotVisible:
+    id: "tab_history"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "screen_history"
+- assertVisible:
+    id: "tab_history"
+- assertVisible:
+    id: "session_item_1"

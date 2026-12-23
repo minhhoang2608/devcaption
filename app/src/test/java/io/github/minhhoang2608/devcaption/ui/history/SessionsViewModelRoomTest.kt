@@ -9,6 +9,9 @@ import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.seed
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
+import java.time.Clock
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -27,7 +30,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The E2E flow `live-session-history` renames session 2 and relaunches the app on the same database
- * file. This test does the same through [SessionsViewModel] on a real Room database.
+ * file. This test does the same through [TranscriptViewModel] and [SessionsViewModel] on a real
+ * Room database.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -50,7 +54,8 @@ class SessionsViewModelRoomTest {
 
   /** The store is cleared before its database closes, so no query outlives it. */
   private fun viewModel(store: ViewModelStore, repo: SessionRepository): SessionsViewModel =
-    ViewModelProvider(store, SessionsViewModel.factory(repo))[SessionsViewModel::class.java]
+    ViewModelProvider(store, SessionsViewModel.factory(repo, Clock.systemUTC()))[
+      SessionsViewModel::class.java]
 
   @Test
   fun renamePersistsInRoomAcrossRelaunch() = runBlocking {
@@ -64,7 +69,17 @@ class SessionsViewModelRoomTest {
         repo.renameSession(id, "Phiên 11/12/2026 06:57")
         repo.finishSession(id, 30)
         val vm = viewModel(firstStore, repo)
-        vm.onRename(id, "  Demo E2E ")
+        ViewModelProvider(
+            firstStore,
+            TranscriptViewModel.factory(
+              id,
+              repo,
+              SpeakerLabels("Người %d"),
+              "Tôi",
+              DateTimeFormatter.ISO_INSTANT,
+            ),
+          )[TranscriptViewModel::class.java]
+          .rename("  Demo E2E ")
         val shown =
           withTimeout(5_000) {
             vm.state.first { s -> s.sessions.any { it.id == id && it.title == "Demo E2E" } }

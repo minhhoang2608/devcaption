@@ -10,7 +10,9 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "live_start_stop"
 - extendedWaitUntil:
-    visible: "Can we move the release"
+    visible:
+      id: "caption_interim"
+      text: "Can we move the release"
     timeout: 20000
 - extendedWaitUntil:
     visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
@@ -18,6 +20,8 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible:
     text: "Can we move the release to Thursday?"
     below: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+- assertVisible:
+    id: "caption_newest"
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml

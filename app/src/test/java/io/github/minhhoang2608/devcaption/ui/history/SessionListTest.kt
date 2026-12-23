@@ -1,198 +1,143 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
+import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w400dp-h800dp")
+// Legacy graphics can't tell whether a tap is inside a row with uneven corners.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SessionListTest {
   @get:Rule val rule = createComposeRule()
 
   private val calls = mutableListOf<String>()
-  private val summary =
-    SessionSummary(1, "Sprint planning", FakeSessionRepository.FIXTURE_START_MILLIS, 1500, 1, 1)
+  private val now = millis("2026-12-23T12:00:00")
+  private val today =
+    SessionSummary(4, "Retro", millis("2026-12-23T08:15:00"), 59, 0, 0, speakerCount = 1)
+  private val review =
+    SessionSummary(3, "Sprint review API", millis("2026-12-22T14:00:00"), 47 * 60, 212, 9, 3)
+  private val daily = SessionSummary(2, "Họp triển khai", millis("2026-12-21T09:30:00"), 990, 74, 0)
+  private val old = SessionSummary(1, "Kick-off", millis("2025-11-02T16:05:00"), 3_600, 5, 31)
+  private val all = listOf(today, review, daily, old)
 
-  private fun show() =
+  /** [local] is a time in Viet Nam. */
+  private fun millis(local: String) = Instant.parse(local + "Z").toEpochMilli() - 7 * 3_600_000L
+
+  private fun show(state: SessionsUiState = SessionsUiState("", all, now), fontScale: Float = 1f) =
     rule.setContent {
-      DevCaptionTheme {
-        SessionList(
-          state = SessionsUiState(sessions = listOf(summary)),
-          onQueryChange = { calls += "q:$it" },
-          onRename = { id, t -> calls += "rename:$id:$t" },
-          onOpen = { calls += "open:$it" },
-          zone = ZoneId.of("Asia/Ho_Chi_Minh"),
-        )
+      CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+        DevCaptionTheme(darkTheme = false) {
+          SessionList(
+            state = state,
+            onQueryChange = { calls += "q:$it" },
+            onOpen = { calls += "open:$it" },
+            zone = ZoneId.of("Asia/Ho_Chi_Minh"),
+          )
+        }
       }
     }
 
-  @Test
-  fun rendersFixtureCard() {
-    show()
-    rule.onNodeWithText("Sprint planning").assertIsDisplayed()
-    rule.onNodeWithText("09:00", substring = true).assertIsDisplayed()
-    rule.onNodeWithText("25 phút", substring = true).assertIsDisplayed()
-    rule.onNodeWithText("LLM 1 · offline 1").assertIsDisplayed()
-  }
+  private fun unmerged(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
+
+  private fun bounds(tag: String) = unmerged(tag).getUnclippedBoundsInRoot()
 
   @Test
-  fun renameDialogCallsBack() {
+  fun eachRowShowsNameTimeDurationAndCounts() {
     show()
-    rule.onNodeWithTag("session_rename_1").performClick()
-    rule.onNodeWithTag("session_rename_field").performTextClearance()
-    rule.onNodeWithTag("session_rename_field").performTextInput("Retro")
-    rule.onNodeWithTag("session_rename_save").performClick()
-    assertEquals(listOf("rename:1:Retro"), calls)
-  }
-
-  @Test
-  fun renameFieldExportsResourceId() {
-    show()
-    rule.onNodeWithTag("session_rename_1").performClick()
-    rule
-      .onNodeWithTag("session_rename_field", useUnmergedTree = true)
-      .assert(
-        hasAnyAncestor(
-          SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
-        ) or SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
+    rule.onNodeWithText("Tìm, gõ không dấu cũng được").assertIsDisplayed()
+    val expected =
+      mapOf(
+        4 to listOf("Retro", "Hôm nay, 08:15 · 0 phút", "LLM 0 · offline 0"),
+        3 to listOf("Sprint review API", "Hôm qua, 14:00 · 47 phút", "LLM 212 · offline 9"),
+        2 to listOf("Họp triển khai", "21/12, 09:30 · 16 phút", "LLM 74 · offline 0"),
+        1 to listOf("Kick-off", "02/11/2025, 16:05 · 60 phút", "LLM 5 · offline 31"),
       )
-    rule
-      .onNodeWithTag("session_rename_save", useUnmergedTree = true)
-      .assert(
-        hasAnyAncestor(
-          SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
-        ) or SemanticsMatcher.expectValue(SemanticsPropertiesAndroid.TestTagsAsResourceId, true)
-      )
-  }
-
-  @Test
-  fun tapCardOpensTranscript() {
-    show()
-    rule.onNodeWithTag("session_item_1").performClick()
-    assertEquals(listOf("open:1"), calls)
-  }
-
-  @Test
-  fun saveClosesDialogAndCardShowsNewTitle() {
-    val list = mutableStateOf(listOf(summary))
-    rule.setContent {
-      DevCaptionTheme {
-        SessionList(
-          state = SessionsUiState(sessions = list.value),
-          onQueryChange = {},
-          onRename = { id, t ->
-            list.value = list.value.map { if (it.id == id) it.copy(title = t) else it }
-          },
-          onOpen = {},
-          zone = ZoneId.of("Asia/Ho_Chi_Minh"),
-        )
-      }
+    expected.forEach { (id, texts) ->
+      val (title, time, counts) = texts
+      unmerged("session_title_$id").assertIsDisplayed().assertTextEquals(title)
+      unmerged("session_time_$id").assertIsDisplayed().assertTextEquals(time)
+      unmerged("session_counts_$id").assertIsDisplayed().assertTextEquals(counts)
+      // TalkBack reads the row as one item.
+      rule.onNodeWithTag("session_item_$id").assertTextContains(title).assertTextContains(counts)
     }
-    rule.onNodeWithTag("session_rename_1").performClick()
-    rule.onNodeWithTag("session_rename_field").performTextClearance()
-    rule.onNodeWithTag("session_rename_field").performTextInput("Demo E2E")
-    rule.onNodeWithTag("session_rename_save").performClick()
-    rule.onNodeWithTag("session_rename_field").assertDoesNotExist()
-    rule.onNodeWithTag("session_item_1").assertTextContains("Demo E2E", substring = true)
   }
 
   @Test
-  fun renamedTitleOnUnmergedTitleNode() {
-    val list = mutableStateOf(listOf(summary))
-    rule.setContent {
-      DevCaptionTheme {
-        SessionList(
-          state = SessionsUiState(sessions = list.value),
-          onQueryChange = {},
-          onRename = { id, t ->
-            list.value = list.value.map { if (it.id == id) it.copy(title = t) else it }
-          },
-          onOpen = {},
-          zone = ZoneId.of("Asia/Ho_Chi_Minh"),
-        )
-      }
-    }
-    rule
-      .onNodeWithTag("session_title_1", useUnmergedTree = true)
-      .assertTextEquals("Sprint planning")
-    rule.onNodeWithTag("session_rename_1").performClick()
-    rule.onNodeWithTag("session_rename_field").performTextClearance()
-    rule.onNodeWithTag("session_rename_field").performTextInput("Demo E2E")
-    rule.onNodeWithTag("session_rename_save").performClick()
-    rule.onNodeWithTag("session_title_1", useUnmergedTree = true).assertTextEquals("Demo E2E")
-  }
-
-  @Test
-  fun renameFieldOpensFocusedWithTitleSelected() {
+  fun tapOnAnyRow_opensItsTranscript_andTypingSearches() {
     show()
-    rule.onNodeWithTag("session_rename_1").performClick()
-    rule.waitForIdle()
-    rule
-      .onNodeWithTag("session_rename_field")
-      .assertIsFocused()
-      .assert(
-        SemanticsMatcher.expectValue(
-          SemanticsProperties.TextSelectionRange,
-          TextRange(0, "Sprint planning".length),
-        )
-      )
+    for (id in listOf(4, 3, 1)) rule.onNodeWithTag("session_item_$id").performClick()
+    rule.onNodeWithTag("sessions_search").performTextInput("x")
+    assertEquals(listOf("open:4", "open:3", "open:1", "q:x"), calls)
   }
 
   @Test
-  fun imeDoneSavesRename() {
-    show()
-    rule.onNodeWithTag("session_rename_1").performClick()
-    rule.onNodeWithTag("session_rename_field").performTextClearance()
-    rule.onNodeWithTag("session_rename_field").performTextInput("Demo E2E")
-    rule.onNodeWithTag("session_rename_field").performImeAction()
-    assertEquals(listOf("rename:1:Demo E2E"), calls)
-    rule.onNodeWithTag("session_rename_field").assertDoesNotExist()
-  }
-
-  @Test
-  fun sessions_areFlatRowsWithOneDpDividerAnd14dpInset() {
+  fun rowsAreOneCardWith16dpInset_andADividerOnlyBetweenThem() {
     show()
     val root = rule.onRoot().getUnclippedBoundsInRoot()
-    val search = rule.onNodeWithTag("sessions_search").getUnclippedBoundsInRoot()
-    assertEquals(14.dp, search.left - root.left)
-    assertEquals(12.dp, search.top - root.top)
-    val row = rule.onNodeWithTag("session_item_1").getUnclippedBoundsInRoot()
-    assertEquals(root.left, row.left)
-    assertEquals(root.right, row.right)
-    val divider = rule.onNodeWithTag("session_divider_1", useUnmergedTree = true)
-    divider.assertHeightIsEqualTo(1.dp)
-    val d = divider.getUnclippedBoundsInRoot()
-    assertEquals(row.bottom, d.top)
-    assertEquals(14.dp, d.left - root.left)
-    assertEquals(14.dp, root.right - d.right)
+    for (tag in listOf("sessions_search", "session_item_4", "session_divider_3")) {
+      assertEquals(tag, 16.dp, bounds(tag).left - root.left)
+      assertEquals(tag, 16.dp, root.right - bounds(tag).right)
+    }
+    assertEquals(12.dp, bounds("sessions_search").top - root.top)
+    assertEquals(12.dp, bounds("session_item_4").top - bounds("sessions_search").bottom)
+    unmerged("session_divider_4").assertDoesNotExist()
+    unmerged("session_divider_3").assertHeightIsEqualTo(1.dp)
+    assertEquals(bounds("session_item_4").bottom, bounds("session_divider_3").top)
+  }
+
+  @Test
+  fun searchWithoutDiacritics_highlightsTheMatchInTheName() {
+    show(SessionsUiState("trien khai", listOf(daily), now))
+    val text =
+      unmerged("session_title_2").fetchSemanticsNode().config[SemanticsProperties.Text].single()
+    val span = text.spanStyles.single()
+    assertEquals("triển khai", text.text.substring(span.start, span.end))
+    assertEquals(lightDevCaptionScheme().primaryContainer, span.item.background)
+  }
+
+  @Test
+  fun doubleFontSize_cutsNoText() {
+    show(SessionsUiState("", listOf(review), now), fontScale = 2f)
+    rule.onNodeWithTag("session_item_3").assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+    for (tag in listOf("session_title_3", "session_time_3", "session_counts_3")) {
+      val out = mutableListOf<TextLayoutResult>()
+      val node = unmerged(tag).fetchSemanticsNode()
+      node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
+      val paragraph = out.single().multiParagraph
+      assertFalse("$tag loses lines", paragraph.didExceedMaxLines)
+      assertTrue("$tag height", paragraph.height <= node.size.height + 1f)
+      assertTrue("$tag longest word", paragraph.minIntrinsicWidth <= node.size.width + 1f)
+    }
   }
 }

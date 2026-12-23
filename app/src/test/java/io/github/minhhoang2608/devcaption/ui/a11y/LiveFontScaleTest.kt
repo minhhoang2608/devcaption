@@ -34,8 +34,16 @@ class LiveFontScaleTest {
   }
 
   @Test
-  fun listening_stopAndSelfSpeakingButtons() {
-    assertTrue("live_start_stop" in audit(LiveUiState(listen = ListenState.Listening)))
+  fun idle_rowsToFixAndLatestSession() {
+    rule.showAt(2f) { BusyLiveIdle() }
+    val expected = listOf("live_start_stop", "live_ready_mic", "live_ready_speech", "live_continue")
+    assertTrue(rule.auditControls().containsAll(expected))
+  }
+
+  @Test
+  fun listening_controlBar() {
+    val audited = audit(LiveUiState(listen = ListenState.Listening))
+    assertTrue(audited.containsAll(listOf("live_start_stop", "live_text_size")))
     // Press and hold, so it has no click action and the sweep does not see it.
     rule.checkControl(hasTestTag("live_self_speaking"), "live_self_speaking")
   }

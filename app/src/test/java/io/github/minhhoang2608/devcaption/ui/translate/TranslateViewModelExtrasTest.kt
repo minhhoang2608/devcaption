@@ -120,6 +120,25 @@ class TranslateViewModelExtrasTest {
   }
 
   @Test
+  fun savedItemFromHistoryReplacesTheScreenWithoutEngine() {
+    val bus = IncomingTextBus()
+    val vm = TranslateViewModel(engine, usage, {}, clock, settings, bus, FakeHistoryRepository())
+    dispatcher.scheduler.advanceUntilIdle()
+    vm.onInputChange("typed before")
+    bus.publishSaved(item(7, 10, "ML Kit · offline").copy(direction = Direction.VI_EN))
+    dispatcher.scheduler.advanceUntilIdle()
+    val s = vm.state.value
+    assertEquals("src7", s.input)
+    assertEquals("res7", s.result)
+    assertEquals(Direction.VI_EN, s.direction)
+    assertEquals(TranslationSource.MLKIT, s.source)
+    assertEquals(7L, s.historyId)
+    assertFalse(s.loading)
+    assertEquals(0, engine.calls)
+    assertNull(bus.pending.value)
+  }
+
+  @Test
   fun openRecentUnknownIdIsNoop() {
     val vm = vm(FakeHistoryRepository(listOf(item(1, 10))))
     vm.openRecent(99)
@@ -137,6 +156,63 @@ class TranslateViewModelExtrasTest {
     vm.toggleFavourite()
     dispatcher.scheduler.advanceUntilIdle()
     assertTrue(repo.observe("", true).first().isEmpty())
+  }
+
+  @Test
+  fun clearGoesBackToTheEmptyScreen() {
+    val vm = vm(FakeHistoryRepository(listOf(item(1, 10))))
+    vm.openRecent(1)
+    vm.onClear()
+    val s = vm.state.value
+    assertEquals("", s.input)
+    assertEquals("", s.result)
+    assertNull(s.source)
+    assertNull(s.historyId)
+    assertTrue(s.showRecent)
+  }
+
+  @Test
+  fun clearDropsARunningTranslation() {
+    val vm = vm()
+    vm.onInputChange("The deployment failed on staging.")
+    vm.onTranslate()
+    vm.onClear()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertFalse(vm.state.value.loading)
+    assertEquals("", vm.state.value.result)
+  }
+
+  @Test
+  fun swapWithoutResultKeepsTheTypedText() {
+    val vm = vm()
+    vm.onInputChange("keep me")
+    vm.onSwap()
+    assertEquals("keep me", vm.state.value.input)
+    assertEquals("", vm.state.value.result)
+    assertEquals(Direction.VI_EN, vm.state.value.direction)
+  }
+
+  @Test
+  fun offlineResultWithNoCallsLeft_saysTheLimitIsReached() {
+    engine.fake.source = TranslationSource.MLKIT
+    val vm = vm()
+    vm.onInputChange("hello")
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertNull(vm.state.value.bar)
+
+    usage.dailyCap = 0
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(TranslateErrorKind.RATE_LIMITED, vm.state.value.bar)
+    vm.onErrorDismiss()
+    assertNull(vm.state.value.bar)
+
+    // ML Kit picked on purpose is not a fallback.
+    vm.setPreferredEngine(TextEngine.MLKIT)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertNull(vm.state.value.bar)
   }
 
   @Test
@@ -159,6 +235,34 @@ class TranslateViewModelExtrasTest {
   }
 
   private fun runTestFirst() = kotlinx.coroutines.runBlocking { settings.settings.first() }
+
+  @Test
+  fun engineSheetOpened_readsTheCallsAgain() = runTest {
+    val vm = vm()
+    assertEquals(1000, vm.state.value.usageRemaining)
+    // A live caption used one call in the meantime.
+    usage.record(clock.instant())
+    vm.onEngineSheetOpened()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(999, vm.state.value.usageRemaining)
+  }
+
+  @Test
+  fun pickAfterAResult_showsInTheChip_untilTheNextResult() {
+    val vm = vm()
+    vm.onInputChange("hello")
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(TranslationSource.OPENROUTER, vm.state.value.chipSource)
+    vm.onTextEngineChange(TextEngine.MLKIT)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(TranslationSource.MLKIT, vm.state.value.chipSource)
+    assertEquals(TranslationSource.OPENROUTER, vm.state.value.source)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    // This fake ignores the pick: the chip follows the real source again.
+    assertEquals(TranslationSource.OPENROUTER, vm.state.value.chipSource)
+  }
 
   @Test
   fun setPreferredEngineIgnoredWhenOfflineOnly() {
