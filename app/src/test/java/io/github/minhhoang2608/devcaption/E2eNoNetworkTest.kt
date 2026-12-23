@@ -55,6 +55,8 @@ class E2eNoNetworkTest {
         c.keyStore,
         c.settingsRepository,
         c.keyChecker,
+        c.keyCheckHistory,
+        c.appVersionInfo,
         c.modelCatalog,
         c.offlinePackManager,
         c.speechEngineFactory(),

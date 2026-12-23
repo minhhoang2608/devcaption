@@ -8,9 +8,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.domain.AddResult
 import io.github.minhhoang2608.devcaption.domain.AppSettings
+import io.github.minhhoang2608.devcaption.domain.KeyCheckHistory
 import io.github.minhhoang2608.devcaption.domain.KeyCheckResult
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStatus
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
@@ -20,12 +22,14 @@ import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
+import io.github.minhhoang2608.devcaption.domain.keyStatus
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -47,11 +51,13 @@ data class KeySectionState(
   val masked: String? = null,
   val checking: Boolean = false,
   val result: CheckUi? = null,
+  /** Label of the last check, from storage; null until it is loaded. */
+  val status: KeyStatus? = null,
 ) {
   /** Never prints the text the user is typing. */
   override fun toString(): String =
     "KeySectionState(input=<${input.length} chars>, masked=$masked, checking=$checking, " +
-      "result=$result)"
+      "result=$result, status=$status)"
 }
 
 enum class ModelAddError {
@@ -120,6 +126,7 @@ fun formatDailyCap(cap: Int): String =
 class SettingsViewModel(
   private val keyStore: KeyStore,
   private val keyChecker: KeyChecker,
+  private val keyCheckHistory: KeyCheckHistory,
   private val settingsRepository: SettingsRepository,
   private val modelCatalog: ModelCatalog,
   private val modelListManager: ModelListManager,
@@ -136,35 +143,11 @@ class SettingsViewModel(
   private var cachedModels: List<String> = emptyList()
   private var cachedVisionModels: List<String> = emptyList()
 
+  /** Counts the saves of each key, so a slow check of a replaced key is dropped. */
+  private val keyGenerations = mutableMapOf<KeyService, Int>()
+
+  /** Reads local storage only: opening Cài đặt must not need the network. */
   init {
-    viewModelScope.launch(dispatcher) {
-      cachedModels =
-        try {
-          modelCatalog.freeModels()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          emptyList()
-        }
-      cachedVisionModels =
-        try {
-          modelCatalog.freeVisionModels()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          emptyList()
-        }
-      _state.update { it.copy(prefs = it.prefs.withCatalog()) }
-    }
-    viewModelScope.launch(dispatcher) {
-      try {
-        modelListManager.refreshAvailability()
-      } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        // Offline or failing lookup: keep the stored availability marks.
-      }
-    }
     viewModelScope.launch(dispatcher) {
       modelAvailability.unavailable.collect { set ->
         _state.update { it.copy(prefs = it.prefs.copy(unavailable = set)) }
@@ -204,10 +187,51 @@ class SettingsViewModel(
     viewModelScope.launch(dispatcher) {
       SETTINGS_KEY_SERVICES.forEach { service ->
         val masked = keyStore.masked(service)
-        update(service) { it.copy(masked = masked) }
+        val status = status(service, masked)
+        update(service) { it.copy(masked = masked, status = status) }
+      }
+      keyCheckHistory.accepted.collect { accepted ->
+        SETTINGS_KEY_SERVICES.forEach { service ->
+          update(service) { it.copy(status = keyStatus(it.masked != null, accepted[service])) }
+        }
       }
     }
   }
+
+  /** Loads the free model lists and flags saved models that are gone. Uses the network. */
+  fun loadCatalog() {
+    viewModelScope.launch(dispatcher) {
+      cachedModels =
+        try {
+          modelCatalog.freeModels()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          emptyList()
+        }
+      cachedVisionModels =
+        try {
+          modelCatalog.freeVisionModels()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          emptyList()
+        }
+      _state.update { it.copy(prefs = it.prefs.withCatalog()) }
+    }
+    viewModelScope.launch(dispatcher) {
+      try {
+        modelListManager.refreshAvailability()
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        // Offline or failing lookup: keep the stored availability marks.
+      }
+    }
+  }
+
+  private suspend fun status(service: KeyService, masked: String?): KeyStatus =
+    keyStatus(masked != null, keyCheckHistory.accepted.first()[service])
 
   fun onInputChange(service: KeyService, text: String) = update(service) { it.copy(input = text) }
 
@@ -216,27 +240,39 @@ class SettingsViewModel(
     if (key.isEmpty()) return
     // Drop the typed key from state right away; only the local copy goes to the store.
     update(service) { it.copy(input = "") }
+    keyGenerations[service] = generation(service) + 1
     viewModelScope.launch(dispatcher) {
+      // First, so a new key never shows the answer given about the old one.
+      keyCheckHistory.clear(service)
       keyStore.save(service, key)
       val masked = keyStore.masked(service)
-      update(service) { it.copy(masked = masked, result = null) }
+      val status = status(service, masked)
+      update(service) { it.copy(masked = masked, result = null, status = status) }
     }
   }
+
+  private fun generation(service: KeyService) = keyGenerations[service] ?: 0
 
   fun onCheck(service: KeyService) {
     val section = _state.value.keys[service] ?: return
     if (section.masked == null || section.checking) return
+    val generation = generation(service)
     update(service) { it.copy(checking = true, result = null) }
     viewModelScope.launch(dispatcher) {
       val result =
         try {
-          keyChecker.check(service).toUi()
+          keyChecker.check(service)
         } catch (e: kotlinx.coroutines.CancellationException) {
           throw e
         } catch (e: Exception) {
-          CheckUi.Other(null, e.javaClass.simpleName)
+          KeyCheckResult.Other(e.javaClass.simpleName)
         }
-      update(service) { it.copy(checking = false, result = result) }
+      if (generation != generation(service)) {
+        update(service) { it.copy(checking = false) }
+        return@launch
+      }
+      keyCheckHistory.record(service, result)
+      update(service) { it.copy(checking = false, result = result.toUi()) }
     }
   }
 
@@ -371,6 +407,7 @@ class SettingsViewModel(
         SettingsViewModel(
           app.container.keyStore,
           app.container.keyChecker,
+          app.container.keyCheckHistory,
           app.container.settingsRepository,
           app.container.modelCatalog,
           app.container.modelListManager,

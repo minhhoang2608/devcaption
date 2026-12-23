@@ -134,6 +134,12 @@
     <string name="pack_download">Tải về (~30 MB, chỉ Wi‑Fi)</string>
     <string name="pack_delete">Xoá</string>
     <string name="key_valid">Hợp lệ</string>
+    <string name="key_status_missing">Chưa có</string>
+    <string name="key_status_invalid">Không hợp lệ</string>
+    <string name="key_status_unchecked">Chưa kiểm tra</string>
+    <string name="model_role_active">Đang dùng</string>
+    <string name="model_role_backup">Dự phòng</string>
+    <string name="settings_version_line" translatable="false">%1$s %2$s (%3$d)</string>
     <string name="key_invalid">API key không hợp lệ</string>
     <string name="key_no_network">Không có mạng</string>
     <string name="key_other_error">Lỗi %1$d: %2$s</string>

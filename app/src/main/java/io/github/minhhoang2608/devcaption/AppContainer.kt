@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption
 
 import android.content.Context
+import io.github.minhhoang2608.devcaption.data.AndroidAppVersionInfo
 import io.github.minhhoang2608.devcaption.data.RealEngines
 import io.github.minhhoang2608.devcaption.data.RealKeyChecker
 import io.github.minhhoang2608.devcaption.data.audio.AndroidMicPermission
@@ -13,6 +14,7 @@ import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
+import io.github.minhhoang2608.devcaption.data.fake.FakeAppVersionInfo
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryFileIo
@@ -20,6 +22,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeImageTranslator
+import io.github.minhhoang2608.devcaption.data.fake.FakeKeyCheckHistory
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
@@ -58,6 +61,7 @@ import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterTranslateEng
 import io.github.minhhoang2608.devcaption.data.openrouter.openRouterClient
 import io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore
 import io.github.minhhoang2608.devcaption.data.secure.AndroidKeystoreCipher
+import io.github.minhhoang2608.devcaption.data.settings.DataStoreKeyCheckHistory
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreModelAvailability
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSeedFlag
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
@@ -66,6 +70,7 @@ import io.github.minhhoang2608.devcaption.data.settings.settingsDataStore
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxKeyChecker
 import io.github.minhhoang2608.devcaption.data.soniox.SonioxSpeechEngine
 import io.github.minhhoang2608.devcaption.data.usage.RoomUsageCounter
+import io.github.minhhoang2608.devcaption.domain.AppVersionInfo
 import io.github.minhhoang2608.devcaption.domain.EngineDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.Engines
 import io.github.minhhoang2608.devcaption.domain.FallbackTranslateEngine
@@ -75,6 +80,7 @@ import io.github.minhhoang2608.devcaption.domain.HistoryRecordingTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.ImageUploadPolicy
 import io.github.minhhoang2608.devcaption.domain.InMemorySpeakerDirectory
+import io.github.minhhoang2608.devcaption.domain.KeyCheckHistory
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
@@ -326,6 +332,16 @@ class AppContainer(
           KeyService.SONIOX to SonioxKeyChecker(httpClient),
         ),
       )
+  }
+
+  /** Last check answer per key: DataStore in normal builds, in memory in E2E. */
+  val keyCheckHistory: KeyCheckHistory by lazy {
+    if (isE2E) FakeKeyCheckHistory() else DataStoreKeyCheckHistory(appContext.settingsDataStore)
+  }
+
+  /** The installed version; a fixed one in E2E. */
+  val appVersionInfo: AppVersionInfo by lazy {
+    if (isE2E) FakeAppVersionInfo() else AndroidAppVersionInfo(appContext)
   }
   val modelCatalog: ModelCatalog by lazy {
     if (isE2E) FakeModelCatalog() else OpenRouterModelCatalog(httpClient)

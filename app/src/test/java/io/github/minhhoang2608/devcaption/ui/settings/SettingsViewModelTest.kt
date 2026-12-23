@@ -1,5 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.settings
 
+import io.github.minhhoang2608.devcaption.data.RealKeyChecker
+import io.github.minhhoang2608.devcaption.data.fake.FakeKeyCheckHistory
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
@@ -7,11 +9,16 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterKeyChecker
+import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
 import io.github.minhhoang2608.devcaption.domain.ImageUploadPolicy
 import io.github.minhhoang2608.devcaption.domain.KeyCheckResult
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStatus
+import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.PackState
+import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
 import kotlinx.coroutines.CompletableDeferred
@@ -26,6 +33,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -39,6 +49,7 @@ class SettingsViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val store = InMemoryKeyStore()
   private val checker = FakeKeyChecker()
+  private val history = FakeKeyCheckHistory()
   private val or = KeyService.OPENROUTER
   private val dg = KeyService.DEEPGRAM
   private val fullKey = "sk-or-v1-xxxxabcd"
@@ -61,6 +72,7 @@ class SettingsViewModelTest {
     SettingsViewModel(
         store,
         kc,
+        history,
         repo,
         FakeModelCatalog(models, visionModels = visionIds),
         FakeModelListManager(repo, availability, known),
@@ -68,7 +80,10 @@ class SettingsViewModelTest {
         pack,
         dispatcher,
       )
-      .also { advanceUntilIdle() }
+      .also {
+        it.loadCatalog()
+        advanceUntilIdle()
+      }
 
   private fun SettingsViewModel.section(s: KeyService) = state.value.keys.getValue(s)
 
@@ -370,6 +385,7 @@ class SettingsViewModelTest {
         SettingsViewModel(
           store,
           checker,
+          history,
           repo,
           object : io.github.minhhoang2608.devcaption.domain.ModelCatalog {
             override suspend fun freeModels(): List<String> = error("offline")
@@ -381,6 +397,7 @@ class SettingsViewModelTest {
           pack,
           dispatcher,
         )
+      vm.loadCatalog()
       advanceUntilIdle()
       assertEquals(
         listOf(repo.settings.first().models.first()),
@@ -481,6 +498,7 @@ class SettingsViewModelTest {
     SettingsViewModel(
         store,
         checker,
+        history,
         repo,
         FakeModelCatalog(models),
         FakeModelListManager(repo, availability, models.toSet()),
@@ -568,6 +586,121 @@ class SettingsViewModelTest {
       advanceUntilIdle()
       assertNull(repo.settings.first().visionBackupModel)
       assertNull(vm.state.value.prefs.visionBackupModel)
+    }
+
+  /** A screen opened on the stored data, without the catalog refresh of the model lists. */
+  private fun TestScope.opened(
+    catalog: ModelCatalog = FakeModelCatalog(models),
+    kc: KeyChecker = checker,
+  ) =
+    SettingsViewModel(
+        store,
+        kc,
+        history,
+        repo,
+        catalog,
+        RealModelListManager(repo, catalog, availability),
+        availability,
+        pack,
+        dispatcher,
+      )
+      .also { advanceUntilIdle() }
+
+  @Test
+  fun keyStatus_missingThenUncheckedThenValid_andSurvivesANewViewModel() =
+    runTest(dispatcher) {
+      val vm = opened()
+      assertEquals(KeyStatus.MISSING, vm.section(or).status)
+      vm.onInputChange(or, fullKey)
+      vm.onSave(or)
+      advanceUntilIdle()
+      assertEquals(KeyStatus.UNCHECKED, vm.section(or).status)
+      vm.onCheck(or)
+      advanceUntilIdle()
+      assertEquals(KeyStatus.VALID, vm.section(or).status)
+      assertEquals(KeyStatus.MISSING, vm.section(dg).status)
+
+      val again = opened()
+      assertEquals(KeyStatus.VALID, again.section(or).status)
+      assertEquals("sk-…abcd", again.section(or).masked)
+      assertEquals(listOf(or), checker.checked)
+    }
+
+  @Test
+  fun keyStatus_rejectedKey_thenNewKeyIsUncheckedAgain() =
+    runTest(dispatcher) {
+      store.save(or, fullKey)
+      checker.result = KeyCheckResult.Invalid
+      val vm = opened()
+      assertEquals(KeyStatus.UNCHECKED, vm.section(or).status)
+      vm.onCheck(or)
+      advanceUntilIdle()
+      assertEquals(KeyStatus.INVALID, vm.section(or).status)
+      vm.onInputChange(or, "sk-or-v1-newkey9999")
+      vm.onSave(or)
+      advanceUntilIdle()
+      assertEquals(KeyStatus.UNCHECKED, vm.section(or).status)
+    }
+
+  @Test
+  fun keyStatus_checkWithoutAnswer_keepsTheLastOne() =
+    runTest(dispatcher) {
+      store.save(or, fullKey)
+      history.record(or, KeyCheckResult.Valid)
+      checker.result = KeyCheckResult.NoNetwork
+      val vm = opened()
+      vm.onCheck(or)
+      advanceUntilIdle()
+      assertEquals(CheckUi.NoNetwork, vm.section(or).result)
+      assertEquals(KeyStatus.VALID, vm.section(or).status)
+    }
+
+  @Test
+  fun keyStatus_answerAboutAReplacedKey_isDropped() =
+    runTest(dispatcher) {
+      store.save(or, fullKey)
+      val gate = CompletableDeferred<KeyCheckResult>()
+      val vm =
+        opened(
+          kc =
+            object : KeyChecker {
+              override suspend fun check(service: KeyService) = gate.await()
+            }
+        )
+      vm.onCheck(or)
+      runCurrent()
+      vm.onInputChange(or, "sk-or-v1-newkey9999")
+      vm.onSave(or)
+      advanceUntilIdle()
+      gate.complete(KeyCheckResult.Valid)
+      advanceUntilIdle()
+      assertEquals(KeyStatus.UNCHECKED, vm.section(or).status)
+      assertNull(vm.section(or).result)
+      assertFalse(vm.section(or).checking)
+    }
+
+  @Test
+  fun openingLoadsStateWithoutAnyHttpCall() =
+    runTest(dispatcher) {
+      val server = MockWebServer()
+      server.enqueue(MockResponse().setBody("""{"data":[]}"""))
+      server.start()
+      try {
+        val client = OkHttpClient()
+        store.save(or, fullKey)
+        history.record(or, KeyCheckResult.Valid)
+        val vm =
+          opened(
+            catalog = OpenRouterModelCatalog(client, server.url("/")),
+            kc = RealKeyChecker(store, mapOf(or to OpenRouterKeyChecker(client, server.url("/")))),
+          )
+        assertEquals(KeyStatus.VALID, vm.section(or).status)
+        assertEquals("sk-…abcd", vm.section(or).masked)
+        assertEquals(repo.settings.first().models, vm.state.value.prefs.selectedModels)
+        assertEquals(0, server.requestCount)
+      } finally {
+        server.shutdown()
+      }
     }
 
   @Test
