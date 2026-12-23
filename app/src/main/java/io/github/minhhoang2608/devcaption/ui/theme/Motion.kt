@@ -23,6 +23,9 @@ object MotionTokens {
   const val SUB_SCREEN_OPEN_MS = 240
   const val SUB_SCREEN_BACK_MS = 180
 
+  /** The ring around the stop button follows the microphone, which reports a level every 100 ms. */
+  const val LEVEL_MS = 100
+
   /** The result card rises and fades in. */
   const val RESULT_MS = 240
 

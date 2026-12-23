@@ -226,7 +226,7 @@ class LiveViewModelTest {
       advanceTimeBy(3100)
       runCurrent()
       assertEquals(ListenState.Listening, vm.state.value.listen)
-      assertEquals("● 00:03", vm.state.value.timerLabel)
+      assertEquals("00:03", vm.state.value.timerLabel)
       vm.onStartStop(true)
       runCurrent()
       assertEquals(ListenState.Idle, vm.state.value.listen)

@@ -84,11 +84,8 @@ data class LiveUiState(
   val keepScreenOn: Boolean
     get() = tabVisible && listen != ListenState.Idle
 
-  val showLevel: Boolean
-    get() = listen != ListenState.Idle
-
   val timerLabel: String
-    get() = (if (listen != ListenState.Idle) "● " else "") + formatElapsed(elapsedSeconds)
+    get() = formatElapsed(elapsedSeconds)
 }
 
 /** Seconds with one decimal and a Vietnamese decimal comma: 1834 ms → "1,8". */
