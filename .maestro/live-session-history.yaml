@@ -1,6 +1,6 @@
 appId: io.github.minhhoang2608.devcaption
 ---
-# A live session is recorded, shows up in Lịch sử > Phiên, can be renamed, and survives a restart.
+# A live session is recorded, shows up in Lịch sử > Phiên họp, can be renamed, and survives a restart.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     permissions:
@@ -35,7 +35,7 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 20000
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml
 - tapOn:
     id: "tab_history"
 - tapOn:

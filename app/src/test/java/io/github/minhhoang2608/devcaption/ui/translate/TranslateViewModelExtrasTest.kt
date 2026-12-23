@@ -120,6 +120,25 @@ class TranslateViewModelExtrasTest {
   }
 
   @Test
+  fun savedItemFromHistoryReplacesTheScreenWithoutEngine() {
+    val bus = IncomingTextBus()
+    val vm = TranslateViewModel(engine, usage, {}, clock, settings, bus, FakeHistoryRepository())
+    dispatcher.scheduler.advanceUntilIdle()
+    vm.onInputChange("typed before")
+    bus.publishSaved(item(7, 10, "ML Kit · offline").copy(direction = Direction.VI_EN))
+    dispatcher.scheduler.advanceUntilIdle()
+    val s = vm.state.value
+    assertEquals("src7", s.input)
+    assertEquals("res7", s.result)
+    assertEquals(Direction.VI_EN, s.direction)
+    assertEquals(TranslationSource.MLKIT, s.source)
+    assertEquals(7L, s.historyId)
+    assertFalse(s.loading)
+    assertEquals(0, engine.calls)
+    assertNull(bus.pending.value)
+  }
+
+  @Test
   fun openRecentUnknownIdIsNoop() {
     val vm = vm(FakeHistoryRepository(listOf(item(1, 10))))
     vm.openRecent(99)

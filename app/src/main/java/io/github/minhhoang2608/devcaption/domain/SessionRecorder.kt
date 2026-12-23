@@ -18,7 +18,10 @@ class SessionRecorder(
   private val speakers: StateFlow<Map<Int, SpeakerInfo>> = MutableStateFlow(emptyMap()),
   private val titleFor: (Long) -> String,
 ) {
-  private var sessionId: Long = 0
+  /** The session that [start] created or [continueSession] took over; 0 before the first one. */
+  var sessionId: Long = 0
+    private set
+
   private var startedAt: Long = 0
 
   // Time recorded by earlier runs of this session, and when the current run began.

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
 import io.github.minhhoang2608.devcaption.domain.Language
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
@@ -50,7 +51,8 @@ class TranslateViewModel(
     incoming?.let { bus ->
       viewModelScope.launch {
         bus.pending.filterNotNull().collect {
-          onIncomingText(it.text, it.autoTranslate, it.preset)
+          if (it.saved != null) showSaved(it.saved)
+          else onIncomingText(it.text, it.autoTranslate, it.preset)
           bus.consume(it.id)
         }
       }
@@ -257,7 +259,10 @@ class TranslateViewModel(
 
   /** Shows a saved recent translation without calling any engine. */
   fun openRecent(id: Long) {
-    val item = _state.value.recent.firstOrNull { it.id == id } ?: return
+    showSaved(_state.value.recent.firstOrNull { it.id == id } ?: return)
+  }
+
+  private fun showSaved(item: HistoryItem) {
     translateJob?.cancel()
     translateJob = null
     _state.update {

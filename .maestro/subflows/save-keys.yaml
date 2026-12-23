@@ -7,21 +7,39 @@ appId: io.github.minhhoang2608.devcaption
     id: "screen_settings"
 - scrollUntilVisible:
     element:
-      id: "key_input_openrouter"
+      id: "key_row_openrouter"
+- tapOn:
+    id: "key_row_openrouter"
 - tapOn:
     id: "key_input_openrouter"
 - inputText: "sk-test-abcd"
 - tapOn:
     id: "key_save_openrouter"
-- assertVisible: "Đã lưu: sk-…abcd"
+# Saving closes the sheet and the keyboard.
+- extendedWaitUntil:
+    notVisible:
+      id: "key_sheet"
+    timeout: 10000
+- assertVisible:
+    id: "key_masked_openrouter"
+    text: "sk-…abcd"
 - scrollUntilVisible:
     element:
-      id: "key_input_deepgram"
+      id: "key_row_deepgram"
+- tapOn:
+    id: "key_row_deepgram"
 - tapOn:
     id: "key_input_deepgram"
 - inputText: "sk-test-abcd"
 - tapOn:
     id: "key_save_deepgram"
-- assertVisible: "Đã lưu: sk-…abcd"
+# Saving closes the sheet and the keyboard.
+- extendedWaitUntil:
+    notVisible:
+      id: "key_sheet"
+    timeout: 10000
+- assertVisible:
+    id: "key_masked_deepgram"
+    text: "sk-…abcd"
 - tapOn:
     id: "action_back"
