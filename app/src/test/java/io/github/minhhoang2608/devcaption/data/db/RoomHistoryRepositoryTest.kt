@@ -63,6 +63,21 @@ class RoomHistoryRepositoryTest {
   }
 
   @Test
+  fun searchFindsWordsNextToUnicodePunctuation() = runBlocking {
+    val ids =
+      listOf("Run “deploy” now", "server—deploy", "…deploy", "then\u00A0deploy").map {
+        repo.add(item(it, "x"))
+      }
+    repo.add(item("nothing here", "y"))
+    val vi = repo.add(item("z", "Chạy “triển khai” ngay"))
+    for (q in listOf("deploy", "de", "ploy")) {
+      assertEquals(q, ids.sorted(), repo.ids(q).sorted())
+    }
+    assertEquals(listOf(vi), repo.ids("trien khai"))
+    assertEquals(listOf(vi), repo.ids("Triển khai"))
+  }
+
+  @Test
   fun searchMatchesSourceOnly() = runBlocking {
     val id = repo.add(item("Rollback the release", "Hoàn tác bản phát hành"))
     assertEquals(listOf(id), repo.ids("rollback"))

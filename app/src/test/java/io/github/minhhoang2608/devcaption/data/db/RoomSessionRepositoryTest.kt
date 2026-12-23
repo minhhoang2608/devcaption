@@ -171,10 +171,25 @@ class RoomSessionRepositoryTest {
   }
 
   @Test
+  fun sessionSearchFindsWordsNextToUnicodePunctuation() = runBlocking {
+    val id = repo.startSession(1)
+    val en = listOf("“deploy”", "server—deploy", "…deploy", "a\u00A0deploy")
+    en.forEachIndexed { i, t ->
+      repo.appendSegment(id, seg(t, if (i == 0) "—triển khai…" else null, startMs = i * 10L))
+    }
+    val other = repo.startSession(2)
+    repo.appendSegment(other, seg("nothing"))
+    assertEquals(listOf(id), repo.sessions("deploy").first().map { it.id })
+    assertEquals(en, repo.searchSegments(id, "deploy").first().map { it.textEn })
+    assertEquals(listOf(en[0]), repo.searchSegments(id, "trien khai").first().map { it.textEn })
+  }
+
+  @Test
   fun searchMatchesFake() = runBlocking {
     seed(repo)
     val fake = FakeSessionRepository()
-    for (q in listOf("rollback", "trien", "deploy", "roll", "x", "friday on", "zzz", "100%")) {
+    for (q in
+      listOf("rollback", "trien", "deploy", "roll", "x", "friday on", "ploy", "zzz", "100%")) {
       assertEquals(
         q,
         fake.sessions(q).first().map { it.title },

@@ -14,10 +14,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * Room-backed sessions. Search folds the query, narrows segment candidates with FTS4 word-prefix
- * matching (every token must start a word) and post-filters with `contains` so results equal
- * [io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository]. Tokens shorter than 2
- * characters (or no token) use a LIKE scan instead. Call counts are recomputed from segment engines
+ * Room-backed sessions. Search folds the query, narrows segment candidates with a LIKE scan over
+ * the folded columns and post-filters with `contains` so results equal
+ * [io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository]. FTS4 is not used because
+ * its tokenizer glues words to Unicode punctuation. Call counts are recomputed from segment engines
  * inside the write transaction.
  */
 class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
@@ -27,9 +27,7 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
   override fun sessions(query: String): Flow<List<SessionSummary>> {
     val q = query.fold()
     if (q.isBlank()) return dao.observeAllSessions().map { rows -> rows.map { it.toSummary() } }
-    val ids =
-      matchingFlow(q) { dao.observeCandidatesMatch(it) }
-        .let { f -> if (f == null) dao.observeCandidatesLike(like(q)) else f }
+    val ids = dao.observeCandidatesLike(like(q))
     return combine(dao.observeAllSessions(), ids) { rows, candidates ->
       val hits =
         candidates
@@ -49,10 +47,7 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
 
   override fun searchSegments(id: Long, query: String): Flow<List<TranscriptSegment>> {
     val q = query.fold()
-    val rows =
-      if (q.isBlank()) dao.observeSegments(id)
-      else
-        matchingFlow(q) { dao.observeSegmentsMatch(id, it) } ?: dao.observeSegmentsLike(id, like(q))
+    val rows = if (q.isBlank()) dao.observeSegments(id) else dao.observeSegmentsLike(id, like(q))
     return rows.map { list ->
       list
         .filter { q.isBlank() || it.textEnFolded.contains(q) || it.textViFolded.contains(q) }
@@ -109,13 +104,6 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
 
   override suspend fun deleteSession(id: Long) = dao.deleteSession(id)
 
-  /** Null when the query cannot use FTS4 (a token shorter than 2 characters, or no token). */
-  private fun <T> matchingFlow(q: String, build: (String) -> Flow<T>): Flow<T>? {
-    val tokens = q.split(NON_TOKEN).filter { it.isNotEmpty() }
-    if (tokens.isEmpty() || tokens.any { it.length < 2 }) return null
-    return build(tokens.joinToString(" ") { "$it*" })
-  }
-
   private fun like(q: String) =
     "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -140,8 +128,4 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
       textVi = textVi,
       engine = engine?.let { CaptionSource.valueOf(it) },
     )
-
-  private companion object {
-    val NON_TOKEN = Regex("[^a-z0-9]+")
-  }
 }

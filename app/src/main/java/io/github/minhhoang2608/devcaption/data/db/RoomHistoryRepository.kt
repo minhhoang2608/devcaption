@@ -8,12 +8,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * Room-backed history. Search folds the query, narrows candidates with FTS4 word-prefix matching
- * (every token must start a word) and post-filters with `contains` so the result equals
- * [io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository]. When a token is shorter
- * than 2 characters or the query has no usable token, a LIKE scan over the folded columns is used
- * instead. Mid-word substrings of longer tokens (e.g. "ploy" in "deploy") are only found through
- * the LIKE path, so FTS results are a subset of the Fake's for such queries.
+ * Room-backed history. Search folds the query, narrows candidates with a LIKE scan over the folded
+ * columns and post-filters with `contains` so the result equals
+ * [io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository]. FTS4 is not used because
+ * its tokenizer glues words to Unicode punctuation such as “ ” … — and no-break spaces.
  */
 class RoomHistoryRepository(private val dao: HistoryDao) : HistoryRepository {
   override suspend fun add(item: HistoryItem): Long = dao.insert(item.toEntity(id = 0))
@@ -36,14 +34,7 @@ class RoomHistoryRepository(private val dao: HistoryDao) : HistoryRepository {
   override fun observe(query: String, favoritesOnly: Boolean): Flow<List<HistoryItem>> {
     val q = query.fold()
     if (q.isBlank()) return dao.observeAll(favoritesOnly).map { rows -> rows.map { it.toItem() } }
-    val tokens = q.split(NON_TOKEN).filter { it.isNotEmpty() }
-    val rows =
-      if (tokens.isEmpty() || tokens.any { it.length < 2 }) {
-        dao.observeLike("%${escapeLike(q)}%", favoritesOnly)
-      } else {
-        dao.observeMatch(tokens.joinToString(" ") { "$it*" }, favoritesOnly)
-      }
-    return rows.map { list ->
+    return dao.observeLike("%${escapeLike(q)}%", favoritesOnly).map { list ->
       list.filter { it.sourceFolded.contains(q) || it.resultFolded.contains(q) }.map { it.toItem() }
     }
   }
@@ -65,8 +56,4 @@ class RoomHistoryRepository(private val dao: HistoryDao) : HistoryRepository {
       favorite = favorite,
       createdAt = createdAt,
     )
-
-  private companion object {
-    val NON_TOKEN = Regex("[^a-z0-9]+")
-  }
 }

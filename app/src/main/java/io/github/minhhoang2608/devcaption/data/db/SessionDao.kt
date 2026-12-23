@@ -16,13 +16,6 @@ abstract class SessionDao {
   @Query("SELECT s.*, $SPEAKER_COUNT FROM session s ORDER BY s.startedAt DESC, s.id DESC")
   abstract fun observeAllSessions(): Flow<List<SessionWithCounts>>
 
-  /** [match] is a ready FTS4 expression over the folded segment columns. */
-  @Query(
-    "SELECT s.* FROM segment s JOIN segment_fts ON s.rowid = segment_fts.rowid " +
-      "WHERE segment_fts MATCH :match"
-  )
-  abstract fun observeCandidatesMatch(match: String): Flow<List<SegmentEntity>>
-
   /** [pattern] is a LIKE pattern with `\` as the escape character. */
   @Query(
     "SELECT * FROM segment WHERE textEnFolded LIKE :pattern ESCAPE '\\' " +
@@ -35,12 +28,6 @@ abstract class SessionDao {
 
   @Query("SELECT * FROM segment WHERE sessionId = :id ORDER BY startMs, id")
   abstract fun observeSegments(id: Long): Flow<List<SegmentEntity>>
-
-  @Query(
-    "SELECT s.* FROM segment s JOIN segment_fts ON s.rowid = segment_fts.rowid " +
-      "WHERE segment_fts MATCH :match AND s.sessionId = :id ORDER BY s.startMs, s.id"
-  )
-  abstract fun observeSegmentsMatch(id: Long, match: String): Flow<List<SegmentEntity>>
 
   @Query(
     "SELECT * FROM segment WHERE sessionId = :id AND (textEnFolded LIKE :pattern ESCAPE '\\' " +
