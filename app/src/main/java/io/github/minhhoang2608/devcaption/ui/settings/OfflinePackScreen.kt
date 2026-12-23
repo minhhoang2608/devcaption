@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.PackState
-import io.github.minhhoang2608.devcaption.ui.components.GradientButton
+import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
@@ -94,7 +94,7 @@ fun OfflinePackScreen(pack: PackState, actions: PrefsActions, modifier: Modifier
           PackState.NotDownloaded,
           PackState.WifiRequired,
           PackState.Failed ->
-            GradientButton(
+            GradientPillButton(
               stringResource(R.string.pack_download),
               onClick = actions.onDownloadPack,
               modifier = Modifier.fillMaxWidth().testTag("pack_download"),
