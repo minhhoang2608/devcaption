@@ -257,6 +257,9 @@ class SettingsViewModel(
 
   fun onInputChange(service: KeyService, text: String) = update(service) { it.copy(input = text) }
 
+  /** Forgets what was typed and the last error, so the sheet of a key opens clean. */
+  fun onKeySheetClosed(service: KeyService) = update(service) { it.copy(input = "", result = null) }
+
   fun onSave(service: KeyService) {
     val key = _state.value.keys[service]?.input?.trim().orEmpty()
     if (key.isEmpty()) return

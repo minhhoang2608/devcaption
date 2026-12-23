@@ -11,13 +11,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -29,7 +26,6 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -39,7 +35,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.nav.SettingsSubScreen
@@ -61,64 +56,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 class SettingsScreenTest {
   @get:Rule val rule = createComposeRule()
-  private val fullKey = "sk-or-v1-xxxxabcd"
   private var state by mutableStateOf(SettingsUiState())
 
-  private fun update(service: KeyService, f: (KeySectionState) -> KeySectionState) {
-    state = state.copy(keys = state.keys + (service to f(state.keys.getValue(service))))
-  }
-
-  private fun show(onSave: (KeyService) -> Unit = {}, onCheck: (KeyService) -> Unit = {}) =
-    rule.setContent {
-      DevCaptionTheme {
-        SettingsScreen(state, { s, t -> update(s) { it.copy(input = t) } }, onSave, onCheck)
-      }
-    }
-
-  @Test
-  fun saveKey_showsMaskedOnly() {
-    show(onSave = { s -> update(s) { it.copy(input = "", masked = maskedOf(fullKey)) } })
-    rule.onNodeWithTag("key_input_openrouter").performScrollTo().performTextInput(fullKey)
-    rule.onNodeWithTag("key_save_openrouter").performClick()
-    rule.onNodeWithTag("key_masked_openrouter").performScrollTo().assertIsDisplayed()
-    rule.onNodeWithText("Đã lưu: sk-…abcd").assertIsDisplayed()
-    rule.onNodeWithText(fullKey).assertDoesNotExist()
-  }
-
-  private fun maskedOf(k: String) = io.github.minhhoang2608.devcaption.domain.maskKey(k)
-
-  @Test
-  fun checkButton_disabledWithoutSavedKey_enabledAfterSave_perService() {
-    show()
-    rule.onNodeWithTag("key_check_openrouter").assertIsNotEnabled()
-    rule.onNodeWithTag("key_check_deepgram").assertIsNotEnabled()
-    rule.onNodeWithText("Chưa có key", substring = false, useUnmergedTree = false)
-    update(KeyService.OPENROUTER) { it.copy(masked = "sk-…abcd") }
-    rule.onNodeWithTag("key_check_openrouter").assertIsEnabled()
-    rule.onNodeWithTag("key_check_deepgram").assertIsNotEnabled()
-  }
-
-  @Test
-  fun checkResults_renderVietnameseText() {
-    update(KeyService.OPENROUTER) { it.copy(masked = "sk-…abcd", result = CheckUi.Valid) }
-    update(KeyService.DEEPGRAM) { it.copy(masked = "dg-…abcd", result = CheckUi.Invalid) }
-    show()
-    rule.onNodeWithText("Hợp lệ").performScrollTo().assertIsDisplayed()
-    rule.onNodeWithText("API key không hợp lệ").assertExists()
-    update(KeyService.OPENROUTER) { it.copy(result = CheckUi.NoNetwork) }
-    rule.onNodeWithText("Không có mạng").assertExists()
-    update(KeyService.DEEPGRAM) { it.copy(result = CheckUi.Other(429, "rate limited")) }
-    rule.onNodeWithText("Lỗi 429: rate limited").assertExists()
-  }
-
-  @Test
-  fun checking_showsProgress_andDisablesButton() {
-    update(KeyService.OPENROUTER) { it.copy(masked = "sk-…abcd", checking = true) }
-    show()
-    rule.onNodeWithTag("key_check_progress_openrouter").performScrollTo().assertIsDisplayed()
-    rule.onNodeWithTag("key_check_openrouter").assertIsNotEnabled()
-    rule.onNodeWithTag("key_check_progress_deepgram").assertDoesNotExist()
-  }
+  private fun show() =
+    rule.setContent { DevCaptionTheme { SettingsScreen(state, { _, _ -> }, {}, {}) } }
 
   private fun showPrefs(prefs: PrefsState, actions: PrefsActions = PrefsActions()) =
     rule.setContent {
@@ -336,7 +277,7 @@ class SettingsScreenTest {
     val rows =
       mapOf(
         "Giao diện" to listOf("pref_theme_auto"),
-        "API key" to listOf("key_input_openrouter", "key_input_deepgram", "key_input_soniox"),
+        "API key" to listOf("key_row_openrouter", "key_row_deepgram", "key_row_soniox"),
         "Dịch" to
           listOf(
             "settings_models",
@@ -487,45 +428,6 @@ class SettingsScreenTest {
           assertEquals("$tag colour", muted, texts.last().second.layoutInput.style.color)
       }
     }
-  }
-
-  @Test
-  fun sonioxRow_showsOptionalAndNoKey_thenMaskedOnly() {
-    val key = "sx-secret-1234567890wxyz"
-    show(onSave = { s -> update(s) { it.copy(input = "", masked = maskedOf(key)) } })
-    rule.onNodeWithTag("key_optional_soniox").performScrollTo().assertIsDisplayed()
-    rule.onNodeWithText("Không bắt buộc, chỉ để dự phòng").assertExists()
-    rule.onNodeWithTag("key_masked_soniox").assertTextEquals("Chưa có key")
-    rule.onNodeWithTag("key_input_soniox").performScrollTo().performTextInput(key)
-    rule.onNodeWithTag("key_save_soniox").performClick()
-    rule.onNodeWithTag("key_masked_soniox").assertTextEquals("Đã lưu: ${maskedOf(key)}")
-    rule.onNodeWithText(key).assertDoesNotExist()
-    rule.onAllNodes(hasText(key, substring = true)).assertCountEquals(0)
-  }
-
-  @Test
-  fun saveSoniox_clearsFocusAndKeepsMaskedHintDisplayed() {
-    val key = "sk-soniox-e2e-7788"
-    show(onSave = { s -> update(s) { it.copy(input = "", masked = maskedOf(key)) } })
-    rule.onNodeWithTag("key_input_soniox").performScrollTo().performTextInput(key)
-    rule.onNodeWithTag("key_save_soniox").performClick()
-    rule.onNodeWithTag("key_input_soniox").assertIsNotFocused()
-    rule.onNodeWithTag("key_masked_soniox").performScrollTo().assertIsDisplayed()
-    rule.onNodeWithText("Đã lưu: ${maskedOf(key)}").assertIsDisplayed()
-    rule.onAllNodes(hasText(key, substring = true)).assertCountEquals(0)
-  }
-
-  @Test
-  fun sonioxCheck_rendersVietnameseResults() {
-    update(KeyService.SONIOX) { it.copy(masked = "sx-…wxyz", result = CheckUi.Valid) }
-    show()
-    rule.onNodeWithTag("key_result_soniox").assertTextEquals("Hợp lệ")
-    update(KeyService.SONIOX) { it.copy(result = CheckUi.Invalid) }
-    rule.onNodeWithTag("key_result_soniox").assertTextEquals("API key không hợp lệ")
-    update(KeyService.SONIOX) { it.copy(result = CheckUi.NoNetwork) }
-    rule.onNodeWithTag("key_result_soniox").assertTextEquals("Không có mạng")
-    update(KeyService.SONIOX) { it.copy(result = CheckUi.Other(500, "x")) }
-    rule.onNodeWithTag("key_result_soniox").assertTextEquals("Lỗi 500: x")
   }
 
   @Test

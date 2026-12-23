@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -40,6 +41,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
@@ -425,8 +427,8 @@ class AppShellTest {
     rule.onNodeWithTag("screen_settings").assertExists()
   }
 
-  private fun openSettings() {
-    useFakeContainer()
+  private fun openSettings(savedKeys: Boolean = true) {
+    useFakeContainer(savedKeys = savedKeys)
     show()
     rule.onNodeWithTag("action_settings").performClick()
     rule.onNodeWithTag("screen_settings").assertIsDisplayed()
@@ -449,6 +451,35 @@ class AppShellTest {
         rule.onNodeWithTag("action_back").performClick()
         rule.onNodeWithTag("screen_settings").assertIsDisplayed()
       }
+  }
+
+  @Test
+  fun keyRow_savesThenChecksInItsSheet_andOpeningSettingsChecksNothing() {
+    openSettings(savedKeys = false)
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    val checker = app.container.keyChecker as FakeKeyChecker
+    val key = "sk-or-v1-secret-7788"
+    fun row() = rule.onNodeWithTag("key_row_openrouter").performScrollTo()
+    fun press(tag: String) {
+      rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+      rule.waitForIdle()
+    }
+
+    row().assertTextEquals("OpenRouter", "Chưa có").performClick()
+    rule.onNodeWithTag("key_input_openrouter").performTextInput(key)
+    press("key_save_openrouter")
+    rule.onNodeWithTag("key_sheet").assertDoesNotExist()
+    row().assertTextEquals("OpenRouter", "sk-…7788", "Chưa kiểm tra")
+    assertEquals(key, runBlocking { app.container.keyStore.read(KeyService.OPENROUTER) })
+    assertEquals(emptyList<KeyService>(), checker.checked)
+
+    row().performClick()
+    rule.onNodeWithTag("key_sheet_saved_openrouter").assertTextEquals("Đã lưu: sk-…7788")
+    press("key_check_openrouter")
+    assertEquals(listOf(KeyService.OPENROUTER), checker.checked)
+    rule.onNodeWithTag("key_sheet_status_openrouter").assertTextEquals("Hợp lệ")
+    row().assertTextEquals("OpenRouter", "sk-…7788", "Hợp lệ")
+    rule.onAllNodes(hasText(key, substring = true)).assertCountEquals(0)
   }
 
   @Test
@@ -836,12 +867,12 @@ class AppShellTest {
   private fun app() = ApplicationProvider.getApplicationContext<DevCaptionApp>()
 
   /** Every engine and repository of the app is a Fake: no network, no seeding in the background. */
-  private fun useFakeContainer(extraTerms: Int = 0) {
+  private fun useFakeContainer(extraTerms: Int = 0, savedKeys: Boolean = true) {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     app.container = AppContainer(app, isE2E = true)
     runBlocking {
       // The session controller reads its own key store: without a key it stops listening at once.
-      app.container.prefillE2eKeys()
+      if (savedKeys) app.container.prefillE2eKeys()
       repeat(extraTerms) {
         app.container.glossaryRepository.add(GlossaryEntry(0, "term %02d".format(it), "từ $it"))
       }
