@@ -33,6 +33,14 @@ appId: io.github.minhhoang2608.devcaption
     id: "screen_settings"
 - scrollUntilVisible:
     element:
+      id: "settings_models"
+- tapOn:
+    id: "settings_models"
+- assertVisible:
+    id: "screen_settings_models"
+- assertVisible: "Model dịch"
+- scrollUntilVisible:
+    element:
       id: "pref_model_id_input"
 - tapOn:
     id: "pref_model_id_input"
@@ -58,3 +66,8 @@ appId: io.github.minhhoang2608.devcaption
     id: "pref_model_remove_1"
 - assertNotVisible:
     id: "pref_model_1"
+- tapOn:
+    id: "action_back"
+- assertVisible:
+    id: "screen_settings"
+- assertVisible: "1 model"

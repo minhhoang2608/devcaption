@@ -31,7 +31,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -53,8 +55,12 @@ import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
 import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
 import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
+import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
+import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
+import io.github.minhhoang2608.devcaption.ui.settings.SettingsViewModel
 import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
+import io.github.minhhoang2608.devcaption.ui.settings.VisionModelListRoute
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
@@ -73,7 +79,9 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.keyStore,
   liveSessionController: LiveSessionController =
     (LocalContext.current.applicationContext as DevCaptionApp).container.liveSessionController,
-  settingsContent: @Composable (onOpenStats: () -> Unit) -> Unit = { SettingsRoute(it) },
+  settingsContent: @Composable (onOpen: (SettingsSubScreen) -> Unit) -> Unit = {
+    SettingsRoute(it)
+  },
   statsContent: @Composable () -> Unit = { UsageStatsRoute() },
   /** Top-bar window insets; an injection point for tests (Robolectric reports zero insets). */
   windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
@@ -92,8 +100,7 @@ fun DevCaptionAppShell(
   val topBarChips = remember { mutableStateMapOf<String, String>() }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
-  val onStats = currentRoute == STATS_ROUTE
-  val onSettings = currentRoute == SETTINGS_ROUTE || onStats
+  val settingsSubScreen = SettingsSubScreen.of(currentRoute)
   val currentTab =
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
@@ -115,8 +122,8 @@ fun DevCaptionAppShell(
                 stringResource(
                   when {
                     onImage -> R.string.image_title
-                    onStats -> R.string.stats_title
-                    onSettings -> R.string.action_settings
+                    settingsSubScreen != null -> settingsSubScreen.title
+                    currentRoute == SETTINGS_ROUTE -> R.string.action_settings
                     else -> currentTab.label
                   }
                 ),
@@ -238,9 +245,29 @@ fun DevCaptionAppShell(
         )
       }
       composable(SETTINGS_ROUTE) {
-        settingsContent { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
+        settingsContent { navController.navigate(it.route) { launchSingleTop = true } }
       }
       composable(STATS_ROUTE) { statsContent() }
+      composable(SettingsSubScreen.Models.route) { entry ->
+        ModelListRoute(rememberSettingsViewModel(entry, navController))
+      }
+      composable(SettingsSubScreen.VisionModels.route) { entry ->
+        VisionModelListRoute(rememberSettingsViewModel(entry, navController))
+      }
+      composable(SettingsSubScreen.OfflinePack.route) { entry ->
+        OfflinePackRoute(rememberSettingsViewModel(entry, navController))
+      }
     }
   }
 }
+
+/** The view model of the Cài đặt screen below [entry], so a sub-screen shows the same state. */
+@Composable
+private fun rememberSettingsViewModel(
+  entry: NavBackStackEntry,
+  navController: NavController,
+): SettingsViewModel =
+  remember(entry) {
+    ViewModelProvider(navController.getBackStackEntry(SETTINGS_ROUTE), SettingsViewModel.Factory)[
+      SettingsViewModel::class.java]
+  }
