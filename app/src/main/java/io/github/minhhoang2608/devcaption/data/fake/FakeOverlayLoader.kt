@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.domain.image.ImageTranslation
 import io.github.minhhoang2608.devcaption.domain.image.overlay.OverlayPlan
 import io.github.minhhoang2608.devcaption.domain.image.overlay.PixelSource
 import io.github.minhhoang2608.devcaption.domain.image.overlay.TextMeasure
+import io.github.minhhoang2608.devcaption.ui.image.ImagePicture
 import io.github.minhhoang2608.devcaption.ui.image.OverlayContent
 import io.github.minhhoang2608.devcaption.ui.image.OverlayLoader
 
@@ -39,6 +40,8 @@ class FakeOverlayLoader : OverlayLoader {
       BACKGROUND,
     )
   }
+
+  override suspend fun picture(ref: ImageRef) = ImagePicture(null, WIDTH, HEIGHT)
 
   companion object {
     const val WIDTH = 1080

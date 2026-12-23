@@ -74,7 +74,8 @@ class GlossaryViewModel(
     when (event) {
       is GlossaryEvent.QueryChanged -> query.value = event.query
       is GlossaryEvent.FilterChanged -> filter.value = event.filter
-      GlossaryEvent.AddClicked -> editor.value = EditorState()
+      GlossaryEvent.AddClicked -> editor.value = newEntry()
+      is GlossaryEvent.AddTermClicked -> editor.value = newEntry(event.term)
       is GlossaryEvent.EditClicked ->
         editor.value =
           EditorState(
@@ -100,6 +101,10 @@ class GlossaryViewModel(
       is GlossaryEvent.ExportFilePicked -> event.uri?.let(::export)
     }
   }
+
+  /** The kind follows the active filter: otherwise the filter would hide the saved entry. */
+  private fun newEntry(term: String = "") =
+    EditorState(term = term, keepEnglish = filter.value != GlossaryFilter.TRANSLATE_VI)
 
   private fun import(uri: String) {
     viewModelScope.launch {

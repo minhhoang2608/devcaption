@@ -27,10 +27,12 @@ import io.github.minhhoang2608.devcaption.domain.keyStatus
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -78,6 +80,8 @@ data class PrefsState(
   val modelAddError: ModelAddError? = null,
   val captionViSp: Int = AppSettings().captionSizeViSp,
   val captionEnSp: Int = AppSettings().captionSizeEnSp,
+  /** The stored cap; [dailyCapInput] is what the field shows while the user types. */
+  val dailyCap: Int = AppSettings().dailyCap,
   val dailyCapInput: String = "",
   val dailyCapError: Boolean = false,
   val offlineOnly: Boolean = false,
@@ -120,7 +124,15 @@ data class SettingsUiState(
   val keys: Map<KeyService, KeySectionState> =
     SETTINGS_KEY_SERVICES.associateWith { KeySectionState() },
   val prefs: PrefsState = PrefsState(),
+  /** LLM calls of the current UTC day; null until they are read. */
+  val callsToday: Int? = null,
+  /** "DevCaption 1.0.0-rc.7 (8)", from the installed build. */
+  val versionLine: String = "",
 )
+
+sealed interface SettingsEvent {
+  data object VersionCopied : SettingsEvent
+}
 
 /** Dot as thousands separator: 1000 → "1.000". */
 fun formatDailyCap(cap: Int): String =
@@ -139,9 +151,14 @@ class SettingsViewModel(
   /** The newest live translation timing lines, oldest first. */
   private val latencyLines: () -> List<String> = { emptyList() },
   private val clipboard: Clipboard = Clipboard {},
+  private val readCallsToday: suspend () -> Int? = { null },
+  private val versionLine: String = "",
 ) : ViewModel() {
-  private val _state = MutableStateFlow(SettingsUiState())
+  private val _state = MutableStateFlow(SettingsUiState(versionLine = versionLine))
   val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+  private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
+  val events = _events.receiveAsFlow()
 
   private var cachedModels: List<String> = emptyList()
   private var cachedVisionModels: List<String> = emptyList()
@@ -168,6 +185,7 @@ class SettingsViewModel(
                   selectedModels = s.models,
                   captionViSp = s.captionSizeViSp,
                   captionEnSp = s.captionSizeEnSp,
+                  dailyCap = s.dailyCap,
                   dailyCapInput =
                     if (typed == s.dailyCap) p.dailyCapInput else formatDailyCap(s.dailyCap),
                   dailyCapError = if (typed == s.dailyCap) p.dailyCapError else false,
@@ -366,6 +384,25 @@ class SettingsViewModel(
     _state.update { it.copy(prefs = it.prefs.copy(latencyCopiedLines = lines.size)) }
   }
 
+  fun refreshCallsToday() {
+    viewModelScope.launch(dispatcher) {
+      val calls =
+        try {
+          readCallsToday()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          null
+        }
+      _state.update { it.copy(callsToday = calls) }
+    }
+  }
+
+  fun onCopyVersion() {
+    clipboard.setText(versionLine)
+    _events.trySend(SettingsEvent.VersionCopied)
+  }
+
   fun onSpeechSource(source: SpeechSource) {
     viewModelScope.launch(dispatcher) { settingsRepository.setSpeechSource(source) }
   }
@@ -423,6 +460,10 @@ class SettingsViewModel(
           app.container.offlinePackManager,
           latencyLines = app.container.latencyLog::lines,
           clipboard = app.container.clipboard,
+          readCallsToday = {
+            app.container.usageCounter.usage(app.container.clock.instant()).calls
+          },
+          versionLine = appVersionLine(app.resources, app.container.appVersionInfo),
         )
       }
     }
