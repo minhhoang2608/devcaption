@@ -58,6 +58,7 @@ class FailoverSpeechEngine(
       var engine =
         if (source == SpeechSource.SONIOX) ActiveSpeechEngine.SONIOX
         else ActiveSpeechEngine.DEEPGRAM
+      var switched = false
       while (!closed && !audioEnded.get()) {
         if (
           engine == ActiveSpeechEngine.DEEPGRAM &&
@@ -86,7 +87,16 @@ class FailoverSpeechEngine(
         var failed: SpeechEvent.Failed? = null
         try {
           inner.events(shared.takeWhile { it != null }.map { it!! }).collect { event ->
-            if (event is SpeechEvent.Failed) failed = event else send(event)
+            if (event is SpeechEvent.Failed) {
+              failed = event
+            } else {
+              if (switched) {
+                // Soniox numbers speakers on its own: marks of the Deepgram speakers end here.
+                switched = false
+                send(SpeechEvent.NewConnection)
+              }
+              send(event)
+            }
           }
         } finally {
           forward.cancel()
@@ -106,6 +116,7 @@ class FailoverSpeechEngine(
         if (engine == ActiveSpeechEngine.DEEPGRAM && source == SpeechSource.AUTO) {
           // Quota or auth problem: continue on Soniox with the same audio and event flow.
           engine = ActiveSpeechEngine.SONIOX
+          switched = true
           continue
         }
         fail(engine, causeOf(failure.kind))

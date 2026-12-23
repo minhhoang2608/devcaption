@@ -50,14 +50,30 @@ class LiveSession(
   firstId: Long = 1,
   private val latencyLog: LatencyLog = NoLatencyLog,
   private val drafts: DraftTranslator = NoDraftTranslator,
+  firstConnection: Int = 0,
   private val nowMs: () -> Long,
 ) {
   private val all = MutableStateFlow<List<Caption>>(emptyList())
-  private val hiddenIds = mutableSetOf<Long>()
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
+  private val _items = MutableStateFlow<List<LiveCaptionItem>>(emptyList())
 
-  /** Captions to show: everything except finals of "Tôi" speakers. */
+  // A "Đây là tôi" mark belongs to one connection: a new connection may number speakers anew.
+  private var connection = firstConnection
+
+  /** The connection number the next run of the same controller must start after. */
+  val nextConnection: Int
+    get() = connection + 1
+
+  private val connectionOf = HashMap<Long, Int>()
+  private val marks = mutableSetOf<Pair<Int, Int>>()
+  // Directory flags this session clears itself at a new connection; meJob must not unmark for them.
+  private val clearing = mutableSetOf<Int>()
+
+  /** Captions to show: everything except finals of marked "Tôi" speakers. */
   val captions: StateFlow<List<Caption>> = _captions.asStateFlow()
+
+  /** The rows of the live list: cards, and one placeholder per run of hidden captions. */
+  val items: StateFlow<List<LiveCaptionItem>> = _items.asStateFlow()
 
   /** The full list, including hidden "Tôi" captions; this is what gets saved. */
   val allCaptions: StateFlow<List<Caption>> = all.asStateFlow()
@@ -103,9 +119,13 @@ class LiveSession(
       speakers.speakers.collect { map ->
         val now = map.filterValues { it.isMe }.keys
         val added = now - known
+        val removed = known - now
         known = now
+        for (index in removed) {
+          if (!clearing.remove(index)) showHidden(connection, index)
+        }
         if (added.isNotEmpty()) {
-          hiddenIds += all.value.filter { !it.isInterim && it.speakerIndex in added }.map { it.id }
+          for (index in added) marks += connection to index
           publish()
         }
       }
@@ -133,9 +153,44 @@ class LiveSession(
     finish()
   }
 
+  private fun connectionOf(caption: Caption): Int = connectionOf[caption.id] ?: connection
+
+  private fun isMarked(connection: Int, speaker: Int) = (connection to speaker) in marks
+
+  /** A final is hidden by the mark of its own connection; the interim line by the current one. */
+  private fun isHidden(caption: Caption): Boolean =
+    if (caption.isInterim) caption.speakerKnown && isMarked(connection, caption.speakerIndex)
+    else isMarked(connectionOf(caption), caption.speakerIndex)
+
   private fun publish() {
-    val hidden = hiddenIds
-    _captions.value = all.value.filter { it.id !in hidden }
+    val list = all.value
+    _captions.value = list.filterNot(::isHidden)
+    _items.value = captionItems(list, ::connectionOf, ::isHidden)
+  }
+
+  /**
+   * Removes the mark of [speakerIndex] on [connection] and shows its captions again, in their
+   * original place. Those that were never translated are translated now; the English shows until
+   * the reply arrives. After the session's queue is closed they stay English.
+   */
+  fun showHidden(connection: Int, speakerIndex: Int) {
+    if (!marks.remove(connection to speakerIndex)) return
+    publish()
+    if (queueClosed) return
+    var queued = false
+    for (caption in all.value) {
+      if (caption.isInterim || caption.speakerIndex != speakerIndex) continue
+      if (connectionOf(caption) != connection) continue
+      if (caption.vietnamese != null || caption.id in inFlight) continue
+      enqueue(caption.id, speakerIndex, caption.english)
+      queued = true
+    }
+    if (!queued) return
+    // Flush now: a pause or a window end may be far away.
+    queueEvents.trySend(
+      if (stopped) CaptionQueueEvent.Stop(nowMs(), last = false)
+      else CaptionQueueEvent.UtteranceEnd(nowMs())
+    )
   }
 
   private fun updateAll(transform: (List<Caption>) -> List<Caption>) {
@@ -180,8 +235,30 @@ class LiveSession(
       is SpeechEvent.Interim -> onInterim(event.text, event.speakerIndex)
       is SpeechEvent.Final -> onFinal(event)
       SpeechEvent.UtteranceEnd -> onUtteranceEnd()
+      SpeechEvent.NewConnection -> onNewConnection()
       is SpeechEvent.Failed -> Unit
     }
+  }
+
+  /**
+   * The speech engine reconnected or switched: the open card and the interim line belong to the old
+   * connection. Speaker numbers may mean other people now, so the marks of this connection end here
+   * (their captions stay hidden behind their placeholders).
+   */
+  private fun onNewConnection() {
+    closeCard()
+    interimText = null
+    interimSpeaker = null
+    renderTrailing()
+    for ((conn, index) in marks.toList()) {
+      if (conn != connection) continue
+      if (speakers.isMe(index)) {
+        clearing += index
+        speakers.setMe(index, false)
+      }
+    }
+    connection++
+    publish()
   }
 
   private fun onInterim(text: String, speaker: Int?) {
@@ -260,10 +337,9 @@ class LiveSession(
     open.dirty = false
     val text = open.text
     val speaker = open.speaker
-    val mine = speakers.isMe(speaker)
+    val mine = isMarked(connection, speaker)
     val shown = open.id
-    val id = shown ?: showCard(open, mine)
-    if (shown != null && mine && hiddenIds.add(id)) publish()
+    val id = shown ?: showCard(open)
     // "Tôi" finals stay English and never reach the translator (saves the free-tier budget).
     if (mine) return
     // One request per card: the newest text goes once the running request answers.
@@ -312,11 +388,12 @@ class LiveSession(
   }
 
   /** Adds [open] to the caption list, before the interim line, and returns its new id. */
-  private fun showCard(open: OpenCard, mine: Boolean): Long {
+  private fun showCard(open: OpenCard): Long {
     val id = nextId++
     open.id = id
+    connectionOf[id] = connection
     shownAtMs[id] = nowMs()
-    if (mine) hiddenIds += id
+    val mine = isMarked(connection, open.speaker)
     // The interim line's draft stays on the card until the card's own draft or translation arrives,
     // so the Vietnamese does not blink out when the words become a card.
     val vi = if (mine) null else interimVi
@@ -378,7 +455,8 @@ class LiveSession(
 
   /** "Tôi" speech stays English, so the interim line of "Tôi" needs no draft. */
   private fun trailingIsMine(): Boolean =
-    (card?.takeIf { it.id == null }?.speaker ?: interimSpeaker)?.let(speakers::isMe) == true
+    (card?.takeIf { it.id == null }?.speaker ?: interimSpeaker)?.let { isMarked(connection, it) } ==
+      true
 
   /** The unsent open card and the interim text, as the trailing interim line shows them. */
   private fun trailingText(): String =
@@ -466,7 +544,7 @@ class LiveSession(
       inFlight -= id
       if (!held.remove(id)) continue
       val caption = all.value.firstOrNull { it.id == id } ?: continue
-      if (speakers.isMe(caption.speakerIndex)) continue
+      if (isMarked(connectionOf(caption), caption.speakerIndex)) continue
       enqueue(id, caption.speakerIndex, caption.english)
       resent = true
     }

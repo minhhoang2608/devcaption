@@ -68,6 +68,19 @@ interface LiveSessionController {
   val allCaptions: StateFlow<List<Caption>>
     get() = captions
 
+  /**
+   * What the live screen lists: a card per visible caption and one placeholder per run of hidden
+   * "Đây là tôi" captions.
+   */
+  val captionItems: StateFlow<List<LiveCaptionItem>>
+
+  /**
+   * Shows again the captions of [speakerIndex] on [connection] that a "Đây là tôi" mark hid, and
+   * translates those that were never translated. Marks of the current connection can also be
+   * removed through the speaker directory.
+   */
+  fun showHidden(connection: Int, speakerIndex: Int)
+
   val connection: StateFlow<ConnectionState>
 
   /** True while captions come from the offline engine. */

@@ -43,6 +43,7 @@ class ReconnectingSpeechEngine(
       shared.tryEmit(null)
     }
     var attempt = 0
+    var opened = 0
     try {
       while (!closed && !audioEnded.get()) {
         val inner = factory()
@@ -63,6 +64,8 @@ class ReconnectingSpeechEngine(
                 first = false
                 attempt = 0
                 _connection.value = ConnectionState.Connected
+                // Not before the very first connection: only later ones are "new".
+                if (opened++ > 0) send(SpeechEvent.NewConnection)
               }
               send(event)
             }

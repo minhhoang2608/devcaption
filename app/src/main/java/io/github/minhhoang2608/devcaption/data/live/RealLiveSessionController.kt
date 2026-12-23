@@ -11,6 +11,7 @@ import io.github.minhhoang2608.devcaption.domain.FailoverSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.LatencyLog
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSession
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
@@ -78,6 +79,7 @@ class RealLiveSessionController(
   private val _level = MutableStateFlow(0f)
   private val _captions = MutableStateFlow<List<Caption>>(emptyList())
   private val _allCaptions = MutableStateFlow<List<Caption>>(emptyList())
+  private val _items = MutableStateFlow<List<LiveCaptionItem>>(emptyList())
   private val _failure = MutableStateFlow<Throwable?>(null)
   private val _selfSpeaking = MutableStateFlow(false)
   private var keepAliveJob: Job? = null
@@ -112,6 +114,13 @@ class RealLiveSessionController(
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
   override val allCaptions: StateFlow<List<Caption>> = _allCaptions
+  override val captionItems: StateFlow<List<LiveCaptionItem>> = _items
+
+  override fun showHidden(connection: Int, speakerIndex: Int) {
+    // Connection numbers are unique across runs, so only the run that owns the mark reacts.
+    runs.forEach { it.showHidden(connection, speakerIndex) }
+  }
+
   override val sessionNumber: StateFlow<Int> = _sessionNumber
   override val continuedSessionId: StateFlow<Long?> = _continuedSessionId
 
@@ -169,8 +178,9 @@ class RealLiveSessionController(
         // Seconds counted while loading are kept.
         _elapsed.value += stored
         repo.speakers(sessionId).first().forEach { (index, info) ->
+          // The "Đây là tôi" mark is not restored: speaker numbers belong to one connection, so
+          // nobody is hidden until the user marks a voice again.
           info.name?.let { speakers.rename(index, it) }
-          if (info.isMe) speakers.setMe(index, true)
         }
       } catch (e: CancellationException) {
         throw e
@@ -191,6 +201,7 @@ class RealLiveSessionController(
     speakers.reset()
     _captions.value = emptyList()
     _allCaptions.value = emptyList()
+    _items.value = emptyList()
     _continuedSessionId.value = continued
     _sessionNumber.value += 1
   }
@@ -275,6 +286,7 @@ class RealLiveSessionController(
               latencyLog = latencyLog,
               drafts = drafts,
               nowMs = nowMs,
+              firstConnection = earlier.maxOfOrNull { it.nextConnection } ?: 0,
             )
           this@RealLiveSessionController.live = live
           runs += live
@@ -285,6 +297,10 @@ class RealLiveSessionController(
                 joined(all.map { it.allCaptions }).collect {
                   if (this@RealLiveSessionController.live === live) _allCaptions.value = it
                 }
+              }
+              launch {
+                combine(all.map { it.items }) { it.toList().flatten() }
+                  .collect { if (this@RealLiveSessionController.live === live) _items.value = it }
               }
               joined(all.map { it.captions }).collect { publish(live, it) }
             }

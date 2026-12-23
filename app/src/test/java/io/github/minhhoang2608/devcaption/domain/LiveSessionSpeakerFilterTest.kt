@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.domain
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
@@ -9,7 +10,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -74,33 +75,134 @@ class LiveSessionSpeakerFilterTest {
   }
 
   @Test
-  fun unmarking_affects_new_captions_only() = runTest {
+  fun unmark_restores_hidden_cards_in_original_order() = runTest {
     val r = Rig(this)
     r.dir.setMe(0, true)
     runCurrent()
-    r.flow.emit(SpeechEvent.Final("Old.", 0))
-    runCurrent()
-    r.dir.setMe(0, false)
-    runCurrent()
-    assertTrue(r.session.captions.value.isEmpty())
-    r.flow.emit(SpeechEvent.Final("New.", 0))
+    r.flow.emit(SpeechEvent.Final("Mine.", 0))
+    r.flow.emit(SpeechEvent.Final("Theirs.", 1))
     advanceTimeBy(10_000)
     runCurrent()
-    val shown = r.session.captions.value.single()
-    assertEquals("New.", shown.english)
-    assertNotNull(shown.vietnamese)
-    assertEquals(listOf("New."), r.translator.sentences)
+    assertEquals(listOf("Theirs."), r.session.captions.value.map { it.english })
+    r.dir.setMe(0, false)
+    advanceTimeBy(10_000)
+    runCurrent()
+    assertEquals(listOf("Mine.", "Theirs."), r.session.captions.value.map { it.english })
     assertEquals(2, r.session.allCaptions.value.size)
   }
 
   @Test
-  fun interim_lines_are_not_filtered() = runTest {
+  fun unmark_translates_untranslated_cards_english_shows_until_reply() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val translator =
+      object : LiveTranslator {
+        override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
+          gate.await()
+          return LiveTranslation(
+            batch.sentences.map { LiveSentence(it, "vi:$it") },
+            LiveSource.Online,
+          )
+        }
+      }
+    val dir = InMemorySpeakerDirectory(SpeakerLabels("Người %d"))
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val session =
+      LiveSession(
+        flow,
+        translator,
+        CaptionQueue(FakeRateLimiter()),
+        backgroundScope,
+        dir,
+        nowMs = { testScheduler.currentTime },
+      )
+    dir.setMe(0, true)
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Mine.", 0))
+    advanceTimeBy(10_000)
+    runCurrent()
+    dir.setMe(0, false)
+    runCurrent()
+    val shown = session.captions.value.single()
+    assertEquals("Mine.", shown.english)
+    assertNull(shown.vietnamese)
+    gate.complete(Unit)
+    advanceTimeBy(10_000)
+    runCurrent()
+    assertEquals("vi:Mine.", session.captions.value.single().vietnamese)
+  }
+
+  @Test
+  fun new_connection_forgets_marks_even_when_indexes_repeat() = runTest {
     val r = Rig(this)
     r.dir.setMe(0, true)
     runCurrent()
-    r.flow.emit(SpeechEvent.Interim("Hel"))
+    r.flow.emit(SpeechEvent.Final("Old me.", 0))
+    runCurrent()
+    r.flow.emit(SpeechEvent.NewConnection)
+    runCurrent()
+    assertFalse(r.dir.isMe(0))
+    r.flow.emit(SpeechEvent.Final("Someone else.", 0))
+    advanceTimeBy(10_000)
+    runCurrent()
+    assertEquals(listOf("Someone else."), r.session.captions.value.map { it.english })
+    assertEquals(listOf(true, false), r.session.items.value.map { it is LiveCaptionItem.Hidden })
+    assertEquals(2, r.session.allCaptions.value.size)
+  }
+
+  @Test
+  fun old_placeholder_can_be_unmarked_after_new_connection() = runTest {
+    val r = Rig(this)
+    r.dir.setMe(0, true)
+    runCurrent()
+    r.flow.emit(SpeechEvent.Final("Old me.", 0))
+    runCurrent()
+    r.flow.emit(SpeechEvent.NewConnection)
+    runCurrent()
+    val hidden = r.session.items.value.single() as LiveCaptionItem.Hidden
+    assertEquals(0, hidden.connection)
+    r.session.showHidden(hidden.connection, hidden.speakerIndex)
+    advanceTimeBy(10_000)
+    runCurrent()
+    assertEquals(listOf("Old me."), r.session.captions.value.map { it.english })
+    assertEquals(listOf("Old me."), r.translator.sentences)
+  }
+
+  @Test
+  fun interim_of_marked_speaker_is_hidden() = runTest {
+    val r = Rig(this)
+    r.dir.setMe(0, true)
+    runCurrent()
+    r.flow.emit(SpeechEvent.Interim("Hel", 0))
+    runCurrent()
+    assertTrue(r.session.captions.value.isEmpty())
+    assertTrue(r.session.items.value.isEmpty())
+    r.flow.emit(SpeechEvent.Interim("Hello", 1))
     runCurrent()
     assertEquals(1, r.session.captions.value.size)
-    assertTrue(r.session.captions.value.single().isInterim)
+  }
+
+  @Test
+  fun marked_lines_stay_in_allCaptions_after_mark_unmark_and_reconnect() = runTest {
+    val r = Rig(this)
+    runCurrent()
+    r.flow.emit(SpeechEvent.Final("One.", 0))
+    runCurrent()
+    r.dir.setMe(0, true)
+    runCurrent()
+    r.flow.emit(SpeechEvent.Final("Two.", 0))
+    runCurrent()
+    r.flow.emit(SpeechEvent.NewConnection)
+    runCurrent()
+    r.flow.emit(SpeechEvent.Final("Three.", 0))
+    advanceTimeBy(10_000)
+    runCurrent()
+    r.dir.setMe(0, true)
+    runCurrent()
+    r.dir.setMe(0, false)
+    runCurrent()
+    assertEquals(
+      listOf("One.", "Two.", "Three."),
+      r.session.allCaptions.value.filter { !it.isInterim }.map { it.english },
+    )
   }
 }

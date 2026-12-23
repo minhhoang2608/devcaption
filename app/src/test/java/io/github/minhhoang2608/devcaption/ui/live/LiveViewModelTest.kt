@@ -9,6 +9,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.ReadinessInput
 import io.github.minhhoang2608.devcaption.domain.ReadinessReason
@@ -27,8 +28,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -77,6 +80,23 @@ class LiveViewModelTest {
     return LiveViewModel(spy, FakeSettingsRepository(), usageCounter = counter, clock = clock) to
       spy
   }
+
+  @Test
+  fun captionItems_reachTheUiState() =
+    runTest(dispatcher) {
+      val items =
+        MutableStateFlow<List<LiveCaptionItem>>(
+          listOf(LiveCaptionItem.Hidden(speakerIndex = 1, connection = 2, firstCaptionId = 7))
+        )
+      val spy =
+        object : LiveSessionController by FakeLiveSessionController(backgroundScope) {
+          override val captionItems: StateFlow<List<LiveCaptionItem>> = items
+        }
+      val vm = LiveViewModel(spy, FakeSettingsRepository())
+      backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+      runCurrent()
+      assertEquals(items.value, vm.state.value.captionItems)
+    }
 
   @Test
   fun remainingLlmCalls_loadedFromUsageCounter() =
