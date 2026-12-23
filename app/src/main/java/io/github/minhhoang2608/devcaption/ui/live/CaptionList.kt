@@ -23,6 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,8 +69,23 @@ fun CaptionList(
   var followLatest by remember { mutableStateOf(true) }
   var dragging by remember { mutableStateOf(false) }
 
-  // The user drags the list: stop following. Resting at the bottom again: follow. Drags are read
-  // from the list's interactions, so the follow animation below never counts as a user scroll.
+  // TalkBack, a keyboard or a mouse wheel scrolls up without a drag: stop following. Only such user
+  // scrolls reach a nested scroll parent. The follow loop below scrolls the state directly, so it
+  // never counts as the user.
+  val userScroll = remember {
+    object : NestedScrollConnection {
+      override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+      ): Offset {
+        if (consumed.y > 0f) followLatest = false
+        return Offset.Zero
+      }
+    }
+  }
+  // The user drags the list: stop following, even before it moves. Resting at the bottom again:
+  // follow.
   LaunchedEffect(listState) {
     listState.interactionSource.interactions.collect {
       when (it) {
@@ -104,8 +123,10 @@ fun CaptionList(
             FollowDistance.None -> Unit
           }
         } catch (e: CancellationException) {
-          // A drag interrupts the animation and stops following by itself.
           currentCoroutineContext().ensureActive()
+          // Only a user scroll interrupts the animation. Stop now, or the next caption would cancel
+          // that scroll before it has moved the list.
+          if (!atBottom) followLatest = false
         }
       }
   }
@@ -113,7 +134,7 @@ fun CaptionList(
   Box(modifier.fillMaxSize()) {
     LazyColumn(
       state = listState,
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
       verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
       items(captions, key = { it.id }, contentType = { it.isInterim }) {
