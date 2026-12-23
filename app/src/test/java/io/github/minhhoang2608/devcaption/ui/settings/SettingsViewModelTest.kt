@@ -182,6 +182,8 @@ class SettingsViewModelTest {
         vm(
           object : KeyChecker {
             override suspend fun check(service: KeyService) = gate.await()
+
+            override suspend fun check(service: KeyService, key: String) = gate.await()
           }
         )
       vm.onCheck(or)
@@ -848,6 +850,8 @@ class SettingsViewModelTest {
           kc =
             object : KeyChecker {
               override suspend fun check(service: KeyService) = gate.await()
+
+              override suspend fun check(service: KeyService, key: String) = gate.await()
             }
         )
       vm.onCheck(or)
