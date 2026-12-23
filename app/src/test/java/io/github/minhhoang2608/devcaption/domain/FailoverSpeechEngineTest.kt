@@ -132,12 +132,12 @@ class FailoverSpeechEngineTest {
 
   @Test
   fun sonioxUnusableEndsWithSpeechError() = runTest {
-    // No Soniox key.
+    // Deepgram rejects its key and there is no Soniox key.
     var sx = sonioxOk()
     var e =
       engine(
         SpeechSource.AUTO,
-        deepgramQuota(SpeechFailureKind.QuotaExhausted),
+        deepgramQuota(SpeechFailureKind.AuthRejected),
         sx,
         setOf(KeyService.DEEPGRAM),
       )
@@ -159,6 +159,27 @@ class FailoverSpeechEngineTest {
       events = e.events(audio).toList()
       assertEquals(SpeechUnavailable(ActiveSpeechEngine.SONIOX, cause), e.speechError.value)
       assertTrue(events.last() is SpeechEvent.Failed)
+    }
+  }
+
+  @Test
+  fun outOfCreditWithoutSonioxKeyReportsDeepgramAndTheMissingKey() = runTest {
+    for (source in listOf(SpeechSource.AUTO, SpeechSource.DEEPGRAM)) {
+      val sx = sonioxOk()
+      val dg = deepgramQuota(SpeechFailureKind.QuotaExhausted)
+      val e = engine(source, dg, sx, setOf(KeyService.DEEPGRAM))
+      val events = e.events(audio).toList()
+      assertEquals(
+        SpeechUnavailable(
+          ActiveSpeechEngine.DEEPGRAM,
+          SpeechUnavailableCause.OutOfCredit,
+          sonioxKeyMissing = true,
+        ),
+        e.speechError.value,
+      )
+      assertEquals(ActiveSpeechEngine.DEEPGRAM, e.activeEngine.value)
+      assertEquals(0, sx.count)
+      assertEquals(failed(SpeechFailureKind.QuotaExhausted), events.last())
     }
   }
 

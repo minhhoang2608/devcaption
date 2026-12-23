@@ -75,6 +75,13 @@ class LiveFontScaleTest {
   }
 
   @Test
+  fun noCredit_openSettingsAction() {
+    val error =
+      SpeechUnavailable(ActiveSpeechEngine.DEEPGRAM, SpeechUnavailableCause.OutOfCredit, true)
+    assertTrue("live_open_settings" in audit(LiveUiState(speechError = error)))
+  }
+
+  @Test
   fun micDenied_settingsButton() {
     assertTrue("live_open_system_settings" in audit(LiveUiState(micDenied = true)))
   }
