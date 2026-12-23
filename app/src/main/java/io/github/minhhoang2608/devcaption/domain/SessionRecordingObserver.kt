@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -16,6 +17,8 @@ class SessionRecordingObserver(
   private val state: StateFlow<ListenState>,
   private val captions: Flow<List<Caption>>,
   private val sessionNumber: StateFlow<Int>,
+  private val continuedSessionId: StateFlow<Long?>,
+  private val sessions: SessionRepository,
   private val recorderFactory: () -> SessionRecorder,
   private val scope: CoroutineScope,
 ) {
@@ -37,7 +40,19 @@ class SessionRecordingObserver(
             if (kept != null) {
               kept.also { it.resume() }
             } else {
-              recorderFactory().also { it.start() }
+              val continued = continuedSessionId.value
+              recorderFactory().also { rec ->
+                if (continued == null) {
+                  rec.start()
+                } else {
+                  val detail = sessions.session(continued).first()
+                  rec.continueSession(
+                    continued,
+                    detail?.summary?.durationSec ?: 0,
+                    sessions.speakers(continued).first(),
+                  )
+                }
+              }
             }
           recorder = r
           recordedNumber = number

@@ -285,4 +285,21 @@ class RoomSessionRepositoryTest {
       context.deleteDatabase(name)
     }
   }
+
+  @Test
+  fun latestSession_nullWhenEmpty_thenNewest_updatesOnInsertAndDelete() = runBlocking {
+    assertNull(repo.latestSession.first())
+    val a = repo.startSession(1000)
+    assertEquals(a, repo.latestSession.first()!!.id)
+    val b = repo.startSession(2000)
+    assertEquals(b, repo.latestSession.first()!!.id)
+    // A tie on startedAt is broken by id.
+    val c = repo.startSession(2000)
+    assertEquals(c, repo.latestSession.first()!!.id)
+    repo.deleteSession(c)
+    assertEquals(b, repo.latestSession.first()!!.id)
+    repo.deleteSession(b)
+    repo.deleteSession(a)
+    assertNull(repo.latestSession.first())
+  }
 }

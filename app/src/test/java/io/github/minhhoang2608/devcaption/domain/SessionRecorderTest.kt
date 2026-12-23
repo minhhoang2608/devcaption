@@ -269,4 +269,35 @@ class SessionRecorderTest {
     assertEquals(mapOf(0 to SpeakerInfo("Sarah")), repo.speakers(second).first())
     job.cancel()
   }
+
+  @Test
+  fun `continueSession keeps title and duration and preloads speakers`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val id = repo.startSession(1_000)
+    repo.renameSession(id, "Họp sáng")
+    repo.finishSession(id, 60)
+    repo.saveSpeaker(id, 0, SpeakerInfo("Sarah"))
+    val speakers = MutableStateFlow<Map<Int, SpeakerInfo>>(emptyMap())
+    val rec = SessionRecorder(repo, virtualClock(), speakers) { "Phiên $it" }
+    val stored = repo.speakers(id).first()
+    rec.continueSession(id, 60, stored)
+    val captions = MutableStateFlow<List<Caption>>(emptyList())
+    val job = launch { rec.observe(captions) }
+    runCurrent()
+    // The directory is still loading: the stored speaker must survive.
+    assertEquals(mapOf(0 to SpeakerInfo("Sarah")), repo.speakers(id).first())
+    advanceTimeBy(5_000)
+    captions.value = listOf(cap(1, "again"))
+    runCurrent()
+    advanceTimeBy(5_000)
+    rec.stop()
+    job.cancel()
+
+    val session = repo.sessions("").first().single()
+    assertEquals("Họp sáng", session.title)
+    assertEquals(70, session.durationSec)
+    val segments = repo.session(id).first()!!.segments
+    assertEquals(listOf("again"), segments.map { it.textEn })
+    assertEquals(65_000L, segments.single().startMs)
+  }
 }

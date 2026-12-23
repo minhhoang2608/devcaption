@@ -20,6 +20,7 @@ class FakeLiveSessionController(
   private val scope: CoroutineScope,
   private val script: List<Caption> = DEFAULT_CAPTIONS,
   private val captionIntervalSec: Int = 2,
+  private val durationFor: (Long) -> Int = { 0 },
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -32,15 +33,16 @@ class FakeLiveSessionController(
   private val _engine = MutableStateFlow(ActiveSpeechEngine.DEEPGRAM)
   private val _speechError = MutableStateFlow<SpeechUnavailable?>(null)
   private val _sessionNumber = MutableStateFlow(0)
+  private val _continuedSessionId = MutableStateFlow<Long?>(null)
   private var ticker: Job? = null
   private var next = 0
-  private var fresh = true
 
   override val state: StateFlow<ListenState> = _state
   override val elapsedSeconds: StateFlow<Int> = _elapsed
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
   override val sessionNumber: StateFlow<Int> = _sessionNumber
+  override val continuedSessionId: StateFlow<Long?> = _continuedSessionId
 
   override val selfSpeaking: StateFlow<Boolean> = _selfSpeaking
 
@@ -91,14 +93,20 @@ class FakeLiveSessionController(
 
   override fun start() {
     if (_state.value != ListenState.Idle) return
-    if (fresh) {
-      // A start after stop continues: the script, the captions and the timer go on.
-      fresh = false
-      _elapsed.value = 0
-      _captions.value = emptyList()
-      next = 0
-      _sessionNumber.value += 1
-    }
+    begin(null, 0)
+  }
+
+  override fun continueSession(sessionId: Long) {
+    if (_state.value != ListenState.Idle) return
+    begin(sessionId, durationFor(sessionId))
+  }
+
+  private fun begin(continued: Long?, elapsed: Int) {
+    _elapsed.value = elapsed
+    _captions.value = emptyList()
+    next = 0
+    _continuedSessionId.value = continued
+    _sessionNumber.value += 1
     _state.value = ListenState.Listening
     _level.value = LEVEL
     _connection.value = ConnectionState.Connected
@@ -132,13 +140,6 @@ class FakeLiveSessionController(
     _connection.value = ConnectionState.Connected
     _usingOffline.value = false
     _offlineReason.value = null
-  }
-
-  override fun newSession() {
-    if (_state.value != ListenState.Idle) return
-    fresh = true
-    _captions.value = emptyList()
-    _elapsed.value = 0
   }
 
   private fun launchTicker() {

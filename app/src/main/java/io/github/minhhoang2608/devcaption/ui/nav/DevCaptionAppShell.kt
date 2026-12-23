@@ -146,21 +146,6 @@ fun DevCaptionAppShell(
             }
           },
           actions = {
-            if (currentRoute == TopLevelTab.Live.route) {
-              val listen by liveSessionController.state.collectAsState()
-              val captions by liveSessionController.captions.collectAsState()
-              if (LiveUiState(listen = listen, captions = captions).showNewSession) {
-                IconButton(
-                  onClick = liveSessionController::newSession,
-                  modifier = Modifier.testTag("action_new_session"),
-                ) {
-                  Icon(
-                    painterResource(R.drawable.ic_add),
-                    stringResource(R.string.live_new_session),
-                  )
-                }
-              }
-            }
             if (!onSettings && !onImage) {
               IconButton(
                 onClick = { navController.navigate(HISTORY_ROUTE) { launchSingleTop = true } },

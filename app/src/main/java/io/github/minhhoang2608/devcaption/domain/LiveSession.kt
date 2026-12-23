@@ -79,23 +79,25 @@ interface LiveSessionController {
    */
   val selfSpeaking: StateFlow<Boolean>
 
-  /**
-   * Which session the captions belong to. It grows when a [start] begins a new session (the first
-   * start, or the first one after [newSession]); a start after [stop] that continues the session
-   * keeps it.
-   */
+  /** Which session the captions belong to. It grows on every [start] and [continueSession]. */
   val sessionNumber: StateFlow<Int>
 
   /**
-   * Starts listening. After [stop] it continues the same session: captions, speakers and the timer
-   * are kept. Call [newSession] first to begin a new one.
+   * The stored session that the current run continues; null when the run began with [start]. The
+   * recorder appends to that session instead of creating a new one.
    */
+  val continuedSessionId: StateFlow<Long?>
+
+  /** Starts listening in a new session: captions, speakers and the timer begin empty. */
   fun start()
 
   fun stop()
 
-  /** Clears the stopped session so the next [start] begins a new one. No-op unless idle. */
-  fun newSession()
+  /**
+   * Starts listening and appends to the stored session [sessionId]: the timer goes on from its
+   * saved duration and its speaker names come back. No-op unless idle.
+   */
+  fun continueSession(sessionId: Long)
 
   fun pause()
 

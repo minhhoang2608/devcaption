@@ -10,6 +10,7 @@ import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import io.github.minhhoang2608.devcaption.domain.fold
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.map
  * inside the write transaction.
  */
 class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
+  override val latestSession: Flow<SessionSummary?>
+    get() = sessions("").map { it.firstOrNull() }.distinctUntilChanged()
+
   override fun sessions(query: String): Flow<List<SessionSummary>> {
     val q = query.fold()
     if (q.isBlank()) return dao.observeAllSessions().map { rows -> rows.map { it.toSummary() } }

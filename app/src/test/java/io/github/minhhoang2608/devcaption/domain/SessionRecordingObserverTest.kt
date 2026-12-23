@@ -23,6 +23,8 @@ class SessionRecordingObserverTest {
         state,
         captions,
         number,
+        MutableStateFlow<Long?>(null),
+        repo,
         { SessionRecorder(repo, clock) { "Phiên $it" } },
         backgroundScope,
       )
@@ -69,6 +71,8 @@ class SessionRecordingObserverTest {
         state,
         captions,
         number,
+        MutableStateFlow<Long?>(null),
+        repo,
         { SessionRecorder(repo, clock) { "Phiên $it" } },
         backgroundScope,
       )
@@ -96,5 +100,73 @@ class SessionRecordingObserverTest {
     val segments = repo.session(session.id).first()!!.segments
     assertEquals(listOf("first run", "second run"), segments.map { it.textEn })
     assertEquals(listOf(0L, 15_000L), segments.map { it.startMs })
+  }
+
+  @Test
+  fun `continueSession appends segments to the older session without a new one`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val older = repo.startSession(1_000)
+    repo.finishSession(older, 30)
+    val newer = repo.startSession(2_000)
+    repo.finishSession(newer, 10)
+    val clock = virtualClock()
+    val state = MutableStateFlow(ListenState.Idle)
+    val captions = MutableStateFlow(emptyList<Caption>())
+    val number = MutableStateFlow(0)
+    val continued = MutableStateFlow<Long?>(null)
+    SessionRecordingObserver(
+        state,
+        captions,
+        number,
+        continued,
+        repo,
+        { SessionRecorder(repo, clock) { "Phiên $it" } },
+        backgroundScope,
+      )
+      .start()
+    number.value = 1
+    continued.value = older
+    state.value = ListenState.Listening
+    runCurrent()
+    advanceTimeBy(5_000)
+    captions.value = listOf(Caption(1, 0, "more", null, null, false))
+    runCurrent()
+    advanceTimeBy(5_000)
+    state.value = ListenState.Idle
+    runCurrent()
+
+    assertEquals(2, repo.sessions("").first().size)
+    val detail = repo.session(older).first()!!
+    assertEquals(listOf("more"), detail.segments.map { it.textEn })
+    assertEquals(40, detail.summary.durationSec)
+    assertEquals(0, repo.session(newer).first()!!.segments.size)
+  }
+
+  @Test
+  fun `start after stop creates a new session id`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val clock = virtualClock()
+    val state = MutableStateFlow(ListenState.Idle)
+    val number = MutableStateFlow(1)
+    SessionRecordingObserver(
+        state,
+        MutableStateFlow(emptyList<Caption>()),
+        number,
+        MutableStateFlow<Long?>(null),
+        repo,
+        { SessionRecorder(repo, clock) { "Phiên $it" } },
+        backgroundScope,
+      )
+      .start()
+    state.value = ListenState.Listening
+    runCurrent()
+    state.value = ListenState.Idle
+    runCurrent()
+    number.value = 2
+    state.value = ListenState.Listening
+    runCurrent()
+    state.value = ListenState.Idle
+    runCurrent()
+    assertEquals(2, repo.sessions("").first().map { it.id }.distinct().size)
   }
 }

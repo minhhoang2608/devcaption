@@ -270,6 +270,8 @@ class AppContainer(
       liveSessionController.state,
       liveSessionController.allCaptions,
       liveSessionController.sessionNumber,
+      liveSessionController.continuedSessionId,
+      sessionRepository,
       recorderFactory = {
         SessionRecorder(sessionRepository, clock, speakers = speakerDirectory.speakers) { startedAt
           ->
@@ -509,6 +511,7 @@ class AppContainer(
       speakers = speakerDirectory,
       latencyLog = latencyLog,
       drafts = if (isE2E) NoDraftTranslator else EngineDraftTranslator(offlineTranslateEngine),
+      sessions = sessionRepository,
     )
   }
 
