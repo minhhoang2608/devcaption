@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -100,7 +99,10 @@ class HiddenOwnRowTest {
     val style = results.single().layoutInput.style
     assertEquals(13.sp, style.fontSize)
     assertEquals(muted, style.color)
-    rule.onNodeWithTag("caption_hidden_own").onChildren().assertCountEquals(1)
+    rule
+      .onNodeWithTag("caption_hidden_own", useUnmergedTree = true)
+      .onChildren()
+      .assertCountEquals(1)
     assertEquals(
       0,
       rule
