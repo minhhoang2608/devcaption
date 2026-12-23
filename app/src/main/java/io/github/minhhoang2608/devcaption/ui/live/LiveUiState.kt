@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.live
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.ReadinessRow
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
@@ -16,6 +17,8 @@ data class LiveUiState(
   val micDenied: Boolean = false,
   val tabVisible: Boolean = true,
   val captions: List<Caption> = emptyList(),
+  /** The caption list with placeholders for hidden "Đây là tôi" captions. */
+  val captionItems: List<LiveCaptionItem> = emptyList(),
   val captionSizeViSp: Int = 20,
   val captionSizeEnSp: Int = 14,
   /** "Hiện thời gian dịch": show each card's translation time. */

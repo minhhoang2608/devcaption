@@ -37,6 +37,12 @@ sealed interface SpeechEvent {
    */
   data object UtteranceEnd : SpeechEvent
 
+  /**
+   * The engine now runs on a new connection (after a reconnect or a switch to another engine).
+   * Speaker indexes of the earlier connection do not carry over: index 0 may be someone else.
+   */
+  data object NewConnection : SpeechEvent
+
   /** The engine failed; [reason] never contains keys. */
   data class Failed(val reason: String, val kind: SpeechFailureKind = SpeechFailureKind.Network) :
     SpeechEvent {

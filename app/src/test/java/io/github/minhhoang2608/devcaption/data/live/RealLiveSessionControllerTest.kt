@@ -565,7 +565,7 @@ class RealLiveSessionControllerTest {
     assertEquals(1, c.sessionNumber.value)
     assertEquals(600, c.elapsedSeconds.value)
     assertEquals("Sarah", dir.displayName(1))
-    assertTrue(dir.isMe(0))
+    assertFalse(dir.isMe(0)) // the "Đây là tôi" mark is not restored
     advanceTimeBy(2_100)
     assertEquals(602, c.elapsedSeconds.value)
     c.stop()

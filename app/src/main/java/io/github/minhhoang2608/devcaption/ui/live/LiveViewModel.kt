@@ -128,12 +128,14 @@ class LiveViewModel(
     combine(
       base,
       controller.captions,
+      controller.captionItems,
       settings.settings.onStart { emit(AppSettings()) },
       micGranted,
-    ) { ui, captions, s, granted ->
+    ) { ui, captions, items, s, granted ->
       ui.copy(
         micDenied = s.micDenied && !granted,
         captions = captions,
+        captionItems = items,
         captionSizeViSp = s.captionSizeViSp,
         captionSizeEnSp = s.captionSizeEnSp,
         showLatency = s.showLatency,

@@ -86,8 +86,9 @@ class FailoverSpeechEngineTest {
       val sx = sonioxOk()
       val e = engine(SpeechSource.AUTO, dg, sx)
       val events = e.events(audio).toList()
-      assertEquals(finals + 1, events.size)
-      assertTrue(events.all { it is SpeechEvent.Final })
+      assertEquals(finals + 2, events.size)
+      assertEquals(SpeechEvent.NewConnection, events[finals])
+      assertTrue(events.filter { it !is SpeechEvent.NewConnection }.all { it is SpeechEvent.Final })
       assertEquals(1, sx.count)
       assertEquals(ActiveSpeechEngine.SONIOX, e.activeEngine.value)
       assertEquals(null, e.speechError.value)
@@ -125,7 +126,7 @@ class FailoverSpeechEngineTest {
     val events = e.events(audio).toList()
     assertEquals(listOf(0L, 1000L), times)
     assertEquals(1, dg.count)
-    assertEquals(3, events.size)
+    assertEquals(4, events.size) // d0, d1, NewConnection, s
     val e2 = engine(SpeechSource.AUTO, deepgramQuota(SpeechFailureKind.QuotaExhausted), sonioxOk())
     assertEquals(ActiveSpeechEngine.DEEPGRAM, e2.activeEngine.value)
   }
@@ -260,5 +261,19 @@ class FailoverSpeechEngineTest {
     job2.cancel()
     runCurrent()
     assertTrue(sx.created.single().closed > 0)
+  }
+
+  @Test
+  fun emits_new_connection_on_switch_to_soniox() = runTest {
+    val e =
+      engine(SpeechSource.AUTO, deepgramQuota(SpeechFailureKind.QuotaExhausted, 1), sonioxOk())
+    assertEquals(listOf(fin("d0"), SpeechEvent.NewConnection, fin("s")), e.events(audio).toList())
+  }
+
+  @Test
+  fun no_new_connection_when_staying_on_one_engine() = runTest {
+    val e =
+      engine(SpeechSource.DEEPGRAM, deepgramQuota(SpeechFailureKind.QuotaExhausted, 1), sonioxOk())
+    assertTrue(e.events(audio).toList().none { it == SpeechEvent.NewConnection })
   }
 }

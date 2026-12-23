@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.domain.Caption
 import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** In-memory state machine for UI work and E2E. Calls that don't fit the state are no-ops. */
@@ -41,6 +43,12 @@ class FakeLiveSessionController(
   override val elapsedSeconds: StateFlow<Int> = _elapsed
   override val audioLevel: StateFlow<Float> = _level
   override val captions: StateFlow<List<Caption>> = _captions
+  private val _items = MutableStateFlow<List<LiveCaptionItem>>(emptyList())
+  override val captionItems: StateFlow<List<LiveCaptionItem>> = _items.asStateFlow()
+
+  /** The fake never hides captions, so there is nothing to show again. */
+  override fun showHidden(connection: Int, speakerIndex: Int) = Unit
+
   override val sessionNumber: StateFlow<Int> = _sessionNumber
   override val continuedSessionId: StateFlow<Long?> = _continuedSessionId
 
@@ -104,6 +112,7 @@ class FakeLiveSessionController(
   private fun begin(continued: Long?, elapsed: Int) {
     _elapsed.value = elapsed
     _captions.value = emptyList()
+    _items.value = emptyList()
     next = 0
     _continuedSessionId.value = continued
     _sessionNumber.value += 1
@@ -151,6 +160,7 @@ class FakeLiveSessionController(
           _elapsed.value += 1
           if (_elapsed.value % captionIntervalSec == 0 && next < script.size) {
             _captions.value = _captions.value + script[next++]
+            _items.value = _captions.value.map { LiveCaptionItem.Card(it) }
           }
         }
       }

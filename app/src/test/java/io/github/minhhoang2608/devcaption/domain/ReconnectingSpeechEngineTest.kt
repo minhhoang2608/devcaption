@@ -92,7 +92,10 @@ class ReconnectingSpeechEngineTest {
     advanceTimeBy(1000)
     states += e.connection.value
     assertEquals(listOf(ConnectionState.Reconnecting(1), ConnectionState.Connected), states)
-    assertEquals(listOf(SpeechEvent.Final("A", 0), SpeechEvent.Final("B", 0)), out)
+    assertEquals(
+      listOf(SpeechEvent.Final("A", 0), SpeechEvent.NewConnection, SpeechEvent.Final("B", 0)),
+      out,
+    )
     job.cancel()
   }
 
