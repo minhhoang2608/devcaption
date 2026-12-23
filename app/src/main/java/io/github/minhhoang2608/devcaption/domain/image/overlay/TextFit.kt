@@ -38,4 +38,15 @@ object TextFit {
     if (lo < text.length && !text[lo].isWhitespace() && space > 0) cut = cut.substring(0, space)
     return FitResult(minSp, cut.trimEnd() + ELLIPSIS, true)
   }
+
+  /**
+   * True when [result] is not cut, or when what stays still shows at least the first word of [text]
+   * (so a cover never shows "…" alone).
+   */
+  fun showsFirstWord(result: FitResult, text: String): Boolean {
+    if (!result.truncated) return true
+    val shown = result.text.removeSuffix(ELLIPSIS).trimEnd()
+    val firstWord = text.trimStart().takeWhile { !it.isWhitespace() }
+    return shown.any { it.isLetterOrDigit() } && shown.startsWith(firstWord)
+  }
 }

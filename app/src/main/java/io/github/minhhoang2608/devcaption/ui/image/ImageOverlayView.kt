@@ -37,14 +37,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.domain.image.overlay.OverlayEntry
+import io.github.minhhoang2608.devcaption.domain.image.overlay.OverlayLayout
+import io.github.minhhoang2608.devcaption.domain.image.overlay.PlacedPiece
 import kotlin.math.abs
 
 /** The picture with every translated piece drawn over its original box; zoom, pan, tap a piece. */
@@ -96,8 +96,10 @@ fun ImageOverlayView(
       }
       if (view.width > 0) {
         val k = view.width.toFloat() / content.width
-        content.plan.entries.forEach { entry ->
-          Piece(entry, k, density, measurer, entry.blockIndex == selectedPiece, onPieceTap)
+        val measure = composeTextMeasure(measurer)
+        val pieces = remember(content.plan, k) { OverlayLayout.place(content.plan, k, measure) }
+        pieces.forEach { piece ->
+          Piece(piece, k, density, piece.entry.blockIndex == selectedPiece, onPieceTap)
         }
       }
     }
@@ -143,20 +145,20 @@ private suspend fun PointerInputScope.detectZoomGestures(
 
 @Composable
 private fun Piece(
-  entry: OverlayEntry,
+  piece: PlacedPiece,
   k: Float,
   density: Density,
-  measurer: TextMeasurer,
   selected: Boolean,
   onTap: (Int) -> Unit,
 ) {
-  val box = entry.box
+  val entry = piece.entry
+  val box = piece.rect
   val primary = MaterialTheme.colorScheme.primary
-  val fit = remember(entry, k) { screenFit(entry, k, composeTextMeasure(measurer)) }
+  val fit = piece.fit
   Box(
     Modifier.offset { IntOffset((box.left * k).toInt(), (box.top * k).toInt()) }
       .size(with(density) { (box.width * k).toDp() }, with(density) { (box.height * k).toDp() })
-      .background(Color(entry.coverArgb))
+      .then(if (piece.covered) Modifier.background(Color(entry.coverArgb)) else Modifier)
       .then(if (selected) Modifier.border(2.dp, primary) else Modifier)
       .clickable(
         onClickLabel = stringResource(R.string.image_piece_open),
@@ -165,11 +167,13 @@ private fun Piece(
       )
       .testTag("image_piece_${entry.blockIndex}")
   ) {
-    Text(
-      fit.text,
-      color = Color(entry.textArgb),
-      style = pieceTextStyle(fit.sizeSp),
-      modifier = Modifier.testTag("image_piece_text_${entry.blockIndex}"),
-    )
+    if (piece.covered && fit != null) {
+      Text(
+        fit.text,
+        color = Color(entry.textArgb),
+        style = pieceTextStyle(fit.sizeSp),
+        modifier = Modifier.testTag("image_piece_text_${entry.blockIndex}"),
+      )
+    }
   }
 }
