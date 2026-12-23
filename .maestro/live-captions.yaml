@@ -20,4 +20,4 @@ appId: io.github.minhhoang2608.devcaption
     below: "Chúng ta có thể dời ngày release sang thứ Năm không?"
 - tapOn:
     id: "live_start_stop"
-- assertVisible: "Bắt đầu nghe"
+- runFlow: subflows/close-saved-sheet.yaml

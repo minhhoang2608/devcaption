@@ -42,7 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.KeyService
-import io.github.minhhoang2608.devcaption.ui.components.GradientButton
+import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import kotlinx.coroutines.launch
 
@@ -180,7 +180,7 @@ internal fun KeySheetContent(
           )
         Text(stringResource(R.string.settings_check), textAlign = TextAlign.Center)
       }
-      GradientButton(
+      GradientPillButton(
         stringResource(R.string.settings_save),
         onClick = {
           closeKeyboard()
