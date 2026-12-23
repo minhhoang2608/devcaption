@@ -25,6 +25,22 @@ object MotionTokens {
   /** The ring around the stop button follows the microphone, which reports a level every 100 ms. */
   const val LEVEL_MS = 100
 
+  /** The favourite or copy icon pops once. */
+  const val POP_MS = 280
+
+  /** The undo message rises and fades in (mockup HistoryUndo). */
+  const val UNDO_MS = 200
+  val UndoRise = 14.dp
+
+  /** A released row slides away or goes back. */
+  const val SWIPE_SETTLE_MS = 180
+
+  /** One step of the image translation lights up. */
+  const val STEP_FADE_MS = 200
+
+  /** One pass of the streak over an image that is being translated; it loops. */
+  const val IMAGE_SWEEP_MS = 1200
+
   /** How far a sub-screen slides in from the right. */
   val SubScreenSlide = 28.dp
 

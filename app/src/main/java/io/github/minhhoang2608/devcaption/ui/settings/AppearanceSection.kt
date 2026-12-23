@@ -1,9 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,13 +17,8 @@ import io.github.minhhoang2608.devcaption.ui.components.SegmentedSelector
 /** Group "Giao diện": the colour mode selector and what the picked mode does. */
 @Composable
 fun AppearanceSection(mode: ThemeMode, onMode: (ThemeMode) -> Unit) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleMedium)
-    Column(
-      Modifier.fillMaxWidth()
-        .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
-        .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp)
-    ) {
+  SettingsGroup(stringResource(R.string.settings_appearance)) {
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp)) {
       val title = stringResource(R.string.settings_theme_mode)
       Text(title, style = MaterialTheme.typography.bodyLarge)
       SegmentedSelector(

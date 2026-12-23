@@ -33,6 +33,18 @@ enum class TopLevelTab(
 const val SETTINGS_ROUTE = "settings"
 const val STATS_ROUTE = "settings/stats"
 
+/** The screens that open from a row of Cài đặt. */
+enum class SettingsSubScreen(val route: String, @StringRes val title: Int) {
+  Models("settings/models", R.string.pref_models_title),
+  OfflinePack("settings/offline-pack", R.string.pack_section_title),
+  VisionModels("settings/vision-models", R.string.pref_vision_models_title),
+  Stats(STATS_ROUTE, R.string.stats_title);
+
+  companion object {
+    fun of(route: String?) = entries.firstOrNull { it.route == route }
+  }
+}
+
 /** What the app shell draws around a destination. One place for the tab bar / back rules. */
 data class ShellChrome(
   val showTabBar: Boolean,
@@ -58,8 +70,12 @@ private fun shellChromeOf(route: String?): ShellChrome =
     SETTINGS_ROUTE,
     STATS_ROUTE,
     IMAGE_ROUTE ->
+/** Tab routes (and unknown/null, treated as Translate) show the tab bar; sub-screens hide it. */
+fun shellChrome(route: String?): ShellChrome =
+  when {
+    route == SETTINGS_ROUTE || route == IMAGE_ROUTE || SettingsSubScreen.of(route) != null ->
       ShellChrome(showTabBar = false, showBack = true, showShellTopBar = true, isTab = false)
-    TRANSCRIPT_ROUTE ->
+    route == TRANSCRIPT_ROUTE ->
       ShellChrome(showTabBar = false, showBack = false, showShellTopBar = false, isTab = false)
     else -> ShellChrome(showTabBar = true, showBack = false, showShellTopBar = true, isTab = true)
   }

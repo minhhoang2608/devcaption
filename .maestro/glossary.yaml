@@ -6,6 +6,19 @@ appId: io.github.minhhoang2608.devcaption
     id: "tab_glossary"
 - assertVisible:
     id: "screen_glossary"
+# The search field shows the number of terms.
+- extendedWaitUntil:
+    visible: "Tìm trong [0-9]+ thuật ngữ"
+    timeout: 10000
+# "Giữ EN" and "Dịch VI" filter the list.
+- tapOn:
+    id: "glossary_filter_keep_en"
+- assertNotVisible: "backlog"
+- tapOn:
+    id: "glossary_filter_translate_vi"
+- assertVisible: "backlog"
+- tapOn:
+    id: "glossary_filter_all"
 - assertVisible:
     id: "glossary_import"
 - assertVisible:
@@ -40,3 +53,45 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 5000
 - tapOn: "Hoàn tác"
 - assertVisible: "idempotent"
+# A search without a match offers to add the text.
+- tapOn:
+    id: "glossary_search"
+- eraseText
+- inputText: "foobar"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Không tìm thấy thuật ngữ"
+    timeout: 5000
+- tapOn:
+    id: "glossary_add_query"
+- extendedWaitUntil:
+    visible:
+      id: "editor_term"
+      text: "foobar"
+    timeout: 10000
+# The keyboard is closed here: hideKeyboard would press BACK and close the sheet.
+- scrollUntilVisible:
+    element:
+      id: "editor_save"
+- tapOn:
+    id: "editor_save"
+- extendedWaitUntil:
+    visible:
+      id: "glossary_delete_.*"
+    timeout: 10000
+# "Thêm" stays on the screen next to "Hoàn tác".
+- tapOn:
+    id: "glossary_search"
+- eraseText
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "glossary_add"
+    timeout: 5000
+- tapOn:
+    id: "glossary_delete_3"
+- extendedWaitUntil:
+    visible: "Hoàn tác"
+    timeout: 5000
+- assertVisible:
+    id: "glossary_add"
