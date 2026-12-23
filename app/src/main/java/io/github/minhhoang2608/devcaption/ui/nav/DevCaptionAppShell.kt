@@ -58,8 +58,10 @@ import io.github.minhhoang2608.devcaption.ui.settings.UsageStatsRoute
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.devCaptionBackground
+import io.github.minhhoang2608.devcaption.ui.translate.EngineChip
 import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,6 +93,8 @@ fun DevCaptionAppShell(
   }
   val paddings = remember { ShellPaddings() }
   val topBarChips = remember { mutableStateMapOf<String, String>() }
+  // Taps on the source chip; one is dropped while the key guide covers Dịch.
+  val engineSheetRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
   val onStats = currentRoute == STATS_ROUTE
@@ -124,12 +128,6 @@ fun DevCaptionAppShell(
                 fontSize = if (onTab) 26.sp else 20.sp,
                 modifier = Modifier.testTag("top_bar_title"),
               )
-              if (currentRoute == TopLevelTab.Translate.route) {
-                topBarChips[currentRoute]?.let {
-                  Spacer(Modifier.width(8.dp))
-                  TopBarChip(it, "top_chip_translate")
-                }
-              }
               if (currentRoute == TopLevelTab.Glossary.route) {
                 topBarChips[currentRoute]?.let {
                   Spacer(Modifier.width(8.dp))
@@ -158,6 +156,11 @@ fun DevCaptionAppShell(
             }
           },
           actions = {
+            if (currentRoute == TopLevelTab.Translate.route) {
+              topBarChips[currentRoute]?.let {
+                EngineChip(it, onClick = { engineSheetRequests.tryEmit(Unit) })
+              }
+            }
             if (onTab) {
               IconButton(onClick = openSettings, modifier = Modifier.testTag("action_settings")) {
                 Icon(
@@ -199,6 +202,7 @@ fun DevCaptionAppShell(
               onOpenImage = { uri -> navController.navigate(imageRoute(uri)) },
               pickImageRequested = pickRequested,
               onPickImageConsumed = { handle[PICK_IMAGE_KEY] = false },
+              engineSheetRequests = engineSheetRequests,
             )
           }
         }

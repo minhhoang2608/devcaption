@@ -50,7 +50,7 @@ import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import kotlinx.coroutines.delay
 
-private const val COPIED_LABEL_MS = 1600L
+internal const val COPIED_LABEL_MS = 1600L
 private val CardShape = RoundedCornerShape(24.dp)
 
 /** Source, translation and its actions (mockup `Translate`). */
@@ -123,7 +123,11 @@ private fun rememberRise(result: String, isNew: Boolean): Animatable<Float, *> {
 }
 
 @Composable
-private fun SourceChip(source: TranslationSource, modifier: Modifier) {
+internal fun SourceChip(
+  source: TranslationSource,
+  modifier: Modifier = Modifier,
+  tag: String = "translate_source",
+) {
   val colors = LocalDevCaptionColors.current
   val offline = source == TranslationSource.MLKIT
   Text(
@@ -134,7 +138,7 @@ private fun SourceChip(source: TranslationSource, modifier: Modifier) {
       modifier
         .background(if (offline) colors.warning else colors.containerAlt, PillShape)
         .padding(horizontal = 11.dp, vertical = 4.dp)
-        .testTag("translate_source"),
+        .testTag(tag),
   )
 }
 

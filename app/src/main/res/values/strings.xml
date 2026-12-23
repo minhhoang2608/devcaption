@@ -72,6 +72,10 @@
     <string name="translate_engine_label">Dịch bằng</string>
     <string name="translate_engine_openrouter">OpenRouter</string>
     <string name="translate_engine_mlkit">ML Kit (offline)</string>
+    <string name="translate_engine_mlkit_short">ML Kit</string>
+    <string name="translate_engine_openrouter_info">Hiểu ngữ cảnh IT. Hôm nay còn %1$d lượt.</string>
+    <string name="translate_engine_mlkit_info">Dịch ngay trên máy, không cần mạng.</string>
+    <string name="processtext_close">Đóng</string>
     <string name="processtext_open_in_app">Mở trong app</string>
     <string name="translate_clipboard_empty">Clipboard không có chữ</string>
     <string name="translate_copied">Đã sao chép</string>

@@ -218,6 +218,34 @@ class TranslateViewModelExtrasTest {
   private fun runTestFirst() = kotlinx.coroutines.runBlocking { settings.settings.first() }
 
   @Test
+  fun engineSheetOpened_readsTheCallsAgain() = runTest {
+    val vm = vm()
+    assertEquals(1000, vm.state.value.usageRemaining)
+    // A live caption used one call in the meantime.
+    usage.record(clock.instant())
+    vm.onEngineSheetOpened()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(999, vm.state.value.usageRemaining)
+  }
+
+  @Test
+  fun pickAfterAResult_showsInTheChip_untilTheNextResult() {
+    val vm = vm()
+    vm.onInputChange("hello")
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(TranslationSource.OPENROUTER, vm.state.value.chipSource)
+    vm.onTextEngineChange(TextEngine.MLKIT)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(TranslationSource.MLKIT, vm.state.value.chipSource)
+    assertEquals(TranslationSource.OPENROUTER, vm.state.value.source)
+    vm.onTranslate()
+    dispatcher.scheduler.advanceUntilIdle()
+    // This fake ignores the pick: the chip follows the real source again.
+    assertEquals(TranslationSource.OPENROUTER, vm.state.value.chipSource)
+  }
+
+  @Test
   fun setPreferredEngineIgnoredWhenOfflineOnly() {
     val vm = vm()
     kotlinx.coroutines.runBlocking { settings.setOfflineOnly(true) }

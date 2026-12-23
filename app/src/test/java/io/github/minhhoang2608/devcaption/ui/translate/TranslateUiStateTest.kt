@@ -32,6 +32,16 @@ class TranslateUiStateTest {
   }
 
   @Test
+  fun chipSource_showsAnEnginePickedAfterTheResult() {
+    val result =
+      TranslateUiState(source = TranslationSource.OPENROUTER, resultEngine = TextEngine.OPENROUTER)
+    assertEquals(TranslationSource.OPENROUTER, result.chipSource)
+    assertEquals(TranslationSource.MLKIT, result.copy(textEngine = TextEngine.MLKIT).chipSource)
+    // OpenRouter is picked, but the app had to use ML Kit.
+    assertEquals(TranslationSource.MLKIT, result.copy(source = TranslationSource.MLKIT).chipSource)
+  }
+
+  @Test
   fun bar_showsOneLine_errorFirst() {
     assertNull(TranslateUiState().bar)
     assertNull(TranslateUiState(warning = TranslateWarning.NoKey).bar)

@@ -107,7 +107,8 @@ class AppShellTest {
     rule
       .onNodeWithTag("top_chip_translate")
       .assertIsDisplayed()
-      .assertTextEquals("OpenRouter · free")
+      .assertHasClickAction()
+      .assertTextEquals("OpenRouter")
     rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
   }
 
