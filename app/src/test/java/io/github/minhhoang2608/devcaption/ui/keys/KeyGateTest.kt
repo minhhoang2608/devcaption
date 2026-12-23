@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -105,6 +106,23 @@ class KeyGateTest {
     rule.onNodeWithText("usable").assertIsDisplayed()
     rule.onNodeWithTag("screen_no_key").assertDoesNotExist()
     assertEquals("dg-typed", runBlocking { store.read(KeyService.DEEPGRAM) })
+  }
+
+  @Test
+  fun sonioxPage_hasTheDecidedCopy_andNoFreeClaim() {
+    show(KeyService.SONIOX)
+    rule.onNodeWithText("Thêm API key Soniox để bắt đầu nghe").assertIsDisplayed()
+    rule.onNodeWithText("Tạo tài khoản Soniox (trả phí, chỉ dùng dự phòng)").assertIsDisplayed()
+    rule.onNodeWithText("Mở trang Soniox").assertIsDisplayed()
+    rule.onNodeWithText("miễn phí", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun sonioxPage_opensTheConsole() {
+    show(KeyService.SONIOX)
+    rule.onNodeWithTag("key_entry_open_page").performScrollTo().performClick()
+    val intent = shadowOf(app).nextStartedActivity
+    assertEquals("https://console.soniox.com/", intent.data.toString())
   }
 
   @Test

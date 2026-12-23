@@ -281,6 +281,8 @@
     <string name="live_no_credit_body">Hoặc nạp thêm credit Deepgram. Transcript của các phiên cũ vẫn còn nguyên.</string>
     <string name="key_entry_title_openrouter">Thêm API key OpenRouter để dịch hay hơn</string>
     <string name="key_entry_title_deepgram">Thêm API key Deepgram để bắt đầu nghe</string>
+    <string name="key_entry_title_soniox">Thêm API key Soniox để bắt đầu nghe</string>
+    <string name="key_entry_account_soniox">Tạo tài khoản Soniox (trả phí, chỉ dùng dự phòng)</string>
     <string name="key_entry_private">Key được mã hoá và chỉ nằm trên điện thoại này.</string>
     <string name="key_entry_account">Tạo tài khoản %1$s miễn phí</string>
     <string name="key_entry_steps">Mở trang tài khoản, sao chép API key rồi quay lại đây.</string>

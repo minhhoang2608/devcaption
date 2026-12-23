@@ -44,7 +44,13 @@ import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.components.IconPillButton
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
-private class KeyPage(@StringRes val title: Int, @StringRes val service: Int, val url: String)
+private class KeyPage(
+  @StringRes val title: Int,
+  @StringRes val service: Int,
+  val url: String,
+  /** The account line; null for the shared "Tạo tài khoản %1$s miễn phí". */
+  @StringRes val account: Int? = null,
+)
 
 /** Only the services a tab can't work without. */
 private val KeyPages =
@@ -60,6 +66,13 @@ private val KeyPages =
         R.string.key_entry_title_deepgram,
         R.string.no_key_service_deepgram,
         "https://console.deepgram.com/",
+      ),
+    KeyService.SONIOX to
+      KeyPage(
+        R.string.key_entry_title_soniox,
+        R.string.settings_soniox,
+        "https://console.soniox.com/",
+        R.string.key_entry_account_soniox,
       ),
   )
 
@@ -128,7 +141,8 @@ private fun KeyEntryCard(
   ) {
     Column {
       Text(
-        stringResource(R.string.key_entry_account, name),
+        page.account?.let { stringResource(it) }
+          ?: stringResource(R.string.key_entry_account, name),
         style = MaterialTheme.typography.bodyLarge,
       )
       Text(

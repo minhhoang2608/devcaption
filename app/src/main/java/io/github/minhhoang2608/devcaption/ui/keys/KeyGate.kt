@@ -26,13 +26,14 @@ fun KeyGate(
   required: Set<KeyService>,
   keyStore: KeyStore,
   container: AppContainer = (LocalContext.current.applicationContext as DevCaptionApp).container,
+  anyOf: List<KeyService> = emptyList(),
   content: @Composable () -> Unit,
 ) {
   val vm: KeyGateViewModel =
     viewModel(
-      key = "key_gate_" + required.sorted().joinToString("_"),
+      key = "key_gate_" + required.sorted().joinToString("_") + "_any_" + anyOf.joinToString("_"),
       factory =
-        remember(keyStore, required, container) {
+        remember(keyStore, required, anyOf, container) {
           viewModelFactory {
             initializer {
               KeyGateViewModel(
@@ -41,6 +42,7 @@ fun KeyGate(
                 container.keyChecker,
                 container.keyCheckHistory,
                 translatesOffline(container.settingsRepository, container.offlinePackManager),
+                anyOf,
               )
             }
           }
