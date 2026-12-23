@@ -44,10 +44,8 @@ private val ThumbRadius = 22.dp
 
 /**
  * The two or three equal parts with a sliding thumb from the design. [label] names the group for
- * TalkBack. The parts grow with the font size instead of cutting their text. [trackColor] is
- * `surface` when the selector lies on the app background instead of on a card. TalkBack. The parts
- * grow with the font size instead of cutting their text. The default [containerColor] is for a
- * selector inside a card; on the app background use `surface`.
+ * TalkBack. The parts grow with the font size instead of cutting their text. The default
+ * [containerColor] is for a selector inside a card; on the app background use `surface`.
  */
 @Composable
 fun <T> SegmentedSelector(
@@ -56,7 +54,6 @@ fun <T> SegmentedSelector(
   selected: T,
   onSelect: (T) -> Unit,
   modifier: Modifier = Modifier,
-  trackColor: Color = LocalDevCaptionColors.current.codeBg,
   containerColor: Color = LocalDevCaptionColors.current.codeBg,
 ) {
   val colors = LocalDevCaptionColors.current
@@ -71,7 +68,6 @@ fun <T> SegmentedSelector(
   Row(
     modifier
       .fillMaxWidth()
-      .background(trackColor, RoundedCornerShape(26.dp))
       .background(containerColor, RoundedCornerShape(26.dp))
       .padding(4.dp)
       .height(IntrinsicSize.Min)

@@ -71,7 +71,7 @@ internal fun ImageResult(
       ),
     selected = state.view,
     onSelect = onViewChange,
-    trackColor = LocalDevCaptionColors.current.surface,
+    containerColor = LocalDevCaptionColors.current.surface,
   )
   if (state.view == ImageView.Layout && result.layoutKind == LayoutKind.SIMPLE) SimpleLayoutChip()
   val fade = rememberFadeIn(state.view)
