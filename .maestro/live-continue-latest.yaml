@@ -25,11 +25,11 @@ appId: io.github.minhhoang2608.devcaption
     text: "Sprint planning"
 - tapOn:
     id: "live_continue"
-- assertVisible: "■ Dừng nghe"
+- assertVisible: "Dừng nghe"
 - extendedWaitUntil:
     visible:
       id: "live_timer"
-      text: "● 25:.*"
+      text: "25:.*"
     timeout: 20000
 - extendedWaitUntil:
     visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"

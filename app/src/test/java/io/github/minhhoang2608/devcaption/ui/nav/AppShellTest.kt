@@ -32,7 +32,6 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.data.fake.FakeHistoryRepository
-import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
 import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
@@ -41,14 +40,10 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
-import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.ReadinessInput
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -73,7 +68,6 @@ class AppShellTest {
     windowInsets: WindowInsets = WindowInsets(0.dp),
     history: FakeHistoryRepository = FakeHistoryRepository(),
     sessions: SessionRepository = FakeSessionRepository(),
-    live: LiveSessionController? = null,
   ) =
     rule.setContent {
       DevCaptionTheme {
@@ -82,7 +76,7 @@ class AppShellTest {
           keyStore = InMemoryKeyStore(keys),
           historyRepository = history,
           sessionRepository = sessions,
-          liveSessionController = live ?: app().container.liveSessionController,
+          liveSessionController = app().container.liveSessionController,
         )
       }
     }
@@ -105,20 +99,58 @@ class AppShellTest {
   }
 
   @Test
-  fun timerChip_showsOnLiveTabOnly_whileListening() {
-    val live = FakeLiveSessionController(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
-    show(live = live)
-    rule.onNodeWithTag("live_timer").assertDoesNotExist()
+  fun listening_hidesTheTabBar_andShowsTimerSourceAndCallsLeft() {
+    useFakeContainer()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    val live = app().container.liveSessionController
+    val tabs = listOf("tab_translate", "tab_live", "tab_history", "tab_glossary")
+    val topItems = listOf("live_timer", "live_engine_label", "live_llm_remaining")
+    show()
     rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_idle")
     // The screen before listening has only its title and Cài đặt.
-    rule.onNodeWithTag("live_timer").assertDoesNotExist()
-    rule.runOnUiThread { live.start() }
-    rule.onNodeWithTag("live_timer").assertIsDisplayed()
-    rule.onNodeWithTag("top_chip_translate").assertDoesNotExist()
-    rule.onNodeWithTag("top_chip_glossary").assertDoesNotExist()
-    rule.onNodeWithTag("tab_glossary").performClick()
-    rule.onNodeWithTag("live_timer").assertDoesNotExist()
-    rule.runOnUiThread { live.stop() }
+    topItems.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+    tabs.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+    try {
+      rule.runOnUiThread { live.start() }
+      rule.waitForTag("live_llm_remaining")
+      topItems.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+      rule.onNodeWithTag("live_control_bar").assertIsDisplayed()
+      (tabs + "top_bar").forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+      // Other tabs keep the tab bar while the session goes on.
+      rule.runOnUiThread { app().container.incomingTextBus.publish("The build is flaky.", false) }
+      rule.waitForTag("screen_translate")
+      tabs.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+      topItems.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+      assertEquals(ListenState.Listening, live.state.value)
+      rule.onNodeWithTag("tab_live").performClick()
+      rule.waitForTag("live_control_bar")
+      tabs.forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
+    } finally {
+      rule.runOnUiThread { live.stop() }
+    }
+    rule.waitForTag("live_idle")
+    tabs.forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
+  }
+
+  @Test
+  fun textSizeButton_opensSettings_andTheSessionGoesOn() {
+    useFakeContainer()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    val live = app().container.liveSessionController
+    show()
+    rule.onNodeWithTag("tab_live").performClick()
+    try {
+      rule.runOnUiThread { live.start() }
+      rule.waitForTag("live_text_size")
+      rule.onNodeWithTag("live_text_size").performClick()
+      rule.waitForTag("screen_settings")
+      assertEquals(ListenState.Listening, live.state.value)
+      rule.onNodeWithTag("action_back").performClick()
+      rule.waitForTag("live_control_bar")
+    } finally {
+      rule.runOnUiThread { live.stop() }
+    }
   }
 
   @Test

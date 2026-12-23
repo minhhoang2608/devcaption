@@ -29,11 +29,17 @@ class ShellPaddings {
     if (latest != copy) latest = copy
   }
 
-  fun of(route: String): PaddingValues = byChrome[shellChrome(route)] ?: latest
+  fun of(route: String, listening: Boolean = false): PaddingValues =
+    byChrome[shellChrome(route, listening)] ?: latest
 }
 
 /** A destination inside the space left by the bars that belong to [route]. */
 @Composable
-fun ShellPage(route: String, paddings: ShellPaddings, content: @Composable () -> Unit) {
-  Box(Modifier.fillMaxSize().padding(paddings.of(route))) { content() }
+fun ShellPage(
+  route: String,
+  paddings: ShellPaddings,
+  listening: Boolean = false,
+  content: @Composable () -> Unit,
+) {
+  Box(Modifier.fillMaxSize().padding(paddings.of(route, listening))) { content() }
 }
