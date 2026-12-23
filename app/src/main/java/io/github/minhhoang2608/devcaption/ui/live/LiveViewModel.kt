@@ -13,10 +13,12 @@ import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
+import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.llmCallsLeft
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 sealed interface LiveEvent {
   data object RequestMicPermission : LiveEvent
@@ -52,7 +55,9 @@ class LiveViewModel(
   private val speakerDirectory: SpeakerDirectory = NoSpeakerDirectory,
   usageCounter: UsageCounter? = null,
   clock: Clock = Clock.systemUTC(),
+  rateLimiter: RateLimiter? = null,
 ) : ViewModel() {
+  private val settingsRepository = settings
   private val micDenied = MutableStateFlow(false)
   private val tabVisible = MutableStateFlow(true)
   private val _events = Channel<LiveEvent>(Channel.BUFFERED)
@@ -112,16 +117,24 @@ class LiveViewModel(
         .mapLatest { usageCounter.usage(clock.instant()).remaining }
     }
 
+  private val windowLeft: Flow<Int?> =
+    if (rateLimiter == null) flowOf(null) else llmCallsLeft(rateLimiter, clock)
+
+  private val meters =
+    combine(remaining.onStart { emit(null) }, windowLeft.onStart { emit(null) }) { daily, window ->
+      daily to window
+    }
+
   val state: StateFlow<LiveUiState> =
-    combine(
-        withSettings,
-        network,
-        controller.selfSpeaking,
-        speakerDirectory.speakers,
-        remaining.onStart { emit(null) },
-      ) { ui, net, self, speakers, left ->
+    combine(withSettings, network, controller.selfSpeaking, speakerDirectory.speakers, meters) {
+        ui,
+        net,
+        self,
+        speakers,
+        m ->
         ui.copy(
-          remainingLlmCalls = left,
+          remainingLlmCalls = m.first,
+          llmCallsLeft = m.second,
           speakers = speakers,
           reconnecting = net.reconnecting,
           usingOffline = net.offline,
@@ -168,6 +181,13 @@ class LiveViewModel(
     speakerDirectory.setMe(index, isMe)
   }
 
+  /** Writes the shared caption size (Cài đặt reads the same value); clamped to 16–32. */
+  fun onCaptionSize(sp: Int) {
+    viewModelScope.launch {
+      settingsRepository.setCaptionSizeViSp(sp.coerceIn(AppSettings.CAPTION_SIZE_RANGE))
+    }
+  }
+
   fun onVisibilityChanged(visible: Boolean) {
     tabVisible.value = visible
   }
@@ -181,6 +201,7 @@ class LiveViewModel(
           container.speakerDirectory,
           container.usageCounter,
           container.clock,
+          container.rateLimiter,
         )
       }
     }

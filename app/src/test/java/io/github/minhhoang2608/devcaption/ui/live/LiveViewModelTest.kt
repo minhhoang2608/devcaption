@@ -1,11 +1,13 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveSessionController
+import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
+import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import java.time.Clock
@@ -388,5 +390,70 @@ class LiveViewModelTest {
       runCurrent()
       assertSame(before, vm.state.value)
       assertEquals(0.7f, vm.audioLevel.value, 0.001f)
+    }
+
+  @Test
+  fun llmCallsLeft_decrementsAndRefills() =
+    runTest(dispatcher) {
+      val vclock =
+        object : Clock() {
+          override fun getZone() = ZoneOffset.UTC
+
+          override fun withZone(zone: java.time.ZoneId?) = this
+
+          override fun instant(): Instant = Instant.ofEpochMilli(testScheduler.currentTime)
+        }
+      val limiter = SlidingWindowRateLimiter(18, java.time.Duration.ofSeconds(60), vclock)
+      val spy = Spy(FakeLiveSessionController(backgroundScope))
+      val vm = LiveViewModel(spy, FakeSettingsRepository(), clock = vclock, rateLimiter = limiter)
+      runCurrent()
+      assertEquals(18, vm.state.value.llmCallsLeft)
+      limiter.tryAcquire()
+      runCurrent()
+      assertEquals(17, vm.state.value.llmCallsLeft)
+      advanceTimeBy(60_001)
+      runCurrent()
+      assertEquals(18, vm.state.value.llmCallsLeft)
+    }
+
+  @Test
+  fun llmCallsLeft_fakeLimiter_andNullWithoutLimiter() =
+    runTest(dispatcher) {
+      val fake = FakeRateLimiter()
+      val spy = Spy(FakeLiveSessionController(backgroundScope))
+      val vm = LiveViewModel(spy, FakeSettingsRepository(), rateLimiter = fake)
+      runCurrent()
+      assertEquals(18, vm.state.value.llmCallsLeft)
+      fake.tryAcquire()
+      runCurrent()
+      assertEquals(17, vm.state.value.llmCallsLeft)
+      fake.refill()
+      runCurrent()
+      assertEquals(18, vm.state.value.llmCallsLeft)
+      val (plain, _) = vm()
+      runCurrent()
+      assertEquals(null, plain.state.value.llmCallsLeft)
+    }
+
+  @Test
+  fun captionSize_writtenFromLive_clampsAndIsShared() =
+    runTest(dispatcher) {
+      val settings = FakeSettingsRepository()
+      val spy = Spy(FakeLiveSessionController(backgroundScope))
+      val vm = LiveViewModel(spy, settings)
+      runCurrent()
+      vm.onCaptionSize(26)
+      runCurrent()
+      assertEquals(26, settings.settings.first().captionSizeViSp)
+      assertEquals(26, vm.state.value.captionTextSizeSp)
+      settings.setCaptionSizeViSp(18)
+      runCurrent()
+      assertEquals(18, vm.state.value.captionTextSizeSp)
+      vm.onCaptionSize(40)
+      runCurrent()
+      assertEquals(32, vm.state.value.captionTextSizeSp)
+      vm.onCaptionSize(5)
+      runCurrent()
+      assertEquals(16, vm.state.value.captionTextSizeSp)
     }
 }
