@@ -557,6 +557,56 @@ class AppShellTest {
     return scrolled
   }
 
+  private fun out(m: String) {
+    java.io.FileOutputStream(java.io.FileDescriptor.out).write("DIAG $m\n".toByteArray())
+    println("DIAG $m")
+  }
+
+  private fun dump(at: String) {
+    val r =
+      rule.onNodeWithTag("translate_scroll", useUnmergedTree = true).fetchSemanticsNode().config
+    val v = r[SemanticsProperties.VerticalScrollAxisRange]
+    val b = rule.onNodeWithTag("translate_scroll", useUnmergedTree = true).fetchSemanticsNode()
+    val f = rule.onNodeWithTag("translate_input").fetchSemanticsNode().config
+    out(
+      "$at value=${v.value()} max=${v.maxValue()} bounds=${b.boundsInRoot} input=${topOf("translate_input")} keep=${topOf("translate_keep_terms")} focused=${f.getOrNull(SemanticsProperties.Focused)}"
+    )
+  }
+
+  private fun diag(scrollTo: String) {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("translate_input").performTextInput("The deployment failed on staging.")
+    rule.onNodeWithTag("translate_button").performScrollTo().performClick()
+    rule.waitForTag("translate_keep_terms")
+    rule.waitForIdle()
+    dump("$scrollTo start")
+    rule.onNodeWithTag(scrollTo).performScrollTo()
+    rule.waitForIdle()
+    dump("$scrollTo before")
+    rule.mainClock.autoAdvance = false
+    rule.onNodeWithTag("action_settings").performClick()
+    repeat(8) {
+      rule.mainClock.advanceTimeByFrame()
+      runCatching { dump("$scrollTo out$it") }
+    }
+    rule.mainClock.autoAdvance = true
+    rule.waitForIdle()
+    rule.mainClock.autoAdvance = false
+    rule.onNodeWithTag("action_back").performClick()
+    repeat(8) {
+      rule.mainClock.advanceTimeByFrame()
+      runCatching { dump("$scrollTo in$it") }.onFailure { e -> out("in$it none") }
+    }
+    rule.mainClock.autoAdvance = true
+    rule.waitForIdle()
+    dump("$scrollTo after")
+  }
+
+  @Test fun diagEnd() = diag("translate_keep_terms")
+
+  @Test fun diagMid() = diag("translate_result")
+
   private fun topOf(tag: String): Float =
     rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
