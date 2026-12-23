@@ -1,6 +1,10 @@
 appId: io.github.minhhoang2608.devcaption
 ---
 # Swipe a favourite translation away, undo it (still a favourite), then delete it for good.
+# The swipes use explicit points on purpose (#585): `from: id` + direction starts at the row centre and
+# drags less than half the row, so the delete depended on fling speed. 90% -> 15% of the width is a
+# drag of 75% (over the half-width threshold), starts outside the back-gesture edge, and 43% is the
+# row's vertical centre on the CI emulator (first row, y=1028 of 2400 px).
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
@@ -26,11 +30,15 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 10000
 - tapOn:
     id: "history_star_1"
-- swipe:
-    from:
+- extendedWaitUntil:
+    visible:
       id: "history_item_1"
-    direction: LEFT
-    duration: 200
+    timeout: 10000
+- waitForAnimationToEnd
+- swipe:
+    start: "90%, 43%"
+    end: "15%, 43%"
+    duration: 400
 # The undo message stays for 5 s only, so tap it before any other check.
 - tapOn:
     id: "history_undo"
@@ -44,11 +52,15 @@ appId: io.github.minhhoang2608.devcaption
     id: "history_item_1"
 - tapOn:
     id: "history_filter_all"
-- swipe:
-    from:
+- extendedWaitUntil:
+    visible:
       id: "history_item_1"
-    direction: LEFT
-    duration: 200
+    timeout: 10000
+- waitForAnimationToEnd
+- swipe:
+    start: "90%, 43%"
+    end: "15%, 43%"
+    duration: 400
 - assertVisible: "Đã xoá 1 bản dịch"
 - extendedWaitUntil:
     notVisible: "Đã xoá 1 bản dịch"
