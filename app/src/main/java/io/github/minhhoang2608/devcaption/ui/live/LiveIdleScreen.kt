@@ -312,7 +312,7 @@ private val dayMonthYear = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /** "Hôm nay, 14:00", "Hôm qua, 14:00", "21/12, 09:30"; the year shows only when it is another. */
 @Composable
-private fun sessionTime(startMillis: Long, nowMillis: Long, zone: ZoneId): String {
+internal fun sessionTime(startMillis: Long, nowMillis: Long, zone: ZoneId): String {
   val day = Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate()
   val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
   val time = SessionFormat.startTime(startMillis, zone)

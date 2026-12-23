@@ -81,12 +81,9 @@ internal fun HistoryRow(
   val colors = LocalDevCaptionColors.current
   val deleteLabel = stringResource(R.string.history_delete)
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
-  val top = if (first) CardRadius else 0.dp
-  val bottom = if (last) CardRadius else 0.dp
-  val shape = RoundedCornerShape(top, top, bottom, bottom)
   val sourceMatches = remember(item.source, query) { highlightRanges(item.source, query) }
   val resultMatches = remember(item.result, query) { highlightRanges(item.result, query) }
-  Column(Modifier.fillMaxWidth().clip(shape).background(colors.surface)) {
+  Column(Modifier.fillMaxWidth().clip(cardRowShape(first, last)).background(colors.surface)) {
     if (!first)
       HorizontalDivider(
         Modifier.testTag("history_divider_${item.id}"),
@@ -142,10 +139,15 @@ internal fun HistoryRow(
   }
 }
 
-private val CardRadius = 24.dp
+/** The corners of a list item that is one row of a card. */
+internal fun cardRowShape(first: Boolean, last: Boolean): RoundedCornerShape {
+  val top = if (first) 24.dp else 0.dp
+  val bottom = if (last) 24.dp else 0.dp
+  return RoundedCornerShape(top, top, bottom, bottom)
+}
 
 @Composable
-private fun highlighted(text: String, ranges: List<IntRange>): AnnotatedString {
+internal fun highlighted(text: String, ranges: List<IntRange>): AnnotatedString {
   val scheme = MaterialTheme.colorScheme
   val style = SpanStyle(color = scheme.onPrimaryContainer, background = scheme.primaryContainer)
   return remember(text, ranges, style) {

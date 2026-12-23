@@ -16,12 +16,13 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 
-/** The search pill of the Lịch sử tab, the same on both parts. */
+/** The search pill of the Lịch sử tab and of a transcript. */
 @Composable
 internal fun HistorySearchField(
   query: String,
   onQueryChange: (String) -> Unit,
   modifier: Modifier = Modifier,
+  hint: String = stringResource(R.string.history_search_hint),
 ) {
   val surface = LocalDevCaptionColors.current.surface
   TextField(
@@ -31,7 +32,7 @@ internal fun HistorySearchField(
     textStyle = MaterialTheme.typography.bodyMedium,
     placeholder = {
       Text(
-        stringResource(R.string.history_search_hint),
+        hint,
         style = MaterialTheme.typography.bodyMedium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
