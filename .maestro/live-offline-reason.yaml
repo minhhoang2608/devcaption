@@ -1,0 +1,55 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# With "Chỉ dùng offline" on, the live screen shows the offline chip; a tap shows the reason.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "action_settings"
+- assertVisible:
+    id: "screen_settings"
+- scrollUntilVisible:
+    element:
+      id: "pref_offline_only"
+- tapOn:
+    id: "pref_offline_only"
+- tapOn:
+    id: "action_back"
+- tapOn:
+    id: "tab_live"
+- scrollUntilVisible:
+    element:
+      id: "live_start_stop"
+    direction: UP
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible:
+      id: "live_offline_label"
+      text: "Đang dùng offline"
+    timeout: 20000
+- assertNotVisible:
+    id: "live_offline_reason"
+- tapOn:
+    id: "live_offline_label"
+- assertVisible:
+    id: "live_offline_reason"
+    text: "Offline: đang bật chỉ dùng offline"
+- tapOn:
+    id: "live_offline_label"
+- assertNotVisible:
+    id: "live_offline_reason"
+# A caption must be there before the stop, so that the saved-session sheet always opens.
+- extendedWaitUntil:
+    visible: "Can we move the release to Thursday?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- runFlow: subflows/close-saved-sheet.yaml

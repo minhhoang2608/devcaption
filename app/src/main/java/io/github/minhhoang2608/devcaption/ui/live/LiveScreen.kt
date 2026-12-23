@@ -155,7 +155,7 @@ fun LiveScreen(
     }
   val running = state.listen != ListenState.Idle
   Column(modifier.fillMaxSize().testTag("screen_live")) {
-    if (running) LiveTopRow(state, onMinimise)
+    if (running) LiveHeader(state, onMinimise)
     state.speechError?.let { error ->
       ErrorBanner(
         speechErrorText(error),
@@ -167,12 +167,6 @@ fun LiveScreen(
             "live_open_settings",
             onOpenSettings,
           ),
-      )
-    }
-    if (state.showReconnectBar) {
-      ErrorBanner(
-        stringResource(R.string.live_reconnecting),
-        modifier = Modifier.testTag("live_reconnect_bar"),
       )
     }
     val content = Modifier.weight(1f)
