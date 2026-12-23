@@ -60,6 +60,7 @@
     <string name="image_view_overlay">Đè lên ảnh</string>
     <string name="image_simple_layout">Bố cục đơn giản</string>
     <string name="image_no_text">Không tìm thấy chữ trong ảnh.</string>
+    <string name="image_no_text_hint">Thử ảnh rõ hơn hoặc chụp gần hơn.</string>
     <string name="image_open_failed">Không mở được ảnh này.</string>
     <string name="image_other">Ảnh khác</string>
     <string name="image_pick_other">Chọn ảnh khác</string>
@@ -109,7 +110,8 @@
     <string name="pref_model_id_placeholder">vd. openai/gpt-4o-mini</string>
     <string name="pref_model_add">Thêm</string>
     <string name="pref_model_catalog_title">Model miễn phí trên OpenRouter</string>
-    <string name="image_consent_text">Gửi ảnh cho AI để dựng đúng bố cục? Model miễn phí có thể lưu lại ảnh.</string>
+    <string name="image_consent_title">Gửi ảnh cho AI để dựng đúng bố cục?</string>
+    <string name="image_consent_text">Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt.</string>
     <string name="image_consent_allow">Cho phép</string>
     <string name="image_consent_deny">Chỉ đọc trên máy</string>
     <string name="pref_vision_ai">Dùng AI xem ảnh</string>
