@@ -625,6 +625,8 @@ class AppShellTest {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     app.container = AppContainer(app, isE2E = true)
     runBlocking {
+      // The session controller reads its own key store: without a key it stops listening at once.
+      app.container.prefillE2eKeys()
       repeat(extraTerms) {
         app.container.glossaryRepository.add(GlossaryEntry(0, "term %02d".format(it), "từ $it"))
       }
