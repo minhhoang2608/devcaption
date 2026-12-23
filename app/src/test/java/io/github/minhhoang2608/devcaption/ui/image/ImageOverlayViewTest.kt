@@ -94,16 +94,13 @@ class ImageOverlayViewTest {
   }
 
   /** A tall picture on a page, with one piece in its middle. */
-  private fun showOnPage(): ScrollState {
+  private fun showOnPage(boxes: List<TextBox> = listOf(TextBox(400, 330, 600, 390))): ScrollState {
     val scroll = ScrollState(0)
     val translation =
       ImageTranslation(
-        listOf(
-          ImageBlock(
-            listOf(RecognizedLine(1, original, TextBox(400, 330, 600, 390))),
-            translation = vi,
-          )
-        ),
+        boxes.mapIndexed { i, box ->
+          ImageBlock(listOf(RecognizedLine(i + 1, original, box)), translation = vi)
+        },
         source = TranslationSource.OPENROUTER,
         direction = Direction.EN_VI,
       )
@@ -119,7 +116,8 @@ class ImageOverlayViewTest {
     return scroll
   }
 
-  private fun pieceBounds() = rule.onNodeWithTag("image_piece_0").fetchSemanticsNode().boundsInRoot
+  private fun pieceBounds(index: Int = 0) =
+    rule.onNodeWithTag("image_piece_$index").fetchSemanticsNode().boundsInRoot
 
   @Test
   fun oneFingerScrollsThePage_whenThePictureIsNotZoomed() {
@@ -152,6 +150,28 @@ class ImageOverlayViewTest {
     rule.waitForIdle()
     assertTrue(pieceBounds().top < zoomed.top)
     assertEquals(0, scroll.value)
+    assertNull(selected.value)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun twoFingersOnTwoPieces_zoom_andSelectNothing() {
+    showOnPage(listOf(TextBox(100, 330, 400, 390), TextBox(600, 330, 900, 390)))
+    val left = pieceBounds(0)
+    val right = pieceBounds(1)
+    assertTrue("$left $right", left.right < right.left)
+    val origin = rule.onNodeWithTag("image_overlay").fetchSemanticsNode().boundsInRoot.topLeft
+    rule.onNodeWithTag("image_overlay").performTouchInput {
+      pinch(
+        start0 = left.center - origin,
+        end0 = left.center - origin - Offset(40f, 0f),
+        start1 = right.center - origin,
+        end1 = right.center - origin + Offset(40f, 0f),
+      )
+    }
+    rule.waitForIdle()
+    val zoomed = pieceBounds(0)
+    assertTrue("$left $zoomed", zoomed.width > left.width * 1.2f)
     assertNull(selected.value)
   }
 
