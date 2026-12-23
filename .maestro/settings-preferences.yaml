@@ -84,12 +84,6 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible:
     id: "pref_vision_model_0"
 - tapOn:
-    id: "pref_vision_model_menu_1"
-- tapOn: "Xoá"
-- assertNotVisible:
-    id: "pref_vision_model_1"
-- assertVisible: "Đang dùng"
-- tapOn:
     id: "action_back"
 - assertVisible:
     id: "screen_settings"

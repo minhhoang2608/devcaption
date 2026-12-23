@@ -16,7 +16,6 @@ import io.github.minhhoang2608.devcaption.domain.KeyStatus
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
-import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.PackState
@@ -28,7 +27,6 @@ import io.github.minhhoang2608.devcaption.domain.keyStatus
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,7 +66,6 @@ data class KeySectionState(
 enum class ModelAddError {
   NotFound,
   Unverified,
-  AlreadyInList,
 }
 
 /** Preferences and offline-pack sections of Cài đặt. */
@@ -79,8 +76,6 @@ data class PrefsState(
   /** `:free` models from OpenRouter that are not selected yet. */
   val catalogModels: List<String> = emptyList(),
   val unavailable: Set<String> = emptySet(),
-  /** "Thêm model" is open; [modelIdInput] and [modelAddError] belong to it. */
-  val modelSheetOpen: Boolean = false,
   val modelIdInput: String = "",
   val modelAddError: ModelAddError? = null,
   val captionViSp: Int = AppSettings().captionSizeViSp,
@@ -101,32 +96,16 @@ data class PrefsState(
   val visionBackupModel: String? = null,
   /** Free vision models from the catalog that are not selected yet. */
   val visionCatalog: List<String> = emptyList(),
-) {
-  /** The saved models of [kind] in try order. */
-  fun models(kind: ModelListKind): List<String> =
-    when (kind) {
-      ModelListKind.TRANSLATE -> selectedModels
-      ModelListKind.VISION -> listOfNotNull(visionModel, visionBackupModel)
-    }
-
-  /** The free models that can be added to [kind]. */
-  fun catalog(kind: ModelListKind): List<String> =
-    when (kind) {
-      ModelListKind.TRANSLATE -> catalogModels
-      ModelListKind.VISION -> visionCatalog
-    }
-}
+)
 
 /** Callbacks of the preferences sections. */
 class PrefsActions(
   val onThemeMode: (ThemeMode) -> Unit = {},
   val onModelIdInput: (String) -> Unit = {},
-  /** Opens (true) or closes "Thêm model". */
-  val onModelSheet: (Boolean) -> Unit = {},
-  val onAddTypedModel: (ModelListKind) -> Unit = {},
-  val onAddCatalogModel: (String, ModelListKind) -> Unit = { _, _ -> },
-  val onMoveModel: (String, Boolean, ModelListKind) -> Unit = { _, _, _ -> },
-  val onRemoveModel: (String, ModelListKind) -> Unit = { _, _ -> },
+  val onAddTypedModel: () -> Unit = {},
+  val onAddCatalogModel: (String) -> Unit = {},
+  val onMoveModel: (String, Boolean) -> Unit = { _, _ -> },
+  val onRemoveModel: (String) -> Unit = {},
   val onCaptionSize: (Int) -> Unit = {},
   val onDailyCapInput: (String) -> Unit = {},
   val onOfflineOnly: (Boolean) -> Unit = {},
@@ -136,6 +115,9 @@ class PrefsActions(
   val onDownloadPack: () -> Unit = {},
   val onDeletePack: () -> Unit = {},
   val onVisionAi: (Boolean) -> Unit = {},
+  val onVisionMoveUp: () -> Unit = {},
+  val onVisionRemoveBackup: () -> Unit = {},
+  val onVisionAddCatalog: (String) -> Unit = {},
 )
 
 data class SettingsUiState(
@@ -330,62 +312,44 @@ class SettingsViewModel(
     _state.update { it.copy(prefs = it.prefs.copy(modelIdInput = text, modelAddError = null)) }
   }
 
-  private var addJob: Job? = null
+  fun onAddTypedModel() {
+    val id = _state.value.prefs.modelIdInput.trim()
+    if (id.isEmpty()) return
+    addModel(id, typed = true)
+  }
 
-  /** Opens or closes "Thêm model", always clean. Closing it drops an add that still waits. */
-  fun onModelSheet(open: Boolean) {
-    addJob?.cancel()
-    _state.update {
-      it.copy(prefs = it.prefs.copy(modelSheetOpen = open, modelIdInput = "", modelAddError = null))
+  fun onAddCatalogModel(id: String) = addModel(id, typed = false)
+
+  private fun addModel(id: String, typed: Boolean) {
+    viewModelScope.launch(dispatcher) {
+      val result =
+        try {
+          modelListManager.add(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          AddResult.Unverified
+        }
+      _state.update { cur ->
+        val p = cur.prefs
+        val next =
+          when (result) {
+            AddResult.Added ->
+              p.copy(modelAddError = null, modelIdInput = if (typed) "" else p.modelIdInput)
+            AddResult.NotFound -> p.copy(modelAddError = ModelAddError.NotFound)
+            AddResult.Unverified -> p.copy(modelAddError = ModelAddError.Unverified)
+          }
+        cur.copy(prefs = next)
+      }
     }
   }
 
-  fun onAddTypedModel(kind: ModelListKind = ModelListKind.TRANSLATE) =
-    addModel(_state.value.prefs.modelIdInput.trim(), kind)
-
-  fun onAddCatalogModel(id: String, kind: ModelListKind = ModelListKind.TRANSLATE) =
-    addModel(id, kind)
-
-  /** Closes the sheet when the model was added; otherwise it stays open with the reason. */
-  private fun addModel(id: String, kind: ModelListKind) {
-    // Not while the sheet slides out: a second tap would hit the row that moved up.
-    if (id.isEmpty() || !_state.value.prefs.modelSheetOpen || addJob?.isActive == true) return
-    _state.update { it.copy(prefs = it.prefs.copy(modelAddError = null)) }
-    addJob =
-      viewModelScope.launch(dispatcher) {
-        val result =
-          try {
-            modelListManager.add(id, kind)
-          } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-          } catch (e: Exception) {
-            AddResult.Unverified
-          }
-        val error =
-          when (result) {
-            AddResult.Added -> null
-            AddResult.AlreadyInList -> ModelAddError.AlreadyInList
-            AddResult.NotFound -> ModelAddError.NotFound
-            AddResult.Unverified -> ModelAddError.Unverified
-          }
-        _state.update {
-          val p = it.prefs
-          it.copy(
-            prefs =
-              if (error == null)
-                p.copy(modelSheetOpen = false, modelIdInput = "", modelAddError = null)
-              else p.copy(modelAddError = error)
-          )
-        }
-      }
+  fun onMoveModel(id: String, up: Boolean) {
+    viewModelScope.launch(dispatcher) { settingsRepository.moveModel(id, up) }
   }
 
-  fun onMoveModel(id: String, up: Boolean, kind: ModelListKind = ModelListKind.TRANSLATE) {
-    viewModelScope.launch(dispatcher) { modelListManager.move(id, up, kind) }
-  }
-
-  fun onRemoveModel(id: String, kind: ModelListKind = ModelListKind.TRANSLATE) {
-    viewModelScope.launch(dispatcher) { modelListManager.remove(id, kind) }
+  fun onRemoveModel(id: String) {
+    viewModelScope.launch(dispatcher) { settingsRepository.removeModel(id) }
   }
 
   fun onThemeMode(mode: ThemeMode) {
@@ -452,6 +416,21 @@ class SettingsViewModel(
         if (on) VisionAiConsent.ALLOWED else VisionAiConsent.DENIED
       )
     }
+  }
+
+  /** The backup becomes the main vision model (the two swap). */
+  fun onVisionMoveUp() {
+    val backup = _state.value.prefs.visionBackupModel ?: return
+    viewModelScope.launch(dispatcher) { settingsRepository.setVisionModel(backup) }
+  }
+
+  fun onVisionRemoveBackup() {
+    viewModelScope.launch(dispatcher) { settingsRepository.setVisionBackupModel(null) }
+  }
+
+  /** Fills or replaces the backup; the main model is never replaced from the catalog. */
+  fun onVisionAddCatalog(id: String) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setVisionBackupModel(id) }
   }
 
   fun onDownloadPack() {

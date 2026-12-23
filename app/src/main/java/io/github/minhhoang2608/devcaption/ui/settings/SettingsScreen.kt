@@ -71,7 +71,6 @@ fun SettingsViewModel.prefsActions() =
   PrefsActions(
     onThemeMode = this::onThemeMode,
     onModelIdInput = this::onModelIdInput,
-    onModelSheet = this::onModelSheet,
     onAddTypedModel = this::onAddTypedModel,
     onAddCatalogModel = this::onAddCatalogModel,
     onMoveModel = this::onMoveModel,
@@ -85,6 +84,9 @@ fun SettingsViewModel.prefsActions() =
     onDownloadPack = this::onDownloadPack,
     onDeletePack = this::onDeletePack,
     onVisionAi = this::onVisionAi,
+    onVisionMoveUp = this::onVisionMoveUp,
+    onVisionRemoveBackup = this::onVisionRemoveBackup,
+    onVisionAddCatalog = this::onVisionAddCatalog,
   )
 
 @Composable

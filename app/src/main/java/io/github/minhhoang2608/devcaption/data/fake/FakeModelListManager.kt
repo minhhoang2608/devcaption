@@ -24,6 +24,4 @@ private val DEFAULT_KNOWN =
     "google/gemma-3-27b-it:free",
     "mistralai/mistral-small-3.1-24b-instruct:free",
     "openai/gpt-4o-mini",
-    AppSettings.DEFAULT_VISION_MODEL,
-    AppSettings.DEFAULT_VISION_BACKUP_MODEL,
   )

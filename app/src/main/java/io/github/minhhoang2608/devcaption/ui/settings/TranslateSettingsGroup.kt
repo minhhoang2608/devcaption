@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.PackState
 import io.github.minhhoang2608.devcaption.ui.nav.SettingsSubScreen
 import java.time.Instant
@@ -80,7 +79,10 @@ fun TranslateSettingsGroup(
     SettingsDivider()
     SettingsLinkRow(
       stringResource(R.string.pref_vision_models_title),
-      stringResource(R.string.settings_models_count, prefs.models(ModelListKind.VISION).size),
+      stringResource(
+        R.string.settings_models_count,
+        listOfNotNull(prefs.visionModel, prefs.visionBackupModel).size,
+      ),
       { onOpen(SettingsSubScreen.VisionModels) },
       Modifier.testTag("settings_vision_models"),
     )
