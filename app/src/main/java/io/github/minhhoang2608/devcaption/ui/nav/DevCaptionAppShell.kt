@@ -3,10 +3,8 @@ package io.github.minhhoang2608.devcaption.ui.nav
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavBackStackEntry
@@ -153,24 +150,6 @@ fun DevCaptionAppShell(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("top_bar_title"),
               )
-              if (currentRoute == TopLevelTab.Glossary.route) {
-                topBarChips[currentRoute]?.let {
-                  Spacer(Modifier.width(8.dp))
-                  TopBarChip(it, "top_chip_glossary")
-                }
-              }
-              if (currentRoute == TopLevelTab.Live.route) {
-                val listen by liveSessionController.state.collectAsState()
-                val elapsed by liveSessionController.elapsedSeconds.collectAsState()
-                Spacer(Modifier.width(8.dp))
-                LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
-              }
-              if (currentRoute == TopLevelTab.Translate.route) {
-                topBarChips[currentRoute]?.let {
-                  Spacer(Modifier.width(8.dp))
-                  TopBarChip(it, "top_chip_translate")
-                }
-              }
             }
           },
           navigationIcon = {
