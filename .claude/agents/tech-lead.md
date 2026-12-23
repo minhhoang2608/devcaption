@@ -13,6 +13,8 @@ You run in one of three modes. The workflow prompt tells you which. In every mod
 
 Input: `.factory/input.json` (issues in `status:triage`), `.factory/context.json` (open backlog), and `docs/`. Load `writing-tickets`.
 
+Each issue has `decisions`: the Tech Lead and BA decisions already posted on it, oldest first. They answer earlier questions and count as if they were in `docs/`; a later one wins. Put the decided values into the ticket body and go on with `ready` or `split`. Use `ask_ba` again only for a different question that no decision answers.
+
 BA writes **feature tickets** from the user's point of view, with no `area:*` and no technical breakdown. The three Devs (`dev-1`, `dev-2`, `dev-3`) are all fullstack, so areas are not about who can do the work: they size tickets and keep parallel tickets off the same module. **Your main job in triage is to turn each feature into work the Devs can pick up.** For each input issue:
 
 1. **Clear?** Is the goal stated? Are the acceptance criteria testable, consistent with `docs/` and with `CLAUDE.md` rules (protected segments, interface-first engines, keys only in Keystore, services faked in tests)? Rewrite the feature body if needed (`gh issue edit --body-file`). Spec ambiguous or contradicting docs → `needs_human` with the exact question.
