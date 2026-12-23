@@ -19,7 +19,7 @@ Flows that don't test key saving can instead launch with `arguments: {e2e_prefil
 
 The E2E database starts with one saved session. `arguments: {e2e_empty_sessions: "true"}` removes the saved sessions at launch, for the empty Phiên họp part (`history-empty.yaml`). Ignored outside the E2E build.
 
-Flows that test the speech failover launch with `arguments: {e2e_speech_scenario: "deepgram_quota"}` (Deepgram runs out of credit after the first caption, Soniox continues) or `"network_drop"` (Deepgram drops once and reconnects after about 20 s; Soniox is never used). Without it the normal scripted conversation plays. Ignored outside the E2E build.
+Flows that test the speech failover launch with `arguments: {e2e_speech_scenario: "deepgram_quota"}` (Deepgram runs out of credit after the first caption, Soniox continues), `"deepgram_no_credit"` (Deepgram has no credit from the start; without a Soniox key the no-credit state shows) or `"network_drop"` (Deepgram drops once and reconnects after about 20 s; Soniox is never used). Without it the normal scripted conversation plays. Ignored outside the E2E build.
 
 Flows that open Dịch must launch with keys (`e2e_prefill_keys` or `save-keys`), and should wait for the first screen with `extendedWaitUntil` because a cold start after `clearState` can be slow on the CI emulator.
 

@@ -8,6 +8,7 @@ import io.github.minhhoang2608.devcaption.domain.ReadinessRow
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
+import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 
 data class LiveUiState(
   val listen: ListenState = ListenState.Idle,
@@ -24,6 +25,8 @@ data class LiveUiState(
   val offlineReason: LiveWarning? = null,
   val activeEngine: ActiveSpeechEngine = ActiveSpeechEngine.DEEPGRAM,
   val speechError: SpeechUnavailable? = null,
+  /** The user has left the NoCredit screen of this session. */
+  val noCreditSeen: Boolean = false,
   val selfSpeaking: Boolean = false,
   val speakers: Map<Int, SpeakerInfo> = emptyMap(),
   val remainingLlmCalls: Int? = null,
@@ -64,6 +67,18 @@ data class LiveUiState(
 
   val showSpeechError: Boolean
     get() = speechError != null
+
+  /**
+   * Deepgram is out of credit and there is no Soniox key to go on with. Until the user leaves the
+   * screen: it has no start button, and they may have added a key or credit when they come back.
+   */
+  val showNoCredit: Boolean
+    get() =
+      listen == ListenState.Idle &&
+        !noCreditSeen &&
+        speechError?.engine == ActiveSpeechEngine.DEEPGRAM &&
+        speechError.cause == SpeechUnavailableCause.OutOfCredit &&
+        speechError.sonioxKeyMissing
 
   val showReconnectBar: Boolean
     get() = reconnecting && listen != ListenState.Idle && speechError == null

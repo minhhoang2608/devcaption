@@ -50,7 +50,12 @@ enum class SpeechUnavailableCause {
 }
 
 /** The speech [engine] cannot be used because of [cause]. */
-data class SpeechUnavailable(val engine: ActiveSpeechEngine, val cause: SpeechUnavailableCause)
+data class SpeechUnavailable(
+  val engine: ActiveSpeechEngine,
+  val cause: SpeechUnavailableCause,
+  /** Deepgram failed and no Soniox key is saved, so a Soniox key would help. */
+  val sonioxKeyMissing: Boolean = false,
+)
 
 /** Drives a live-caption session. Functions are non-suspend so the UI can call them directly. */
 interface LiveSessionController {
