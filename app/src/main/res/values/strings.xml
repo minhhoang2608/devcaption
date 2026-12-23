@@ -106,7 +106,8 @@
     <string name="theme_light_description">Luôn dùng nền sáng</string>
     <string name="theme_dark_description">Luôn dùng nền tối</string>
     <string name="theme_auto_description">Theo chế độ sáng, tối của điện thoại</string>
-    <string name="settings_key_hint">API key</string>
+    <string name="settings_key_new">Key mới</string>
+    <string name="settings_key_placeholder">Dán key vào đây</string>
     <string name="settings_save">Lưu</string>
     <string name="settings_check">Kiểm tra</string>
     <string name="settings_no_key">Chưa có key</string>

@@ -708,6 +708,36 @@ class SettingsViewModelTest {
     }
 
   @Test
+  fun openingSettings_showsTheStoredKeyStatus_withoutAnyCheck() =
+    runTest(dispatcher) {
+      store.save(or, fullKey)
+      store.save(dg, "dg-key-1234567890")
+      history.record(or, KeyCheckResult.Valid)
+      history.record(dg, KeyCheckResult.Invalid)
+      val vm = opened()
+      assertEquals(KeyStatus.VALID, vm.section(or).status)
+      assertEquals(KeyStatus.INVALID, vm.section(dg).status)
+      assertEquals(KeyStatus.MISSING, vm.section(KeyService.SONIOX).status)
+      assertTrue(checker.checked.isEmpty())
+    }
+
+  @Test
+  fun closingTheKeySheet_forgetsTheTypedTextAndTheError_andKeepsTheSavedKey() =
+    runTest(dispatcher) {
+      store.save(or, fullKey)
+      checker.result = KeyCheckResult.NoNetwork
+      val vm = opened()
+      vm.onCheck(or)
+      advanceUntilIdle()
+      vm.onInputChange(or, "sk-or-v1-newkey9999")
+      vm.onKeySheetClosed(or)
+      assertEquals("", vm.section(or).input)
+      assertNull(vm.section(or).result)
+      assertEquals("sk-…abcd", vm.section(or).masked)
+      assertEquals(fullKey, store.read(or))
+    }
+
+  @Test
   fun keyStatus_rejectedKey_thenNewKeyIsUncheckedAgain() =
     runTest(dispatcher) {
       store.save(or, fullKey)
