@@ -87,6 +87,8 @@ class DeepgramSocket(
           }
 
           override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            // close() cancels the socket, which OkHttp reports here; that is not a failure.
+            if (closed) return finish(null)
             val code = response?.code
             val kind =
               when (code) {
@@ -159,7 +161,7 @@ class DeepgramSocket(
     active?.cancel()
   }
 
-  private fun closeFailure(code: Int, unexpected: Boolean): String? =
+  internal fun closeFailure(code: Int, unexpected: Boolean): String? =
     when (code) {
       1000,
       1001,

@@ -158,7 +158,7 @@ class SonioxSpeechEngine(
     }
   }
 
-  private fun closeFailure(code: Int, unexpected: Boolean): SpeechEvent.Failed? =
+  internal fun closeFailure(code: Int, unexpected: Boolean): SpeechEvent.Failed? =
     when (code) {
       1000,
       1001,
