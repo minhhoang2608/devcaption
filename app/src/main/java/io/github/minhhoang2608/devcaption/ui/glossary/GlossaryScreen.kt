@@ -136,7 +136,7 @@ fun GlossaryScreen(
           )
         }
       } else {
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().testTag("glossary_list")) {
           // No item key: a restored (undone) row must appear in place, not above the scroll anchor.
           items(state.entries) { entry ->
             GlossaryRow(

@@ -2,6 +2,8 @@ package io.github.minhhoang2608.devcaption.ui.nav
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import io.github.minhhoang2608.devcaption.R
 
 const val IMAGE_ROUTE = "image?uri={uri}"
@@ -30,3 +32,31 @@ enum class TopLevelTab(
 
 const val SETTINGS_ROUTE = "settings"
 const val STATS_ROUTE = "settings/stats"
+
+/** What the app shell draws around a destination. One place for the tab bar / back rules. */
+data class ShellChrome(
+  val showTabBar: Boolean,
+  val showBack: Boolean,
+  val showShellTopBar: Boolean,
+  val isTab: Boolean,
+)
+
+/** Tab routes (and unknown/null, treated as Translate) show the tab bar; sub-screens hide it. */
+fun shellChrome(route: String?): ShellChrome =
+  when (route) {
+    SETTINGS_ROUTE,
+    STATS_ROUTE,
+    IMAGE_ROUTE ->
+      ShellChrome(showTabBar = false, showBack = true, showShellTopBar = true, isTab = false)
+    TRANSCRIPT_ROUTE ->
+      ShellChrome(showTabBar = false, showBack = false, showShellTopBar = false, isTab = false)
+    else -> ShellChrome(showTabBar = true, showBack = false, showShellTopBar = true, isTab = true)
+  }
+
+fun NavController.switchTab(tab: TopLevelTab) {
+  navigate(tab.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+  }
+}
