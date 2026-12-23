@@ -11,6 +11,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.LayoutScenario
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
+import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TranslateError
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
@@ -25,7 +26,9 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -79,15 +82,92 @@ class ImageViewModelTest {
       overlay,
     )
 
+  /** The step alone: the picture and the step list change the state in between. */
+  private fun steps(vm: ImageViewModel) = vm.state.map { it.step }.distinctUntilChanged()
+
+  private val withLayout = listOf(ImageStep.Reading, ImageStep.Layouting, ImageStep.Translating)
+  private val withoutLayout = listOf(ImageStep.Reading, ImageStep.Translating)
+
+  private fun chat(settings: FakeSettingsRepository) =
+    vm(
+      translator =
+        FakeImageTranslator(
+          FakeImageSource(),
+          FakeTextRecognizer(),
+          layout = LayoutScenario.CHAT,
+          canSendImage = { settings.settings.first().visionAiConsent == VisionAiConsent.ALLOWED },
+        ),
+      settings = settings,
+    )
+
+  @Test
+  fun aiAllowed_layoutStepIsListedFromTheStart_andKeptWhenSwapping() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val vm = chat(FakeSettingsRepository(AppSettings(visionAiConsent = VisionAiConsent.ALLOWED)))
+      runCurrent()
+      assertEquals(ImageStep.Reading, vm.state.value.step)
+      assertEquals(withLayout, vm.state.value.processingSteps)
+      advanceUntilIdle()
+      vm.onSwap()
+      runCurrent()
+      assertEquals(ImageStep.Translating, vm.state.value.step)
+      assertEquals(withLayout, vm.state.value.processingSteps)
+    }
+
+  @Test
+  fun aiNotUsed_layoutStepIsNotListed() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val allowed = AppSettings(visionAiConsent = VisionAiConsent.ALLOWED)
+      listOf(
+          AppSettings(visionAiConsent = VisionAiConsent.DENIED),
+          allowed.copy(offlineOnly = true),
+          allowed.copy(textEngine = TextEngine.MLKIT),
+        )
+        .forEach { settings ->
+          val vm = vm(settings = FakeSettingsRepository(settings))
+          runCurrent()
+          assertEquals(ImageStep.Reading, vm.state.value.step)
+          assertEquals(withoutLayout, vm.state.value.processingSteps, "$settings")
+          advanceUntilIdle()
+        }
+    }
+
+  @Test
+  fun aiStepThatWasSkipped_leavesTheList() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      // AI is allowed, but this translator goes from reading straight to translating.
+      val vm = vm()
+      runCurrent()
+      assertEquals(withLayout, vm.state.value.processingSteps)
+      steps(vm).test {
+        assertEquals(ImageStep.Reading, awaitItem())
+        assertEquals(ImageStep.Translating, awaitItem())
+        assertEquals(withoutLayout, vm.state.value.processingSteps)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun pictureIsThereWhileReading_alsoBehindTheConsentDialog() =
+    kotlinx.coroutines.test.runTest(dispatcher) {
+      val reading = vm()
+      val asking = vm(settings = unset())
+      runCurrent()
+      assertEquals(ImageStep.Reading, reading.state.value.step)
+      assertNotNull(reading.state.value.picture)
+      assertTrue(asking.state.value.showConsentDialog)
+      assertNotNull(asking.state.value.picture)
+    }
+
   @Test
   fun readingThenTranslatingThenDone() =
     kotlinx.coroutines.test.runTest(dispatcher) {
       val vm = vm()
-      vm.state.test {
-        assertEquals(ImageStep.Reading, awaitItem().step)
-        assertEquals(ImageStep.Translating, awaitItem().step)
-        val done = awaitItem()
-        assertEquals(ImageStep.Done, done.step)
+      steps(vm).test {
+        assertEquals(ImageStep.Reading, awaitItem())
+        assertEquals(ImageStep.Translating, awaitItem())
+        assertEquals(ImageStep.Done, awaitItem())
+        val done = vm.state.value
         assertEquals(LayoutKind.SIMPLE, done.result?.layoutKind)
         assertEquals(TranslationSource.OPENROUTER, done.result?.source)
         cancelAndIgnoreRemainingEvents()
@@ -106,13 +186,13 @@ class ImageViewModelTest {
               layout = LayoutScenario.CHAT,
             )
         )
-      vm.state.test {
-        assertEquals(ImageStep.Reading, awaitItem().step)
-        val layouting = awaitItem()
-        assertEquals(ImageStep.Layouting, layouting.step)
-        assertTrue(layouting.inProgress)
-        assertEquals(ImageStep.Translating, awaitItem().step)
-        assertEquals(LayoutKind.AI, awaitItem().result?.layoutKind)
+      steps(vm).test {
+        assertEquals(ImageStep.Reading, awaitItem())
+        assertEquals(ImageStep.Layouting, awaitItem())
+        assertTrue(vm.state.value.inProgress)
+        assertEquals(ImageStep.Translating, awaitItem())
+        assertEquals(ImageStep.Done, awaitItem())
+        assertEquals(LayoutKind.AI, vm.state.value.result?.layoutKind)
         cancelAndIgnoreRemainingEvents()
       }
     }

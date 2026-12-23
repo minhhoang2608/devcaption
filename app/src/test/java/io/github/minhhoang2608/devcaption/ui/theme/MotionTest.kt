@@ -33,6 +33,8 @@ class MotionTest {
     assertEquals(160, MotionTokens.CONTENT_FADE_MS)
     assertEquals(240, MotionTokens.SUB_SCREEN_OPEN_MS)
     assertEquals(180, MotionTokens.SUB_SCREEN_BACK_MS)
+    assertEquals(200, MotionTokens.STEP_FADE_MS)
+    assertEquals(1200, MotionTokens.IMAGE_SWEEP_MS)
     assertEquals(28f, MotionTokens.SubScreenSlide.value)
   }
 

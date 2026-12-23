@@ -16,6 +16,8 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "image_consent_allow"
     timeout: 10000
+- assertVisible: "Gửi ảnh cho AI để dựng đúng bố cục\\?"
+- assertVisible: "Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt."
 - tapOn:
     id: "image_consent_allow"
 - extendedWaitUntil:

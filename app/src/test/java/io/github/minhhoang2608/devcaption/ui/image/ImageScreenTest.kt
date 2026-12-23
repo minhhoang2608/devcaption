@@ -1,12 +1,15 @@
 package io.github.minhhoang2608.devcaption.ui.image
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -17,6 +20,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.domain.UsageToday
@@ -30,6 +36,7 @@ import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
 import io.github.minhhoang2608.devcaption.domain.image.TextBox
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -129,6 +136,9 @@ class ImageScreenTest {
     state.value = ImageUiState(step = ImageStep.NoText)
     show()
     rule.onNodeWithText("Không tìm thấy chữ trong ảnh.").assertIsDisplayed()
+    rule.onNodeWithText("Thử ảnh rõ hơn hoặc chụp gần hơn.").assertIsDisplayed()
+    rule.onAllNodesWithTag("image_progress").assertCountEquals(0)
+    rule.onNodeWithTag("image_pick_other").assertHeightIsAtLeast(48.dp)
     rule.onNodeWithText("Chọn ảnh khác").performClick()
     assertEquals(listOf("pick"), calls)
   }
@@ -263,8 +273,9 @@ class ImageScreenTest {
   fun consentDialog_showsTextAndEqualButtons() {
     state.value = ImageUiState(showConsentDialog = true)
     show()
+    rule.onNodeWithText("Gửi ảnh cho AI để dựng đúng bố cục?").assertIsDisplayed()
     rule
-      .onNodeWithText("Gửi ảnh cho AI để dựng đúng bố cục? Model miễn phí có thể lưu lại ảnh.")
+      .onNodeWithText("Model miễn phí có thể lưu lại ảnh. Đổi lại được trong Cài đặt.")
       .assertIsDisplayed()
     val allow = rule.onNodeWithTag("image_consent_allow").assertIsDisplayed()
     val deny = rule.onNodeWithTag("image_consent_deny").assertIsDisplayed()
@@ -273,8 +284,27 @@ class ImageScreenTest {
     val a = allow.fetchSemanticsNode().size
     val d = deny.fetchSemanticsNode().size
     assertEquals(a, d)
+    allow.assertHeightIsAtLeast(48.dp)
+    // Mockup order: "Chỉ đọc trên máy" on the left, "Cho phép" on the right.
+    assertTrue(
+      deny.fetchSemanticsNode().positionInRoot.x < allow.fetchSemanticsNode().positionInRoot.x
+    )
     allow.performClick()
     assertEquals(listOf("consent:true"), calls)
+  }
+
+  @Test
+  fun consentDialog_bigFont_bothAnswersStayReachable() {
+    rule.setContent {
+      DevCaptionTheme {
+        CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+          ImageConsentContent { calls += "consent:$it" }
+        }
+      }
+    }
+    rule.onNodeWithTag("image_consent_deny").performScrollTo().assertIsDisplayed().performClick()
+    rule.onNodeWithTag("image_consent_allow").performScrollTo().assertIsDisplayed().performClick()
+    assertEquals(listOf("consent:false", "consent:true"), calls)
   }
 
   @Test
