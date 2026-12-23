@@ -1,6 +1,5 @@
 package io.github.minhhoang2608.devcaption.ui.glossary
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -160,13 +159,12 @@ internal fun filterChipColors(selected: Boolean, scheme: ColorScheme): Pair<Colo
   if (selected) scheme.primaryContainer to scheme.onPrimaryContainer
   else scheme.surface to scheme.onSurface
 
-/** The main button of the design: a pill on the 100° gradient. */
+/** The main button of the design: a pill with a plus icon on the 100° gradient. */
 @Composable
 internal fun GlossaryGradientButton(
   label: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  @DrawableRes icon: Int? = R.drawable.ic_add,
 ) {
   val colors = LocalDevCaptionColors.current
   Row(
@@ -179,12 +177,15 @@ internal fun GlossaryGradientButton(
       }
       .clickable(role = Role.Button, onClick = onClick)
       .padding(horizontal = 20.dp, vertical = 6.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    if (icon != null) {
-      Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), colors.onGrad)
-    }
+    Icon(
+      painterResource(R.drawable.ic_add),
+      contentDescription = null,
+      Modifier.size(20.dp),
+      colors.onGrad,
+    )
     Text(
       label,
       style = MaterialTheme.typography.bodyMedium,

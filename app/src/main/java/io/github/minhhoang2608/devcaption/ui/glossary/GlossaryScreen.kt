@@ -3,9 +3,12 @@ package io.github.minhhoang2608.devcaption.ui.glossary
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,7 +16,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -42,11 +47,7 @@ import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 
 @Composable
-fun GlossaryRoute(
-  modifier: Modifier = Modifier,
-  csvSheetOpen: Boolean = false,
-  onCsvSheetDismiss: () -> Unit = {},
-) {
+fun GlossaryRoute(modifier: Modifier = Modifier) {
   val app = LocalContext.current.applicationContext as DevCaptionApp
   val vm: GlossaryViewModel = viewModel(factory = GlossaryViewModel.factory(app.container))
   val state = vm.state.collectAsStateWithLifecycle().value
@@ -93,8 +94,6 @@ fun GlossaryRoute(
     snackbarHostState,
     vm::onEvent,
     modifier,
-    csvSheetOpen = csvSheetOpen,
-    onCsvSheetDismiss = onCsvSheetDismiss,
     onImportClick = {
       importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))
     },
@@ -114,8 +113,6 @@ fun GlossaryScreen(
   snackbarHostState: SnackbarHostState,
   onEvent: (GlossaryEvent) -> Unit,
   modifier: Modifier = Modifier,
-  csvSheetOpen: Boolean = false,
-  onCsvSheetDismiss: () -> Unit = {},
   onImportClick: () -> Unit = {},
   onExportClick: () -> Unit = {},
 ) {
@@ -142,7 +139,13 @@ fun GlossaryScreen(
               .padding(bottom = with(LocalDensity.current) { snackbarHeight.toDp() }),
         )
       } else {
-        GlossaryList(state.entries, onEvent, Modifier.weight(1f).fillMaxWidth())
+        GlossaryList(
+          state.entries,
+          onEvent,
+          onImportClick,
+          onExportClick,
+          Modifier.weight(1f).fillMaxWidth(),
+        )
       }
     }
     // The snackbar is below the button in the same column, so it pushes the button up.
@@ -168,20 +171,6 @@ fun GlossaryScreen(
       }
     }
     state.editor?.let { GlossaryEditorSheet(it, onEvent) }
-    if (csvSheetOpen) {
-      GlossaryCsvSheet(
-        totalCount = state.totalCount,
-        onImport = {
-          onCsvSheetDismiss()
-          onImportClick()
-        },
-        onExport = {
-          onCsvSheetDismiss()
-          onExportClick()
-        },
-        onDismiss = onCsvSheetDismiss,
-      )
-    }
   }
 }
 
@@ -189,6 +178,8 @@ fun GlossaryScreen(
 private fun GlossaryList(
   entries: List<GlossaryEntry>,
   onEvent: (GlossaryEvent) -> Unit,
+  onImportClick: () -> Unit,
+  onExportClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   LazyColumn(
@@ -196,6 +187,26 @@ private fun GlossaryList(
     // The last row can be scrolled clear of the floating button.
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp),
   ) {
+    // Import and export stay here until the ⋮ menu of #468 takes them over.
+    item {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        GlossaryActionPill(
+          stringResource(R.string.glossary_import),
+          onImportClick,
+          "glossary_import",
+          Modifier.weight(1f),
+        )
+        GlossaryActionPill(
+          stringResource(R.string.glossary_export),
+          onExportClick,
+          "glossary_export",
+          Modifier.weight(1f),
+        )
+      }
+    }
     if (entries.isEmpty()) {
       item {
         Text(
@@ -216,5 +227,25 @@ private fun GlossaryList(
         modifier = Modifier.testTag("glossary_row_${entry.id}"),
       )
     }
+  }
+}
+
+@Composable
+private fun GlossaryActionPill(
+  label: String,
+  onClick: () -> Unit,
+  tag: String,
+  modifier: Modifier = Modifier,
+) {
+  OutlinedButton(
+    onClick = onClick,
+    modifier = modifier.heightIn(min = 48.dp).testTag(tag),
+    shape = PillShape,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    colors =
+      ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    contentPadding = PaddingValues(horizontal = 10.dp),
+  ) {
+    Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium)
   }
 }

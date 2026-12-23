@@ -38,9 +38,6 @@ object MotionTokens {
   const val POP_PEAK_SCALE = 1.18f
   const val POP_PEAK_MS = 168
 
-  /** The ring around the stop button follows the microphone, which reports a level every 100 ms. */
-  const val LEVEL_MS = 100
-
   /** The undo message rises and fades in (mockup HistoryUndo). */
   const val UNDO_MS = 200
   val UndoRise = 14.dp

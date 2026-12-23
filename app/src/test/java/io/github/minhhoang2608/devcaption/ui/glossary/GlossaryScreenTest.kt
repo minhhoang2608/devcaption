@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -68,7 +70,6 @@ class GlossaryScreenTest {
     dark: Boolean = false,
     fontScale: Float = 1f,
     undoMessage: String? = null,
-    csvSheetOpen: Boolean = false,
   ) {
     val host = SnackbarHostState()
     rule.setContent {
@@ -79,8 +80,6 @@ class GlossaryScreenTest {
             state,
             host,
             { events += it },
-            csvSheetOpen = csvSheetOpen,
-            onCsvSheetDismiss = { clicks += "dismiss" },
             onImportClick = { clicks += "import" },
             onExportClick = { clicks += "export" },
           )
@@ -127,50 +126,36 @@ class GlossaryScreenTest {
   }
 
   @Test
-  fun csvSheet_showsBothActionsWithTheTotalCount() {
-    // The count is the whole glossary, not the filtered list.
-    show(three.copy(totalCount = 152), csvSheetOpen = true)
-    rule.onNodeWithText("Bảng thuật ngữ").assertIsDisplayed()
-    rule
-      .onNodeWithTag("glossary_import")
-      .assertIsDisplayed()
-      .assertHeightIsAtLeast(48.dp)
-      .assertTextEquals("Nhập CSV", "Trùng thuật ngữ thì cập nhật")
-    rule
-      .onNodeWithTag("glossary_export")
-      .assertIsDisplayed()
-      .assertHeightIsAtLeast(48.dp)
-      .assertTextEquals("Xuất CSV", "152 thuật ngữ")
+  fun editor_showsErrorAndSendsSave() {
+    show(GlossaryUiState(editor = EditorState(error = EditorError.EMPTY_TERM)))
+    rule.onNodeWithText("Thuật ngữ không được để trống").assertIsDisplayed()
+    rule.onNodeWithTag("editor_save").performSemanticsAction(SemanticsActions.OnClick)
+    assertEquals(GlossaryEvent.Save, events.last())
   }
 
   @Test
-  // The sheet is clipped to a path: without native graphics every touch in it misses.
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun csvActions_closeTheSheetAndCallBack() {
-    show(three, csvSheetOpen = true)
-    rule.onNodeWithTag("glossary_import").performClick()
-    assertEquals(listOf("dismiss", "import"), clicks)
-    clicks.clear()
-    rule.onNodeWithTag("glossary_export").performClick()
-    assertEquals(listOf("dismiss", "export"), clicks)
+  fun csvButtons_showLabelsAndCallBack() {
+    show(GlossaryUiState())
+    rule.onNodeWithText("Nhập CSV").assertIsDisplayed()
+    rule.onNodeWithText("Xuất CSV").assertIsDisplayed()
+    rule.onNodeWithTag("glossary_import").performSemanticsAction(SemanticsActions.OnClick)
+    rule.onNodeWithTag("glossary_export").performSemanticsAction(SemanticsActions.OnClick)
+    assertEquals(listOf("import", "export"), clicks)
   }
 
   @Test
-  fun list_hasNoCsvButtons() {
-    show(three)
-    rule.onNodeWithTag("glossary_import").assertDoesNotExist()
-    rule.onNodeWithTag("glossary_export").assertDoesNotExist()
-  }
-
-  @Test
-  fun narrowWidth_showsAddAndUsableSearch() {
+  fun narrowWidth_showsSearchAddAndCsvButtonsWithUsableSearch() {
     rule.setContent {
       DevCaptionTheme {
         Box(Modifier.width(360.dp)) { GlossaryScreen(GlossaryUiState(), SnackbarHostState(), {}) }
       }
     }
     rule.onNodeWithTag("glossary_search").assertIsDisplayed().assertWidthIsAtLeast(200.dp)
-    rule.onNodeWithTag("glossary_add").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    for (tag in listOf("glossary_add", "glossary_import", "glossary_export")) {
+      rule.onNodeWithTag(tag).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+    rule.onNodeWithText("Nhập CSV").assertIsDisplayed()
+    rule.onNodeWithText("Xuất CSV").assertIsDisplayed()
   }
 
   @Test
@@ -330,6 +315,8 @@ class GlossaryScreenTest {
         "glossary_filter_all",
         "glossary_filter_keep_en",
         "glossary_filter_translate_vi",
+        "glossary_import",
+        "glossary_export",
         "glossary_add",
       )
       .forEach { rule.onNodeWithTag(it).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
@@ -364,7 +351,7 @@ class GlossaryScreenTest {
     assertFullyOnScreen("glossary_snackbar")
     assertTrue(bounds("glossary_add").bottom < bounds("glossary_snackbar").top)
     // The label moves below the text, so the term keeps most of the row.
-    rule.onNodeWithTag("glossary_list").performScrollToIndex(0)
+    rule.onNodeWithTag("glossary_list").performScrollToIndex(1)
     val row = bounds("glossary_row_1")
     val label =
       rule
@@ -403,5 +390,7 @@ class GlossaryScreenTest {
       assertEquals(16.dp, it.left - screen.left)
       assertEquals(16.dp, screen.right - it.right)
     }
+    assertEquals(16.dp, bounds("glossary_import").left - screen.left)
+    assertEquals(16.dp, screen.right - bounds("glossary_export").right)
   }
 }
