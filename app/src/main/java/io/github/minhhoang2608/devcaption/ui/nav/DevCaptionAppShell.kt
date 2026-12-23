@@ -1,6 +1,8 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavType
@@ -61,6 +64,7 @@ import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
 import io.github.minhhoang2608.devcaption.ui.image.ImageTopBar
 import io.github.minhhoang2608.devcaption.ui.image.ImageTopBarActions
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
+import io.github.minhhoang2608.devcaption.ui.live.ListeningBar
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
 import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
 import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
@@ -123,6 +127,15 @@ fun DevCaptionAppShell(
   val listenState by liveSessionController.state.collectAsState()
   val listening = listenState != ListenState.Idle
   val chrome = shellChrome(currentRoute, listening)
+  // Where a minimised session goes back to.
+  var tabBeforeLive by rememberSaveable { mutableStateOf(TopLevelTab.Translate) }
+  LaunchedEffect(backStackEntry) {
+    val route = backStackEntry?.destination?.route
+    TopLevelTab.entries
+      .firstOrNull { it.route == route && it != TopLevelTab.Live }
+      ?.let { tabBeforeLive = it }
+  }
+  val minimise = { navController.switchTab(tabBeforeLive) }
   val onTab = chrome.isTab
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
@@ -196,7 +209,11 @@ fun DevCaptionAppShell(
     },
     bottomBar = {
       if (chrome.showTabBar)
-        FloatingTabBar(selected = currentTab, onSelect = { navController.switchTab(it) })
+        Column {
+          if (listening)
+            RunningSessionBar(liveSessionController) { navController.switchTab(TopLevelTab.Live) }
+          FloatingTabBar(selected = currentTab, onSelect = { navController.switchTab(it) })
+        }
     },
   ) { padding ->
     paddings.update(chrome, padding, LocalLayoutDirection.current)
@@ -234,6 +251,7 @@ fun DevCaptionAppShell(
             LiveRoute(
               onOpenSettings = openSettings,
               onOpenSession = { navController.navigate(transcriptRoute(it)) },
+              onMinimise = minimise,
             )
           }
         }
@@ -311,7 +329,17 @@ fun DevCaptionAppShell(
         }
       }
     }
+    // Placed after NavHost, with the same lifecycle: it stays in front of NavHost's own handler,
+    // also when the app comes back from the background.
+    BackHandler(listening && currentRoute == TopLevelTab.Live.route, minimise)
   }
+}
+
+/** Reads the timer in its own scope, so a new second does not recompose the shell. */
+@Composable
+private fun RunningSessionBar(controller: LiveSessionController, onOpen: () -> Unit) {
+  val elapsed by controller.elapsedSeconds.collectAsStateWithLifecycle()
+  ListeningBar(elapsed, onOpen)
 }
 
 /** The view model of the Cài đặt screen below [entry], so a sub-screen shows the same state. */

@@ -48,6 +48,10 @@ object MotionTokens {
   const val UNDO_MS = 200
   val UndoRise = 14.dp
 
+  /** The "Đang nghe" bar rises and fades in (mockup LiveMiniBar). */
+  const val LISTENING_BAR_MS = 200
+  val ListeningBarRise = 14.dp
+
   /** A released row slides away or goes back. */
   const val SWIPE_SETTLE_MS = 180
 

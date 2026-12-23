@@ -64,6 +64,7 @@ class LiveRunningScreenTest {
   private var level by mutableFloatStateOf(0f)
   private var stops = 0
   private var textSizes = 0
+  private var minimised = 0
 
   /** The density is 1, so pixels are dp. */
   private fun show(dark: Boolean = false, fontScale: Float = 1f, motion: Motion = Motion()) =
@@ -78,6 +79,7 @@ class LiveRunningScreenTest {
               onOpenSystemSettings = {},
               audioLevel = { level },
               onTextSize = { textSizes++ },
+              onMinimise = { minimised++ },
             )
           }
         }
@@ -101,6 +103,20 @@ class LiveRunningScreenTest {
     assertTrue(bounds("live_engine_label").right <= bounds("live_llm_remaining").left)
     assertEquals(bounds("live_engine_label").top, bounds("live_llm_remaining").top)
     assertTrue(bounds("live_llm_remaining").bottom <= bounds("live_captions_slot").top)
+  }
+
+  @Test
+  fun minimiseButton_isLeftOfTheTimer_withNameAndLargeTarget() {
+    show()
+    rule
+      .onNodeWithTag("live_minimise")
+      .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+      .assertContentDescriptionEquals("Thu nhỏ, vẫn nghe tiếp")
+      .assertWidthIsAtLeast(48.dp)
+      .assertHeightIsAtLeast(48.dp)
+      .performClick()
+    assertEquals(1, minimised)
+    assertTrue(bounds("live_minimise").right <= bounds("live_timer").left)
   }
 
   @Test
@@ -321,6 +337,8 @@ class LiveRunningScreenTest {
     listOf("live_timer", "live_engine_label", "live_offline_label", "live_captions_slot").forEach {
       rule.onNodeWithTag(it).assertIsDisplayed()
     }
+    rule.onNodeWithTag("live_minimise").assertIsDisplayed().performClick()
+    assertEquals(1, minimised)
     rule.onNodeWithTag("live_self_speaking").assertIsDisplayed()
     rule.onNodeWithTag("live_text_size").assertIsDisplayed().performClick()
     rule.onNodeWithTag("live_start_stop").assertIsDisplayed().performClick()

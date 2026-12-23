@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
@@ -26,18 +30,24 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
-/** The top row while listening (mockup Live): session timer, speech source, LLM calls left. */
+/** The top row while listening (mockup Live): minimise, timer, speech source, LLM calls left. */
 @Composable
-internal fun LiveTopRow(state: LiveUiState, modifier: Modifier = Modifier) {
+internal fun LiveTopRow(state: LiveUiState, onMinimise: () -> Unit, modifier: Modifier = Modifier) {
   val row =
     modifier
       .fillMaxWidth()
-      .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+      .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
       .heightIn(min = 48.dp)
   if (largeFont()) {
     Column(row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      SessionTimer(state.timerLabel)
-      StatusChips(state, Alignment.Start, Modifier.fillMaxWidth())
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        MinimiseButton(onMinimise)
+        SessionTimer(state.timerLabel)
+      }
+      StatusChips(state, Alignment.Start, Modifier.fillMaxWidth().padding(start = 8.dp))
     }
   } else {
     Row(
@@ -45,9 +55,22 @@ internal fun LiveTopRow(state: LiveUiState, modifier: Modifier = Modifier) {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+      MinimiseButton(onMinimise)
       SessionTimer(state.timerLabel)
       StatusChips(state, Alignment.End, Modifier.weight(1f))
     }
+  }
+}
+
+/** Leaves the captions for the previous tab; the session goes on. */
+@Composable
+private fun MinimiseButton(onClick: () -> Unit) {
+  IconButton(onClick, Modifier.size(48.dp).testTag("live_minimise")) {
+    Icon(
+      painterResource(R.drawable.ic_arrow_down),
+      stringResource(R.string.live_minimise),
+      tint = MaterialTheme.colorScheme.onBackground,
+    )
   }
 }
 

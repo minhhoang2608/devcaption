@@ -60,6 +60,7 @@ fun LiveRoute(
   onOpenSettings: () -> Unit,
   onOpenSession: (Long) -> Unit,
   modifier: Modifier = Modifier,
+  onMinimise: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val app = context.applicationContext as DevCaptionApp
@@ -108,6 +109,7 @@ fun LiveRoute(
     onSpeakerEdited = vm::onSpeakerEdited,
     // The caption size is a setting; the session goes on while Cài đặt is open.
     onTextSize = onOpenSettings,
+    onMinimise = onMinimise,
     // Read only inside the level ring, so a new level recomposes the ring alone.
     audioLevel = { level },
     onOpenSystemSettings = {
@@ -139,6 +141,7 @@ fun LiveScreen(
   onSavedSessionClosed: () -> Unit = {},
   onOpenSession: (Long) -> Unit = {},
   onTextSize: () -> Unit = {},
+  onMinimise: () -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
   editing?.let { SpeakerEditDialog(it, state.speakers, { editing = null }, onSpeakerEdited) }
@@ -149,7 +152,7 @@ fun LiveScreen(
     }
   val running = state.listen != ListenState.Idle
   Column(modifier.fillMaxSize().testTag("screen_live")) {
-    if (running) LiveTopRow(state)
+    if (running) LiveTopRow(state, onMinimise)
     state.speechError?.let { error ->
       ErrorBanner(
         speechErrorText(error),
