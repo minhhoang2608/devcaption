@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ServiceKeyChecker
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 
 class RealKeyCheckerTest {
@@ -46,6 +47,19 @@ class RealKeyCheckerTest {
     assertEquals(KeyCheckResult.Valid, checker.check(KeyService.OPENROUTER))
     assertEquals(KeyCheckResult.Invalid, checker.check(KeyService.DEEPGRAM))
     assertEquals(listOf("or:k1", "dg:k2"), seen)
+  }
+
+  @Test
+  fun typedKeyIsCheckedWithoutBeingStored() = runTest {
+    assertEquals(KeyCheckResult.Valid, checker.check(KeyService.OPENROUTER, "typed"))
+    assertEquals(listOf("or:typed"), seen)
+    assertFalse(keyStore.hasKey(KeyService.OPENROUTER))
+  }
+
+  @Test
+  fun blankTypedKeyIsInvalidWithoutACall() = runTest {
+    assertEquals(KeyCheckResult.Invalid, checker.check(KeyService.OPENROUTER, " "))
+    assertEquals(emptyList<String>(), seen)
   }
 
   @Test
