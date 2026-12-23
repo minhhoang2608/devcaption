@@ -66,12 +66,6 @@ fun shellChrome(route: String?, listening: Boolean = false): ShellChrome =
   }
 
 private fun shellChromeOf(route: String?): ShellChrome =
-  when (route) {
-    SETTINGS_ROUTE,
-    STATS_ROUTE,
-    IMAGE_ROUTE ->
-/** Tab routes (and unknown/null, treated as Translate) show the tab bar; sub-screens hide it. */
-fun shellChrome(route: String?): ShellChrome =
   when {
     route == SETTINGS_ROUTE || route == IMAGE_ROUTE || SettingsSubScreen.of(route) != null ->
       ShellChrome(showTabBar = false, showBack = true, showShellTopBar = true, isTab = false)

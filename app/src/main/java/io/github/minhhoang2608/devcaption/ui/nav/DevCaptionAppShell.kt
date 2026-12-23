@@ -56,8 +56,6 @@ import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
 import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
-import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
-import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
 import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
 import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
@@ -142,18 +140,6 @@ fun DevCaptionAppShell(
                 topBarChips[currentRoute]?.let {
                   Spacer(Modifier.width(8.dp))
                   TopBarChip(it, "top_chip_translate")
-                }
-              }
-              if (currentRoute == TopLevelTab.Glossary.route) {
-                topBarChips[currentRoute]?.let {
-                  Spacer(Modifier.width(8.dp))
-                  TopBarChip(it, "top_chip_glossary")
-              if (currentRoute == TopLevelTab.Live.route) {
-                val listen by liveSessionController.state.collectAsState()
-                val elapsed by liveSessionController.elapsedSeconds.collectAsState()
-                if (listen != ListenState.Idle) {
-                  Spacer(Modifier.width(8.dp))
-                  LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
                 }
               }
             }
