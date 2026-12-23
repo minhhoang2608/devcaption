@@ -198,8 +198,12 @@
     <string name="no_key_service_deepgram">Deepgram</string>
     <string name="no_key_open_settings">Mở Cài đặt</string>
     <string name="stats_title">Thống kê</string>
-    <string name="stats_llm">Lượt LLM: %1$d</string>
-    <string name="stats_offline">Lượt offline: %1$d</string>
-    <string name="stats_deepgram">Phút Deepgram: %1$s</string>
-    <string name="stats_soniox">Phút Soniox: %1$s</string>
+    <string name="stats_llm_total">%1$s lượt LLM</string>
+    <string name="stats_period">7 ngày gần nhất, tính theo ngày UTC</string>
+    <string name="stats_chart_summary">7 ngày gần nhất: %1$s</string>
+    <string name="stats_day">%1$s: %2$s lượt</string>
+    <string name="stats_offline">Lượt offline</string>
+    <string name="stats_deepgram">Phút Deepgram</string>
+    <string name="stats_soniox">Phút Soniox</string>
+    <string name="stats_remaining">Còn lại hôm nay</string>
 </resources>
