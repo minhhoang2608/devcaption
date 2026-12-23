@@ -42,10 +42,17 @@ appId: io.github.minhhoang2608.devcaption
       id: "pref_daily_cap"
 - tapOn:
     id: "pref_daily_cap"
+# The tap puts the cursor inside the old value: move it to the end before erasing.
+- pressKey: "Remote Dpad Down"
+- repeat:
+    times: 6
+    commands:
+      - pressKey: "Remote Dpad Right"
 - eraseText: 10
 - inputText: "500"
 - hideKeyboard
 - assertVisible: "500"
+- assertNotVisible: "5.001 lượt.*"
 - assertVisible: "500 lượt, đặt lại lúc .*"
 - scrollUntilVisible:
     element:

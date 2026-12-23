@@ -51,6 +51,11 @@ appId: io.github.minhhoang2608.devcaption
     id: "editor_save"
 - tapOn:
     id: "editor_save"
+# The sheet closes only when the tap hit "Lưu" and not a key.
+- extendedWaitUntil:
+    notVisible:
+      id: "editor_term"
+    timeout: 5000
 - tapOn:
     id: "glossary_search"
 - inputText: "bat bien"
@@ -88,6 +93,11 @@ appId: io.github.minhhoang2608.devcaption
     id: "editor_save"
 - tapOn:
     id: "editor_save"
+# The sheet closes only when the tap hit "Lưu" and not a key.
+- extendedWaitUntil:
+    notVisible:
+      id: "editor_term"
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: "glossary_delete_.*"

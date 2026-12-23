@@ -46,6 +46,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
+import io.github.minhhoang2608.devcaption.ui.components.sheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
 
@@ -62,7 +64,8 @@ fun GlossaryEditorSheet(editor: EditorState, onEvent: (GlossaryEvent) -> Unit) {
       EditorError.DUPLICATE_TERM -> stringResource(R.string.glossary_error_duplicate)
       null -> null
     }
-  GlossarySheet(onDismiss = { onEvent(GlossaryEvent.DismissEditor) }) {
+  val saveTarget = remember { SheetBottomTarget() }
+  GlossarySheet(onDismiss = { onEvent(GlossaryEvent.DismissEditor) }, bottomTarget = saveTarget) {
     // The field with the error may be scrolled away; focus brings it back.
     LaunchedEffect(error) { if (error != null) termFocus.requestFocus() }
     Column(
@@ -106,6 +109,7 @@ fun GlossaryEditorSheet(editor: EditorState, onEvent: (GlossaryEvent) -> Unit) {
       { onEvent(GlossaryEvent.Save) },
       Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 24.dp)
         .fillMaxWidth()
+        .sheetBottomTarget(saveTarget)
         .testTag("editor_save"),
       icon = null,
     )
