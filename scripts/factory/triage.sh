@@ -9,6 +9,14 @@ source "$(dirname "$0")/lib.sh"
 cmd="${1:?command required}"
 INPUT=.factory/input.json
 
+# The decisions already posted on an issue, oldest first, as a JSON array of texts. The repo is public, so only
+# comments of the workflows and the owner count.
+decisions_of() {
+  gh api --paginate "repos/$GH_REPO/issues/$1/comments?per_page=100" \
+    --jq '.[] | select(.user.login == "github-actions[bot]" or .author_association == "OWNER")
+              | .body | select(contains("<!-- factory:decision ")) | @json' | jq -cs .
+}
+
 collect() {
   mkdir -p .factory
   local all="$RUNNER_TEMP/triage-all.json"
@@ -27,7 +35,13 @@ collect() {
     jq --argjson w "$(printf '%s\n' "${waiting[@]}" | jq -s 'map(tonumber)')" 'map(select(.number as $x | $w | index($x) | not))' "$all" >"$all.tmp"
     mv "$all.tmp" "$all"
   fi
-  jq --argjson n "${MAX_TRIAGE_PER_RUN:-3}" '.[:$n]' "$all" >"$INPUT"
+  # Decisions are comments, not part of the body: without them triage asks the BA the same question again.
+  local batch='[]' row
+  while IFS= read -r row; do
+    n="$(jq -r .number <<<"$row")"
+    batch="$(jq -c --argjson r "$row" --argjson d "$(decisions_of "$n")" '. + [$r + {decisions: $d}]' <<<"$batch")"
+  done < <(jq -c --argjson n "${MAX_TRIAGE_PER_RUN:-3}" '.[:$n][]' "$all")
+  jq . <<<"$batch" >"$INPUT"
   gh issue list --state open --limit 200 --json number,title,labels \
     --jq '[.[] | {number, title, labels: [.labels[].name]}]' >.factory/context.json
   local count total
