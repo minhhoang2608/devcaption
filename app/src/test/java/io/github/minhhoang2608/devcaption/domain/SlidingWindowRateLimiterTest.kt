@@ -79,3 +79,17 @@ class SlidingWindowRateLimiterTest {
     assertEquals(true, SlidingWindowRateLimiter(1).tryAcquire(at(0)))
   }
 }
+
+class SlidingWindowRateLimiterRemainingTest {
+  @org.junit.Test
+  fun remaining_and_nextRefillAt_neverConsume() {
+    val l = SlidingWindowRateLimiter(2, java.time.Duration.ofSeconds(10))
+    val t0 = java.time.Instant.parse("2026-01-01T00:00:00Z")
+    org.junit.Assert.assertEquals(2, l.remaining(t0))
+    org.junit.Assert.assertNull(l.nextRefillAt(t0))
+    l.tryAcquire(t0)
+    repeat(3) { org.junit.Assert.assertEquals(1, l.remaining(t0)) }
+    org.junit.Assert.assertEquals(t0.plusSeconds(10), l.nextRefillAt(t0))
+    org.junit.Assert.assertEquals(2, l.remaining(t0.plusSeconds(10)))
+  }
+}

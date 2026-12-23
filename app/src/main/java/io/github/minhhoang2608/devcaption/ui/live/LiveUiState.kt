@@ -25,7 +25,23 @@ data class LiveUiState(
   val selfSpeaking: Boolean = false,
   val speakers: Map<Int, SpeakerInfo> = emptyMap(),
   val remainingLlmCalls: Int? = null,
+  /** Calls left in the current 18/min window; null without a limiter. */
+  val llmCallsLeft: Int? = null,
+  val audioLevel: Float = 0f,
 ) {
+  /** The shared Vietnamese caption size (16–32 sp), the same value Cài đặt edits. */
+  val captionTextSizeSp: Int
+    get() = captionSizeViSp
+
+  /** Level for the ring: flat while the user is speaking. */
+  val ringLevel: Float
+    get() = if (selfSpeaking) 0f else audioLevel
+
+  /** The custom name of speaker [index], or null (the UI shows "Người N"). */
+  fun speakerName(index: Int): String? = speakers[index]?.name?.takeIf { it.isNotBlank() }
+
+  fun isSelf(index: Int): Boolean = speakers[index]?.isMe == true
+
   val showSelfSpeakingButton: Boolean
     get() = listen == ListenState.Listening && !micDenied
 

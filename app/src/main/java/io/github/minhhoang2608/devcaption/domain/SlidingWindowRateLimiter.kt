@@ -3,6 +3,8 @@ package io.github.minhhoang2608.devcaption.domain
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Allows at most [limit] calls in any window `(t - window, t]`. Only allowed calls are recorded. A
@@ -28,8 +30,25 @@ class SlidingWindowRateLimiter(
     while (allowed.isNotEmpty() && allowed.first() <= t - windowMs) allowed.removeFirst()
     if (allowed.size >= limit) return false
     allowed.addLast(t)
+    _changes.value++
     return true
   }
+
+  @Synchronized
+  override fun remaining(now: Instant): Int {
+    val t = now.toEpochMilli()
+    return limit - allowed.count { it > t - windowMs }
+  }
+
+  @Synchronized
+  override fun nextRefillAt(now: Instant): Instant? {
+    val t = now.toEpochMilli()
+    val first = allowed.firstOrNull { it > t - windowMs } ?: return null
+    return Instant.ofEpochMilli(first + windowMs)
+  }
+
+  private val _changes = MutableStateFlow(0L)
+  override val changes: StateFlow<Long> = _changes
 
   override fun tryAcquire(): Boolean = tryAcquire(clock.instant())
 }

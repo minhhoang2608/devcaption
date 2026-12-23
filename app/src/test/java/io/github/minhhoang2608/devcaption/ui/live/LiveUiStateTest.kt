@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
 import org.junit.Assert.assertEquals
@@ -38,5 +39,22 @@ class LiveUiStateTest {
     assertEquals("0,0", formatLatencySeconds(0))
     assertEquals("1,0", formatLatencySeconds(950))
     assertEquals("12,3", formatLatencySeconds(12_345))
+  }
+
+  @Test
+  fun ringLevel_isFlatWhileSelfSpeaking_andSpeakerHelpers() {
+    val ui =
+      LiveUiState(
+        audioLevel = 0.6f,
+        speakers = mapOf(0 to SpeakerInfo("An", true), 1 to SpeakerInfo(null, false)),
+      )
+    assertEquals(0.6f, ui.ringLevel, 0.001f)
+    assertEquals(0f, ui.copy(selfSpeaking = true).ringLevel, 0f)
+    assertEquals("An", ui.speakerName(0))
+    assertEquals(null, ui.speakerName(1))
+    assertEquals(null, ui.speakerName(5))
+    assertTrue(ui.isSelf(0))
+    assertFalse(ui.isSelf(1))
+    assertEquals(ui.captionSizeViSp, ui.captionTextSizeSp)
   }
 }
