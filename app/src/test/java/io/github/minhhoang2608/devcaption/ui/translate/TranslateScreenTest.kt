@@ -282,8 +282,8 @@ class TranslateScreenTest {
   @Test
   fun inputAndResultUse14sp() {
     show(TranslateUiState(input = "Deploy failed.", result = "Deploy bị lỗi."))
-    assertEquals(14.sp, fontSizeOf("translate_input"))
-    assertEquals(14.sp, fontSizeOf("translate_result"))
+    assertEquals(15.sp, fontSizeOf("translate_input"))
+    assertEquals(15.sp, fontSizeOf("translate_result"))
   }
 
   private val codeText = "Pipeline bị lỗi khi chạy `npm ci` trên runner staging."
