@@ -427,8 +427,8 @@ class AppShellTest {
     rule.onNodeWithTag("screen_settings").assertExists()
   }
 
-  private fun openSettings() {
-    useFakeContainer()
+  private fun openSettings(savedKeys: Boolean = true) {
+    useFakeContainer(savedKeys = savedKeys)
     show()
     rule.onNodeWithTag("action_settings").performClick()
     rule.onNodeWithTag("screen_settings").assertIsDisplayed()
@@ -455,7 +455,7 @@ class AppShellTest {
 
   @Test
   fun keyRow_savesThenChecksInItsSheet_andOpeningSettingsChecksNothing() {
-    openSettings()
+    openSettings(savedKeys = false)
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     val checker = app.container.keyChecker as FakeKeyChecker
     val key = "sk-or-v1-secret-7788"
@@ -863,12 +863,12 @@ class AppShellTest {
   private fun app() = ApplicationProvider.getApplicationContext<DevCaptionApp>()
 
   /** Every engine and repository of the app is a Fake: no network, no seeding in the background. */
-  private fun useFakeContainer(extraTerms: Int = 0) {
+  private fun useFakeContainer(extraTerms: Int = 0, savedKeys: Boolean = true) {
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     app.container = AppContainer(app, isE2E = true)
     runBlocking {
       // The session controller reads its own key store: without a key it stops listening at once.
-      app.container.prefillE2eKeys()
+      if (savedKeys) app.container.prefillE2eKeys()
       repeat(extraTerms) {
         app.container.glossaryRepository.add(GlossaryEntry(0, "term %02d".format(it), "từ $it"))
       }
