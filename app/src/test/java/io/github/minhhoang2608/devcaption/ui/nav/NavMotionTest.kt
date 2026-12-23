@@ -183,10 +183,13 @@ class NavMotionTest {
   @Test
   fun openingATranscript_leavesTheOldScreenWhereItWas() {
     show(Motion(enabled = true))
+    // The clock runs until the sessions are loaded.
+    rule.mainClock.autoAdvance = true
     rule.onNodeWithTag("tab_history").performClick()
-    rule.mainClock.advanceTimeBy(1_000)
     rule.onNodeWithTag("history_tab_sessions").performClick()
-    rule.mainClock.advanceTimeBy(1_000)
+    rule.waitUntil(5_000) { exists("session_item_1") }
+    rule.waitForIdle()
+    rule.mainClock.autoAdvance = false
     val before = top("screen_history")
     rule.onNodeWithTag("session_item_1").performClick()
     val tops = track("screen_history", ::top)
@@ -203,8 +206,8 @@ class NavMotionTest {
     rule.onNodeWithTag("tab_glossary").performClick()
     val pill = track("tab_pill", ::left)
     val moving = pill.filter { it > from + 1f && it < to - 1f }
-    // 260 ms are about 16 frames of 16 ms; the last ones are within a pixel of the target.
-    assertTrue("${moving.size} frames: $pill", moving.size in 8..17)
+    // 260 ms are about 16 frames; the last ones are within a pixel of the target. 160 ms are 10.
+    assertTrue("${moving.size} frames: $pill", moving.size in 11..17)
     assertEquals(to, pill.last(), 1f)
   }
 
