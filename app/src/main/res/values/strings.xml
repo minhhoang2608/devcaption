@@ -80,8 +80,13 @@
     <string name="image_other">Ảnh khác</string>
     <string name="image_pick_other">Chọn ảnh khác</string>
     <string name="translate_copy">Sao chép</string>
-    <string name="translate_keep_terms_on">Giữ thuật ngữ: bật</string>
-    <string name="translate_keep_terms_off">Giữ thuật ngữ: tắt</string>
+    <string name="translate_keep_terms">Giữ thuật ngữ tiếng Anh</string>
+    <string name="translate_hint">Nhập hoặc dán nội dung cần dịch</string>
+    <string name="translate_paste">Dán</string>
+    <string name="translate_clear">Xoá nội dung</string>
+    <string name="translate_swap">Đổi chiều dịch</string>
+    <string name="translate_recent">Dịch gần đây</string>
+    <string name="translate_share">Chia sẻ</string>
     <string name="translate_engine_label">Dịch bằng</string>
     <string name="translate_engine_openrouter">OpenRouter</string>
     <string name="translate_engine_mlkit">ML Kit (offline)</string>
@@ -220,6 +225,10 @@
     <string name="live_latest_today">Hôm nay, %1$s</string>
     <string name="live_latest_yesterday">Hôm qua, %1$s</string>
     <string name="live_continue">Nghe tiếp</string>
+    <string name="live_saved_title">Đã lưu phiên</string>
+    <string name="live_saved_speakers">%1$d người nói</string>
+    <string name="live_saved_name">Tên phiên</string>
+    <string name="live_saved_open">Xem lại</string>
     <string name="live_ready_mic">Micro</string>
     <string name="live_ready_translate">Dịch online</string>
     <string name="live_ready_mic_granted">Đã cấp quyền</string>
