@@ -66,6 +66,8 @@ import kotlin.math.roundToInt
 fun SettingsRoute(onOpenStats: () -> Unit = {}, modifier: Modifier = Modifier) {
   val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)
   val state by vm.state.collectAsStateWithLifecycle()
+  // The free lists are still part of this screen, so they load with it (#473 moves them out).
+  LaunchedEffect(vm) { vm.loadCatalog() }
   val actions =
     PrefsActions(
       onModelIdInput = vm::onModelIdInput,
