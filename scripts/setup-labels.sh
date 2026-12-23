@@ -20,6 +20,8 @@ labels=(
   "agent:dev-1|BFD4F2|Assigned to Dev 1 (fullstack)"
   "agent:dev-2|BFDADC|Assigned to Dev 2 (fullstack)"
   "agent:dev-3|D4C5F9|Assigned to Dev 3 (fullstack)"
+  "agent:claude-duet|F5D0FE|Taken by Claude Duet, which works outside GitHub Actions"
+  "claude-duet|F5D0FE|Kept for Claude Duet; Devs take it only when they run out of other tickets"
   "needs-human|E11D21|Agents are stuck; a human must act. Factory skips this ticket"
   "test:real-device|F9D0C4|Needs verification on a physical phone"
   "type:feature|A2EEEF|New functionality"
