@@ -19,10 +19,21 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "backlog"
 - tapOn:
     id: "glossary_filter_all"
+# The ⋮ menu has the CSV import and export with the number of terms.
+- tapOn:
+    id: "action_glossary_csv"
+- extendedWaitUntil:
+    visible: "Bảng thuật ngữ"
+    timeout: 10000
 - assertVisible:
     id: "glossary_import"
 - assertVisible:
     id: "glossary_export"
+- assertVisible: "[0-9]+ thuật ngữ"
+- back
+- extendedWaitUntil:
+    notVisible: "Bảng thuật ngữ"
+    timeout: 5000
 - tapOn:
     id: "glossary_add"
 - extendedWaitUntil:
@@ -35,10 +46,7 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "editor_translation"
 - inputText: "bất biến lặp"
-- hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: "editor_save"
+# "Lưu" stays above the open keyboard.
 - tapOn:
     id: "editor_save"
 - tapOn:
@@ -69,10 +77,11 @@ appId: io.github.minhhoang2608.devcaption
       id: "editor_term"
       text: "foobar"
     timeout: 10000
-# The keyboard is closed here: hideKeyboard would press BACK and close the sheet.
 - scrollUntilVisible:
     element:
-      id: "editor_save"
+      id: "editor_translate_vi"
+- tapOn:
+    id: "editor_translate_vi"
 - tapOn:
     id: "editor_save"
 - extendedWaitUntil:

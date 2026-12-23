@@ -19,7 +19,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -56,8 +60,6 @@ import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
 import io.github.minhhoang2608.devcaption.ui.image.ImageRoute
 import io.github.minhhoang2608.devcaption.ui.keys.KeyGate
 import io.github.minhhoang2608.devcaption.ui.live.LiveRoute
-import io.github.minhhoang2608.devcaption.ui.live.LiveTimerChip
-import io.github.minhhoang2608.devcaption.ui.live.LiveUiState
 import io.github.minhhoang2608.devcaption.ui.settings.ModelListRoute
 import io.github.minhhoang2608.devcaption.ui.settings.OfflinePackRoute
 import io.github.minhhoang2608.devcaption.ui.settings.SettingsRoute
@@ -92,8 +94,11 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.incomingTextBus,
 ) {
   val navController = rememberNavController()
+  // The ⋮ button is in the shell's top bar, its sheet on the Glossary screen.
+  var glossaryCsvOpen by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(incomingTextBus, navController) {
     incomingTextBus.pending.filterNotNull().collect {
+      glossaryCsvOpen = false
       // Lịch sử switches the tab itself, which keeps its own search and scroll.
       if (it.saved != null) return@collect
       // Translate is the start destination: pop everything above it (other tab, History, Settings).
@@ -111,7 +116,9 @@ fun DevCaptionAppShell(
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
   val onImage = currentRoute == IMAGE_ROUTE
-  val chrome = shellChrome(currentRoute)
+  val listenState by liveSessionController.state.collectAsState()
+  val listening = listenState != ListenState.Idle
+  val chrome = shellChrome(currentRoute, listening)
   val onTab = chrome.isTab
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
@@ -134,20 +141,14 @@ fun DevCaptionAppShell(
                   }
                 ),
                 fontSize = if (onTab) 26.sp else 20.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("top_bar_title"),
               )
               if (currentRoute == TopLevelTab.Translate.route) {
                 topBarChips[currentRoute]?.let {
                   Spacer(Modifier.width(8.dp))
                   TopBarChip(it, "top_chip_translate")
-                }
-              }
-              if (currentRoute == TopLevelTab.Live.route) {
-                val listen by liveSessionController.state.collectAsState()
-                val elapsed by liveSessionController.elapsedSeconds.collectAsState()
-                if (listen != ListenState.Idle) {
-                  Spacer(Modifier.width(8.dp))
-                  LiveTimerChip(LiveUiState(listen = listen, elapsedSeconds = elapsed).timerLabel)
                 }
               }
             }
@@ -166,6 +167,17 @@ fun DevCaptionAppShell(
             }
           },
           actions = {
+            if (currentRoute == TopLevelTab.Glossary.route) {
+              IconButton(
+                onClick = { glossaryCsvOpen = true },
+                modifier = Modifier.testTag("action_glossary_csv"),
+              ) {
+                Icon(
+                  painterResource(R.drawable.ic_more_vert),
+                  stringResource(R.string.action_glossary_csv),
+                )
+              }
+            }
             if (onTab) {
               IconButton(onClick = openSettings, modifier = Modifier.testTag("action_settings")) {
                 Icon(
@@ -212,7 +224,7 @@ fun DevCaptionAppShell(
         }
       }
       composable(TopLevelTab.Live.route) {
-        ShellPage(TopLevelTab.Live.route, paddings) {
+        ShellPage(TopLevelTab.Live.route, paddings, listening) {
           KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
             LiveRoute(
               onOpenSettings = openSettings,
@@ -222,7 +234,12 @@ fun DevCaptionAppShell(
         }
       }
       composable(TopLevelTab.Glossary.route) {
-        ShellPage(TopLevelTab.Glossary.route, paddings) { GlossaryRoute() }
+        ShellPage(TopLevelTab.Glossary.route, paddings) {
+          GlossaryRoute(
+            csvSheetOpen = glossaryCsvOpen,
+            onCsvSheetDismiss = { glossaryCsvOpen = false },
+          )
+        }
       }
       composable(TopLevelTab.History.route) {
         ShellPage(TopLevelTab.History.route, paddings) {
