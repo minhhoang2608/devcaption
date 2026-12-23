@@ -91,6 +91,17 @@ class RoomGlossaryRepositoryTest {
   }
 
   @Test
+  fun restore_withNullNoteAndTranslateVi_roundTrips() = runBlocking {
+    repo.add(GlossaryEntry(term = "mock", translation = "giả lập", keepEnglish = false))
+    val original = repo.observe("").first().single()
+    assertEquals(null, original.note)
+    repo.delete(original)
+    repo.restore(original)
+    assertEquals(listOf(original), repo.observe("").first())
+    assertEquals(false, repo.observe("").first().single().keepEnglish)
+  }
+
+  @Test
   fun upsertByTermUpdatesExistingRowIgnoringCase() = runBlocking {
     val id = repo.add(GlossaryEntry(term = "deploy", translation = "cũ"))
     val used = repo.upsertByTerm(GlossaryEntry(term = " Deploy ", translation = "triển khai"))

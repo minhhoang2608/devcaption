@@ -41,23 +41,39 @@ class GlossaryViewModel(
   private val effectChannel = Channel<GlossaryEffect>(Channel.BUFFERED)
   val effects = effectChannel.receiveAsFlow()
 
-  private val entries =
+  private val filter = MutableStateFlow(GlossaryFilter.ALL)
+
+  /** The applied (debounced) query with the repository result for it. */
+  private val entriesWithQuery =
     query
       .debounce { if (it.isBlank()) 0L else debounceMillis }
       .distinctUntilChanged()
-      .flatMapLatest { repository.observe(it) }
+      .flatMapLatest { q -> repository.observe(q).map { q to it } }
 
   private val totalCount = repository.observe("").map { it.size }
 
+  private val listState =
+    combine(query, entriesWithQuery, filter) { q, (applied, list), f ->
+      val shown =
+        when (f) {
+          GlossaryFilter.ALL -> list
+          GlossaryFilter.KEEP_EN -> list.filter { it.keepEnglish }
+          GlossaryFilter.TRANSLATE_VI -> list.filter { !it.keepEnglish }
+        }
+      val noResult = applied.trim().takeIf { it.isNotEmpty() && shown.isEmpty() }
+      GlossaryUiState(query = q, entries = shown, filter = f, noResultQuery = noResult)
+    }
+
   val state: StateFlow<GlossaryUiState> =
-    combine(query, entries, editor, totalCount) { q, list, ed, total ->
-        GlossaryUiState(q, list, ed, total)
+    combine(listState, editor, totalCount) { s, ed, total ->
+        s.copy(editor = ed, totalCount = total)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GlossaryUiState())
 
   fun onEvent(event: GlossaryEvent) {
     when (event) {
       is GlossaryEvent.QueryChanged -> query.value = event.query
+      is GlossaryEvent.FilterChanged -> filter.value = event.filter
       GlossaryEvent.AddClicked -> editor.value = EditorState()
       is GlossaryEvent.EditClicked ->
         editor.value =
@@ -108,8 +124,9 @@ class GlossaryViewModel(
   private fun export(uri: String) {
     viewModelScope.launch {
       try {
-        fileIo.write(uri, exportGlossary())
-        effectChannel.send(GlossaryEffect.ExportDone(repository.all().size))
+        val result = exportGlossary.export()
+        fileIo.write(uri, result.csv)
+        effectChannel.send(GlossaryEffect.ExportDone(result.count))
       } catch (e: Exception) {
         if (e is CancellationException) throw e
         effectChannel.send(GlossaryEffect.ExportFailed)
