@@ -44,9 +44,12 @@ class FakeGlossaryRepository : GlossaryRepository {
     entries.value = entries.value.filterNot { it.id == entry.id }
   }
 
-  override suspend fun restore(entry: GlossaryEntry) {
-    entries.value = entries.value.filterNot { it.id == entry.id } + entry
+  override suspend fun restore(entry: GlossaryEntry): Boolean {
+    val key = entry.term.trim().fold()
+    if (entries.value.any { it.id == entry.id || it.term.trim().fold() == key }) return false
+    entries.value = entries.value + entry
     if (entry.id >= nextId) nextId = entry.id + 1
+    return true
   }
 
   override suspend fun upsertByTerm(entry: GlossaryEntry): Long {

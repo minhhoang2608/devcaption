@@ -48,6 +48,29 @@ class FakeGlossaryRepositoryTest {
   }
 
   @Test
+  fun restore_whenTermWasAddedAgain_keepsNewEntry_returnsFalse() = runTest {
+    val e = repo.all().first { it.term == "deploy" }
+    repo.delete(e)
+    repo.add(GlossaryEntry(term = "Deploy", translation = "mới"))
+    assertTrue(!repo.restore(e))
+    assertTrue(e !in repo.all())
+    assertEquals(1, repo.all().count { it.term.equals("deploy", ignoreCase = true) })
+  }
+
+  @Test
+  fun restore_whenFolded_termClashes_returnsFalse() = runTest {
+    val e = GlossaryEntry(50, "trien khai", "x")
+    assertTrue(!repo.restore(e))
+  }
+
+  @Test
+  fun restore_returnsTrue_whenFree() = runTest {
+    val e = repo.all().first { it.term == "backlog" }
+    repo.delete(e)
+    assertTrue(repo.restore(e))
+  }
+
+  @Test
   fun upsertByTerm() = runTest {
     val id = repo.upsertByTerm(GlossaryEntry(term = "DEPLOY", translation = "x"))
     assertEquals(1L, id)

@@ -167,6 +167,22 @@ class GlossaryRouteTest {
   }
 
   @Test
+  fun expiredUndo_isNotShownAfterComingBack() {
+    val shown = androidx.compose.runtime.mutableStateOf(true)
+    rule.setContent { DevCaptionTheme { if (shown.value) GlossaryRoute() } }
+    settle()
+    deleteBacklog()
+    rule.onNodeWithText("Hoàn tác").assertIsDisplayed()
+    shown.value = false
+    settle()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(6_000))
+    rule.waitForIdle()
+    shown.value = true
+    settle()
+    rule.onNodeWithText("Hoàn tác").assertDoesNotExist()
+  }
+
+  @Test
   fun deleteWithoutUndo_staysDeleted() {
     rule.mainClock.autoAdvance = false
     rule.setContent { DevCaptionTheme { GlossaryRoute() } }

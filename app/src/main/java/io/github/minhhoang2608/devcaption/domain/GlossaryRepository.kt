@@ -19,8 +19,11 @@ interface GlossaryRepository {
   /** Removes the entry with the same id. */
   suspend fun delete(entry: GlossaryEntry)
 
-  /** Re-inserts [entry] keeping its id (undo of [delete]). Overwrites if the id exists. */
-  suspend fun restore(entry: GlossaryEntry)
+  /**
+   * Re-inserts [entry] keeping its id (undo of [delete]), only if no other entry has the same term
+   * (trimmed and folded). Otherwise changes nothing and returns false.
+   */
+  suspend fun restore(entry: GlossaryEntry): Boolean
 
   /**
    * Updates the entry whose trimmed, folded term equals that of [entry] (keeping its id), or

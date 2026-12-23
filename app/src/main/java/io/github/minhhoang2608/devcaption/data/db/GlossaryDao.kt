@@ -25,8 +25,9 @@ interface GlossaryDao {
 
   @Query("DELETE FROM glossary WHERE id = :id") suspend fun deleteById(id: Long)
 
-  /** Insert keeping the id; overwrites a row with the same id. */
-  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: GlossaryEntity)
+  /** Insert keeping the id; returns -1 and changes nothing on a unique or id conflict. */
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertOrIgnore(entity: GlossaryEntity): Long
 
   @Query("SELECT * FROM glossary WHERE termFolded = :folded LIMIT 1")
   suspend fun findByTermFolded(folded: String): GlossaryEntity?

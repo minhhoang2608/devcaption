@@ -231,14 +231,12 @@ class GlossaryViewModelTest {
   fun delete_emitsUndo_andUndoRestoresSameId() =
     runTest(dispatcher) {
       collect()
-      val effects = mutableListOf<GlossaryEffect>()
-      vm.effects.onEach { effects += it }.launchIn(backgroundScope)
       val entry: GlossaryEntry = repo.all().first { it.term == "backlog" }
       vm.onEvent(GlossaryEvent.Delete(entry))
-      advanceUntilIdle()
+      runCurrent()
       assertTrue(repo.all().none { it.id == entry.id })
-      assertEquals(GlossaryEffect.ShowUndo(entry), effects.single())
-      vm.onEvent(GlossaryEvent.Undo(entry))
+      assertEquals(entry, vm.state.value.undo)
+      vm.onEvent(GlossaryEvent.Undo)
       advanceUntilIdle()
       assertNotNull(repo.all().firstOrNull { it.id == entry.id })
       assertTrue(vm.state.value.entries.any { it.id == entry.id })
@@ -469,11 +467,83 @@ class GlossaryViewModelTest {
       collect()
       val entry = repo.all().first { it.term == "hotfix" }
       vm.onEvent(GlossaryEvent.Delete(entry))
-      advanceUntilIdle()
+      runCurrent()
       assertTrue(vm.state.value.entries.none { it.id == entry.id })
-      vm.onEvent(GlossaryEvent.Undo(entry))
+      vm.onEvent(GlossaryEvent.Undo)
       advanceUntilIdle()
       assertEquals(entry, vm.state.value.entries.first { it.id == entry.id })
+    }
+
+  @Test
+  fun undo_expiresAfterWindow_stateClears() =
+    runTest(dispatcher) {
+      collect()
+      val entry = repo.all().first { it.term == "backlog" }
+      vm.onEvent(GlossaryEvent.Delete(entry))
+      runCurrent()
+      assertEquals(entry, vm.state.value.undo)
+      advanceTimeBy(GlossaryViewModel.UNDO_MILLIS + 1)
+      runCurrent()
+      assertNull(vm.state.value.undo)
+      vm.onEvent(GlossaryEvent.Undo)
+      advanceUntilIdle()
+      assertTrue(repo.all().none { it.id == entry.id })
+    }
+
+  @Test
+  fun secondDelete_replacesPendingUndo_andOldOneIsNeverOffered() =
+    runTest(dispatcher) {
+      collect()
+      val a = repo.all().first { it.term == "backlog" }
+      val b = repo.all().first { it.term == "requirement" }
+      vm.onEvent(GlossaryEvent.Delete(a))
+      runCurrent()
+      advanceTimeBy(3_000)
+      vm.onEvent(GlossaryEvent.Delete(b))
+      runCurrent()
+      assertEquals(b, vm.state.value.undo)
+      // The first timer would have ended here; the second window is still open.
+      advanceTimeBy(2_000)
+      runCurrent()
+      assertEquals(b, vm.state.value.undo)
+      advanceTimeBy(GlossaryViewModel.UNDO_MILLIS)
+      runCurrent()
+      assertNull(vm.state.value.undo)
+      assertTrue(repo.all().none { it.id == a.id || it.id == b.id })
+    }
+
+  @Test
+  fun undoDismissed_clearsPendingUndo() =
+    runTest(dispatcher) {
+      collect()
+      val entry = repo.all().first { it.term == "backlog" }
+      vm.onEvent(GlossaryEvent.Delete(entry))
+      runCurrent()
+      vm.onEvent(GlossaryEvent.UndoDismissed)
+      runCurrent()
+      assertNull(vm.state.value.undo)
+      vm.onEvent(GlossaryEvent.Undo)
+      advanceUntilIdle()
+      assertTrue(repo.all().none { it.id == entry.id })
+    }
+
+  @Test
+  fun undo_afterSameTermAddedAgain_keepsNewTerm() =
+    runTest(dispatcher) {
+      collect()
+      val old = repo.all().first { it.term == "backlog" }
+      vm.onEvent(GlossaryEvent.Delete(old))
+      runCurrent()
+      vm.onEvent(GlossaryEvent.AddClicked)
+      vm.onEvent(GlossaryEvent.TermChanged("Backlog"))
+      vm.onEvent(GlossaryEvent.TranslationChanged("mới"))
+      vm.onEvent(GlossaryEvent.Save)
+      runCurrent()
+      vm.onEvent(GlossaryEvent.Undo)
+      advanceUntilIdle()
+      val left = repo.all().filter { it.term.equals("backlog", ignoreCase = true) }
+      assertEquals(1, left.size)
+      assertEquals("mới", left.single().translation)
     }
 
   @Test

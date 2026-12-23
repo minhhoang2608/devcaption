@@ -14,7 +14,9 @@ import io.github.minhhoang2608.devcaption.domain.fold
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,8 @@ class GlossaryViewModel(
   val effects = effectChannel.receiveAsFlow()
 
   private val filter = MutableStateFlow(GlossaryFilter.ALL)
+  private val pendingUndo = MutableStateFlow<GlossaryEntry?>(null)
+  private var undoTimer: Job? = null
 
   /** The applied (debounced) query with the repository result for it. */
   private val entriesWithQuery =
@@ -65,8 +69,8 @@ class GlossaryViewModel(
     }
 
   val state: StateFlow<GlossaryUiState> =
-    combine(listState, editor, totalCount) { s, ed, total ->
-        s.copy(editor = ed, totalCount = total)
+    combine(listState, editor, totalCount, pendingUndo) { s, ed, total, undo ->
+        s.copy(editor = ed, totalCount = total, undo = undo)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GlossaryUiState())
 
@@ -91,15 +95,37 @@ class GlossaryViewModel(
       is GlossaryEvent.KeepEnglishChanged -> editor.update { it?.copy(keepEnglish = event.value) }
       GlossaryEvent.Save -> save()
       GlossaryEvent.DismissEditor -> editor.value = null
-      is GlossaryEvent.Delete ->
-        viewModelScope.launch {
-          repository.delete(event.entry)
-          effectChannel.send(GlossaryEffect.ShowUndo(event.entry))
-        }
-      is GlossaryEvent.Undo -> viewModelScope.launch { repository.restore(event.entry) }
+      is GlossaryEvent.Delete -> delete(event.entry)
+      GlossaryEvent.Undo -> undo()
+      GlossaryEvent.UndoDismissed -> clearUndo()
       is GlossaryEvent.ImportFilePicked -> event.uri?.let(::import)
       is GlossaryEvent.ExportFilePicked -> event.uri?.let(::export)
     }
+  }
+
+  /** Deletes [entry] and offers to restore it for [UNDO_MILLIS]; only the last one is offered. */
+  private fun delete(entry: GlossaryEntry) {
+    viewModelScope.launch {
+      repository.delete(entry)
+      undoTimer?.cancel()
+      pendingUndo.value = entry
+      undoTimer = launch {
+        delay(UNDO_MILLIS)
+        pendingUndo.value = null
+      }
+    }
+  }
+
+  private fun undo() {
+    val entry = pendingUndo.value ?: return
+    clearUndo()
+    viewModelScope.launch { repository.restore(entry) }
+  }
+
+  private fun clearUndo() {
+    undoTimer?.cancel()
+    undoTimer = null
+    pendingUndo.value = null
   }
 
   /** The kind follows the active filter: otherwise the filter would hide the saved entry. */
@@ -167,6 +193,9 @@ class GlossaryViewModel(
   }
 
   companion object {
+    /** Same as [androidx.compose.material3.SnackbarDuration.Short]. */
+    const val UNDO_MILLIS = 4_000L
+
     fun factory(container: AppContainer) = viewModelFactory {
       initializer { GlossaryViewModel(container.glossaryRepository, container.glossaryFileIo) }
     }
