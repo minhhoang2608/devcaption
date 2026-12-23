@@ -4,20 +4,20 @@ import androidx.compose.ui.graphics.Color
 
 val LightSpeakerPalette: List<Color> =
   listOf(
-    Color(0xFF007A4E),
-    Color(0xFFB0204A),
-    Color(0xFF1565C0),
-    Color(0xFF8E24AA),
-    Color(0xFFEF6C00),
-    Color(0xFF00838F),
+    Color(0xFF1D5BD6),
+    Color(0xFF0A6B66),
+    Color(0xFF8A3FA8),
+    Color(0xFFA3470B),
+    Color(0xFFB3265E),
+    Color(0xFF3F6B1D),
   )
 
 val DarkSpeakerPalette: List<Color> =
   listOf(
-    Color(0xFF3FD69B),
-    Color(0xFFFF8FAB),
-    Color(0xFF90CAF9),
-    Color(0xFFCE93D8),
-    Color(0xFFFFB74D),
-    Color(0xFF4DD0E1),
+    Color(0xFF8FC0FF),
+    Color(0xFF6FD8CF),
+    Color(0xFFE3B0F5),
+    Color(0xFFFFB77A),
+    Color(0xFFFF9DBB),
+    Color(0xFFB5DB8B),
   )

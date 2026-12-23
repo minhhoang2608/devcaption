@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,8 +73,8 @@ fun ProcessTextCard(
       Box(
         Modifier.fillMaxWidth()
           .heightIn(min = 64.dp, max = 240.dp)
-          .background(colors.resultBg, RoundedCornerShape(10.dp))
-          .border(1.dp, colors.resultOutline, RoundedCornerShape(10.dp))
+          .background(colors.surface, RoundedCornerShape(10.dp))
+          .border(0.dp, Color.Transparent, RoundedCornerShape(10.dp))
           .padding(10.dp)
       ) {
         when {

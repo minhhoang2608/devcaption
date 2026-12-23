@@ -84,7 +84,7 @@ fun GlossaryRow(
       Modifier.padding(horizontal = 14.dp)
         .fillMaxWidth()
         .height(1.dp)
-        .background(colors.rowDivider)
+        .background(colors.divider)
         .testTag("glossary_divider_${entry.id}")
     )
   }
@@ -96,4 +96,4 @@ internal fun glossaryTagColors(
   colors: DevCaptionColors,
 ): Pair<Color, Color> =
   if (keepEnglish) scheme.primaryContainer to scheme.onPrimaryContainer
-  else colors.termBg to colors.termFg
+  else colors.alert to colors.onAlert

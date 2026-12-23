@@ -287,7 +287,7 @@ private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
       HorizontalDivider(
         Modifier.testTag("pref_model_divider_$i"),
         thickness = 1.dp,
-        color = LocalDevCaptionColors.current.rowDivider,
+        color = LocalDevCaptionColors.current.divider,
       )
     }
     val error =
@@ -343,7 +343,7 @@ private fun ModelsSection(prefs: PrefsState, actions: PrefsActions) {
         HorizontalDivider(
           Modifier.testTag("pref_catalog_divider_$i"),
           thickness = 1.dp,
-          color = LocalDevCaptionColors.current.rowDivider,
+          color = LocalDevCaptionColors.current.divider,
         )
       }
     }

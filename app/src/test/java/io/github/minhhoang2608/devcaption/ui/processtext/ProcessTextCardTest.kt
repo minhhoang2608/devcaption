@@ -123,7 +123,7 @@ class ProcessTextCardTest {
     assertEquals("`kubectl get pods`", text.substring(code.start, code.end))
     assertEquals(FontFamily.Monospace, code.item.fontFamily)
     assertEquals(12.sp, code.item.fontSize)
-    assertEquals(Color(0xFFE9ECEA), code.item.background)
+    assertEquals(Color(0xFFEEF3FB), code.item.background)
   }
 
   @Test

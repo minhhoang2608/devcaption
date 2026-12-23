@@ -8,7 +8,7 @@ class SpeakerPaletteTest {
   @Test
   fun lightPalette_matchesTokens() {
     assertEquals(
-      listOf(0xFF007A4E, 0xFFB0204A, 0xFF1565C0, 0xFF8E24AA, 0xFFEF6C00, 0xFF00838F).map {
+      listOf(0xFF1D5BD6, 0xFF0A6B66, 0xFF8A3FA8, 0xFFA3470B, 0xFFB3265E, 0xFF3F6B1D).map {
         Color(it)
       },
       LightSpeakerPalette,
@@ -18,7 +18,7 @@ class SpeakerPaletteTest {
   @Test
   fun darkPalette_matchesDecision() {
     assertEquals(
-      listOf(0xFF3FD69B, 0xFFFF8FAB, 0xFF90CAF9, 0xFFCE93D8, 0xFFFFB74D, 0xFF4DD0E1).map {
+      listOf(0xFF8FC0FF, 0xFF6FD8CF, 0xFFE3B0F5, 0xFFFFB77A, 0xFFFF9DBB, 0xFFB5DB8B).map {
         Color(it)
       },
       DarkSpeakerPalette,

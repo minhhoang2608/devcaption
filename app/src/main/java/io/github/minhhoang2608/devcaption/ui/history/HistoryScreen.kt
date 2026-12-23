@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -96,6 +97,7 @@ fun HistoryScreen(
 ) {
   Scaffold(
     modifier = modifier.semantics { testTagsAsResourceId = true }.testTag("screen_history"),
+    containerColor = Color.Transparent,
     topBar = {
       TopAppBar(
         title = { Text(stringResource(R.string.history_title)) },
@@ -209,6 +211,6 @@ internal fun RowDivider(modifier: Modifier = Modifier) {
   HorizontalDivider(
     Modifier.padding(horizontal = 14.dp).then(modifier),
     thickness = 1.dp,
-    color = LocalDevCaptionColors.current.rowDivider,
+    color = LocalDevCaptionColors.current.divider,
   )
 }
