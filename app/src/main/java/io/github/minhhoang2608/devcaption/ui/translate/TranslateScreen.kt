@@ -5,6 +5,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -131,6 +132,7 @@ fun TranslateScreen(
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("screen_translate"),
     containerColor = Color.Transparent,
+    contentWindowInsets = WindowInsets(0),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {

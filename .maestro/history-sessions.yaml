@@ -4,10 +4,10 @@ appId: io.github.minhhoang2608.devcaption
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "action_history"
+      id: "tab_history"
     timeout: 15000
 - tapOn:
-    id: "action_history"
+    id: "tab_history"
 - tapOn:
     id: "history_tab_sessions"
 - assertVisible: "Sprint planning"

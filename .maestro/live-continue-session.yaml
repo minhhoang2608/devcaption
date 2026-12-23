@@ -24,7 +24,7 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "live_start_stop"
 - tapOn:
-    id: "action_history"
+    id: "tab_history"
 - tapOn:
     id: "history_tab_sessions"
 - extendedWaitUntil:

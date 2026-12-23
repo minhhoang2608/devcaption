@@ -4,6 +4,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,7 +22,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +53,6 @@ fun HistoryRoute(
   repository: HistoryRepository,
   sessionRepository: SessionRepository,
   onOpenSession: (Long) -> Unit,
-  onBack: () -> Unit,
 ) {
   val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(repository))
   val state by vm.state.collectAsStateWithLifecycle()
@@ -67,7 +66,6 @@ fun HistoryRoute(
     onToggleFavoritesOnly = vm::onToggleFavoritesOnly,
     onToggleFavorite = vm::onToggleFavorite,
     onDelete = vm::onDelete,
-    onBack = onBack,
     selectedTab = tab,
     onTabChange = { tab = it },
     sessionsContent = {
@@ -89,7 +87,6 @@ fun HistoryScreen(
   onToggleFavoritesOnly: () -> Unit,
   onToggleFavorite: (Long, Boolean) -> Unit,
   onDelete: (Long) -> Unit,
-  onBack: () -> Unit,
   modifier: Modifier = Modifier,
   selectedTab: HistoryTab = HistoryTab.Translations,
   onTabChange: (HistoryTab) -> Unit = {},
@@ -98,16 +95,7 @@ fun HistoryScreen(
   Scaffold(
     modifier = modifier.semantics { testTagsAsResourceId = true }.testTag("screen_history"),
     containerColor = Color.Transparent,
-    topBar = {
-      TopAppBar(
-        title = { Text(stringResource(R.string.history_title)) },
-        navigationIcon = {
-          IconButton(onClick = onBack, modifier = Modifier.testTag("history_back")) {
-            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.action_back))
-          }
-        },
-      )
-    },
+    contentWindowInsets = WindowInsets(0),
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
       TabRow(selectedTabIndex = selectedTab.ordinal) {

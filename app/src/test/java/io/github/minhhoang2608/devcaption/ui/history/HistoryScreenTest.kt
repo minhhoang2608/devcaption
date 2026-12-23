@@ -45,7 +45,6 @@ class HistoryScreenTest {
           onToggleFavoritesOnly = { calls += "fav" },
           onToggleFavorite = { id, f -> calls += "star:$id:$f" },
           onDelete = { calls += "del:$it" },
-          onBack = { calls += "back" },
         )
       }
     }
@@ -71,7 +70,6 @@ class HistoryScreenTest {
           onToggleFavoritesOnly = {},
           onToggleFavorite = { id, f -> calls += "star:$id:$f" },
           onDelete = {},
-          onBack = {},
           selectedTab = tab,
           onTabChange = { tab = it },
           sessionsContent = { Text("sessions-here") },
@@ -95,8 +93,7 @@ class HistoryScreenTest {
     rule.onNodeWithTag("history_star_2").performClick()
     rule.onNodeWithTag("history_star_1").performClick()
     rule.onNodeWithTag("history_delete_2").performClick()
-    rule.onNodeWithTag("history_back").performClick()
-    assertEquals(listOf("q:x", "fav", "star:2:true", "star:1:false", "del:2", "back"), calls)
+    assertEquals(listOf("q:x", "fav", "star:2:true", "star:1:false", "del:2"), calls)
   }
 
   @Test
