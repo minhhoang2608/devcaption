@@ -134,7 +134,7 @@ fun HistoryScreen(
         modifier =
           Modifier.padding(horizontal = 14.dp, vertical = 8.dp).testTag("history_filter_favorites"),
       )
-      LazyColumn(Modifier.fillMaxSize()) {
+      LazyColumn(Modifier.fillMaxSize().testTag("history_list")) {
         items(state.items, key = { it.id }) { item ->
           HistoryRow(item, onToggleFavorite, onDelete)
           RowDivider(Modifier.testTag("history_divider_${item.id}"))

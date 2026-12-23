@@ -3,7 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.nav
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -85,6 +85,7 @@ fun DevCaptionAppShell(
       }
     }
   }
+  val paddings = remember { ShellPaddings() }
   val topBarChips = remember { mutableStateMapOf<String, String>() }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TopLevelTab.Translate.route
@@ -94,14 +95,14 @@ fun DevCaptionAppShell(
     TopLevelTab.entries.firstOrNull { it.route == currentRoute } ?: TopLevelTab.Translate
 
   val onImage = currentRoute == IMAGE_ROUTE
-  val onTranscript = currentRoute == TRANSCRIPT_ROUTE
-  val onTab = TopLevelTab.entries.any { it.route == currentRoute }
+  val chrome = shellChrome(currentRoute)
+  val onTab = chrome.isTab
   val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
   Scaffold(
     modifier = Modifier.devCaptionBackground().semantics { testTagsAsResourceId = true },
     containerColor = Color.Transparent,
     topBar = {
-      if (!onTranscript)
+      if (chrome.showShellTopBar)
         TopAppBar(
           modifier = Modifier.testTag("top_bar"),
           windowInsets = windowInsets,
@@ -140,7 +141,7 @@ fun DevCaptionAppShell(
             }
           },
           navigationIcon = {
-            if (onSettings || onImage) {
+            if (chrome.showBack) {
               IconButton(
                 onClick = { navController.popBackStack() },
                 modifier = Modifier.testTag("action_back"),
@@ -165,79 +166,85 @@ fun DevCaptionAppShell(
         )
     },
     bottomBar = {
-      if (onTab)
-        FloatingTabBar(
-          selected = currentTab,
-          onSelect = { tab ->
-            navController.navigate(tab.route) {
-              popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-              launchSingleTop = true
-              restoreState = true
-            }
-          },
-        )
+      if (chrome.showTabBar)
+        FloatingTabBar(selected = currentTab, onSelect = { navController.switchTab(it) })
     },
   ) { padding ->
+    paddings.update(chrome, padding, LocalLayoutDirection.current)
     NavHost(
       navController = navController,
       startDestination = TopLevelTab.Translate.route,
-      modifier = Modifier.padding(padding),
+      modifier = Modifier.fillMaxSize(),
     ) {
       composable(TopLevelTab.Translate.route) { entry ->
-        KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
-          val handle = entry.savedStateHandle
-          val pickRequested by handle.getStateFlow(PICK_IMAGE_KEY, false).collectAsState()
-          TranslateRoute(
-            onOpenSettings = openSettings,
-            onTopBarChip = { topBarChips[TopLevelTab.Translate.route] = it },
-            onOpenImage = { uri -> navController.navigate(imageRoute(uri)) },
-            pickImageRequested = pickRequested,
-            onPickImageConsumed = { handle[PICK_IMAGE_KEY] = false },
-          )
+        ShellPage(TopLevelTab.Translate.route, paddings) {
+          KeyGate(setOf(KeyService.OPENROUTER), keyStore, openSettings) {
+            val handle = entry.savedStateHandle
+            val pickRequested by handle.getStateFlow(PICK_IMAGE_KEY, false).collectAsState()
+            TranslateRoute(
+              onOpenSettings = openSettings,
+              onTopBarChip = { topBarChips[TopLevelTab.Translate.route] = it },
+              onOpenImage = { uri -> navController.navigate(imageRoute(uri)) },
+              pickImageRequested = pickRequested,
+              onPickImageConsumed = { handle[PICK_IMAGE_KEY] = false },
+            )
+          }
         }
       }
       composable(TopLevelTab.Live.route) {
-        KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
-          LiveRoute(onOpenSettings = openSettings)
+        ShellPage(TopLevelTab.Live.route, paddings) {
+          KeyGate(setOf(KeyService.OPENROUTER, KeyService.DEEPGRAM), keyStore, openSettings) {
+            LiveRoute(onOpenSettings = openSettings)
+          }
         }
       }
       composable(TopLevelTab.Glossary.route) {
-        GlossaryRoute(onTopBarChip = { topBarChips[TopLevelTab.Glossary.route] = it })
+        ShellPage(TopLevelTab.Glossary.route, paddings) {
+          GlossaryRoute(onTopBarChip = { topBarChips[TopLevelTab.Glossary.route] = it })
+        }
       }
       composable(TopLevelTab.History.route) {
-        HistoryRoute(
-          historyRepository,
-          sessionRepository,
-          onOpenSession = { navController.navigate(transcriptRoute(it)) },
-        )
+        ShellPage(TopLevelTab.History.route, paddings) {
+          HistoryRoute(
+            historyRepository,
+            sessionRepository,
+            onOpenSession = { navController.navigate(transcriptRoute(it)) },
+          )
+        }
       }
       composable(
         TRANSCRIPT_ROUTE,
         arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
       ) { entry ->
         val sessionId = entry.arguments?.getLong("sessionId") ?: return@composable
-        TranscriptRoute(sessionId, sessionRepository, onBack = { navController.popBackStack() })
+        ShellPage(TRANSCRIPT_ROUTE, paddings) {
+          TranscriptRoute(sessionId, sessionRepository, onBack = { navController.popBackStack() })
+        }
       }
       composable(
         IMAGE_ROUTE,
         arguments = listOf(navArgument("uri") { type = NavType.StringType }),
       ) { entry ->
         val uri = entry.arguments?.getString("uri") ?: return@composable
-        ImageRoute(
-          uri,
-          onClose = { navController.popBackStack() },
-          onPickAnother = {
-            // The Translate screen (#381) reacts to this flag by opening the picker.
-            navController.previousBackStackEntry?.savedStateHandle?.set(PICK_IMAGE_KEY, true)
-            navController.popBackStack()
-          },
-          onOpenSettings = openSettings,
-        )
+        ShellPage(IMAGE_ROUTE, paddings) {
+          ImageRoute(
+            uri,
+            onClose = { navController.popBackStack() },
+            onPickAnother = {
+              // The Translate screen (#381) reacts to this flag by opening the picker.
+              navController.previousBackStackEntry?.savedStateHandle?.set(PICK_IMAGE_KEY, true)
+              navController.popBackStack()
+            },
+            onOpenSettings = openSettings,
+          )
+        }
       }
       composable(SETTINGS_ROUTE) {
-        settingsContent { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
+        ShellPage(SETTINGS_ROUTE, paddings) {
+          settingsContent { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
+        }
       }
-      composable(STATS_ROUTE) { statsContent() }
+      composable(STATS_ROUTE) { ShellPage(STATS_ROUTE, paddings) { statsContent() } }
     }
   }
 }
