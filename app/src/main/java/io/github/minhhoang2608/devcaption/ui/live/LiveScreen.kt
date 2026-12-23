@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -194,7 +197,11 @@ fun LiveScreen(
 @Composable
 private fun MicDenied(onOpenSystemSettings: () -> Unit, modifier: Modifier = Modifier) {
   Column(
-    modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp).testTag("live_mic_denied")
+    modifier
+      .fillMaxWidth()
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = 14.dp, vertical = 12.dp)
+      .testTag("live_mic_denied")
   ) {
     Text(stringResource(R.string.live_mic_title), fontSize = 17.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(8.dp))
@@ -238,7 +245,7 @@ private fun SpeakerEditDialog(
 private fun PillButton(text: String, fill: Color, onClick: () -> Unit, modifier: Modifier) {
   Button(
     onClick = onClick,
-    modifier = modifier.fillMaxWidth().height(48.dp),
+    modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     shape = RoundedCornerShape(99.dp),
     colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = Color.White),
   ) {
