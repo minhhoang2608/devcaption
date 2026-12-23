@@ -87,9 +87,8 @@ class NavMotionTest {
   }
 
   @Test
-  fun transitions_slideOnlyTheSubScreen_andAreNoneWhenOff() {
+  fun transitions_areNoneWhenOff() {
     val on = Motion(enabled = true)
-    // Only the sub-screen itself depends on the slide distance.
     NavMove.entries.forEach { move ->
       assertNotEquals(EnterTransition.None, navEnter(move, on, 28))
       assertNotEquals(ExitTransition.None, navExit(move, on, 28))
@@ -149,5 +148,74 @@ class NavMotionTest {
     val open = timeUntilGone("screen_glossary")
     assertTrue("open took $open ms", open <= 80)
     rule.onNodeWithTag("screen_settings").assertIsDisplayed()
+  }
+
+  private fun left(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x
+
+  private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+
+  /** The positions of [tag] in every frame of the next second in which it exists. */
+  private fun <T> track(tag: String, read: (String) -> T): List<T> = buildList {
+    repeat(60) {
+      rule.mainClock.advanceTimeByFrame()
+      if (exists(tag)) add(read(tag))
+    }
+  }
+
+  @Test
+  fun back_slidesTheSubScreenToTheRight() {
+    show(Motion(enabled = true))
+    rule.onNodeWithTag("action_settings").performClick()
+    rule.mainClock.advanceTimeBy(1_000)
+    rule.onNodeWithTag("action_back").performClick()
+    val lefts = track("screen_settings", ::left)
+    assertTrue("$lefts", lefts.last() > lefts.first() && lefts.last() <= 28f * rule.density.density)
+    assertEquals(lefts.sorted(), lefts)
+  }
+
+  @Test
+  fun tabSwitch_doesNotMoveTheContent() {
+    show(Motion(enabled = true))
+    rule.onNodeWithTag("tab_history").performClick()
+    assertEquals(setOf(0f), track("screen_history", ::left).toSet())
+  }
+
+  @Test
+  fun openingATranscript_leavesTheOldScreenWhereItWas() {
+    show(Motion(enabled = true))
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.mainClock.advanceTimeBy(1_000)
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.mainClock.advanceTimeBy(1_000)
+    val before = top("screen_history")
+    rule.onNodeWithTag("session_item_1").performClick()
+    val tops = track("screen_history", ::top)
+    assertTrue("the old screen left at once", tops.size > 5)
+    assertEquals(setOf(before), tops.toSet())
+  }
+
+  @Test
+  fun tabPill_slidesFor260Ms() {
+    show(Motion(enabled = true))
+    val from = left("tab_translate")
+    val to = left("tab_glossary")
+    assertEquals(from, left("tab_pill"), 1f)
+    rule.onNodeWithTag("tab_glossary").performClick()
+    val pill = track("tab_pill", ::left)
+    val moving = pill.filter { it > from + 1f && it < to - 1f }
+    // 260 ms are about 16 frames of 16 ms; the last ones are within a pixel of the target.
+    assertTrue("${moving.size} frames: $pill", moving.size in 8..17)
+    assertEquals(to, pill.last(), 1f)
+  }
+
+  @Test
+  fun animationsOff_thePillIsThereAtOnce() {
+    show(Motion(enabled = false))
+    val from = left("tab_translate")
+    val to = left("tab_glossary")
+    rule.onNodeWithTag("tab_glossary").performClick()
+    val pill = track("tab_pill", ::left)
+    assertEquals("$pill", emptyList<Float>(), pill.filter { it > from + 1f && it < to - 1f })
+    assertEquals(to, pill.last(), 1f)
   }
 }
