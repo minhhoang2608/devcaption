@@ -147,4 +147,22 @@ class ProtectedSegmentsTest {
     // An index the model made up is left out rather than shown.
     assertEquals("Chạy  nhé", ProtectedSegments.restorePartial("Chạy ⟦7⟧ nhé", segments))
   }
+
+  @Test
+  fun restoreSummaryAllowsMissingAndRepeatedPlaceholders() {
+    val segs = listOf("npm ci", "v1.0.0")
+    assertEquals(
+      RestoreResult.Ok("v1.0.0 và v1.0.0"),
+      ProtectedSegments.restoreSummary("⟦1⟧ và ⟦1⟧", segs),
+    )
+    assertEquals(RestoreResult.Ok("không có"), ProtectedSegments.restoreSummary("không có", segs))
+  }
+
+  @Test
+  fun restoreSummaryRejectsUnknownIndex() {
+    assertEquals(
+      RestoreResult.Invalid(PlaceholderError.UNKNOWN, 5),
+      ProtectedSegments.restoreSummary("⟦5⟧", listOf("a")),
+    )
+  }
 }
