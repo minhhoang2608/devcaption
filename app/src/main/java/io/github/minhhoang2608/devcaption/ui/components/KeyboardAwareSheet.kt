@@ -1,7 +1,10 @@
 package io.github.minhhoang2608.devcaption.ui.components
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,7 +25,9 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 /** The window bottom (px) of the element that must stay above the keyboard, e.g. "Lưu". */
@@ -183,4 +188,18 @@ fun rememberKeyboardClearancePx(sheetState: SheetState, bottomTarget: SheetBotto
       }
   }
   return extra
+}
+
+/**
+ * Hides the keyboard through the window that owns [view]. A sheet is its own dialog window, so the
+ * activity-level hide may not reach it: the insets controller and the input method manager of the
+ * sheet's own window are asked as well.
+ */
+fun hideKeyboardInOwnWindow(view: View) {
+  val window = (view.parent as? DialogWindowProvider)?.window
+  if (window != null) {
+    WindowCompat.getInsetsController(window, view).hide(WindowInsetsCompat.Type.ime())
+  }
+  val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+  imm?.hideSoftInputFromWindow(view.windowToken, 0)
 }

@@ -234,6 +234,20 @@ class SavedSessionSheetTest {
   }
 
   @Test
+  fun doneKey_hidesTheKeyboardOfTheSheetWindow() {
+    showScreen()
+    val imm =
+      androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        .getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+        as android.view.inputmethod.InputMethodManager
+    rule.onNodeWithTag("live_saved_name").performTextInput("Demo sheet")
+    rule.onNodeWithTag("live_saved_name").performImeAction()
+    rule.waitForIdle()
+    assertEquals(listOf(7L to "Demo sheet"), renames)
+    assertFalse(org.robolectric.Shadows.shadowOf(imm).isSoftInputVisible)
+  }
+
+  @Test
   fun smallViewport_buttonsReachableByScroll() {
     rule.setContent {
       DevCaptionTheme(darkTheme = false) {
