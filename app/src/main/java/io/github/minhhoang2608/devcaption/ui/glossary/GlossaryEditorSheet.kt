@@ -1,6 +1,8 @@
 package io.github.minhhoang2608.devcaption.ui.glossary
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +51,7 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.components.sheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
+import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
 
 private val FieldShape = RoundedCornerShape(16.dp)
@@ -64,6 +67,7 @@ fun GlossaryEditorSheet(editor: EditorState, onEvent: (GlossaryEvent) -> Unit) {
       EditorError.DUPLICATE_TERM -> stringResource(R.string.glossary_error_duplicate)
       null -> null
     }
+  val editing = editor.id != 0L
   val saveTarget = remember { SheetBottomTarget() }
   GlossarySheet(onDismiss = { onEvent(GlossaryEvent.DismissEditor) }, bottomTarget = saveTarget) {
     // The field with the error may be scrolled away; focus brings it back.
@@ -107,12 +111,38 @@ fun GlossaryEditorSheet(editor: EditorState, onEvent: (GlossaryEvent) -> Unit) {
     GlossaryGradientButton(
       stringResource(R.string.glossary_save),
       { onEvent(GlossaryEvent.Save) },
-      Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 24.dp)
+      Modifier.padding(
+          start = 20.dp,
+          end = 20.dp,
+          top = 14.dp,
+          bottom = if (editing) 10.dp else 24.dp,
+        )
         .fillMaxWidth()
-        .sheetBottomTarget(saveTarget)
+        .let { if (editing) it else it.sheetBottomTarget(saveTarget) }
         .testTag("editor_save"),
       icon = null,
     )
+    if (editing) {
+      val colors = LocalDevCaptionColors.current
+      Box(
+        Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
+          .fillMaxWidth()
+          .heightIn(min = 48.dp)
+          .sheetBottomTarget(saveTarget)
+          .clip(PillShape)
+          .background(colors.alert)
+          .clickable(role = Role.Button) { onEvent(GlossaryEvent.DeleteEditing) }
+          .testTag("editor_delete"),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          stringResource(R.string.glossary_delete_term),
+          style = MaterialTheme.typography.bodyMedium,
+          fontWeight = FontWeight.Bold,
+          color = colors.onAlert,
+        )
+      }
+    }
   }
 }
 

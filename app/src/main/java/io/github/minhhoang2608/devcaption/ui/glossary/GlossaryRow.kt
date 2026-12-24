@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,8 +21,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
@@ -46,6 +46,7 @@ fun GlossaryRow(
 ) {
   val colors = LocalDevCaptionColors.current
   val scheme = MaterialTheme.colorScheme
+  val deleteLabel = stringResource(R.string.glossary_delete)
   val meaning = listOfNotNull(entry.translation.ifBlank { null }, entry.note?.ifBlank { null })
   val top = if (isFirst) CardRadius else 0.dp
   val bottom = if (isLast) CardRadius else 0.dp
@@ -64,8 +65,17 @@ fun GlossaryRow(
       modifier =
         Modifier.fillMaxWidth()
           .heightIn(min = 64.dp)
+          .semantics {
+            customActions =
+              listOf(
+                CustomAccessibilityAction(deleteLabel) {
+                  onDelete()
+                  true
+                }
+              )
+          }
           .clickable(onClick = onEdit)
-          .padding(start = 18.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+          .padding(start = 18.dp, top = 8.dp, bottom = 8.dp, end = 18.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -81,13 +91,6 @@ fun GlossaryRow(
         if (labelBelow) GlossaryTag(entry.keepEnglish, Modifier.padding(top = 4.dp))
       }
       if (!labelBelow) GlossaryTag(entry.keepEnglish)
-      IconButton(onClick = onDelete, modifier = Modifier.testTag("glossary_delete_${entry.id}")) {
-        Icon(
-          painterResource(R.drawable.ic_delete),
-          contentDescription = stringResource(R.string.glossary_delete),
-          tint = scheme.onSurfaceVariant,
-        )
-      }
     }
   }
 }

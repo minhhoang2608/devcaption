@@ -60,6 +60,9 @@ sealed interface GlossaryEvent {
 
   data class Delete(val entry: GlossaryEntry) : GlossaryEvent
 
+  /** Deletes the stored entry open in the editor and closes the editor. */
+  data object DeleteEditing : GlossaryEvent
+
   data object Undo : GlossaryEvent
 
   /** The user swiped the delete message away. */

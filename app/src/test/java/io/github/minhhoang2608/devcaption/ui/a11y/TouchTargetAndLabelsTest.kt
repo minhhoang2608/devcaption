@@ -109,8 +109,7 @@ class TouchTargetAndLabelsTest {
       BusyTranscript()
     }
 
-  @Test
-  fun glossary() = audit("glossary_delete_1" to string(R.string.glossary_delete)) { BusyGlossary() }
+  @Test fun glossary() = audit { BusyGlossary() }
 
   @Test
   fun settings() {

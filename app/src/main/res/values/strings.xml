@@ -40,6 +40,7 @@
     <string name="glossary_field_note_hint">Không bắt buộc</string>
     <string name="glossary_save">Lưu</string>
     <string name="glossary_delete">Xoá</string>
+    <string name="glossary_delete_term">Xoá thuật ngữ</string>
     <string name="glossary_error_empty">Thuật ngữ không được để trống</string>
     <string name="glossary_error_duplicate">Thuật ngữ đã có trong bảng</string>
     <string name="transcript_export">Xuất</string>

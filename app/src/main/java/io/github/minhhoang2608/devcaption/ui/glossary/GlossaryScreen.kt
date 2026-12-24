@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
+import io.github.minhhoang2608.devcaption.ui.history.SwipeToDelete
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 
 @Composable
@@ -212,14 +213,16 @@ private fun GlossaryList(
     }
     // No item key: a restored (undone) row must appear in place, not above the scroll anchor.
     itemsIndexed(entries) { index, entry ->
-      GlossaryRow(
-        entry = entry,
-        onEdit = { onEvent(GlossaryEvent.EditClicked(entry)) },
-        onDelete = { onEvent(GlossaryEvent.Delete(entry)) },
-        isFirst = index == 0,
-        isLast = index == entries.lastIndex,
-        modifier = Modifier.testTag("glossary_row_${entry.id}"),
-      )
+      SwipeToDelete(onDelete = { onEvent(GlossaryEvent.Delete(entry)) }) {
+        GlossaryRow(
+          entry = entry,
+          onEdit = { onEvent(GlossaryEvent.EditClicked(entry)) },
+          onDelete = { onEvent(GlossaryEvent.Delete(entry)) },
+          isFirst = index == 0,
+          isLast = index == entries.lastIndex,
+          modifier = Modifier.testTag("glossary_row_${entry.id}"),
+        )
+      }
     }
   }
 }

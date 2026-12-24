@@ -141,7 +141,7 @@ class GlossaryRouteTest {
   private fun rowCount() = rule.onAllNodes(hasTestTag("glossary_row_3")).fetchSemanticsNodes().size
 
   private fun deleteBacklog() {
-    rule.onNodeWithTag("glossary_delete_3").performClick()
+    rule.onNodeWithTag("glossary_row_3").performTouchInput { swipeLeft() }
     rule.mainClock.advanceTimeBy(500)
     rule.waitForIdle()
   }
