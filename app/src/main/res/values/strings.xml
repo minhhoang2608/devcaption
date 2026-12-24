@@ -28,6 +28,8 @@
     <string name="glossary_export_done">Đã xuất %1$d thuật ngữ</string>
     <string name="glossary_export_failed">Không ghi được file CSV</string>
     <string name="glossary_export_file_name" translatable="false">devcaption-thuat-ngu.csv</string>
+    <string name="glossary_draft_unsaved">Chưa lưu thuật ngữ</string>
+    <string name="glossary_draft_reopen">Mở lại</string>
     <string name="glossary_undo">Hoàn tác</string>
     <string name="glossary_deleted">Đã xoá %1$s</string>
     <string name="glossary_editor_add">Thêm thuật ngữ</string>

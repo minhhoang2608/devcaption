@@ -85,6 +85,22 @@ fun GlossaryRoute(
       else GlossaryEvent.UndoDismissed
     )
   }
+  val draftMessage = stringResource(R.string.glossary_draft_unsaved)
+  val reopenLabel = stringResource(R.string.glossary_draft_reopen)
+  LaunchedEffect(state.draft) {
+    if (state.draft == null) return@LaunchedEffect
+    snackbarHostState.currentSnackbarData?.dismiss()
+    val result =
+      snackbarHostState.showSnackbar(
+        message = draftMessage,
+        actionLabel = reopenLabel,
+        duration = SnackbarDuration.Indefinite,
+      )
+    vm.onEvent(
+      if (result == SnackbarResult.ActionPerformed) GlossaryEvent.ReopenDraft
+      else GlossaryEvent.DraftDismissed
+    )
+  }
   val importLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
       vm.onEvent(GlossaryEvent.ImportFilePicked(uri?.toString()))
