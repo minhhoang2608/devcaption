@@ -57,6 +57,9 @@ import kotlinx.coroutines.sync.withLock
  * [liveTranslator]. Every [start] begins a new session with empty captions, speakers and timer.
  * [continueSession] begins a run that appends to a stored session: the timer goes on from its saved
  * duration and its speaker names come back.
+ *
+ * [LiveSession] is not thread-safe, so every call into it ([LiveSession.stop], [showHidden]) is
+ * posted to [scope], which must be single-threaded.
  */
 class RealLiveSessionController(
   private val audio: AudioSource,
@@ -130,7 +133,9 @@ class RealLiveSessionController(
 
   override fun showHidden(connection: Int, speakerIndex: Int) {
     // Connection numbers are unique across runs, so only the run that owns the mark reacts.
-    runs.forEach { it.showHidden(connection, speakerIndex) }
+    // LiveSession is not thread-safe: the call is posted to the session's single-thread scope.
+    val targets = runs.toList()
+    scope.launch { targets.forEach { it.showHidden(connection, speakerIndex) } }
   }
 
   override val sessionNumber: StateFlow<Int> = _sessionNumber
@@ -395,7 +400,6 @@ class RealLiveSessionController(
     timer?.cancel()
     flushAsync()
     val finishing = live
-    finishing?.stop()
     // The last batch still gets translated; the collector ends when it is done.
     val collector = captionsJob
     val feed = feeds[_sessionNumber.value]
@@ -403,14 +407,17 @@ class RealLiveSessionController(
       val finished = runs.toList()
       feed?.closing = true
       scope.launch {
+        // Stopped on the scope thread, where every other call into LiveSession runs.
+        finishing.stop()
         finishing.join()
         // Written explicitly, so the last reply is never lost to conflation.
         feed?.captions?.value = finished.flatMap { it.allCaptions.value }
         feed?.done?.value = true
         collector.cancel()
       }
-    } else if (feed != null && !feed.closing) {
-      feed.done.value = true
+    } else {
+      if (finishing != null) scope.launch { finishing.stop() }
+      if (feed != null && !feed.closing) feed.done.value = true
     }
     captionsJob = null
     session?.cancel()

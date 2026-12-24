@@ -154,7 +154,7 @@ class LiveSession(
   /**
    * Stops listening and flushes the pending batch; running translations still finish. Also ends the
    * "me" collector: only this call (or cancelling the scope) does, so marking still works after the
-   * speech flow ended by itself.
+   * speech flow ended by itself. Call it on the session's scope thread, like [showHidden].
    */
   fun stop() {
     eventsJob.cancel()
@@ -180,7 +180,8 @@ class LiveSession(
   /**
    * Removes the mark of [speakerIndex] on [connection] and shows its captions again, in their
    * original place. Those that were never translated are translated now; the English shows until
-   * the reply arrives. After the session's queue is closed they stay English.
+   * the reply arrives. After the session's queue is closed they stay English. Call it on the
+   * session's scope thread.
    */
   fun showHidden(connection: Int, speakerIndex: Int) {
     if (!marks.remove(connection to speakerIndex)) return
