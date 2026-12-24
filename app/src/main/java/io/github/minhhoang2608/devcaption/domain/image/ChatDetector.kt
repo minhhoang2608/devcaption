@@ -26,6 +26,13 @@ object ChatDetector {
   /** A gap smaller than this many line heights keeps lines in one message. */
   const val MESSAGE_GAP_H = 0.8
 
+  /**
+   * The gap from a header row (name and time) to the first body line may be this many line heights.
+   * Header rows have no descenders, so their boxes are short and the gap measured from the box
+   * bottom is larger than between body lines.
+   */
+  const val HEADER_BODY_GAP_H = 1.2
+
   /** Left edges of lines in one message may differ by this many line heights. */
   const val MESSAGE_ALIGN_H = 1.0
 
@@ -141,7 +148,7 @@ object ChatDetector {
         if (r + 1 in headers || next.size != 1) return@mapNotNull null
         val body = lines[next.first()]
         val gap = body.box.top - headerBoxes.getValue(r).bottom
-        if (gap < MESSAGE_GAP_H * h && !SimpleLayout.isCode(body.text)) body.box.left else null
+        if (gap < HEADER_BODY_GAP_H * h && !SimpleLayout.isCode(body.text)) body.box.left else null
       }
     val margin = if (under.size >= 2) under.min() else areaLeft0
 
@@ -167,10 +174,11 @@ object ChatDetector {
       }
       val c = cur
       val prev = c?.body?.lastOrNull()?.let { lines[it].box } ?: c?.headerBox
+      val maxGap = if (c != null && c.body.isEmpty()) HEADER_BODY_GAP_H else MESSAGE_GAP_H
       val joins =
         c != null &&
           prev != null &&
-          l.box.top - prev.bottom < MESSAGE_GAP_H * h &&
+          l.box.top - prev.bottom < maxGap * h &&
           Math.abs(l.box.left - prev.left) <= MESSAGE_ALIGN_H * h
       if (joins) {
         c!!.body += i
@@ -248,7 +256,7 @@ object ChatDetector {
         !SimpleLayout.isCode(name.text) &&
         time.box.top - name.box.bottom < MESSAGE_GAP_H * h &&
         Math.abs(name.box.left - time.box.left) <= MESSAGE_ALIGN_H * h &&
-        under.box.top - time.box.bottom < MESSAGE_GAP_H * h &&
+        under.box.top - time.box.bottom < HEADER_BODY_GAP_H * h &&
         !SimpleLayout.isCode(under.text)
     return if (ok) nameRow else null
   }
