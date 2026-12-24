@@ -34,7 +34,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import io.github.minhhoang2608.devcaption.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 
 /** The window bottom (px) of the element that must stay above the keyboard, e.g. "Lưu". */
@@ -152,6 +155,9 @@ internal fun stuckSheetAction(
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
 class KeyboardAwareSheet internal constructor(val sheetState: SheetState) {
+  // Never reset on purpose: the sheet leaves composition after a dismissal, which drops this state.
+  // A parent that ignores onDismiss keeps a sheet that is hidden but no longer re-expanded, which
+  // is the user's choice and also what the parent asked for by not removing it.
   var dismissing by mutableStateOf(false)
     private set
 
@@ -176,12 +182,21 @@ fun rememberKeyboardAwareSheet(onDismiss: () -> Unit): KeyboardAwareSheet {
       .collectLatest { (current, target, dismissing) ->
         if (current == SheetValue.Expanded && target == SheetValue.Expanded) return@collectLatest
         if (dismissing) return@collectLatest
-        delay(STUCK_GRACE_MS)
-        // collectLatest cancels the delay when the state changes, so it is still the same here.
-        if (
-          stuckSheetAction(current, target, sheet.dismissing, STUCK_GRACE_MS) == SheetFix.Expand
-        ) {
-          sheetState.expand()
+        // collectLatest cancels this block when the state changes. While the state stays stuck it
+        // is retried: an expand() cut short by an anchor update leaves the state where it was.
+        while (true) {
+          delay(STUCK_GRACE_MS)
+          if (
+            stuckSheetAction(current, target, sheet.dismissing, STUCK_GRACE_MS) != SheetFix.Expand
+          ) {
+            break
+          }
+          try {
+            sheetState.expand()
+          } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+          }
+          if (sheetState.currentValue == SheetValue.Expanded) break
         }
       }
   }
