@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 
 data class TranscriptUiState(
@@ -10,4 +11,5 @@ data class TranscriptUiState(
   val segments: List<TranscriptSegment> = emptyList(),
   val missing: Boolean = false,
   val speakerNames: Map<Int, String> = emptyMap(),
+  val summaryState: SessionSummaryState = SessionSummaryState.NONE,
 )

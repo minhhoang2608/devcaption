@@ -7,6 +7,7 @@ import io.github.minhhoang2608.devcaption.domain.LiveCaptionItem
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.ReadinessRow
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailableCause
@@ -42,6 +43,8 @@ data class LiveUiState(
   val latestSession: SessionSummary? = null,
   /** The session that was just stopped, for the "Đã lưu phiên" sheet; null hides the sheet. */
   val savedSession: SessionSummary? = null,
+  /** The AI summary of [savedSession]; the sheet never waits for it. */
+  val savedSummary: SessionSummaryState? = null,
   /** When the idle screen was last refreshed; decides what "Hôm nay" is. */
   val nowMillis: Long = 0,
 ) {

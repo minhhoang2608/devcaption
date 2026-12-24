@@ -275,6 +275,14 @@
     <string name="live_saved_speakers">%1$d người nói</string>
     <string name="live_saved_name">Tên phiên</string>
     <string name="live_saved_open">Xem lại</string>
+    <string name="summary_title">Tóm tắt phiên</string>
+    <string name="summary_pending">Đang tạo tóm tắt…</string>
+    <string name="summary_retry">Thử lại</string>
+    <string name="summary_failed_no_key">Chưa có khoá OpenRouter. Thêm khoá trong Cài đặt rồi thử lại.</string>
+    <string name="summary_failed_no_network">Không có mạng. Hãy kết nối rồi thử lại.</string>
+    <string name="summary_failed_no_calls">Đã hết lượt gọi OpenRouter. Hãy thử lại sau.</string>
+    <string name="summary_failed_error">OpenRouter báo lỗi. Hãy thử lại sau.</string>
+    <string name="summary_failed_partial">Chỉ tóm tắt được một phần của phiên. Hãy thử lại.</string>
     <string name="live_ready_mic">Micro</string>
     <string name="live_ready_translate">Dịch online</string>
     <string name="live_ready_mic_granted">Đã cấp quyền</string>

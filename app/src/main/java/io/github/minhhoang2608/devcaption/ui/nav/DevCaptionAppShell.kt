@@ -55,6 +55,7 @@ import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SummaryRetry
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryRoute
 import io.github.minhhoang2608.devcaption.ui.history.HistoryRoute
 import io.github.minhhoang2608.devcaption.ui.history.TranscriptRoute
@@ -88,6 +89,8 @@ fun DevCaptionAppShell(
     (LocalContext.current.applicationContext as DevCaptionApp).container.historyRepository,
   sessionRepository: SessionRepository =
     (LocalContext.current.applicationContext as DevCaptionApp).container.sessionRepository,
+  summaryRetry: SummaryRetry =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.summaryRetry,
   keyStore: KeyStore =
     (LocalContext.current.applicationContext as DevCaptionApp).container.keyStore,
   liveSessionController: LiveSessionController =
@@ -312,7 +315,12 @@ fun DevCaptionAppShell(
       ) { entry ->
         val sessionId = entry.arguments?.getLong("sessionId") ?: return@composable
         ShellPage(TRANSCRIPT_ROUTE, paddings) {
-          TranscriptRoute(sessionId, sessionRepository, onBack = { navController.popBackStack() })
+          TranscriptRoute(
+            sessionId,
+            sessionRepository,
+            summaryRetry,
+            onBack = { navController.popBackStack() },
+          )
         }
       }
       composable(

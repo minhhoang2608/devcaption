@@ -1,9 +1,11 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSummaryRetry
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
+import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -29,12 +31,13 @@ class TranscriptViewModelTest {
   private val repo = FakeSessionRepository()
   private val fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("UTC"))
   private val name: (Int) -> String = { "Người ${it + 1}" }
+  private val retry = FakeSummaryRetry()
   private lateinit var vm: TranscriptViewModel
 
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(dispatcher)
-    vm = TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt)
+    vm = TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt, retry)
   }
 
   @AfterEach
@@ -159,5 +162,18 @@ class TranscriptViewModelTest {
         assertTrue(it.content.contains("We deploy to staging on Friday."))
         assertFalse(it.content.contains("Người 2"))
       }
+    }
+
+  @Test
+  fun summaryState_followsTheRepository_andRetryGoesThroughTheInterface() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      assertEquals(SummaryStatus.NONE, vm.state.value.summaryState.status)
+      repo.saveSummary(1, "Tóm tắt")
+      assertEquals(SummaryStatus.READY, vm.state.value.summaryState.status)
+      assertEquals("Tóm tắt", vm.state.value.summaryState.text)
+      assertTrue(retry.calls.isEmpty())
+      vm.retrySummary()
+      assertEquals(listOf(1L), retry.calls)
     }
 }

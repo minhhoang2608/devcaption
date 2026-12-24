@@ -117,6 +117,7 @@ import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SpeechEngine
 import io.github.minhhoang2608.devcaption.domain.SpeechKeyterms
+import io.github.minhhoang2608.devcaption.domain.SummaryRetry
 import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
@@ -310,6 +311,9 @@ class AppContainer(
       onSessionSaved = sessionSummaryCoordinator::onSessionStopped,
     )
   }
+
+  /** What the transcript's retry button calls. */
+  val summaryRetry: SummaryRetry by lazy { SummaryRetry(sessionSummaryCoordinator::retry) }
 
   /** Summarises sessions in the app scope; the transcript UI calls its `retry`. */
   val sessionSummaryCoordinator: SessionSummaryCoordinator by lazy {

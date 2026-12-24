@@ -601,6 +601,30 @@ class LiveViewModelTest {
     }
 
   @Test
+  fun savedSheet_summaryFollowsTheRepository_andNothingWaitsForIt() =
+    runTest(dispatcher) {
+      val repo = FakeSessionRepository.empty()
+      val (vm, spy) = recordingVm(repo)
+      listenAndStop(vm, 5_500)
+      val id = vm.state.value.savedSession!!.id
+      repo.setSummaryPending(id)
+      runCurrent()
+      assertEquals(
+        io.github.minhhoang2608.devcaption.domain.SummaryStatus.PENDING,
+        vm.state.value.savedSummary?.status,
+      )
+      repo.saveSummary(id, "Tóm tắt")
+      runCurrent()
+      assertEquals("Tóm tắt", vm.state.value.savedSummary?.text)
+      repo.setSummaryPending(id)
+      runCurrent()
+      vm.onContinue(id, hasPermission = true)
+      runCurrent()
+      assertEquals(id, spy.continuedSessionId.value)
+      assertEquals(null, vm.state.value.savedSession)
+    }
+
+  @Test
   fun savedSheet_continue_closesIt_andGoesOnWithThatSession() =
     runTest(dispatcher) {
       val repo = FakeSessionRepository.empty()

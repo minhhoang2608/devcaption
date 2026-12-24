@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
+import io.github.minhhoang2608.devcaption.domain.SummaryRetry
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +31,7 @@ class TranscriptViewModel(
   private val labels: SpeakerLabels,
   private val meName: String,
   private val dateFormat: DateTimeFormatter,
+  private val summaryRetry: SummaryRetry,
 ) : ViewModel() {
   private val query = MutableStateFlow("")
   private val exports = Channel<ExportRequest>(Channel.BUFFERED)
@@ -42,13 +44,15 @@ class TranscriptViewModel(
         query.flatMapLatest { repository.searchSegments(sessionId, it) },
         query,
         repository.speakers(sessionId),
-      ) { detail, segments, q, speakers ->
+        repository.observeSummary(sessionId),
+      ) { detail, segments, q, speakers, aiSummary ->
         TranscriptUiState(
           loading = false,
           summary = detail?.summary,
           query = q,
           segments = segments,
           missing = detail == null,
+          summaryState = aiSummary ?: SessionSummaryState.NONE,
           speakerNames =
             speakers.keys.union(segments.map { it.speakerIndex }).associateWith {
               labels.displayName(it, speakers[it], meName)
@@ -60,6 +64,9 @@ class TranscriptViewModel(
   fun onQueryChange(value: String) {
     query.value = value
   }
+
+  /** One call per tap; the coordinator ignores it while a run is active. */
+  fun retrySummary() = summaryRetry.retry(sessionId)
 
   fun rename(title: String) {
     val trimmed = title.trim()
@@ -91,8 +98,11 @@ class TranscriptViewModel(
       labels: SpeakerLabels,
       meName: String,
       dateFormat: DateTimeFormatter,
+      summaryRetry: SummaryRetry,
     ): ViewModelProvider.Factory = viewModelFactory {
-      initializer { TranscriptViewModel(sessionId, repository, labels, meName, dateFormat) }
+      initializer {
+        TranscriptViewModel(sessionId, repository, labels, meName, dateFormat, summaryRetry)
+      }
     }
   }
 }
