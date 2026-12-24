@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.components.needsResettle
 import io.github.minhhoang2608.devcaption.ui.components.nextExtraPaddingPx
 import io.github.minhhoang2608.devcaption.ui.components.overlapPx
+import io.github.minhhoang2608.devcaption.ui.components.surplusPx
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -78,5 +79,15 @@ class GlossarySheetTest {
     // After the padding the button moved up: no overlap, the padding stays.
     assertEquals(83, nextExtraPaddingPx(first, overlapPx(405f, 640, 235), 235))
     assertEquals(0, nextExtraPaddingPx(first, 0, 0))
+  }
+
+  @Test
+  fun `padding shrinks when the button floats far above the keyboard`() {
+    val surplus = surplusPx(80f, 640, 280, 256)
+    assertEquals(-256, surplus)
+    assertEquals(-100, surplusPx(244f, 640, 280, 256))
+    assertEquals(0, surplusPx(350f, 640, 280, 256))
+    assertEquals(0, surplusPx(80f, 640, 280, 0))
+    assertEquals(0, nextExtraPaddingPx(100, surplus, 280))
   }
 }
