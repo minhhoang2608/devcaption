@@ -202,4 +202,6 @@ fun hideKeyboardInOwnWindow(view: View) {
   }
   val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
   imm?.hideSoftInputFromWindow(view.windowToken, 0)
+  window?.decorView?.windowToken?.let { imm?.hideSoftInputFromWindow(it, 0) }
+  window?.currentFocus?.windowToken?.let { imm?.hideSoftInputFromWindow(it, 0) }
 }
