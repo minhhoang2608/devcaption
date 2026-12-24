@@ -41,11 +41,20 @@ appId: io.github.minhhoang2608.devcaption
       id: "live_start_stop"
     timeout: 10000
 - assertVisible: "Bắt đầu nghe"
-# The speech row is below the fold on the small screen.
+# The speech row is below the fold on the small screen: scroll until it is centred so the
+# status line is not behind the tab bar.
 - scrollUntilVisible:
     element:
       id: "live_ready_speech"
     direction: DOWN
+    centerElement: true
+    visibilityPercentage: 100
+- extendedWaitUntil:
+    visible:
+      text: "Hết credit"
+      childOf:
+        id: "live_ready_speech"
+    timeout: 5000
 # The speech row says the same as the bar did; it is not "Sẵn sàng".
 - assertVisible:
     text: "Hết credit"
