@@ -689,6 +689,28 @@ class LiveViewModelTest {
     }
 
   @Test
+  fun speechRow_staysOutOfCredit_afterACaiDatRoundTrip() =
+    runTest(dispatcher) {
+      val (vm, spy) = idleVm()
+      runCurrent()
+      fake(spy).failSpeech(deepgramNoCredit)
+      runCurrent()
+      vm.onVisibilityChanged(false)
+      runCurrent()
+      vm.onVisibilityChanged(true)
+      runCurrent()
+      val row = vm.state.value.readiness[1]
+      assertFalse(row.ready)
+      assertEquals(ReadinessReason.OUT_OF_CREDIT, row.reason)
+      assertEquals(deepgramNoCredit, vm.state.value.speechError)
+      vm.onStartStop(true)
+      runCurrent()
+      assertEquals(ListenState.Listening, vm.state.value.listen)
+      assertEquals(null, vm.state.value.speechError)
+      assertTrue(vm.state.value.readiness[1].ready)
+    }
+
+  @Test
   fun savingTheKey_clearsTheErrorAndTheRow_onlyForThatService() =
     runTest(dispatcher) {
       val saves = MutableSharedFlow<KeyService>()
