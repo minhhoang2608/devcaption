@@ -57,6 +57,7 @@ import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.ReadinessInput
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.ui.a11y.scrollClearOfBars
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import java.time.Duration
 import java.util.concurrent.TimeUnit
@@ -214,6 +215,7 @@ class AppShellTest {
     rule
       .onNodeWithTag("live_ready_speech")
       .performScrollTo()
+      .also { rule.scrollClearOfBars(it) }
       .assertTextContains("Soniox")
       .assertTextContains("Chưa có key")
       .performClick()
@@ -231,7 +233,11 @@ class AppShellTest {
     rule.waitForTag("live_continue")
     val live = app().container.liveSessionController
     try {
-      rule.onNodeWithTag("live_continue").performScrollTo().performClick()
+      rule
+        .onNodeWithTag("live_continue")
+        .performScrollTo()
+        .also { rule.scrollClearOfBars(it) }
+        .performClick()
       assertEquals(1L, live.continuedSessionId.value)
       assertEquals(ListenState.Listening, live.state.value)
     } finally {
@@ -252,7 +258,11 @@ class AppShellTest {
     rule.waitForTag("live_continue")
     val live = container.liveSessionController
     try {
-      rule.onNodeWithTag("live_continue").performScrollTo().performClick()
+      rule
+        .onNodeWithTag("live_continue")
+        .performScrollTo()
+        .also { rule.scrollClearOfBars(it) }
+        .performClick()
       // The stored 25 minutes are loaded and one more second has passed.
       rule.waitUntil(10_000) { live.elapsedSeconds.value > 1500 }
       rule.onNodeWithTag("live_start_stop").performClick()

@@ -8,13 +8,16 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -57,6 +60,7 @@ internal fun ComposeTestRule.checkControl(matcher: SemanticsMatcher, name: Strin
   val control = onNode(matcher)
   if (hasAnyAncestor(hasScrollAction()).matches(control.fetchSemanticsNode())) {
     control.performScrollTo()
+    scrollClearOfBars(control)
   }
   control.assertIsDisplayed()
   val node = control.fetchSemanticsNode()
@@ -90,6 +94,22 @@ internal fun ComposeTestRule.checkControl(matcher: SemanticsMatcher, name: Strin
     assertTrue("$name has no label", node.labels().any { l -> l.any { it.isLetterOrDigit() } })
   }
   checkTextIsWhole(node.id, name)
+}
+
+/**
+ * A tab list runs behind the floating bars, and [performScrollTo] stops at the edge of the window.
+ * Scrolls on until the node is above the bars, as a thumb would.
+ */
+internal fun ComposeTestRule.scrollClearOfBars(target: SemanticsNodeInteraction) {
+  val bars = onAllNodesWithTag("bottom_bars").fetchSemanticsNodes().firstOrNull() ?: return
+  val node = target.fetchSemanticsNode()
+  val overlap = node.boundsInRoot.bottom - bars.boundsInRoot.top
+  if (overlap <= 0f) return
+  val scrollable =
+    generateSequence(node) { it.parent }.firstOrNull { SemanticsActions.ScrollBy in it.config }
+  scrollable ?: return
+  onNode(SemanticsMatcher("id = ${scrollable.id}") { it.id == scrollable.id })
+    .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, overlap) }
 }
 
 private fun ComposeTestRule.checkTextIsWhole(id: Int, name: String) {

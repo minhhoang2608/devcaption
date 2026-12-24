@@ -164,7 +164,8 @@ class MinimiseSessionTest {
       val tab = rule.onNodeWithTag("tab_$name").getUnclippedBoundsInRoot()
       val screen = rule.onNodeWithTag("screen_$name").getUnclippedBoundsInRoot()
       assertTrue("$name: bar above the tabs", bar.bottom <= tab.top)
-      assertTrue("$name: bar covers no content", screen.bottom <= bar.top)
+      // The page runs behind the bars; the bottom inset keeps its last row clear.
+      assertTrue("$name: page reaches the bar", screen.bottom >= bar.top)
       // The timer goes on on this tab.
       val seen = live.elapsedSeconds.value
       rule.waitUntil(10_000) { barSeconds() > seen }
