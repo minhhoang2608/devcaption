@@ -117,6 +117,7 @@ import io.github.minhhoang2608.devcaption.domain.TextEngine
 import io.github.minhhoang2608.devcaption.domain.TextPromptInputs
 import io.github.minhhoang2608.devcaption.domain.TranslateEngine
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.defaultSessionStamp
 import io.github.minhhoang2608.devcaption.domain.image.ImageRef
 import io.github.minhhoang2608.devcaption.domain.image.ImageSource
 import io.github.minhhoang2608.devcaption.domain.image.ImageTranslator
@@ -134,7 +135,6 @@ import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.ContinuationInterceptor
@@ -279,7 +279,6 @@ class AppContainer(
 
   /** Records each live session (and its captions) into [sessionRepository]. */
   val sessionRecordingObserver: SessionRecordingObserver by lazy {
-    val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
     SessionRecordingObserver(
       liveSessionController.state,
       liveSessionController.allCaptions,
@@ -291,7 +290,7 @@ class AppContainer(
           ->
           appContext.getString(
             R.string.session_default_title,
-            formatter.format(Instant.ofEpochMilli(startedAt)),
+            defaultSessionStamp(startedAt, ZoneId.systemDefault()),
           )
         }
       },

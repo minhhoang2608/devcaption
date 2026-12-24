@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.defaultSessionStamp
 import io.github.minhhoang2608.devcaption.domain.highlightRanges
 import io.github.minhhoang2608.devcaption.ui.components.EmptyState
 import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
@@ -75,6 +76,7 @@ fun SessionList(
           session,
           state.query,
           time = sessionTime(session.startedAtMillis, state.nowMillis, zone),
+          zone = zone,
           first = index == 0,
           last = index == state.sessions.lastIndex,
           onOpen = { onOpen(session.id) },
@@ -89,12 +91,15 @@ private fun SessionRow(
   session: SessionSummary,
   query: String,
   time: String,
+  zone: ZoneId,
   first: Boolean,
   last: Boolean,
   onOpen: () -> Unit,
 ) {
   val colors = LocalDevCaptionColors.current
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
+  val stamp = defaultSessionStamp(session.startedAtMillis, zone)
+  val isDefaultName = session.title == stringResource(R.string.session_default_title, stamp)
   val matches = remember(session.title, query) { highlightRanges(session.title, query) }
   Column(Modifier.fillMaxWidth().clip(cardRowShape(first, last)).background(colors.surface)) {
     if (!first)
@@ -120,7 +125,8 @@ private fun SessionRow(
           modifier = Modifier.testTag("session_title_${session.id}"),
         )
         Text(
-          "$time · " + SessionFormat.durationText(session.durationSec),
+          if (isDefaultName) SessionFormat.durationText(session.durationSec)
+          else "$time · " + SessionFormat.durationText(session.durationSec),
           style = MaterialTheme.typography.bodySmall,
           color = muted,
           modifier = Modifier.testTag("session_time_${session.id}"),
