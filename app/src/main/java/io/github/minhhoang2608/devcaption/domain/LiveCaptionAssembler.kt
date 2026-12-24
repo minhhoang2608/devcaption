@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 class LiveSession(
   events: Flow<SpeechEvent>,
   private val translator: LiveTranslator,
-  queue: CaptionQueue,
+  private val queue: CaptionQueue,
   private val scope: CoroutineScope,
   private val speakers: SpeakerDirectory = NoSpeakerDirectory,
   private val maxOpenMs: Long = 4_000,
@@ -98,6 +98,10 @@ class LiveSession(
   private val inFlight = HashSet<Long>()
   private val held = HashSet<Long>()
   private var queueClosed = false
+
+  // Cards the per-minute limit sent offline: shown with the ML Kit text, retried while fresh.
+  private val retry = HashSet<Long>()
+  private var retryJob: Job? = null
   private val filledVersions = HashMap<Long, Int>()
   private val draftVersions = HashMap<Long, Int>()
 
@@ -226,6 +230,8 @@ class LiveSession(
   private fun closeQueue() {
     if (queueClosed) return
     queueClosed = true
+    retry.clear()
+    retryJob?.cancel()
     queueEvents.trySend(CaptionQueueEvent.Stop(nowMs()))
     queueEvents.close()
   }
@@ -590,6 +596,10 @@ class LiveSession(
         )
       }
     }
+    for (id in updates.keys) {
+      if (reason == LiveWarning.PerMinuteLimit) retry += id else retry -= id
+    }
+    scheduleRetry()
     if (updates.isEmpty()) return
     updateAll { list ->
       list.map { caption ->
@@ -609,6 +619,36 @@ class LiveSession(
     }
   }
 
+  /**
+   * One timer re-sends cards the per-minute limit sent offline, newest first, once a slot is free
+   * beyond the reserve kept for new cards. Cards older than [RETRY_MAX_AGE_MS] stay offline.
+   */
+  private fun scheduleRetry() {
+    if (retry.isEmpty() || queueClosed || retryJob?.isActive == true) return
+    retryJob =
+      scope.launch {
+        while (retry.isNotEmpty() && !queueClosed) {
+          val now = nowMs()
+          retry.removeAll { id ->
+            now - (shownAtMs[id] ?: now) > RETRY_MAX_AGE_MS || id in inFlight
+          }
+          if (retry.isEmpty()) break
+          if (queue.remaining(now) > queue.reserve) {
+            val id = retry.max()
+            retry -= id
+            val caption = all.value.firstOrNull { it.id == id }
+            if (caption != null && !isMarked(connectionOf(caption), caption.speakerIndex)) {
+              enqueue(id, caption.speakerIndex, caption.english)
+              if (stopped) queueEvents.trySend(CaptionQueueEvent.Stop(nowMs(), last = false))
+            }
+            continue
+          }
+          val refill = queue.nextRefillAtMs(now)
+          delay(((refill ?: (now + RETRY_POLL_MS)) - now).coerceAtLeast(RETRY_POLL_MS))
+        }
+      }
+  }
+
   /** The newest card of [speaker]: it takes more words until its sentence ends. */
   private class OpenCard(val speaker: Int, var text: String) {
     /** Caption id once the card has been shown as a caption; null while it is still interim. */
@@ -624,6 +664,12 @@ class LiveSession(
 
     /** The least time between two drafts of the interim line. */
     const val INTERIM_DRAFT_GAP_MS = 300L
+
+    /** A card the limit sent offline is retried only while it is this young. */
+    const val RETRY_MAX_AGE_MS = 30_000L
+
+    /** The least wait between two looks at the rate limiter by the retry timer. */
+    const val RETRY_POLL_MS = 250L
   }
 }
 
