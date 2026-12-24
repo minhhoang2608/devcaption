@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.format.DateTimeFormatter
@@ -72,10 +73,12 @@ class TranscriptViewModel(
       val detail = repository.session(sessionId).first() ?: return@launch
       val speakers = repository.speakers(sessionId).first()
       val speakerName = { index: Int -> labels.displayName(index, speakers[index], meName) }
+      val aiSummary = repository.observeSummary(sessionId).first() ?: SessionSummaryState.NONE
       val content =
         when (format) {
-          ExportFormat.Txt -> TranscriptExporter.toText(detail, speakerName, dateFormat)
-          ExportFormat.Md -> TranscriptExporter.toMarkdown(detail, speakerName, dateFormat)
+          ExportFormat.Txt -> TranscriptExporter.toText(detail, speakerName, dateFormat, aiSummary)
+          ExportFormat.Md ->
+            TranscriptExporter.toMarkdown(detail, speakerName, dateFormat, aiSummary)
         }
       exports.send(ExportRequest(format, content, exportFileName(detail.summary.title, format.ext)))
     }

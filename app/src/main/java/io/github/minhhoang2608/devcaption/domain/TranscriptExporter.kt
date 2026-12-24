@@ -6,19 +6,31 @@ import java.time.format.DateTimeFormatter
 /**
  * Formats a [SessionDetail] as plain text or Markdown. Pure functions, no Android imports. Caption
  * text is emitted verbatim (no escaping, no trimming) so code and identifiers stay byte for byte.
- * [dateFormat] must carry a zone (`withZone(...)`).
+ * [dateFormat] must carry a zone (`withZone(...)`). A READY [aiSummary] is written before the first
+ * caption, verbatim; any other summary state leaves the export unchanged.
  */
 object TranscriptExporter {
+  const val SUMMARY_HEADING = "Tóm tắt"
+
+  private fun readyText(aiSummary: SessionSummaryState): String? =
+    aiSummary.text?.takeIf { aiSummary.status == SummaryStatus.READY && it.isNotBlank() }
+
   fun toText(
     detail: SessionDetail,
     speakerName: (Int) -> String,
     dateFormat: DateTimeFormatter,
+    aiSummary: SessionSummaryState = SessionSummaryState.NONE,
   ): String = buildString {
     val s = detail.summary
     append(s.title).append('\n')
     append(dateFormat.format(Instant.ofEpochMilli(s.startedAtMillis))).append('\n')
     append(duration(s.durationSec)).append('\n')
     append('\n')
+    readyText(aiSummary)?.let { text ->
+      append(SUMMARY_HEADING).append('\n').append(text)
+      if (!text.endsWith('\n')) append('\n')
+      append('\n')
+    }
     for (seg in detail.segments) {
       val head = "[${offset(seg.startMs)}] ${speakerName(seg.speakerIndex)}: "
       val vi = seg.textVi
@@ -35,10 +47,15 @@ object TranscriptExporter {
     detail: SessionDetail,
     speakerName: (Int) -> String,
     dateFormat: DateTimeFormatter,
+    aiSummary: SessionSummaryState = SessionSummaryState.NONE,
   ): String = buildString {
     val s = detail.summary
     append("# ").append(s.title).append("\n\n")
     append('_').append(dateFormat.format(Instant.ofEpochMilli(s.startedAtMillis))).append("_\n")
+    readyText(aiSummary)?.let { text ->
+      append("\n## ").append(SUMMARY_HEADING).append("\n\n").append(text)
+      if (!text.endsWith('\n')) append('\n')
+    }
     for (seg in detail.segments) {
       append('\n')
       append("**[${offset(seg.startMs)}] ${speakerName(seg.speakerIndex)}**\n")
