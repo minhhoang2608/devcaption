@@ -362,10 +362,10 @@ private fun SummaryBlock(summary: SessionSummaryState) {
           .background(scheme.surfaceVariant.copy(alpha = 0.5f))
           .verticalScroll(rememberScrollState())
           .padding(12.dp)
-          .testTag("live_saved_summary_text")
       ) {
         Text(
           text,
+          modifier = Modifier.testTag("live_saved_summary_text"),
           style = MaterialTheme.typography.bodyMedium,
           color = if (dim) scheme.onSurfaceVariant else scheme.onSurface,
         )
