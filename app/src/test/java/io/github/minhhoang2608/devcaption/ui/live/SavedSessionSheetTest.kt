@@ -234,6 +234,35 @@ class SavedSessionSheetTest {
   }
 
   @Test
+  fun doneKey_hidesTheKeyboardOfTheSheetWindow() {
+    val hiddenFor = mutableListOf<android.view.View>()
+    rule.setContent {
+      CompositionLocalProvider(LocalOwnWindowKeyboardHider provides { hiddenFor += it }) {
+        DevCaptionTheme(darkTheme = false) {
+          LiveScreen(
+            state,
+            onStartStop = {},
+            onOpenSettings = {},
+            onOpenSystemSettings = {},
+            onContinue = {},
+            onRenameSession = { id, title -> renames += id to title },
+            onSavedSessionClosed = {},
+            onOpenSession = {},
+          )
+        }
+      }
+    }
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_saved_name").performTextInput("Demo sheet")
+    rule.onNodeWithTag("live_saved_name").performImeAction()
+    rule.waitForIdle()
+    assertEquals(listOf(7L to "Demo sheet"), renames)
+    assertEquals(1, hiddenFor.size)
+    // The view handed over is the sheet's own dialog content, not the activity's.
+    assertTrue(hiddenFor.single().parent is androidx.compose.ui.window.DialogWindowProvider)
+  }
+
+  @Test
   fun smallViewport_buttonsReachableByScroll() {
     rule.setContent {
       DevCaptionTheme(darkTheme = false) {

@@ -334,6 +334,7 @@ class AppShellTest {
     show()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
     rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("screen_live")
     rule.onNodeWithTag("screen_live").assertIsDisplayed()
     rule.onNodeWithTag("screen_translate").assertDoesNotExist()
     rule.onNodeWithTag("tab_glossary").performClick()
@@ -637,6 +638,7 @@ class AppShellTest {
   fun incomingText_whileOnLiveTab_switchesToTranslateAndFillsInput() {
     show()
     rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("screen_live")
     rule.onNodeWithTag("screen_live").assertIsDisplayed()
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     rule.runOnUiThread { app.container.incomingTextBus.publish("The build is flaky on CI.", false) }
@@ -702,6 +704,7 @@ class AppShellTest {
   fun deepgramOnly_liveOpens() {
     show(mapOf(KeyService.DEEPGRAM to "dg-key-1234"))
     rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("screen_live")
     rule.onNodeWithTag("screen_live").assertIsDisplayed()
     rule.onNodeWithTag("screen_no_key").assertDoesNotExist()
   }
@@ -717,6 +720,7 @@ class AppShellTest {
     rule.onNodeWithText("Thêm API key Deepgram để bắt đầu nghe").assertIsDisplayed()
     rule.onNodeWithTag("key_entry_input").performScrollTo().performTextInput("dg-typed")
     rule.onNodeWithTag("key_entry_save").performScrollTo().performClick()
+    rule.waitForTag("screen_live")
     rule.onNodeWithTag("screen_live").assertIsDisplayed()
   }
 
@@ -827,6 +831,7 @@ class AppShellTest {
       .onNodeWithTag("translate_result")
       .assertTextContains("Triển khai thất bại trên staging.", substring = true)
     rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("screen_live")
     rule.onNodeWithTag("screen_live").assertIsDisplayed()
     rule.onNodeWithTag("translate_result").assertDoesNotExist()
     rule.onNodeWithTag("tab_translate").performClick()
