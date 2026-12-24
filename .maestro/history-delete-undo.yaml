@@ -4,7 +4,8 @@ appId: io.github.minhhoang2608.devcaption
 # The swipes use explicit points on purpose (#585): `from: id` + direction starts at the row centre and
 # drags less than half the row, so the delete depended on fling speed. 90% -> 15% of the width is a
 # drag of 75% (over the half-width threshold), starts outside the back-gesture edge, and 43% is the
-# row's vertical centre on the CI emulator (first row, y=1028 of 2400 px).
+# row's vertical centre on the CI emulator. The numbers come from the bounds on the 320 x 640 E2E screen:
+# the first row spans about y 330-410, so its centre is y 370 = 58%. A larger emulator needs new numbers.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
     arguments:
@@ -35,9 +36,11 @@ appId: io.github.minhhoang2608.devcaption
       id: "history_item_1"
     timeout: 10000
 - waitForAnimationToEnd
+- assertVisible:
+    id: "history_item_1"
 - swipe:
-    start: "90%, 43%"
-    end: "15%, 43%"
+    start: "90%, 58%"
+    end: "15%, 58%"
     duration: 400
 # The undo message stays for 5 s only, so tap it before any other check.
 - tapOn:
@@ -57,9 +60,11 @@ appId: io.github.minhhoang2608.devcaption
       id: "history_item_1"
     timeout: 10000
 - waitForAnimationToEnd
+- assertVisible:
+    id: "history_item_1"
 - swipe:
-    start: "90%, 43%"
-    end: "15%, 43%"
+    start: "90%, 58%"
+    end: "15%, 58%"
     duration: 400
 - assertVisible: "Đã xoá 1 bản dịch"
 - extendedWaitUntil:

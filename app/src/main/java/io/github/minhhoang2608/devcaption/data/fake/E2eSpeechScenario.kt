@@ -25,12 +25,15 @@ enum class E2eSpeechScenario {
   /** A factory for the Deepgram side. The engine counter lives in the returned lambda. */
   fun deepgramFactory(): () -> SpeechEngine =
     when (this) {
-      DEFAULT -> ({ FakeSpeechEngine() })
+      DEFAULT -> ({ FakeSpeechEngine(holdOpen = true) })
       DEEPGRAM_QUOTA -> ({ FakeSpeechEngine(QUOTA_SCRIPT) })
       DEEPGRAM_NO_CREDIT -> ({ FakeSpeechEngine(NO_CREDIT_SCRIPT) })
       NETWORK_DROP -> {
         var n = 0
-        ({ if (n++ == 0) FakeSpeechEngine(DROP_SCRIPT) else FakeSpeechEngine(RECONNECT_SCRIPT) })
+        ({
+          if (n++ == 0) FakeSpeechEngine(DROP_SCRIPT)
+          else FakeSpeechEngine(RECONNECT_SCRIPT, holdOpen = true)
+        })
       }
     }
 
@@ -39,8 +42,8 @@ enum class E2eSpeechScenario {
     when (this) {
       DEFAULT,
       DEEPGRAM_QUOTA,
-      DEEPGRAM_NO_CREDIT -> ({ FakeSpeechEngine(SONIOX_SCRIPT) })
-      NETWORK_DROP -> ({ FakeSpeechEngine(SONIOX_SCRIPT) })
+      DEEPGRAM_NO_CREDIT -> ({ FakeSpeechEngine(SONIOX_SCRIPT, holdOpen = true) })
+      NETWORK_DROP -> ({ FakeSpeechEngine(SONIOX_SCRIPT, holdOpen = true) })
     }
 
   companion object {

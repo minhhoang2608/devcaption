@@ -67,6 +67,27 @@ class FakeSpeechEngineTest {
   }
 
   @Test
+  fun holdOpen_keepsFlowOpenAfterLastStep_untilClose() = runTest {
+    val e = FakeSpeechEngine(holdOpen = true)
+    e.events(emptyFlow()).test {
+      repeat(3) { awaitItem() }
+      expectNoEvents()
+      testScheduler.advanceTimeBy(60_000)
+      expectNoEvents()
+      e.close()
+      awaitComplete()
+    }
+  }
+
+  @Test
+  fun finiteScript_completesByDefault() = runTest {
+    FakeSpeechEngine().events(emptyFlow()).test {
+      repeat(3) { awaitItem() }
+      awaitComplete()
+    }
+  }
+
+  @Test
   fun keepAliveIsHarmlessNoOp() = runTest {
     val e = FakeSpeechEngine()
     e.keepAlive()

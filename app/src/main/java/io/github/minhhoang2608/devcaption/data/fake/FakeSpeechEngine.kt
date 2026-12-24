@@ -5,26 +5,36 @@ import io.github.minhhoang2608.devcaption.domain.SpeechEvent
 import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 
 /** Scripted engine without a microphone. The audio input is ignored. */
-class FakeSpeechEngine(private val script: List<Step> = DEFAULT_SCRIPT) : SpeechEngine {
+class FakeSpeechEngine(
+  private val script: List<Step> = DEFAULT_SCRIPT,
+  /** When true, [events] stays open after the last step until [close], like a real socket. */
+  private val holdOpen: Boolean = false,
+) : SpeechEngine {
   data class Step(val delayMs: Long, val event: SpeechEvent)
 
   @Volatile private var closed = false
+  private val closedFlag = MutableStateFlow(false)
 
   override fun events(audio: Flow<ByteArray>): Flow<SpeechEvent> = flow {
     closed = false
+    closedFlag.value = false
     for (s in script) {
       if (closed) return@flow
       delay(s.delayMs)
       if (closed) return@flow
       emit(s.event)
     }
+    if (holdOpen) closedFlag.first { it }
   }
 
   override fun close() {
     closed = true
+    closedFlag.value = true
   }
 
   companion object {
