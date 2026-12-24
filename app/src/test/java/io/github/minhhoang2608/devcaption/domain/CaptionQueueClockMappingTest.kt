@@ -23,16 +23,17 @@ class CaptionQueueClockMappingTest {
     assertTrue(limiter.tryAcquire(Instant.ofEpochMilli(wallStart)))
     val queue = CaptionQueue(limiter, instantWhileAbove = 4, instantOf = instantOf)
     // Live cards take their slots through the queue's own time mapping, as a flush does.
-    repeat(17) { assertTrue(limiter.tryAcquire(instantOf(monoStart + it * 100L))) }
+    repeat(17) { assertTrue(limiter.tryAcquire(instantOf(monoStart + (it + 1) * 100L))) }
     return limiter to queue
   }
 
   @Test
   fun without_the_mapping_a_wall_clock_entry_blocks_eviction_forever() {
     val (limiter, queue) = fill { Instant.ofEpochMilli(it) }
-    // Far later than 60 s: the wall-clock entry at the front is never evicted by monotonic time.
+    // Far later than 60 s: the wall-clock entry at the front is never evicted by monotonic time
+    // (it still counts as used, and it blocks the evicting of the entries behind it).
     val later = monoStart + 600_000
-    assertEquals(0, queue.remaining(later))
+    assertEquals(17, queue.remaining(later))
     assertFalse(limiter.tryAcquire(Instant.ofEpochMilli(later)))
   }
 
