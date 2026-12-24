@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
+import io.github.minhhoang2608.devcaption.ui.theme.floatingShadow
 
 /** Sits above the tab bar while a minimised session runs (mockup LiveMiniBar). */
 @Composable
@@ -57,6 +58,7 @@ fun ListeningBar(
       }
       .fillMaxWidth()
       .testTag("listening_bar")
+      .floatingShadow(RoundedCornerShape(26.dp))
       .clip(RoundedCornerShape(26.dp))
       .background(MaterialTheme.colorScheme.inverseSurface)
       .clickable(role = Role.Button, onClick = onClick)
