@@ -526,7 +526,7 @@ class LiveViewModelTest {
     val observer =
       SessionRecordingObserver(
         spy.state,
-        spy.allCaptions,
+        spy::sessionCaptions,
         spy.sessionNumber,
         spy.continuedSessionId,
         repo,

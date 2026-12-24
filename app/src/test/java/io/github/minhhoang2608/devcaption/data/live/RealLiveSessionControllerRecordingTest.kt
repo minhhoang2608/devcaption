@@ -21,6 +21,8 @@ import io.github.minhhoang2608.devcaption.domain.virtualClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -73,7 +75,7 @@ class RealLiveSessionControllerRecordingTest {
       )
     SessionRecordingObserver(
         c.state,
-        c.allCaptions,
+        c::sessionCaptions,
         c.sessionNumber,
         c.continuedSessionId,
         repo,
@@ -131,8 +133,10 @@ class RealLiveSessionControllerRecordingTest {
     runCurrent()
 
     val second = repo.sessions("").first().map { it.id }.single { it != first }
-    assertEquals(listOf("Sentence 1."), repo.segments(first).map { it.textEn })
-    assertTrue(repo.segments(first).all { it.textVi in listOf(null, "vi:Sentence 1.") })
+    assertEquals(
+      listOf("Sentence 1." to "vi:Sentence 1."),
+      repo.segments(first).map { it.textEn to it.textVi },
+    )
     assertEquals(
       listOf("Sentence 2." to "vi:Sentence 2."),
       repo.segments(second).map { it.textEn to it.textVi },
@@ -157,11 +161,67 @@ class RealLiveSessionControllerRecordingTest {
     advanceTimeBy(5_000)
     runCurrent()
 
-    assertEquals(listOf("Sentence 1."), repo.segments(stopped).map { it.textEn })
-    assertTrue(repo.segments(stopped).all { it.textVi in listOf(null, "vi:Sentence 1.") })
+    assertEquals(
+      listOf("Sentence 1." to "vi:Sentence 1."),
+      repo.segments(stopped).map { it.textEn to it.textVi },
+    )
     assertEquals(
       listOf("Sentence 2." to "vi:Sentence 2."),
       repo.segments(older).map { it.textEn to it.textVi },
+    )
+  }
+
+  @Test
+  fun continueBeforeTheTranslationArrives_storesItInTheStoppedSession() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val older = repo.startSession(1_000)
+    repo.finishSession(older, 30)
+    val c = recordedController(repo)
+    c.start()
+    advanceTimeBy(1_500)
+    c.stop()
+    runCurrent()
+    val stopped = repo.sessions("").first().map { it.id }.single { it != older }
+    c.continueSession(older)
+    advanceTimeBy(4_000)
+    runCurrent()
+    c.stop()
+    advanceTimeBy(5_000)
+    runCurrent()
+
+    assertEquals(
+      listOf("Sentence 1." to "vi:Sentence 1."),
+      repo.segments(stopped).map { it.textEn to it.textVi },
+    )
+    assertEquals(
+      listOf("Sentence 2." to "vi:Sentence 2."),
+      repo.segments(older).map { it.textEn to it.textVi },
+    )
+  }
+
+  @Test
+  fun startBeforeTheTranslationArrives_storesItInTheStoppedSession() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val c = recordedController(repo)
+    c.start()
+    advanceTimeBy(1_500)
+    c.stop()
+    runCurrent()
+    val first = repo.sessions("").first().single().id
+    c.start()
+    advanceTimeBy(500)
+    runCurrent()
+    // The reply of the stopped session is still on its way.
+    assertEquals(null, repo.segments(first).single().textVi)
+    advanceTimeBy(4_000)
+    runCurrent()
+    c.stop()
+    advanceTimeBy(5_000)
+    runCurrent()
+
+    assertEquals(
+      listOf("Sentence 1." to "vi:Sentence 1."),
+      repo.segments(first).map { it.textEn to it.textVi },
     )
   }
 
@@ -212,5 +272,35 @@ class RealLiveSessionControllerRecordingTest {
       listOf("Sentence 2." to "vi:Sentence 2."),
       repo.segments(older).map { it.textEn to it.textVi },
     )
+  }
+
+  @Test
+  fun sessionCaptions_deliversTheLateReplyThenCompletes() = runTest {
+    val c = recordedController(FakeSessionRepository.empty())
+    c.start()
+    advanceTimeBy(1_500)
+    c.stop()
+    val first = c.sessionNumber.value
+    c.start()
+    val second = c.sessionNumber.value
+    var firstLast = emptyList<io.github.minhhoang2608.devcaption.domain.Caption>()
+    var firstDone = false
+    backgroundScope.launch {
+      c.sessionCaptions(first).collect { firstLast = it }
+      firstDone = true
+    }
+    advanceTimeBy(500)
+    runCurrent()
+    assertEquals(false, firstDone)
+    advanceTimeBy(4_000)
+    runCurrent()
+    c.stop()
+    advanceTimeBy(5_000)
+    runCurrent()
+
+    assertTrue(firstDone)
+    assertEquals(listOf("vi:Sentence 1."), firstLast.mapNotNull { it.vietnamese })
+    assertTrue(c.sessionCaptions(second).first().none { it.english == "Sentence 1." })
+    assertTrue(c.sessionCaptions(99).toList().isEmpty())
   }
 }

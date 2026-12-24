@@ -42,10 +42,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -93,6 +95,15 @@ class RealLiveSessionController(
   private val _sessionNumber = MutableStateFlow(0)
   private val _continuedSessionId = MutableStateFlow<Long?>(null)
   private var captionsJob: Job? = null
+
+  /** What the recorder of one session reads; it outlives [beginSession] of the next session. */
+  private class Feed {
+    val captions = MutableStateFlow<List<Caption>>(emptyList())
+    val done = MutableStateFlow(false)
+    var closing = false
+  }
+
+  private val feeds = mutableMapOf<Int, Feed>()
   private val flushMutex = Mutex()
   private var pendingSeconds = 0
   private var pendingAt: Instant? = null
@@ -123,6 +134,16 @@ class RealLiveSessionController(
   }
 
   override val sessionNumber: StateFlow<Int> = _sessionNumber
+
+  override fun sessionCaptions(number: Int): Flow<List<Caption>> {
+    val feed = feeds[number] ?: return emptyFlow()
+    return combine(feed.captions, feed.done) { list, done -> list to done }
+      .transformWhile {
+        emit(it.first)
+        !it.second
+      }
+  }
+
   override val continuedSessionId: StateFlow<Long?> = _continuedSessionId
 
   override val connection: StateFlow<ConnectionState> = _connection
@@ -213,6 +234,8 @@ class RealLiveSessionController(
     _items.value = emptyList()
     _continuedSessionId.value = continued
     _sessionNumber.value += 1
+    feeds[_sessionNumber.value] = Feed()
+    feeds.keys.removeAll { it < _sessionNumber.value - KEPT_FEEDS }
   }
 
   private fun begin() {
@@ -221,6 +244,7 @@ class RealLiveSessionController(
     live = null
     captionsJob?.cancel()
     val earlier = runs.toList()
+    val feed = feeds[_sessionNumber.value]
     // Ids go on from the earlier runs, so the recorder never mixes up two captions.
     val firstId = (earlier.flatMap { it.allCaptions.value }.maxOfOrNull { it.id } ?: 0) + 1
     _connection.value = ConnectionState.Connected
@@ -313,6 +337,8 @@ class RealLiveSessionController(
             scope.launch {
               launch {
                 joined(all.map { it.allCaptions }).collect {
+                  // The recorder's feed goes on after a new session began; the screen's does not.
+                  feed?.captions?.value = it
                   if (this@RealLiveSessionController.live === live) _allCaptions.value = it
                 }
               }
@@ -372,11 +398,19 @@ class RealLiveSessionController(
     finishing?.stop()
     // The last batch still gets translated; the collector ends when it is done.
     val collector = captionsJob
+    val feed = feeds[_sessionNumber.value]
     if (finishing != null && collector != null) {
+      val finished = runs.toList()
+      feed?.closing = true
       scope.launch {
         finishing.join()
+        // Written explicitly, so the last reply is never lost to conflation.
+        feed?.captions?.value = finished.flatMap { it.allCaptions.value }
+        feed?.done?.value = true
         collector.cancel()
       }
+    } else if (feed != null && !feed.closing) {
+      feed.done.value = true
     }
     captionsJob = null
     session?.cancel()
@@ -469,6 +503,9 @@ class RealLiveSessionController(
     const val KEEP_ALIVE_INTERVAL_MS = 5_000L
     const val FLUSH_SECONDS = 60
     const val CAP_POLL_SECONDS = 5
+
+    /** Older sessions whose feed is kept for a recorder that is slow to start. */
+    const val KEPT_FEEDS = 8
 
     /** Slots of the minute kept for new cards; below it cards group and retries wait. */
     const val LIVE_SLOT_RESERVE = 4
