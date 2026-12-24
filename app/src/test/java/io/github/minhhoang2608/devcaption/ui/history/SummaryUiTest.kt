@@ -143,10 +143,20 @@ class SummaryUiTest {
   }
 
   @Test
-  fun transcript_none_hasNoSection() {
-    transcript = transcriptState(SessionSummaryState.NONE)
+  fun transcript_noneWithoutCaptions_hasNoSection() {
+    transcript = transcriptState(SessionSummaryState.NONE).copy(hasCaptions = false)
     showTranscript()
     rule.onNodeWithTag("transcript_summary").assertDoesNotExist()
+  }
+
+  @Test
+  fun transcript_noneWithCaptions_offersRetry() {
+    transcript = transcriptState(SessionSummaryState.NONE).copy(hasCaptions = true)
+    showTranscript()
+    rule.onNodeWithTag("transcript_summary").assertIsDisplayed()
+    rule.onNodeWithTag("transcript_summary_failed").assertDoesNotExist()
+    rule.onNodeWithTag("transcript_summary_retry").performClick()
+    assertEquals(1, retries)
   }
 
   @Test

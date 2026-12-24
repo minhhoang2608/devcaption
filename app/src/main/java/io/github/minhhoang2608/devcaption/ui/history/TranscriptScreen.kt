@@ -208,7 +208,7 @@ private fun Captions(state: TranscriptUiState, onRetrySummary: () -> Unit) {
     Modifier.fillMaxSize().testTag("transcript_list"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
   ) {
-    if (state.summaryState.status != SummaryStatus.NONE) {
+    if (state.summaryState.status != SummaryStatus.NONE || state.hasCaptions) {
       item(key = "summary") { TranscriptSummarySection(state.summaryState, onRetrySummary) }
     }
     itemsIndexed(state.segments, key = { _, segment -> segment.id }) { index, segment ->
@@ -271,6 +271,8 @@ private fun TranscriptSummarySection(summary: SessionSummaryState, onRetry: () -
         color = scheme.onSurfaceVariant,
         modifier = Modifier.testTag("transcript_summary_failed"),
       )
+    }
+    if (summary.status == SummaryStatus.FAILED || summary.status == SummaryStatus.NONE) {
       OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("transcript_summary_retry")) {
         Text(stringResource(R.string.summary_retry))
       }

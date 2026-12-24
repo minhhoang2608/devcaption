@@ -9,6 +9,7 @@ import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import io.github.minhhoang2608.devcaption.domain.SummaryRetry
+import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +54,7 @@ class TranscriptViewModel(
           segments = segments,
           missing = detail == null,
           summaryState = aiSummary ?: SessionSummaryState.NONE,
+          hasCaptions = detail?.segments?.isNotEmpty() == true,
           speakerNames =
             speakers.keys.union(segments.map { it.speakerIndex }).associateWith {
               labels.displayName(it, speakers[it], meName)
@@ -60,6 +62,18 @@ class TranscriptViewModel(
         )
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscriptUiState())
+
+  init {
+    // A PENDING row with no active run (process killed) would spin forever: ask the coordinator
+    // once, it ignores the call while a run is active. Never for READY, FAILED or NONE.
+    viewModelScope.launch {
+      val status = (repository.observeSummary(sessionId).first() ?: SessionSummaryState.NONE).status
+      val detail = repository.session(sessionId).first()
+      if (status == SummaryStatus.PENDING && detail?.segments?.isNotEmpty() == true) {
+        summaryRetry.retry(sessionId)
+      }
+    }
+  }
 
   fun onQueryChange(value: String) {
     query.value = value

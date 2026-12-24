@@ -12,4 +12,6 @@ data class TranscriptUiState(
   val missing: Boolean = false,
   val speakerNames: Map<Int, String> = emptyMap(),
   val summaryState: SessionSummaryState = SessionSummaryState.NONE,
+  /** The session has captions at all, whatever the search box filters. */
+  val hasCaptions: Boolean = false,
 )

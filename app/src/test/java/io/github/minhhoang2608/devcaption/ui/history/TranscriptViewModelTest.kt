@@ -5,6 +5,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSummaryRetry
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
+import io.github.minhhoang2608.devcaption.domain.SummaryFailure
 import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.ZoneId
@@ -175,5 +176,40 @@ class TranscriptViewModelTest {
       assertTrue(retry.calls.isEmpty())
       vm.retrySummary()
       assertEquals(listOf(1L), retry.calls)
+    }
+
+  private fun newVm(r: FakeSummaryRetry) =
+    TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt, r)
+
+  @Test
+  fun stalePending_withCaptions_retriesOnceOnOpen() =
+    runTest(dispatcher) {
+      repo.setSummaryPending(1)
+      val r = FakeSummaryRetry()
+      newVm(r)
+      assertEquals(listOf(1L), r.calls)
+    }
+
+  @Test
+  fun readyFailedAndNone_makeNoCallOnOpen() =
+    runTest(dispatcher) {
+      val none = FakeSummaryRetry()
+      newVm(none)
+      repo.saveSummary(1, "Tóm tắt")
+      val ready = FakeSummaryRetry()
+      newVm(ready)
+      repo.saveSummaryFailure(1, SummaryFailure.NO_NETWORK)
+      val failed = FakeSummaryRetry()
+      newVm(failed)
+      assertTrue(none.calls.isEmpty() && ready.calls.isEmpty() && failed.calls.isEmpty())
+    }
+
+  @Test
+  fun hasCaptions_ignoresTheSearchQuery() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      vm.onQueryChange("zzzz-no-match")
+      assertTrue(vm.state.value.segments.isEmpty())
+      assertTrue(vm.state.value.hasCaptions)
     }
 }
