@@ -57,7 +57,6 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "translate_input"
 - inputText: "The deployment failed on staging."
-- hideKeyboard
 - tapOn:
     id: "translate_button"
 - assertVisible: "Triển khai thất bại trên staging."

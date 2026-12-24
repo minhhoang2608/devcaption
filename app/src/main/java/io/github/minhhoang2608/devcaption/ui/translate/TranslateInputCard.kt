@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +56,8 @@ internal fun TranslateInputCard(
   onPickImage: () -> Unit,
 ) {
   val primary = MaterialTheme.colorScheme.primary
+  val focusManager = LocalFocusManager.current
+  val keyboard = LocalSoftwareKeyboardController.current
   Column(
     Modifier.fillMaxWidth()
       .background(LocalDevCaptionColors.current.surface, RoundedCornerShape(24.dp))
@@ -85,7 +89,11 @@ internal fun TranslateInputCard(
       // Keeps its full colour while a translation runs, as in the mockup.
       GradientPillButton(
         stringResource(R.string.translate_button),
-        onTranslate,
+        {
+          keyboard?.hide()
+          focusManager.clearFocus()
+          onTranslate()
+        },
         Modifier.testTag("translate_button"),
         enabled = state.canTranslate,
         dimmed = state.input.isBlank(),
