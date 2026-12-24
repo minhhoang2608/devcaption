@@ -119,11 +119,21 @@ appId: io.github.minhhoang2608.devcaption
     id: "session_item_2"
 - assertVisible:
     id: "screen_transcript"
+# The summary card sits above the segments and can push them below the fold on a small screen.
 - assertVisible: "Người 1"
+- scrollUntilVisible:
+    element: "Can we move the release to Thursday?"
+    direction: DOWN
+    centerElement: true
 - assertVisible: "Can we move the release to Thursday?"
 - tapOn:
     id: "transcript_search"
 - inputText: "thursday"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Can we move the release to Thursday?"
+    direction: DOWN
+    centerElement: true
 - assertVisible: "Can we move the release to Thursday?"
 - tapOn:
     id: "transcript_export"

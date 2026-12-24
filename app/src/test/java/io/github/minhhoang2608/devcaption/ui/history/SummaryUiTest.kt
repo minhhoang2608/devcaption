@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -97,6 +98,15 @@ class SummaryUiTest {
     rule.waitForIdle()
     rule.onNodeWithTag("live_saved_summary_pending").assertDoesNotExist()
     rule.onNodeWithTag("live_saved_summary_text").assertIsDisplayed()
+  }
+
+  @Test
+  fun liveSavedSummaryText_tagCarriesTheSummaryText() {
+    sheet = ready("Cuộc họp chốt kế hoạch rollback")
+    showSheet()
+    rule
+      .onNodeWithTag("live_saved_summary_text")
+      .assertTextContains("kế hoạch rollback", substring = true)
   }
 
   @Test
