@@ -2,7 +2,9 @@ package io.github.minhhoang2608.devcaption.data.soniox
 
 import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.fake.RawKeyStore
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
 import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import java.util.concurrent.LinkedBlockingQueue
@@ -81,7 +83,7 @@ class SonioxSpeechEngineTest {
   }
 
   private fun engine(
-    keys: InMemoryKeyStore = InMemoryKeyStore(mapOf(KeyService.SONIOX to key)),
+    keys: KeyStore = InMemoryKeyStore(mapOf(KeyService.SONIOX to key)),
     terms: List<String> = emptyList(),
     context: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
     interval: Long = 8_000,
@@ -357,5 +359,18 @@ class SonioxSpeechEngineTest {
       assertNull(e.closeFailure(code, unexpected = false), "$code expected")
       assertNotNull(e.closeFailure(code, unexpected = true), "$code unexpected")
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["sx-\u200Bkey-secret", "sx-key\nsecret", "sx-key\u0001secret"])
+  fun badHeaderCharacterFailsAsAuthRejectedWithoutRequest(bad: String) = runTest {
+    val keys = RawKeyStore(mapOf(KeyService.SONIOX to bad))
+    engine(keys = keys).events(emptyFlow()).test(timeout = 10.seconds) {
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertEquals(SpeechFailureKind.AuthRejected, failed.kind)
+      assertFalse(failed.reason.contains("secret"))
+      awaitComplete()
+    }
+    assertEquals(0, server.requestCount)
   }
 }

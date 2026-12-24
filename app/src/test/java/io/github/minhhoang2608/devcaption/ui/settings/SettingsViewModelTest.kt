@@ -964,4 +964,29 @@ class SettingsViewModelTest {
       repo.setVisionModel("v1:free")
       assertFalse(repo.setVisionBackupModel("v1:free"))
     }
+
+  @Test
+  fun save_cleansInvisibleCharactersForEveryService() =
+    runTest(dispatcher) {
+      val vm = vm()
+      for (service in KeyService.entries) {
+        vm.onInputChange(service, "\uFEFF sk-ab\u200Bcd\u00A0ef\n\t")
+        vm.onSave(service)
+        advanceUntilIdle()
+        assertEquals("sk-abcdef", store.read(service))
+      }
+    }
+
+  @Test
+  fun save_invisibleOnlyInputSavesNothingForEveryService() =
+    runTest(dispatcher) {
+      val vm = vm()
+      for (service in KeyService.entries) {
+        vm.onInputChange(service, "\u200B\uFEFF \u00A0\n")
+        vm.onSave(service)
+        advanceUntilIdle()
+        assertFalse(store.hasKey(service))
+        assertNull(vm.section(service).masked)
+      }
+    }
 }

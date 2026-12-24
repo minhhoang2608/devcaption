@@ -5,8 +5,10 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.fake.RawKeyStore
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt
 import io.github.minhhoang2608.devcaption.domain.image.LayoutFailure
 import io.github.minhhoang2608.devcaption.domain.image.LayoutResult
@@ -51,7 +53,7 @@ class OpenRouterLayoutAnalyzerTest {
   private val canceled = AtomicInteger()
   private val limiter = FakeRateLimiter()
   private val usage = FakeUsageCounter(dailyCap = 1000)
-  private var keys = InMemoryKeyStore(mapOf(KeyService.OPENROUTER to key))
+  private var keys: KeyStore = InMemoryKeyStore(mapOf(KeyService.OPENROUTER to key))
   private var settings =
     AppSettings(visionModel = "main/m:free", visionBackupModel = "backup/b:free")
   private lateinit var server: MockWebServer
@@ -287,5 +289,14 @@ class OpenRouterLayoutAnalyzerTest {
           .readText()
       assertFalse(banned.containsMatchIn(text), it)
     }
+  }
+
+  @Test
+  fun badHeaderKeyFailsAsOtherWithoutRequestOrLeak() = runTest {
+    keys = RawKeyStore(mapOf(KeyService.OPENROUTER to "sk-\u200Bsecret"))
+    val r = analyzeReal(analyzer())
+    assertEquals(LayoutFailure.OTHER, (r as LayoutResult.Failed).reason)
+    assertFalse(r.toString().contains("secret"))
+    assertEquals(0, server.requestCount)
   }
 }

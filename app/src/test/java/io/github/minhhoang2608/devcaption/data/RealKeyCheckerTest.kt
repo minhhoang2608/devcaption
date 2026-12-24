@@ -70,4 +70,19 @@ class RealKeyCheckerTest {
     assertEquals(KeyCheckResult.Valid, checker.check(KeyService.SONIOX))
     assertEquals(listOf("sx:k3"), seen)
   }
+
+  @Test
+  fun typedKeyWithInvisibleCharactersReachesTheServiceCleaned() = runTest {
+    assertEquals(
+      KeyCheckResult.Valid,
+      checker.check(KeyService.OPENROUTER, "sk-\u200Babc\uFEFF \n"),
+    )
+    assertEquals(listOf("or:sk-abc"), seen)
+  }
+
+  @Test
+  fun invisibleOnlyTypedKeyIsInvalidWithoutACall() = runTest {
+    assertEquals(KeyCheckResult.Invalid, checker.check(KeyService.DEEPGRAM, "\u200B\uFEFF\u00A0"))
+    assertEquals(emptyList<String>(), seen)
+  }
 }
