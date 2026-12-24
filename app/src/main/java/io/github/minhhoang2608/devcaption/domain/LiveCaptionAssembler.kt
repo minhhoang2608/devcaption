@@ -154,6 +154,7 @@ class LiveSession(
   /** Stops listening and flushes the pending batch; running translations still finish. */
   fun stop() {
     eventsJob.cancel()
+    meJob.cancel() // the "me" collector outlives a natural end of the event flow; stop() ends it
     finish()
   }
 
@@ -222,7 +223,6 @@ class LiveSession(
     closeCard()
     renderTrailing()
     interimDraftJob?.cancel()
-    meJob.cancel()
     if (inFlight.isEmpty()) closeQueue()
     else queueEvents.trySend(CaptionQueueEvent.Stop(nowMs(), last = false))
   }

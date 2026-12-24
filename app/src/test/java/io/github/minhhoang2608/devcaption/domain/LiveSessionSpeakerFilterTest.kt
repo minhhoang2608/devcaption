@@ -239,13 +239,38 @@ class LiveSessionSpeakerFilterTest {
   }
 
   @Test
-  fun markAfterScriptEnd_finiteScript_documentsCause() = runTest {
+  fun markAfterScriptEnd_finiteScript_hidesRow() = runTest {
     val (session, dir) = sessionOver(FakeSpeechEngine(script))
     advanceTimeBy(60_000)
     runCurrent()
     dir.setMe(0, true)
     runCurrent()
-    // The session has finished, so the speaker mark no longer hides the row.
+    assertTrue(session.captions.value.isEmpty())
+    assertEquals(listOf(true), session.items.value.map { it is LiveCaptionItem.Hidden })
+  }
+
+  @Test
+  fun unmarkAfterScriptEnd_restoresRow() = runTest {
+    val (session, dir) = sessionOver(FakeSpeechEngine(script))
+    advanceTimeBy(60_000)
+    runCurrent()
+    dir.setMe(0, true)
+    runCurrent()
+    dir.setMe(0, false)
+    runCurrent()
+    assertEquals(1, session.captions.value.size)
+    assertTrue(session.items.value.none { it is LiveCaptionItem.Hidden })
+  }
+
+  @Test
+  fun markAfterStop_isIgnored() = runTest {
+    val (session, dir) = sessionOver(FakeSpeechEngine(script))
+    advanceTimeBy(60_000)
+    runCurrent()
+    session.stop()
+    runCurrent()
+    dir.setMe(0, true)
+    runCurrent()
     assertEquals(1, session.captions.value.size)
   }
 }
