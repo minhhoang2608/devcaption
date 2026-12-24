@@ -1,9 +1,11 @@
 package io.github.minhhoang2608.devcaption.domain
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
+import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -204,5 +206,46 @@ class LiveSessionSpeakerFilterTest {
       listOf("One.", "Two.", "Three."),
       r.session.allCaptions.value.filter { !it.isInterim }.map { it.english },
     )
+  }
+
+  private fun TestScope.sessionOver(
+    engine: FakeSpeechEngine
+  ): Pair<LiveSession, InMemorySpeakerDirectory> {
+    val dir = InMemorySpeakerDirectory(SpeakerLabels("Người %d"))
+    val session =
+      LiveSession(
+        engine.events(emptyFlow()),
+        CountingTranslator(),
+        CaptionQueue(FakeRateLimiter()),
+        backgroundScope,
+        dir,
+        nowMs = { testScheduler.currentTime },
+      )
+    return session to dir
+  }
+
+  private val script = listOf(FakeSpeechEngine.Step(500, SpeechEvent.Final("Hello there.", 0)))
+
+  @Test
+  fun markAfterScriptEnd_hidesRow_whenHeldOpen() = runTest {
+    val (session, dir) = sessionOver(FakeSpeechEngine(script, holdOpen = true))
+    advanceTimeBy(60_000)
+    runCurrent()
+    assertEquals(1, session.captions.value.size)
+    dir.setMe(0, true)
+    runCurrent()
+    assertTrue(session.captions.value.isEmpty())
+    assertEquals(listOf(true), session.items.value.map { it is LiveCaptionItem.Hidden })
+  }
+
+  @Test
+  fun markAfterScriptEnd_finiteScript_documentsCause() = runTest {
+    val (session, dir) = sessionOver(FakeSpeechEngine(script))
+    advanceTimeBy(60_000)
+    runCurrent()
+    dir.setMe(0, true)
+    runCurrent()
+    // The session has finished, so the speaker mark no longer hides the row.
+    assertEquals(1, session.captions.value.size)
   }
 }

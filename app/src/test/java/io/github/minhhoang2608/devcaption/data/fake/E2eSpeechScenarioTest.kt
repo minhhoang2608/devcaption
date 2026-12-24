@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -72,5 +74,40 @@ class E2eSpeechScenarioTest {
     assertFalse(finals.any { it is SpeechEvent.Failed })
     j1.cancel()
     j2.cancel()
+  }
+
+  private fun kotlinx.coroutines.test.TestScope.assertHeldOpen(engine: SpeechEngine) {
+    var done = false
+    val job =
+      backgroundScope.launch {
+        engine.events(audio).toList()
+        done = true
+      }
+    advanceTimeBy(60_000)
+    runCurrent()
+    assertFalse(done, "engine completed after its script")
+    engine.close()
+    runCurrent()
+    assertTrue(done, "close() must complete the engine")
+    job.cancel()
+  }
+
+  @Test
+  fun heldOpenEnginesDoNotCompleteAfterScript() = runTest {
+    assertHeldOpen(E2eSpeechScenario.DEFAULT.deepgramFactory()())
+    assertHeldOpen(E2eSpeechScenario.DEFAULT.sonioxFactory()())
+    val drop = E2eSpeechScenario.NETWORK_DROP.deepgramFactory()
+    drop()
+    assertHeldOpen(drop())
+    assertHeldOpen(E2eSpeechScenario.NETWORK_DROP.sonioxFactory()())
+  }
+
+  @Test
+  fun quotaAndNoCreditStillEndWithFailedEvent() = runTest {
+    for (s in listOf(E2eSpeechScenario.DEEPGRAM_QUOTA, E2eSpeechScenario.DEEPGRAM_NO_CREDIT)) {
+      val events = s.deepgramFactory()().events(audio).toList()
+      val last = events.last() as SpeechEvent.Failed
+      assertEquals(SpeechFailureKind.QuotaExhausted, last.kind)
+    }
   }
 }
