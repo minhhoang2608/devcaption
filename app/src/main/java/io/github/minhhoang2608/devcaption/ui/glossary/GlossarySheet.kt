@@ -24,6 +24,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,8 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
-import io.github.minhhoang2608.devcaption.ui.components.ResettleAboveKeyboard
 import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
+import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardClearancePx
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 /** The bottom sheet of the design. It stays between the status bar and the keyboard. */
@@ -53,10 +54,12 @@ internal fun GlossarySheet(
     dragHandle = null,
     contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
   ) {
-    ResettleAboveKeyboard(sheetState, bottomTarget)
+    val clearancePx = rememberKeyboardClearancePx(sheetState, bottomTarget)
     Column(
       // The sheet is its own window: the shell's resource-id export does not reach it.
-      Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true },
+      Modifier.fillMaxWidth()
+        .semantics { testTagsAsResourceId = true }
+        .padding(bottom = with(LocalDensity.current) { clearancePx.toDp() }),
       content = content,
     )
   }

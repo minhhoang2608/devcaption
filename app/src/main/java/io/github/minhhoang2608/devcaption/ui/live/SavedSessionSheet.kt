@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -58,8 +59,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
-import io.github.minhhoang2608.devcaption.ui.components.ResettleAboveKeyboard
 import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
+import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardClearancePx
 import io.github.minhhoang2608.devcaption.ui.components.sheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
@@ -91,7 +92,7 @@ internal fun SavedSessionSheet(
     dragHandle = null,
     contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
   ) {
-    ResettleAboveKeyboard(sheetState, bottomTarget)
+    val clearancePx = rememberKeyboardClearancePx(sheetState, bottomTarget)
     SavedSessionContent(
       session,
       name,
@@ -99,7 +100,9 @@ internal fun SavedSessionSheet(
       onNameDone = saveName,
       onContinue = { onContinue(session.id) },
       onOpen = { onOpen(session.id) },
-      modifier = Modifier.sheetBottomTarget(bottomTarget),
+      modifier =
+        Modifier.padding(bottom = with(LocalDensity.current) { clearancePx.toDp() })
+          .sheetBottomTarget(bottomTarget),
     )
   }
 }

@@ -10,8 +10,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,33 +65,68 @@ internal fun needsResettle(
 private const val TOLERANCE_PX = 1f
 
 /**
- * Keeps [bottomTarget] above the keyboard: when it ends below the keyboard top, the sheet settles
- * on its expanded anchor again. A cancelled `expand()` is retried on the next change.
+ * How many px the target still has to move up to clear the keyboard top, given where the target and
+ * the keyboard are now. Zero when it is clear, the keyboard is closed or the target unknown.
+ */
+internal fun overlapPx(targetBottomPx: Float, windowHeightPx: Int, imeBottomPx: Int): Int {
+  if (targetBottomPx == SheetBottomTarget.UNKNOWN || imeBottomPx <= 0) return 0
+  val overlap = targetBottomPx - (windowHeightPx - imeBottomPx)
+  return if (overlap > TOLERANCE_PX) kotlin.math.ceil(overlap).toInt() else 0
+}
+
+/**
+ * The bottom padding (px) the sheet content needs so the target ends above the keyboard. Padding
+ * already applied moved the target up, so a new overlap is added on top of it; a closed keyboard
+ * resets it.
+ */
+internal fun nextExtraPaddingPx(currentExtraPx: Int, overlapPx: Int, imeBottomPx: Int): Int =
+  if (imeBottomPx <= 0) 0 else currentExtraPx + overlapPx
+
+/**
+ * Keeps [bottomTarget] above the keyboard. The keyboard inset may never reach the sheet window (the
+ * sheet is laid out as if the keyboard were closed), and then `expand()` moves nothing, so the
+ * layout itself changes: the returned value is a bottom padding (px) for the sheet content that
+ * lifts the target above the keyboard. The sheet also settles on its expanded anchor again. Both
+ * the Compose inset and the root window inset are read each frame while the sheet is open (the root
+ * inset is not snapshot state, so it is polled into state).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResettleAboveKeyboard(sheetState: SheetState, bottomTarget: SheetBottomTarget?) {
-  if (bottomTarget == null) return
+fun rememberKeyboardClearancePx(sheetState: SheetState, bottomTarget: SheetBottomTarget?): Int {
+  if (bottomTarget == null) return 0
   val density = LocalDensity.current
   val ime = WindowInsets.ime
   val view = LocalView.current
+  var rootIme by remember { mutableIntStateOf(0) }
+  var extra by remember { mutableIntStateOf(0) }
+  LaunchedEffect(view) {
+    while (true) {
+      withFrameNanos {}
+      val now =
+        ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+      if (now != rootIme) rootIme = now
+    }
+  }
   LaunchedEffect(sheetState, density, ime, view, bottomTarget) {
     snapshotFlow {
-        val composeIme = ime.getBottom(density)
-        val rootIme =
-          ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom
-            ?: 0
-        // The dialog window may not receive the Compose inset: the root insets are the fallback.
-        val imeBottom = maxOf(composeIme, rootIme)
-        needsResettle(
-          bottomTarget.bottomPx,
-          view.rootView.height,
-          imeBottom,
-          sheetState.targetValue,
-          sheetState.currentValue,
-          sheetState.isVisible,
-        )
+        val imeBottom = maxOf(ime.getBottom(density), rootIme)
+        val overlap = overlapPx(bottomTarget.bottomPx, view.rootView.height, imeBottom)
+        val settled =
+          needsResettle(
+            bottomTarget.bottomPx,
+            view.rootView.height,
+            imeBottom,
+            sheetState.targetValue,
+            sheetState.currentValue,
+            sheetState.isVisible,
+          )
+        Triple(imeBottom, overlap, settled)
       }
-      .collect { needs -> if (needs) sheetState.expand() }
+      .collect { (imeBottom, overlap, settled) ->
+        // Only a settled sheet is measured: the show animation moves the target by itself.
+        extra = nextExtraPaddingPx(extra, if (settled) overlap else 0, imeBottom)
+        if (settled) sheetState.expand()
+      }
   }
+  return extra
 }

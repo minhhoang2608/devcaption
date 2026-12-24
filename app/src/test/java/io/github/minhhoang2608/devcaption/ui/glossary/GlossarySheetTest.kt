@@ -4,6 +4,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.components.needsResettle
+import io.github.minhhoang2608.devcaption.ui.components.nextExtraPaddingPx
+import io.github.minhhoang2608.devcaption.ui.components.overlapPx
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,5 +60,23 @@ class GlossarySheetTest {
   @Test
   fun `a sheet that still animates is left alone`() {
     assertFalse(needs(current = SheetValue.Hidden))
+  }
+
+  @Test
+  fun `overlap is the distance the button must move up`() {
+    assertEquals(83, overlapPx(488f, 640, 235))
+    assertEquals(0, overlapPx(400f, 640, 235))
+    assertEquals(0, overlapPx(488f, 640, 0))
+    assertEquals(0, overlapPx(SheetBottomTarget.UNKNOWN, 640, 235))
+  }
+
+  @Test
+  fun `padding grows by the overlap and resets when the keyboard closes`() {
+    // The Compose inset is 0 while the root inset is 235: only the root value drives the padding.
+    val first = nextExtraPaddingPx(0, overlapPx(488f, 640, maxOf(0, 235)), 235)
+    assertEquals(83, first)
+    // After the padding the button moved up: no overlap, the padding stays.
+    assertEquals(83, nextExtraPaddingPx(first, overlapPx(405f, 640, 235), 235))
+    assertEquals(0, nextExtraPaddingPx(first, 0, 0))
   }
 }
