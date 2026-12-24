@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Tests for the Dev queues (dev_next, assign.sh, dev.sh route, bug_is_open) with a fake gh, so no network and
 # no tokens. Needs bash and jq. Run: scripts/factory/tests/queue-test.sh
+# jq programs use $ in single quotes, and the subshells that change or source things do so on purpose.
+# shellcheck disable=SC2016,SC1090,SC1091,SC2030,SC2031
 set -euo pipefail
 
 BIN="$(cd "$(dirname "$0")/.." && pwd)"
