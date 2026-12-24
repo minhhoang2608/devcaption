@@ -61,7 +61,7 @@ class TranslateViewModel(
       viewModelScope.launch {
         repo
           .observe("", favoritesOnly = false)
-          .map { it.take(3) }
+          .map { recentRows(it) }
           .collect { items -> _state.update { it.copy(recent = items) } }
       }
     }

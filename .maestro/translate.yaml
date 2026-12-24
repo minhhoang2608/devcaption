@@ -53,6 +53,25 @@ appId: io.github.minhhoang2608.devcaption
     element:
       id: "translate_recent_1"
 - assertVisible: "Dịch gần đây"
+# Translating the same text again saves a second row, but Dịch gần đây shows it once.
+- tapOn:
+    id: "translate_input"
+- inputText: "The deployment failed on staging."
+- hideKeyboard
+- tapOn:
+    id: "translate_button"
+- assertVisible: "Triển khai thất bại trên staging."
+- scrollUntilVisible:
+    element:
+      id: "translate_clear"
+    direction: UP
+- tapOn:
+    id: "translate_clear"
+- scrollUntilVisible:
+    element:
+      id: "translate_recent_1"
+- assertNotVisible:
+    id: "translate_recent_2"
 - tapOn:
     id: "translate_recent_1"
 - assertVisible:
