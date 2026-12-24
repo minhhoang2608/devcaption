@@ -34,6 +34,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeOverlayLoader
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeReadinessChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionSummarizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeakerDirectory
 import io.github.minhhoang2608.devcaption.data.fake.FakeTextRecognizer
@@ -107,6 +108,8 @@ import io.github.minhhoang2608.devcaption.domain.SentenceStartTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
+import io.github.minhhoang2608.devcaption.domain.SessionSummarizer
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryCoordinator
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SlidingWindowRateLimiter
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
@@ -303,7 +306,16 @@ class AppContainer(
       },
       // One thread: SessionRecorder is not thread-safe.
       scope = singleThreadScope(),
+      onSessionSaved = sessionSummaryCoordinator::onSessionStopped,
     )
+  }
+
+  /** The Fake until the real summarizer (#657) is wired here. */
+  val sessionSummarizer: SessionSummarizer by lazy { FakeSessionSummarizer() }
+
+  /** Summarises sessions in the app scope; the transcript UI calls its `retry`. */
+  val sessionSummaryCoordinator: SessionSummaryCoordinator by lazy {
+    SessionSummaryCoordinator(sessionRepository, sessionSummarizer, appScope)
   }
 
   val database: AppDatabase by lazy {
