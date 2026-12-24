@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 /**
@@ -39,7 +40,8 @@ internal fun MicPermissionScreen(onOpenSystemSettings: () -> Unit, modifier: Mod
       .fillMaxWidth()
       .testTag("live_mic_denied")
       .verticalScroll(rememberScrollState())
-      .padding(horizontal = 24.dp, vertical = 40.dp),
+      .padding(horizontal = 24.dp, vertical = 40.dp)
+      .padding(bottom = LocalShellBottomInset.current),
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {

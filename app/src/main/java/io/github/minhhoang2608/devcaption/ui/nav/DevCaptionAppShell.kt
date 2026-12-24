@@ -216,7 +216,7 @@ fun DevCaptionAppShell(
     },
     bottomBar = {
       if (chrome.showTabBar)
-        Column {
+        Column(Modifier.testTag("bottom_bars")) {
           if (listening)
             RunningSessionBar(liveSessionController) { navController.switchTab(TopLevelTab.Live) }
           FloatingTabBar(selected = currentTab, onSelect = { navController.switchTab(it) })

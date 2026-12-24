@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,14 +18,18 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -33,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.TranslationSource
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -184,37 +190,49 @@ fun TranslateScreen(
     contentWindowInsets = WindowInsets(0),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { padding ->
-    Column(Modifier.padding(padding).fillMaxSize()) {
-      state.bar?.let { ErrorBar(it, onErrorDismiss, onOpenSettings) }
-      Column(
-        Modifier.weight(1f)
-          .fillMaxWidth()
-          .verticalScroll(rememberScrollState())
-          .testTag("translate_scroll")
-          .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        TranslateInputCard(
-          state,
-          onInputChange,
-          onTranslate,
-          onSwap,
-          onClear,
-          onPaste,
-          onTakePhoto,
-          onPickImage,
-        )
-        if (state.loading) LoadingCard()
-        else if (state.result.isNotEmpty()) {
-          ResultCard(state, onCopy, onToggleFavorite, onShare)
-          KeepTermsRow(state.keepTerms, onKeepTermsChange)
+    val inset = LocalShellBottomInset.current
+    var usageHeight by remember { mutableIntStateOf(0) }
+    Box(Modifier.padding(padding).fillMaxSize()) {
+      Column(Modifier.fillMaxSize()) {
+        state.bar?.let { ErrorBar(it, onErrorDismiss, onOpenSettings) }
+        Column(
+          Modifier.weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .testTag("translate_scroll")
+            .padding(
+              start = 16.dp,
+              top = 8.dp,
+              end = 16.dp,
+              bottom = 16.dp + inset + with(LocalDensity.current) { usageHeight.toDp() },
+            ),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          TranslateInputCard(
+            state,
+            onInputChange,
+            onTranslate,
+            onSwap,
+            onClear,
+            onPaste,
+            onTakePhoto,
+            onPickImage,
+          )
+          if (state.loading) LoadingCard()
+          else if (state.result.isNotEmpty()) {
+            ResultCard(state, onCopy, onToggleFavorite, onShare)
+            KeepTermsRow(state.keepTerms, onKeepTermsChange)
+          }
+          if (state.showRecent) RecentTranslations(state.recent, onOpenRecent)
         }
-        if (state.showRecent) RecentTranslations(state.recent, onOpenRecent)
       }
+      if (state.usage == null) usageHeight = 0
       state.usage?.let {
         UsageBar(
           it,
-          Modifier.padding(start = 22.dp, end = 22.dp, bottom = 10.dp),
+          Modifier.align(Alignment.BottomCenter)
+            .padding(start = 22.dp, end = 22.dp, bottom = 10.dp + inset)
+            .onSizeChanged { size -> usageHeight = size.height },
           state.usageProgress,
         )
       }

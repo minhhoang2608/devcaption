@@ -42,6 +42,7 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.components.IconPillButton
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
 private class KeyPage(
@@ -94,7 +95,12 @@ internal fun KeyEntryScreen(
       .testTag("screen_no_key")
       .imePadding()
       .verticalScroll(rememberScrollState())
-      .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+      .padding(
+        start = 16.dp,
+        end = 16.dp,
+        top = 8.dp,
+        bottom = 16.dp + LocalShellBottomInset.current,
+      ),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Column(

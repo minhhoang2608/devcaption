@@ -40,6 +40,8 @@ import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.ui.history.SwipeToDelete
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
+import io.github.minhhoang2608.devcaption.ui.nav.plusShellBottom
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 
 @Composable
@@ -161,7 +163,11 @@ fun GlossaryScreen(
           onAdd = { onEvent(GlossaryEvent.AddTermClicked(noResultQuery)) },
           modifier =
             Modifier.weight(1f)
-              .padding(bottom = with(LocalDensity.current) { snackbarHeight.toDp() }),
+              .padding(
+                bottom =
+                  with(LocalDensity.current) { snackbarHeight.toDp() } +
+                    LocalShellBottomInset.current
+              ),
         )
       } else {
         GlossaryList(state.entries, onEvent, Modifier.weight(1f).fillMaxWidth())
@@ -169,7 +175,10 @@ fun GlossaryScreen(
     }
     // The snackbar is below the button in the same column, so it pushes the button up.
     Column(
-      modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 14.dp),
+      modifier =
+        Modifier.align(Alignment.BottomCenter)
+          .fillMaxWidth()
+          .padding(bottom = 14.dp + LocalShellBottomInset.current),
       horizontalAlignment = Alignment.End,
     ) {
       if (noResultQuery == null) {
@@ -216,7 +225,7 @@ private fun GlossaryList(
   LazyColumn(
     modifier = modifier.testTag("glossary_list"),
     // The last row can be scrolled clear of the floating button.
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 84.dp).plusShellBottom(),
   ) {
     if (entries.isEmpty()) {
       item {

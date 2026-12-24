@@ -49,6 +49,7 @@ import io.github.minhhoang2608.devcaption.domain.ReadinessKind
 import io.github.minhhoang2608.devcaption.domain.ReadinessRow
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
@@ -74,7 +75,12 @@ internal fun LiveIdleScreen(
       .fillMaxWidth()
       .verticalScroll(rememberScrollState())
       .testTag("live_idle")
-      .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+      .padding(
+        start = 16.dp,
+        end = 16.dp,
+        top = 8.dp,
+        bottom = 16.dp + LocalShellBottomInset.current,
+      ),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Column(

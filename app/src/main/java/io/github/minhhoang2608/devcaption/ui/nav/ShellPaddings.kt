@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 
 /**
  * The space the shell bars take, per [ShellChrome]. The bars change as soon as the route changes,
@@ -57,15 +62,47 @@ fun ShellPage(
   content: @Composable () -> Unit,
 ) {
   val padding = paddings.of(route, listening)
+  val direction = LocalLayoutDirection.current
+  // On a tab the page reaches the window bottom, so lists draw behind the transparent bar. The
+  // bar height goes to the content as an inset instead.
+  val tabBar = shellChrome(route, listening).showTabBar
+  val inset = if (tabBar) padding.calculateBottomPadding() else 0.dp
+  val pagePadding =
+    if (tabBar)
+      PaddingValues(
+        start = padding.calculateStartPadding(direction),
+        top = padding.calculateTopPadding(),
+        end = padding.calculateEndPadding(direction),
+        bottom = 0.dp,
+      )
+    else padding
   // The bar is transparent, so anything drawn above the page's top edge would show through it.
   // Clip the top only: the sides and bottom stay open for the navigation slide.
   Box(
-    Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).drawWithContent {
+    Modifier.fillMaxSize().padding(pagePadding).consumeWindowInsets(padding).drawWithContent {
       clipToTopEdge { this@drawWithContent.drawContent() }
     }
   ) {
-    content()
+    CompositionLocalProvider(LocalShellBottomInset provides inset) { content() }
   }
+}
+
+/**
+ * The height the bottom bars (tab bar, and the "Đang nghe" bar when minimised) cover on a tab page.
+ * Lists add it to their bottom `contentPadding`; it is 0 on pages without a tab bar.
+ */
+val LocalShellBottomInset = compositionLocalOf { 0.dp }
+
+/** [this] plus the shell bottom inset and [extra] below the content. */
+@Composable
+fun PaddingValues.plusShellBottom(extra: Dp = 0.dp): PaddingValues {
+  val direction = LocalLayoutDirection.current
+  return PaddingValues(
+    start = calculateStartPadding(direction),
+    top = calculateTopPadding(),
+    end = calculateEndPadding(direction),
+    bottom = calculateBottomPadding() + LocalShellBottomInset.current + extra,
+  )
 }
 
 /** Clips [draw] at the top edge only; the sides and bottom stay open for the navigation slide. */
