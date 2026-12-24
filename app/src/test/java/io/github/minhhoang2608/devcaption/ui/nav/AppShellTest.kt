@@ -601,7 +601,7 @@ class AppShellTest {
   fun settingsBottom_showsUsageAndVersion_andATapCopiesTheVersion() {
     openSettings()
     rule.onNodeWithTag("settings_stats").performScrollTo().assertTextContains("3 lượt hôm nay")
-    val line = "DevCaption 1.0.0-rc.7 (8)"
+    val line = "DevCaption 1.0.0-rc.7 (8) · 5cbc5f9"
     rule.onNodeWithTag("settings_version").performScrollTo().assertTextEquals(line).performClick()
     rule.onNodeWithText("Đã sao chép").assertIsDisplayed()
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
