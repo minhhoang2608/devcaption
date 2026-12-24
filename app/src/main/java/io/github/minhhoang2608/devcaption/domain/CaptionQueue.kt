@@ -138,6 +138,14 @@ class CaptionQueue(
 }
 
 /**
+ * Maps a monotonic time ([monoStartMs] and later) onto the wall clock that began at [wallStartMs],
+ * so a queue shares one time base with text translations on the same limiter.
+ */
+fun wallClockOf(wallStartMs: Long, monoStartMs: Long): (Long) -> Instant = { ms ->
+  Instant.ofEpochMilli(wallStartMs + (ms - monoStartMs))
+}
+
+/**
  * Runs [queue] over this event flow and also fires the window while no new events arrive. [nowMs]
  * must use the same clock as the events' `atMs`.
  */

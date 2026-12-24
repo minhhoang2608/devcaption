@@ -132,4 +132,86 @@ class LiveSessionRateBudgetTest {
     assertTrue(s.session.captions.value.all { it.source == CaptionSource.Online })
     assertNull(s.session.captions.value.first().offlineReason)
   }
+
+  @Test
+  fun cards_that_grow_while_in_flight_stay_online_within_the_budget() = runTest {
+    val s = setup()
+    repeat(60) { i ->
+      if (i % 3 == 0) {
+        // A pause sends the card; its sentence ends while the request runs, so it is re-sent.
+        s.flow.emit(SpeechEvent.Final("Part $i is spoken here", 0))
+        s.flow.emit(SpeechEvent.UtteranceEnd)
+        advanceTimeBy(300)
+        s.flow.emit(SpeechEvent.Final("and it goes on.", 0))
+        advanceTimeBy(4_700)
+      } else {
+        s.flow.emit(SpeechEvent.Final("Sentence number $i is spoken here.", 0))
+        advanceTimeBy(5_000)
+      }
+    }
+    advanceTimeBy(10_000)
+    val captions = s.session.captions.value
+    assertEquals(60, captions.size)
+    assertTrue(captions.none { it.offlineReason == LiveWarning.PerMinuteLimit })
+    assertTrue(captions.all { it.source == CaptionSource.Online })
+    assertTrue(captions.filter { it.english.endsWith("it goes on.") }.all { it.vietnamese != null })
+    // The re-sends really happened: more calls than cards.
+    val times = s.translator.calls.map { it.first }
+    assertTrue(times.size > 60)
+    times.forEach { t -> assertTrue(times.count { it >= t && it < t + 60_000 } <= 18) }
+  }
+
+  @Test
+  fun resend_of_a_changed_card_merges_into_the_next_call_when_budget_is_low() = runTest {
+    val limiter = SlidingWindowRateLimiter()
+    repeat(15) { limiter.tryAcquire(Instant.ofEpochMilli(0)) }
+    val s = setup(limiter)
+    s.flow.emit(SpeechEvent.Final("Alpha part", 0))
+    s.flow.emit(SpeechEvent.UtteranceEnd)
+    runCurrent()
+    assertEquals(1, s.translator.calls.size)
+    advanceTimeBy(300)
+    // The card changes while its request runs: no second call yet.
+    s.flow.emit(SpeechEvent.Final("continues.", 0))
+    advanceTimeBy(300)
+    assertEquals(1, s.translator.calls.size)
+    // The first reply arrives; the draft of the old text stays while the re-send waits.
+    advanceTimeBy(1_000)
+    assertEquals(1, s.translator.calls.size)
+    val shown = s.session.captions.value.single()
+    assertEquals("Alpha part continues.", shown.english)
+    assertEquals("vi:Alpha part", shown.vietnamese)
+    advanceTimeBy(600)
+    s.flow.emit(SpeechEvent.Final("Next one.", 0))
+    advanceTimeBy(1_000)
+    assertEquals(1, s.translator.calls.size)
+    // The window ends: one call carries both the re-send and the next card.
+    advanceTimeBy(3_000)
+    assertEquals(2, s.translator.calls.size)
+    assertEquals(
+      listOf("Alpha part continues.", "Next one."),
+      s.translator.calls[1].second.sentences,
+    )
+    advanceTimeBy(2_000)
+    assertEquals("vi:Alpha part continues.", s.session.captions.value.first().vietnamese)
+  }
+
+  @Test
+  fun retry_waits_until_more_than_the_reserve_of_slots_is_free() = runTest {
+    val limiter = SlidingWindowRateLimiter()
+    // One slot frees per second from 5 s on: k-th slot frees at 5 s + k s.
+    repeat(18) { k -> limiter.tryAcquire(Instant.ofEpochMilli(-55_000L + k * 1_000L)) }
+    val s = setup(limiter)
+    advanceTimeBy(1_000)
+    s.flow.emit(SpeechEvent.Final("Hello there.", 0))
+    advanceTimeBy(3_500)
+    assertEquals(CaptionSource.Offline, s.session.captions.value.single().source)
+    // Slots are free from 5 s but at most 4 (the reserve) until 9 s: no retry call.
+    advanceTimeBy(4_000)
+    assertTrue(limiter.remaining(Instant.ofEpochMilli(currentTime)) in 1..4)
+    assertTrue(s.translator.calls.isEmpty())
+    advanceTimeBy(1_500)
+    assertEquals(1, s.translator.calls.size)
+    assertEquals(listOf("Hello there."), s.translator.calls[0].second.sentences)
+  }
 }

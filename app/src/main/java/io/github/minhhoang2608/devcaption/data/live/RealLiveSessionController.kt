@@ -31,6 +31,7 @@ import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.rms
 import io.github.minhhoang2608.devcaption.domain.utcDate
+import io.github.minhhoang2608.devcaption.domain.wallClockOf
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -295,7 +296,7 @@ class RealLiveSessionController(
                 rateLimiter,
                 maxSentences = 3,
                 instantWhileAbove = LIVE_SLOT_RESERVE,
-                instantOf = { ms -> Instant.ofEpochMilli(wallStartMs + (ms - monoStartMs)) },
+                instantOf = wallClockOf(wallStartMs, monoStartMs),
               ),
               scope,
               speakers,
