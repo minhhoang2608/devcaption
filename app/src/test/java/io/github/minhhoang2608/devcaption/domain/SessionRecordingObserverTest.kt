@@ -530,4 +530,39 @@ class SessionRecordingObserverTest {
       )
       assertEquals(listOf("second"), repo.session(second).first()!!.segments.map { it.textEn })
     }
+
+  @Test
+  fun `the saved callback fires once per stop with captions and never without`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val clock = virtualClock()
+    val state = MutableStateFlow(ListenState.Idle)
+    val captions = MutableStateFlow(emptyList<Caption>())
+    val number = MutableStateFlow(1)
+    val saved = mutableListOf<Long>()
+    SessionRecordingObserver(
+        state,
+        { n -> captions.takeWhile { number.value == n } },
+        number,
+        MutableStateFlow<Long?>(null),
+        repo,
+        { SessionRecorder(repo, clock) { "Phiên $it" } },
+        backgroundScope,
+        onSessionSaved = { saved += it },
+      )
+      .start()
+    state.value = ListenState.Listening
+    runCurrent()
+    state.value = ListenState.Idle
+    runCurrent()
+    assertEquals(emptyList<Long>(), saved)
+
+    number.value = 2
+    state.value = ListenState.Listening
+    runCurrent()
+    captions.value = listOf(Caption(1, 0, "hello", null, null, false))
+    runCurrent()
+    state.value = ListenState.Idle
+    runCurrent()
+    assertEquals(listOf(repo.latestSession.first()!!.id), saved)
+  }
 }

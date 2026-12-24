@@ -35,6 +35,8 @@ class SessionRecordingObserver(
   private val sessions: SessionRepository,
   private val recorderFactory: () -> SessionRecorder,
   private val scope: CoroutineScope,
+  /** Called directly (never dropped) for each saved session with captions; must only launch. */
+  private val onSessionSaved: (Long) -> Unit = {},
 ) {
   private var started = false
 
@@ -68,7 +70,10 @@ class SessionRecordingObserver(
             recording = false
             old.stop()
             val saved = sessions.session(old.sessionId).first()
-            if (saved != null && saved.segments.isNotEmpty()) _savedSessions.tryEmit(old.sessionId)
+            if (saved != null && saved.segments.isNotEmpty()) {
+              _savedSessions.tryEmit(old.sessionId)
+              onSessionSaved(old.sessionId)
+            }
           }
           if (listening && !recording) {
             val r =

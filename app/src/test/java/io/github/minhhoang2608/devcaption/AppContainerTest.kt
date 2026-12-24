@@ -47,6 +47,19 @@ class AppContainerTest {
   }
 
   @Test
+  fun e2eBuildsTheSummaryCoordinatorWithoutAnHttpClient() {
+    val container =
+      AppContainer(
+        context,
+        isE2E = true,
+        httpClientFactory = { error("no HTTP client in E2E") },
+        openRouterClientFactory = { error("no HTTP client in E2E") },
+      )
+    assertTrue(container.sessionSummaryCoordinator.toString().isNotEmpty())
+    container.database.close()
+  }
+
+  @Test
   fun historyUndoWindowIsLongOnlyInE2e() {
     val e2e = AppContainer(context, isE2E = true)
     val normal = AppContainer(context, isE2E = false)
