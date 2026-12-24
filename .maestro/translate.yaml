@@ -53,7 +53,8 @@ appId: io.github.minhhoang2608.devcaption
     element:
       id: "translate_recent_1"
 - assertVisible: "Dịch gần đây"
-# Translating the same text again saves a second row, but Dịch gần đây shows it once.
+# Translating the same text again saves a second row (id 2 after clearState), but Dịch gần đây
+# shows only the newest row once. The tag carries the history row id, not the position.
 - tapOn:
     id: "translate_input"
 - inputText: "The deployment failed on staging."
@@ -68,11 +69,11 @@ appId: io.github.minhhoang2608.devcaption
     id: "translate_clear"
 - scrollUntilVisible:
     element:
-      id: "translate_recent_1"
+      id: "translate_recent_2"
 - assertNotVisible:
-    id: "translate_recent_2"
-- tapOn:
     id: "translate_recent_1"
+- tapOn:
+    id: "translate_recent_2"
 - assertVisible:
     id: "translate_input"
     text: "The deployment failed on staging."
