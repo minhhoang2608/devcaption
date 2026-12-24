@@ -77,3 +77,10 @@ internal fun RecentTranslations(items: List<HistoryItem>, onOpen: (Long) -> Unit
     }
   }
 }
+
+/**
+ * Rows for "Dịch gần đây": [history] is newest first, so keeping the first row per (source text,
+ * direction) shows each translation once, then the newest [limit] are kept.
+ */
+internal fun recentRows(history: List<HistoryItem>, limit: Int = 3): List<HistoryItem> =
+  history.distinctBy { it.source to it.direction }.take(limit)
