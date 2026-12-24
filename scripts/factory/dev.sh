@@ -53,6 +53,18 @@ route() {
     return 0
   fi
 
+  # Two hand-offs a few seconds apart can both start the same new ticket; only the first run may work on it.
+  if [[ "$reason" == assigned && -n "${GITHUB_RUN_ID:-}" ]]; then
+    local twin
+    twin="$(gh run list --workflow dev.yml --limit 50 --json databaseId,status,displayTitle \
+      --jq "[.[] | select(.status != \"completed\" and .databaseId < $GITHUB_RUN_ID and (.displayTitle | startswith(\"Dev #$issue (\")))] | length")"
+    if ((twin > 0)); then
+      notice "#$issue already has an earlier Dev run queued or running; skipping."
+      set_output run false
+      return 0
+    fi
+  fi
+
   local today runs
   today="$(date -u +%Y-%m-%dT00:00:00Z)"
   runs="$(gh api --paginate "repos/$GH_REPO/issues/comments?since=$today&per_page=100" \
@@ -183,7 +195,10 @@ apply() {
   if [[ "$outcome" == no_changes ]] || [[ -n "$head" && -n "$(tech_lead_status "$head" 2>/dev/null || true)" ]]; then
     dispatch tech-lead-review.yml -f pr="$pr"
   fi
-  # The Dev stays on this ticket until its PR is merged (review.sh merge starts the next queued ticket).
+  # While CI and the Tech Lead work on this PR, the Dev takes its next queued ticket (dev_next checks the limit
+  # and lets a PR that was sent back go first), and the Tech Lead fills the free place in its queue.
+  dev_next "$ROLE" || log "could not start the next ticket of $ROLE"
+  kick_assign
 }
 
 # Save PR context for the agent: latest review feedback and, after a CI failure, the failed log.

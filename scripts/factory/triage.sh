@@ -113,7 +113,8 @@ $reason"
       duplicate)
         dup="$(jq -r '.duplicate_of // empty' <<<"$row")"
         clear_status "$n"
-        gh issue close "$n" --reason "not planned" --comment ":link: Duplicate of #$dup. $reason" >/dev/null
+        gh issue close "$n" --reason "not planned" --comment "<!-- factory:duplicate-of $dup -->
+:link: Duplicate of #$dup, or merged into it. $reason" >/dev/null
         ;;
       ask_ba | needs_human)
         escalate "$n" "Triage: $reason" ba

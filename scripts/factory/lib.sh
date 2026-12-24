@@ -238,6 +238,21 @@ completed_parents() {
   done
 }
 
+# True while bug <n> is open. A bug that triage merged into another ticket (closed with
+# <!-- factory:duplicate-of M -->) counts as open until ticket M is closed.
+bug_is_open() {
+  local n="$1" target hop
+  for hop in 1 2 3; do
+    [[ "$(issue_state "$n" 2>/dev/null || echo CLOSED)" == OPEN ]] && return 0
+    target="$(gh api --paginate "repos/$GH_REPO/issues/$n/comments?per_page=100" \
+      --jq '.[].body | capture("<!-- factory:duplicate-of (?<n>[0-9]+) -->")? | .n' 2>/dev/null | tail -n1 || true)"
+    [[ -z "$target" || "$target" == "$n" ]] && return 1
+    log "bug #$n was merged into #$target (hop $hop)"
+    n="$target"
+  done
+  return 1
+}
+
 # Tickets to verify: status:testing tickets plus completed parent features,
 # minus those blocked by an open bug the Tester filed.
 testing_candidates() {
@@ -248,7 +263,7 @@ testing_candidates() {
     bugs="$(gh api --paginate "repos/$GH_REPO/issues/$n/comments?per_page=100" \
       --jq '.[].body | capture("<!-- factory:blocking-bug (?<n>[0-9]+) -->")? | .n' || true)"
     for b in $bugs; do
-      if [[ "$(issue_state "$b" 2>/dev/null || echo CLOSED)" == OPEN ]]; then blocked=true; fi
+      if bug_is_open "$b"; then blocked=true; fi
     done
     if [[ "$blocked" == false ]]; then echo "$n"; fi
   done < <(
@@ -321,10 +336,11 @@ kick_assign() {
 }
 
 # ---------- Dev queues ----------
-# The Tech Lead assigns tickets as soon as they are eligible, without waiting for a Dev to be free, so a Dev
-# can hold many tickets. A ticket that is assigned but not started is QUEUED: status:ready + agent:<role>.
-# Each Dev works one ticket at a time, from start until its PR is merged; after the merge (or when the ticket
-# is parked as waiting or closed by a decision) it takes the next queued ticket with dev_next. The resume sweep covers lost hand-offs.
+# A ticket that is assigned but not started is QUEUED: status:ready + agent:<role>. A Dev holds at most
+# MAX_QUEUED_PER_DEV queued tickets; the others stay unassigned, so the first Dev with room gets them.
+# A Dev codes one ticket at a time, but does not sit idle while CI and the Tech Lead work on its PR: it starts
+# its next queued ticket (dev_next) as long as at most MAX_PRS_WAITING_PER_DEV of its PRs wait for review.
+# A PR that is sent back or needs a rebase comes first. The resume sweep covers lost hand-offs.
 
 # Dev roles enabled by MAX_PARALLEL_DEVS, in DEV_ROLES_PRIORITY order (space separated).
 enabled_roles() {
@@ -344,15 +360,21 @@ queued_for_role() {
 }
 
 # shellcheck disable=SC2016
-# A Dev holds one ticket from start until its PR is merged: in progress, in review, sent back or rebasing.
-# It starts its next queued ticket only after the merge (review.sh merge -> dev_next).
+# True when a ticket of <role> needs the Dev itself now: in progress, sent back or rebasing.
 role_has_active_work() {
   local found
   found="$(gh issue list --state open --label "agent:$1" --limit 100 --json number,labels \
     --jq '.[] | select(([.labels[].name] | index("needs-human") | not)
-                       and ([.labels[].name] | any(. == "status:in-progress" or . == "status:review" or . == "status:changes-requested" or . == "status:needs-rebase")))
+                       and ([.labels[].name] | any(. == "status:in-progress" or . == "status:changes-requested" or . == "status:needs-rebase")))
               | .number')"
   [[ -n "$found" ]]
+}
+
+# Number of tickets of <role> whose PR waits for CI, the Tech Lead or the merge.
+# shellcheck disable=SC2016
+role_prs_waiting() {
+  gh issue list --state open --label "agent:$1" --label status:review --limit 100 --json number,labels \
+    --jq '[.[] | select([.labels[].name] | index("needs-human") | not)] | length'
 }
 
 # Display titles of queued or running dev.yml runs of <role>, not counting the current run.
@@ -363,16 +385,22 @@ other_dev_runs() {
 }
 
 # Start the next queued ticket of <role> whose dependencies are merged. Does nothing when the Dev already has
-# another run queued or running (that run calls dev_next itself when it ends) or has a ticket in progress
-# (the resume sweep re-dispatches it if its run was lost).
+# another run queued or running (that run calls dev_next itself when it ends), has a ticket in progress or sent
+# back (the resume sweep re-dispatches it if its run was lost), or has too many PRs waiting (the next merge
+# calls dev_next).
 dev_next() {
-  local role="$1" n body dep ok
+  local role="$1" n body dep ok waiting
   if [[ -n "$(other_dev_runs "$role")" ]]; then
     log "$role already has a run queued or running"
     return 0
   fi
   if role_has_active_work "$role"; then
     log "$role has a ticket in progress"
+    return 0
+  fi
+  waiting="$(role_prs_waiting "$role")"
+  if ((waiting > ${MAX_PRS_WAITING_PER_DEV:-1})); then
+    log "$role has $waiting PRs waiting for review or merge"
     return 0
   fi
   for n in $(queued_for_role "$role"); do
