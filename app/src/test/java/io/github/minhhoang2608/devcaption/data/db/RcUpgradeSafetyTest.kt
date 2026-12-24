@@ -5,17 +5,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Guards upgrades from v1.0.0-rc.7: the Room schema must not change (still version 6). */
+/**
+ * Guards upgrades from v1.0.0-rc.7: the rc.7 schema file stays untouched; later versions add
+ * migrations.
+ */
 class RcUpgradeSafetyTest {
   private val schemas =
     File("schemas").listFiles { f -> f.isDirectory }!!.single().listFiles()!!.map { it.name }
 
   @Test
-  fun schemaStillVersion6_noNewVersionSinceRc7() {
-    assertTrue(schemas.contains("6.json"))
+  fun schemaVersionsAreContiguousUpToCurrent() {
+    assertTrue(schemas.contains("6.json") && schemas.contains("7.json"))
     assertEquals(
-      "No schema bump since rc.7; add a migration + update this test if you bump",
-      6,
+      "Schema bumped: add a migration, a migration test and update this expected version",
+      7,
       schemas.maxOf { it.removeSuffix(".json").toInt() },
     )
   }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -55,6 +56,10 @@ class RcDataCompatibilityTest {
       assertEquals(1, s.offlineCalls)
       assertEquals(2, s.speakerCount)
       assertEquals(1500, s.durationSec)
+      assertEquals(
+        SessionSummaryState.NONE,
+        RoomSessionRepository(db.sessionDao()).observeSummary(3).first(),
+      )
     } finally {
       db.close()
     }

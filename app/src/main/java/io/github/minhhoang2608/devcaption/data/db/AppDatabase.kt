@@ -6,8 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 /**
- * Version 6 (v6 speaker; v5 sessions, segments + FTS4; v4 glossary.translationFolded; v3 history +
- * FTS4). Version bumps need real Migrations, never destructive fallback.
+ * Version 7 (v7 session summary; v6 speaker; v5 sessions, segments + FTS4; v4
+ * glossary.translationFolded; v3 history + FTS4). Version bumps need real Migrations, never
+ * destructive fallback.
  */
 @Database(
   entities =
@@ -21,7 +22,7 @@ import androidx.room.RoomDatabase
       SegmentFtsEntity::class,
       SpeakerEntity::class,
     ],
-  version = 6,
+  version = 7,
   exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -41,7 +42,14 @@ abstract class AppDatabase : RoomDatabase() {
 
     fun build(context: Context, fileName: String = FILE_NAME): AppDatabase =
       Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, fileName)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        .addMigrations(
+          MIGRATION_1_2,
+          MIGRATION_2_3,
+          MIGRATION_3_4,
+          MIGRATION_4_5,
+          MIGRATION_5_6,
+          MIGRATION_6_7,
+        )
         .build()
 
     fun inMemory(context: Context): AppDatabase =

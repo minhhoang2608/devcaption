@@ -32,4 +32,13 @@ class SchemaExportTest {
     assertTrue(Regex("\"version\":\\s*5").containsMatchIn(text))
     assertTrue(text.contains("segment_fts"))
   }
+
+  @Test
+  fun version7SchemaIsCommitted() {
+    val file = File("schemas/io.github.minhhoang2608.devcaption.data.db.AppDatabase/7.json")
+    assertTrue(file.exists())
+    val text = file.readText()
+    assertTrue(Regex("\"version\":\\s*7").containsMatchIn(text))
+    assertTrue("\"columnName\": \"summaryStatus\"" in text)
+  }
 }

@@ -124,3 +124,14 @@ val MIGRATION_5_6 =
       db.execSQL("CREATE INDEX IF NOT EXISTS `index_speaker_sessionId` ON `speaker` (`sessionId`)")
     }
   }
+
+/** Adds the session summary columns; existing sessions read back with status NONE. */
+val MIGRATION_6_7 =
+  object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE `session` ADD COLUMN `summaryText` TEXT")
+      db.execSQL("ALTER TABLE `session` ADD COLUMN `summaryStatus` TEXT NOT NULL DEFAULT 'NONE'")
+      db.execSQL("ALTER TABLE `session` ADD COLUMN `summaryError` TEXT")
+      db.execSQL("ALTER TABLE `session` ADD COLUMN `summaryUpdatedAt` INTEGER")
+    }
+  }
