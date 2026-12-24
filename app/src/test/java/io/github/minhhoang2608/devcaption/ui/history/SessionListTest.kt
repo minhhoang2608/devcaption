@@ -103,6 +103,38 @@ class SessionListTest {
   }
 
   @Test
+  fun defaultName_hidesTheRepeatedTime_andKeepsDurationAndCounts() {
+    val started = millis("2026-12-23T08:15:00")
+    val seconds = today.copy(title = "Phiên 23/12/2026 08:15", llmCalls = 3, offlineCalls = 1)
+    show(SessionsUiState("", listOf(seconds), now))
+    unmerged("session_time_4").assertTextEquals("59 giây")
+    unmerged("session_counts_4").assertTextEquals("LLM 3 · offline 1")
+    assertEquals(started, seconds.startedAtMillis)
+  }
+
+  @Test
+  fun defaultName_withMinutes_showsOnlyTheDuration() {
+    val session = today.copy(title = "Phiên 23/12/2026 08:15", durationSec = 47 * 60)
+    show(SessionsUiState("", listOf(session), now))
+    unmerged("session_time_4").assertTextEquals("47 phút")
+  }
+
+  @Test
+  fun renamedSession_stillShowsTimeAndDuration() {
+    val session = today.copy(title = "Sprint review", llmCalls = 3, offlineCalls = 1)
+    show(SessionsUiState("", listOf(session), now))
+    unmerged("session_time_4").assertTextEquals("Hôm nay, 08:15 · 59 giây")
+    unmerged("session_counts_4").assertTextEquals("LLM 3 · offline 1")
+  }
+
+  @Test
+  fun defaultNameOfAnotherMinute_isTreatedAsCustom() {
+    val session = today.copy(title = "Phiên 23/12/2026 08:16")
+    show(SessionsUiState("", listOf(session), now))
+    unmerged("session_time_4").assertTextEquals("Hôm nay, 08:15 · 59 giây")
+  }
+
+  @Test
   fun tapOnAnyRow_opensItsTranscript_andTypingSearches() {
     show()
     for (id in listOf(4, 3, 1)) rule.onNodeWithTag("session_item_$id").performClick()
