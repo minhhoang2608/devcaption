@@ -33,6 +33,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -57,6 +59,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
+import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardClearancePx
+import io.github.minhhoang2608.devcaption.ui.components.sheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
@@ -77,14 +82,17 @@ internal fun SavedSessionSheet(
   val saveName = { if (name.isNotBlank()) rename(session.id, name) }
   // Covers every way out of the sheet, and leaving the app while it is open.
   LifecycleResumeEffect(session.id) { onPauseOrDispose { saveName() } }
+  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val bottomTarget = remember { SheetBottomTarget() }
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     modifier = Modifier.statusBarsPadding(),
     // Half open, the sheet would hide its buttons.
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState = sheetState,
     dragHandle = null,
     contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
   ) {
+    val clearancePx = rememberKeyboardClearancePx(sheetState, bottomTarget)
     SavedSessionContent(
       session,
       name,
@@ -92,6 +100,9 @@ internal fun SavedSessionSheet(
       onNameDone = saveName,
       onContinue = { onContinue(session.id) },
       onOpen = { onOpen(session.id) },
+      modifier =
+        Modifier.padding(bottom = with(LocalDensity.current) { clearancePx.toDp() })
+          .sheetBottomTarget(bottomTarget),
     )
   }
 }
@@ -104,10 +115,12 @@ internal fun SavedSessionContent(
   onNameDone: () -> Unit,
   onContinue: () -> Unit,
   onOpen: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val scheme = MaterialTheme.colorScheme
   Column(
-    Modifier.fillMaxWidth()
+    modifier
+      .fillMaxWidth()
       // The sheet is its own window: the shell's resource-id export does not reach it.
       .semantics { testTagsAsResourceId = true }
       .testTag("live_saved_sheet")

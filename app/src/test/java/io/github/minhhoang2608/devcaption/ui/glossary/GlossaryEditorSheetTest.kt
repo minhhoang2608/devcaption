@@ -72,7 +72,16 @@ class GlossaryEditorSheetTest {
         .setVisible(WindowInsetsCompat.Type.ime(), true)
         .build()
     rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, insets) }
-    rule.waitForIdle()
+    // The sheet polls the root inset on a handler; let the looper reach those polls.
+    repeat(4) {
+      rule.runOnUiThread {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+          100,
+          java.util.concurrent.TimeUnit.MILLISECONDS,
+        )
+      }
+      rule.waitForIdle()
+    }
     return view.height / density - heightDp
   }
 
