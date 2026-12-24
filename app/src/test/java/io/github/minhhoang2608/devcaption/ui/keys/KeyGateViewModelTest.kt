@@ -337,4 +337,39 @@ class KeyGateViewModelTest {
 
       override suspend fun check(service: KeyService, key: String) = answer(service, key)
     }
+
+  private class RecordingChecker : KeyChecker {
+    val keys = mutableListOf<String>()
+
+    override suspend fun check(service: KeyService) = KeyCheckResult.Valid
+
+    override suspend fun check(service: KeyService, key: String): KeyCheckResult {
+      keys += key
+      return KeyCheckResult.Valid
+    }
+  }
+
+  @Test
+  fun saveAndCheck_cleansTypedKeyForEveryService() = runTest {
+    for (service in KeyService.entries) {
+      val recording = RecordingChecker()
+      val keys = InMemoryKeyStore()
+      val vm = vm(setOf(service), keys, recording)
+      vm.saveAndCheck(service, "\uFEFF sk-ab\u200Bcd\u00A0ef\n\t")
+      assertEquals(listOf("sk-abcdef"), recording.keys)
+      assertEquals("sk-abcdef", keys.read(service))
+    }
+  }
+
+  @Test
+  fun saveAndCheck_invisibleOnlyKeySavesNothingAndAsksNoChecker() = runTest {
+    for (service in KeyService.entries) {
+      val recording = RecordingChecker()
+      val keys = InMemoryKeyStore()
+      val vm = vm(setOf(service), keys, recording)
+      vm.saveAndCheck(service, "\u200B\uFEFF \u00A0\n")
+      assertTrue(recording.keys.isEmpty())
+      assertFalse(keys.hasKey(service))
+    }
+  }
 }

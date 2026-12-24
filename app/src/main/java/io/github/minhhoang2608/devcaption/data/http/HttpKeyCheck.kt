@@ -11,8 +11,8 @@ import okhttp3.Request
 /** GET [url] with one Authorization header and map the status to a [KeyCheckResult]. */
 internal suspend fun OkHttpClient.checkKey(url: HttpUrl, authorization: String): KeyCheckResult =
   withContext(Dispatchers.IO) {
-    val request = Request.Builder().url(url).get().header("Authorization", authorization).build()
     try {
+      val request = Request.Builder().url(url).get().header("Authorization", authorization).build()
       newCall(request).execute().use { response ->
         when (val code = response.code) {
           200 -> KeyCheckResult.Valid
@@ -23,5 +23,8 @@ internal suspend fun OkHttpClient.checkKey(url: HttpUrl, authorization: String):
       }
     } catch (e: IOException) {
       KeyCheckResult.NoNetwork
+    } catch (e: IllegalArgumentException) {
+      // A header value OkHttp refuses; the message can quote the key, so it is dropped.
+      KeyCheckResult.Invalid
     }
   }

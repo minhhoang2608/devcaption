@@ -115,6 +115,10 @@ class OpenRouterLayoutAnalyzer(
           failure = LayoutFailure.NETWORK
           attempts += LayoutAttempt(model, failure)
           continue
+        } catch (_: IllegalArgumentException) {
+          // A key OkHttp refuses as a header value; its message would quote the key.
+          attempts += LayoutAttempt(model, LayoutFailure.OTHER)
+          return LayoutResult.Failed(LayoutFailure.OTHER, attempts.toList())
         }
       when {
         reply.code in 200..299 -> {

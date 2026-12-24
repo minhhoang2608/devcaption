@@ -12,6 +12,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyCheckResult
 import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.cleanKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,7 +102,7 @@ class KeyGateViewModel(
     if (attempt.value is Attempt.Running) return
     attempt.value = Attempt.Running(service)
     viewModelScope.launch {
-      val trimmed = key.trim()
+      val trimmed = cleanKey(key)
       val result =
         try {
           val answer =

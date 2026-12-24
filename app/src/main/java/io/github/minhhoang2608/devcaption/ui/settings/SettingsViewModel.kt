@@ -24,6 +24,7 @@ import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
 import io.github.minhhoang2608.devcaption.domain.ThemeMode
 import io.github.minhhoang2608.devcaption.domain.VisionAiConsent
+import io.github.minhhoang2608.devcaption.domain.cleanKey
 import io.github.minhhoang2608.devcaption.domain.keyStatus
 import io.github.minhhoang2608.devcaption.ui.translate.Clipboard
 import kotlinx.coroutines.CoroutineDispatcher
@@ -282,7 +283,7 @@ class SettingsViewModel(
   fun onKeySheetClosed(service: KeyService) = update(service) { it.copy(input = "", result = null) }
 
   fun onSave(service: KeyService) {
-    val key = _state.value.keys[service]?.input?.trim().orEmpty()
+    val key = _state.value.keys[service]?.input?.let(::cleanKey).orEmpty()
     if (key.isEmpty()) return
     // Drop the typed key from state right away; only the local copy goes to the store.
     update(service) { it.copy(input = "") }

@@ -2,11 +2,13 @@ package io.github.minhhoang2608.devcaption.data.openrouter
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.fake.RawKeyStore
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.EmptyResponse
 import io.github.minhhoang2608.devcaption.domain.InvalidKey
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.ModelNotFound
 import io.github.minhhoang2608.devcaption.domain.NoCredit
 import io.github.minhhoang2608.devcaption.domain.PromptBuilder
@@ -35,6 +37,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 class OpenRouterTranslateEngineTest {
   private val key = "sk-test-SECRET123456"
@@ -49,10 +53,7 @@ class OpenRouterTranslateEngineTest {
 
   @AfterEach fun tearDown() = server.shutdown()
 
-  private fun engineWith(
-    keys: InMemoryKeyStore,
-    client: okhttp3.OkHttpClient = openRouterClient(),
-  ) =
+  private fun engineWith(keys: KeyStore, client: okhttp3.OkHttpClient = openRouterClient()) =
     OpenRouterTranslateEngine(
       client = client,
       keyStore = keys,
@@ -371,5 +372,16 @@ class OpenRouterTranslateEngineTest {
       assertTrue(e is ServerError)
       assertEquals(400, (e as ServerError).code)
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["sk-\u200Bsecret", "sk-secret\n", "sk-sec\u0001ret"])
+  fun badHeaderKeyIsInvalidKeyWithoutRequestOrLeak(bad: String) = runTest {
+    val raw = engineWith(RawKeyStore(mapOf(KeyService.OPENROUTER to bad)))
+    val prompt = PromptBuilder.text(Direction.EN_VI, true, emptyList(), "Deploy failed.")
+    val t = assertThrows<InvalidKey> { raw.translate("Deploy failed.", Direction.EN_VI) }
+    val s = assertThrows<InvalidKey> { raw.stream(prompt, "m:free") {} }
+    assertFalse((t.message.orEmpty() + s.message.orEmpty()).contains("secret"))
+    assertEquals(0, server.requestCount)
   }
 }

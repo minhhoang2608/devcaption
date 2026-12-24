@@ -2,7 +2,9 @@ package io.github.minhhoang2608.devcaption.data.deepgram
 
 import app.cash.turbine.test
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
+import io.github.minhhoang2608.devcaption.data.fake.RawKeyStore
 import io.github.minhhoang2608.devcaption.domain.KeyService
+import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.SpeechEvent
 import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import io.github.minhhoang2608.devcaption.domain.SpeechKeyterms
@@ -80,7 +82,7 @@ class DeepgramSocketTest {
   }
 
   private fun socket(
-    keys: InMemoryKeyStore = InMemoryKeyStore(mapOf(KeyService.DEEPGRAM to key)),
+    keys: KeyStore = InMemoryKeyStore(mapOf(KeyService.DEEPGRAM to key)),
     keyterms: List<String> = emptyList(),
     context: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
     interval: Long = 8_000,
@@ -441,5 +443,18 @@ class DeepgramSocketTest {
       assertNull(s.closeFailure(code, unexpected = false), "$code expected")
       assertNotNull(s.closeFailure(code, unexpected = true), "$code unexpected")
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["dg-\u200Bkey-secret", "dg-key\nsecret", "dg-key\u0001secret"])
+  fun badHeaderCharacterFailsAsAuthRejectedWithoutRequest(bad: String) = runTest {
+    val keys = RawKeyStore(mapOf(KeyService.DEEPGRAM to bad))
+    socket(keys = keys).events(emptyFlow()).test(timeout = 10.seconds) {
+      val failed = awaitItem() as SpeechEvent.Failed
+      assertEquals(SpeechFailureKind.AuthRejected, failed.kind)
+      assertFalse(failed.reason.contains("secret"))
+      awaitComplete()
+    }
+    assertEquals(0, server.requestCount)
   }
 }

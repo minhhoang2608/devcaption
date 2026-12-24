@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.cleanKey
 import io.github.minhhoang2608.devcaption.domain.maskKey
 import java.security.GeneralSecurityException
 import java.util.Base64
@@ -21,7 +22,7 @@ class AndroidKeyStore(
   private fun ctKey(s: KeyService) = stringPreferencesKey("key_${s.name.lowercase()}_ct")
 
   override suspend fun save(service: KeyService, key: String) {
-    val trimmed = key.trim()
+    val trimmed = cleanKey(key)
     require(trimmed.isNotEmpty()) { "API key must not be blank" }
     val sealed = cipher.encrypt(trimmed.toByteArray(Charsets.UTF_8))
     dataStore.edit {
@@ -42,7 +43,7 @@ class AndroidKeyStore(
     return try {
       val plain =
         cipher.decrypt(Sealed(Base64.getDecoder().decode(iv), Base64.getDecoder().decode(ct)))
-      String(plain, Charsets.UTF_8)
+      cleanKey(String(plain, Charsets.UTF_8)).ifEmpty { null }
     } catch (_: GeneralSecurityException) {
       // Broken entry (e.g. Keystore key invalidated): drop it so the user re-enters the key.
       delete(service)

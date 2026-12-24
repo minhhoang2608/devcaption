@@ -63,4 +63,13 @@ class InMemoryKeyStoreTest {
     s.save(KeyService.SONIOX, "sk-soniox-xyzabcd")
     assertFalse(s.toString().contains("xyzabcd"))
   }
+
+  @Test
+  fun cleansKeysOnSaveAndRead() =
+    kotlinx.coroutines.runBlocking {
+      val store = InMemoryKeyStore(mapOf(KeyService.SONIOX to "ab\u200Bcd"))
+      store.save(KeyService.OPENROUTER, " sk-\u200Bx\n")
+      org.junit.jupiter.api.Assertions.assertEquals("sk-x", store.read(KeyService.OPENROUTER))
+      org.junit.jupiter.api.Assertions.assertEquals("abcd", store.read(KeyService.SONIOX))
+    }
 }
