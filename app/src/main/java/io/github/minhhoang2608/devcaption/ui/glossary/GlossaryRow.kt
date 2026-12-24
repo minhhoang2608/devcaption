@@ -114,4 +114,4 @@ internal fun glossaryTagColors(
   colors: DevCaptionColors,
 ): Pair<Color, Color> =
   if (keepEnglish) scheme.primaryContainer to scheme.onPrimaryContainer
-  else colors.alert to colors.onAlert
+  else colors.containerAlt to colors.onContainerAlt

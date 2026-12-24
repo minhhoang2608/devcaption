@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.domain.GlossaryEntry
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
+import io.github.minhhoang2608.devcaption.ui.theme.darkDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.darkDevCaptionScheme
 import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
@@ -209,7 +210,30 @@ class GlossaryScreenTest {
       scheme.primaryContainer to Color(0xFF123F94),
       glossaryTagColors(true, scheme, colors),
     )
-    assertEquals(Color(0xFFFFDDE8) to Color(0xFF8A1C46), glossaryTagColors(false, scheme, colors))
+  }
+
+  @Test
+  fun tagColors_translateViUsesContainerAlt_light() {
+    assertEquals(
+      Color(0xFFD9D6FF) to Color(0xFF3A349C),
+      glossaryTagColors(false, lightDevCaptionScheme(), lightDevCaptionColors()),
+    )
+  }
+
+  @Test
+  fun tagColors_translateViUsesContainerAlt_dark() {
+    assertEquals(
+      Color(0xFF38387A) to Color(0xFFDEDDFF),
+      glossaryTagColors(false, darkDevCaptionScheme(), darkDevCaptionColors()),
+    )
+  }
+
+  @Test
+  fun tagColors_keepEnglishDark() {
+    assertEquals(
+      Color(0xFF1E427A) to Color(0xFFD3E6FF),
+      glossaryTagColors(true, darkDevCaptionScheme(), darkDevCaptionColors()),
+    )
   }
 
   @Test
