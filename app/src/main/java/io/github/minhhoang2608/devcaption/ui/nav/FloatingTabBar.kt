@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.nav
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +39,11 @@ import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
+import io.github.minhhoang2608.devcaption.ui.theme.floatingShadow
 
 private val TabGap = 2.dp
 private val PillRadius = 22.dp
+private val BarShape = RoundedCornerShape(28.dp)
 
 /** Floating rounded bottom bar with the four top-level tabs (design README § Thành phần chung). */
 @Composable
@@ -62,7 +65,10 @@ fun FloatingTabBar(
       .navigationBarsPadding()
       .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
       .fillMaxWidth()
-      .background(extra.surface, RoundedCornerShape(28.dp))
+      .testTag("tab_bar")
+      .floatingShadow(BarShape)
+      .background(extra.surface, BarShape)
+      .border(1.dp, extra.divider, BarShape)
       .padding(6.dp)
   ) {
     // The pill is as wide as one tab. It is drawn once and its layer slides.
