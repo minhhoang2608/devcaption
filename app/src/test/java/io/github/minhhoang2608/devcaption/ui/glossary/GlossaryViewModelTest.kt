@@ -179,6 +179,35 @@ class GlossaryViewModelTest {
     }
 
   @Test
+  fun deleteEditingClosesEditorDeletesStoredEntryAndOffersUndo() =
+    runTest(dispatcher) {
+      collect()
+      val deploy = repo.all().first { it.term == "deploy" }
+      vm.onEvent(GlossaryEvent.EditClicked(deploy))
+      vm.onEvent(GlossaryEvent.TranslationChanged("unsaved"))
+      vm.onEvent(GlossaryEvent.DeleteEditing)
+      runCurrent()
+      assertNull(vm.state.value.editor)
+      assertTrue(repo.all().none { it.id == deploy.id })
+      assertEquals(deploy, vm.state.value.undo)
+      vm.onEvent(GlossaryEvent.Undo)
+      advanceUntilIdle()
+      assertEquals(deploy, repo.all().first { it.id == deploy.id })
+    }
+
+  @Test
+  fun deleteEditing_onANewEntry_doesNothing() =
+    runTest(dispatcher) {
+      collect()
+      val size = repo.all().size
+      vm.onEvent(GlossaryEvent.AddClicked)
+      vm.onEvent(GlossaryEvent.DeleteEditing)
+      advanceUntilIdle()
+      assertEquals(size, repo.all().size)
+      assertNull(vm.state.value.undo)
+    }
+
+  @Test
   fun save_edit_updatesSameId() =
     runTest(dispatcher) {
       collect()

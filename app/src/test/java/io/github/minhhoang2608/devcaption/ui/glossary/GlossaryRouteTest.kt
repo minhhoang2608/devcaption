@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
 import io.github.minhhoang2608.devcaption.DevCaptionApp
@@ -141,7 +143,7 @@ class GlossaryRouteTest {
   private fun rowCount() = rule.onAllNodes(hasTestTag("glossary_row_3")).fetchSemanticsNodes().size
 
   private fun deleteBacklog() {
-    rule.onNodeWithTag("glossary_delete_3").performClick()
+    rule.onNodeWithTag("glossary_row_3").performTouchInput { swipeLeft() }
     rule.mainClock.advanceTimeBy(500)
     rule.waitForIdle()
   }

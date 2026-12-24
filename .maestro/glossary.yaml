@@ -61,8 +61,11 @@ appId: io.github.minhhoang2608.devcaption
 - inputText: "bat bien"
 - hideKeyboard
 - assertVisible: "idempotent"
-- tapOn:
-    id: "glossary_delete_.*"
+# A swipe deletes the row; no trash icon.
+- swipe:
+    from:
+      id: "glossary_row_.*"
+    direction: LEFT
 - extendedWaitUntil:
     visible: "Hoàn tác"
     timeout: 5000
@@ -100,7 +103,7 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 5000
 - extendedWaitUntil:
     visible:
-      id: "glossary_delete_.*"
+      id: "glossary_row_.*"
     timeout: 10000
 # "Thêm" stays on the screen next to "Hoàn tác".
 - tapOn:
@@ -111,8 +114,11 @@ appId: io.github.minhhoang2608.devcaption
     visible:
       id: "glossary_add"
     timeout: 5000
+# The edit sheet deletes too.
 - tapOn:
-    id: "glossary_delete_3"
+    id: "glossary_row_3"
+- tapOn:
+    id: "editor_delete"
 - extendedWaitUntil:
     visible: "Hoàn tác"
     timeout: 5000

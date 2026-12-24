@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -83,6 +85,21 @@ class GlossaryEditorSheetTest {
       rule.waitForIdle()
     }
     return view.height / density - heightDp
+  }
+
+  @Test
+  fun editSheetEndsWithDeleteInAlertColour() {
+    show(EditorState(id = 7, term = "deploy"))
+    rule.onNodeWithTag("editor_delete").assertIsDisplayed().assertTextContains("Xoá thuật ngữ")
+    assertTrue(bounds("editor_delete").top >= bounds("editor_save").bottom)
+    rule.onNodeWithTag("editor_delete").performClick()
+    assertEquals(listOf<GlossaryEvent>(GlossaryEvent.DeleteEditing), events)
+  }
+
+  @Test
+  fun addSheetHasNoDeleteButton() {
+    show(EditorState())
+    rule.onAllNodes(hasTestTag("editor_delete")).assertCountEquals(0)
   }
 
   @Test

@@ -96,10 +96,21 @@ class GlossaryViewModel(
       GlossaryEvent.Save -> save()
       GlossaryEvent.DismissEditor -> editor.value = null
       is GlossaryEvent.Delete -> delete(event.entry)
+      GlossaryEvent.DeleteEditing -> deleteEditing()
       GlossaryEvent.Undo -> undo()
       GlossaryEvent.UndoDismissed -> clearUndo()
       is GlossaryEvent.ImportFilePicked -> event.uri?.let(::import)
       is GlossaryEvent.ExportFilePicked -> event.uri?.let(::export)
+    }
+  }
+
+  private fun deleteEditing() {
+    val id = editor.value?.id ?: return
+    if (id == 0L) return
+    editor.value = null
+    viewModelScope.launch {
+      // The stored entry, so unsaved edits in the sheet don't end up in the undo.
+      repository.all().find { it.id == id }?.let(::delete)
     }
   }
 

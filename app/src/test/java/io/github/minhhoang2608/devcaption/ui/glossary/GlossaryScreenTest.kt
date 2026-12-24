@@ -12,21 +12,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.assertTouchHeightIsEqualTo
-import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -333,11 +334,30 @@ class GlossaryScreenTest {
         "glossary_add",
       )
       .forEach { rule.onNodeWithTag(it).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
-    // An IconButton draws 40 dp; Material enlarges only its touch area.
-    rule
-      .onNodeWithTag("glossary_delete_1")
-      .assertTouchHeightIsEqualTo(48.dp)
-      .assertTouchWidthIsEqualTo(48.dp)
+  }
+
+  @Test
+  fun rowsHaveNoTrashIcon() {
+    show(three)
+    rule.onAllNodes(hasTestTag("glossary_delete_1")).assertCountEquals(0)
+    rule.onAllNodes(hasContentDescription("Xoá")).assertCountEquals(0)
+  }
+
+  @Test
+  fun rowHasDeleteCustomAction() {
+    show(three)
+    val actions =
+      rule
+        .onNode(
+          hasAnyAncestor(hasTestTag("glossary_row_1")) and
+            SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
+        )
+        .fetchSemanticsNode()
+        .config[SemanticsActions.CustomActions]
+    val delete = actions.single { it.label == "Xoá" }
+    rule.runOnIdle { delete.action() }
+    rule.waitForIdle()
+    assertTrue(events.any { it is GlossaryEvent.Delete && it.entry.id == 1L })
   }
 
   @Test

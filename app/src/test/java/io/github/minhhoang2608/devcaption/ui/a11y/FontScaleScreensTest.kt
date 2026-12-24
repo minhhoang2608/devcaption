@@ -89,7 +89,6 @@ class FontScaleScreensTest {
       "glossary_filter_all",
       "glossary_filter_keep_en",
       "glossary_filter_translate_vi",
-      "glossary_delete_1",
       "glossary_add",
     )
   }
