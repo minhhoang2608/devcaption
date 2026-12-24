@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.data.db.AppDatabase
 import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSummaryRetry
 import io.github.minhhoang2608.devcaption.data.fake.seed
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
@@ -77,6 +78,7 @@ class SessionsViewModelRoomTest {
               SpeakerLabels("Người %d"),
               "Tôi",
               DateTimeFormatter.ISO_INSTANT,
+              FakeSummaryRetry(),
             ),
           )[TranscriptViewModel::class.java]
           .rename("  Demo E2E ")

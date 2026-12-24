@@ -146,7 +146,14 @@ fun LiveScreen(
   state.savedSession
     ?.takeIf { state.showSavedSession }
     ?.let {
-      SavedSessionSheet(it, onRenameSession, onContinue, onOpenSession, onSavedSessionClosed)
+      SavedSessionSheet(
+        it,
+        onRenameSession,
+        onContinue,
+        onOpenSession,
+        onSavedSessionClosed,
+        summary = state.savedSummary,
+      )
     }
   val running = state.listen != ListenState.Idle
   Column(modifier.fillMaxSize().testTag("screen_live")) {

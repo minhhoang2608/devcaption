@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import android.view.View
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,11 +72,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
+import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.components.hideKeyboardInOwnWindow
 import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardClearancePx
 import io.github.minhhoang2608.devcaption.ui.components.sheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
+import io.github.minhhoang2608.devcaption.ui.history.messageRes
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
@@ -90,6 +95,7 @@ internal fun SavedSessionSheet(
   onContinue: (Long) -> Unit,
   onOpen: (Long) -> Unit,
   onDismiss: () -> Unit,
+  summary: SessionSummaryState? = null,
 ) {
   var name by rememberSaveable(session.id) { mutableStateOf("") }
   val rename by rememberUpdatedState(onRename)
@@ -117,6 +123,7 @@ internal fun SavedSessionSheet(
       modifier = Modifier.padding(bottom = with(LocalDensity.current) { clearancePx.toDp() }),
       // Only the name field must clear the keyboard; the buttons stay reachable by scrolling.
       nameFieldModifier = Modifier.sheetBottomTarget(bottomTarget),
+      summary = summary,
     )
   }
 }
@@ -131,6 +138,7 @@ internal fun SavedSessionContent(
   onOpen: () -> Unit,
   modifier: Modifier = Modifier,
   nameFieldModifier: Modifier = Modifier,
+  summary: SessionSummaryState? = null,
 ) {
   val scheme = MaterialTheme.colorScheme
   // A focus target that is not a text field: after Done the focus lands here, so a focus restore of
@@ -165,6 +173,7 @@ internal fun SavedSessionContent(
       color = scheme.onSurfaceVariant,
       modifier = Modifier.testTag("live_saved_info"),
     )
+    if (summary != null && summary.status != SummaryStatus.NONE) SummaryBlock(summary)
     NameField(name, session.title, onNameChange, onNameDone, idleFocus, nameFieldModifier)
     SheetButtons(onContinue, onOpen)
   }
@@ -318,5 +327,65 @@ private fun OpenButton(onClick: () -> Unit, modifier: Modifier) {
       fontSize = 15.sp,
       fontWeight = FontWeight.Bold,
     )
+  }
+}
+
+/**
+ * The summary in the sheet: its own scroll box with a bounded height keeps the buttons on screen.
+ */
+@Composable
+private fun SummaryBlock(summary: SessionSummaryState) {
+  val scheme = MaterialTheme.colorScheme
+  Column(
+    Modifier.fillMaxWidth().testTag("live_saved_summary"),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Text(
+      stringResource(R.string.summary_title),
+      style = MaterialTheme.typography.labelLarge,
+      color = scheme.onSurface,
+    )
+    when (summary.status) {
+      SummaryStatus.PENDING ->
+        Row(
+          Modifier.testTag("live_saved_summary_pending"),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+          Text(
+            stringResource(R.string.summary_pending),
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+          )
+        }
+      SummaryStatus.FAILED ->
+        Text(
+          stringResource(summary.errorReason.messageRes()),
+          style = MaterialTheme.typography.bodyMedium,
+          color = scheme.onSurfaceVariant,
+          modifier = Modifier.testTag("live_saved_summary_failed"),
+        )
+      else -> Unit
+    }
+    val text = summary.text
+    if (!text.isNullOrBlank() && summary.status != SummaryStatus.NONE) {
+      val dim = summary.status != SummaryStatus.READY
+      Box(
+        Modifier.fillMaxWidth()
+          .heightIn(max = 180.dp)
+          .clip(MaterialTheme.shapes.small)
+          .background(scheme.surfaceVariant.copy(alpha = 0.5f))
+          .verticalScroll(rememberScrollState())
+          .padding(12.dp)
+          .testTag("live_saved_summary_text")
+      ) {
+        Text(
+          text,
+          style = MaterialTheme.typography.bodyMedium,
+          color = if (dim) scheme.onSurfaceVariant else scheme.onSurface,
+        )
+      }
+    }
   }
 }

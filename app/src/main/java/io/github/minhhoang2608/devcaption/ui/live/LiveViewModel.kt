@@ -20,6 +20,7 @@ import io.github.minhhoang2608.devcaption.domain.ReadinessChecker
 import io.github.minhhoang2608.devcaption.domain.ReadinessRow
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerDirectory
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
@@ -64,6 +65,7 @@ private data class IdleInfo(
   val readiness: List<ReadinessRow> = emptyList(),
   val latestSession: SessionSummary? = null,
   val savedSession: SessionSummary? = null,
+  val savedSummary: SessionSummaryState? = null,
   val nowMillis: Long = 0,
 )
 
@@ -176,14 +178,21 @@ class LiveViewModel(
       if (id == null || sessions == null) flowOf(null) else sessions.session(id).map { it?.summary }
     }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private val savedSummary: Flow<SessionSummaryState?> =
+    savedId.flatMapLatest { id ->
+      if (id == null || sessions == null) flowOf(null) else sessions.observeSummary(id)
+    }
+
   private val idle =
     combine(
         readiness?.rows ?: flowOf(emptyList<ReadinessRow>()),
         sessions?.latestSession ?: flowOf<SessionSummary?>(null),
         savedSession,
+        savedSummary,
         idleRefreshes,
-      ) { rows, latest, saved, _ ->
-        IdleInfo(rows, latest, saved, clock.millis())
+      ) { rows, latest, saved, summary, _ ->
+        IdleInfo(rows, latest, saved, summary, clock.millis())
       }
       .onStart { emit(IdleInfo()) }
 
@@ -211,6 +220,7 @@ class LiveViewModel(
           readiness = info.readiness.withSpeechError(ui.speechError),
           latestSession = info.latestSession,
           savedSession = info.savedSession,
+          savedSummary = info.savedSummary,
           nowMillis = info.nowMillis,
         )
       }
