@@ -151,9 +151,14 @@ class LiveSession(
   private val batchJob: Job =
     scope.launch { queueEvents.receiveAsFlow().captionBatches(queue, nowMs).collect(::onBatch) }
 
-  /** Stops listening and flushes the pending batch; running translations still finish. */
+  /**
+   * Stops listening and flushes the pending batch; running translations still finish. Also ends the
+   * "me" collector: only this call (or cancelling the scope) does, so marking still works after the
+   * speech flow ended by itself.
+   */
   fun stop() {
     eventsJob.cancel()
+    meJob.cancel() // the "me" collector outlives a natural end of the event flow; stop() ends it
     finish()
   }
 
@@ -208,6 +213,10 @@ class LiveSession(
     translations.toList().forEach { it.join() }
   }
 
+  /**
+   * Flushes the interim tail and the open card when the speech flow ends or [stop] is called. It
+   * does not end the "me" collector; marks stay live until [stop] or the scope is cancelled.
+   */
   private fun finish() {
     if (stopped) return
     stopped = true
@@ -222,7 +231,6 @@ class LiveSession(
     closeCard()
     renderTrailing()
     interimDraftJob?.cancel()
-    meJob.cancel()
     if (inFlight.isEmpty()) closeQueue()
     else queueEvents.trySend(CaptionQueueEvent.Stop(nowMs(), last = false))
   }
