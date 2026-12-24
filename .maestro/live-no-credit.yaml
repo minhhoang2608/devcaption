@@ -41,6 +41,15 @@ appId: io.github.minhhoang2608.devcaption
       id: "live_start_stop"
     timeout: 10000
 - assertVisible: "Bắt đầu nghe"
+# The speech row is below the fold on the small screen.
+- scrollUntilVisible:
+    element:
+      id: "live_ready_speech"
+    direction: DOWN
 # The speech row says the same as the bar did; it is not "Sẵn sàng".
+- assertVisible:
+    text: "Hết credit"
+    childOf:
+      id: "live_ready_speech"
 - assertVisible: "Hết credit"
 - assertNotVisible: "Sẵn sàng"
