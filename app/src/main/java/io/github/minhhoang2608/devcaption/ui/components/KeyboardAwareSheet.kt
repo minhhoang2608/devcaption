@@ -64,6 +64,13 @@ internal fun needsResettle(
   return targetBottomPx > windowHeightPx - imeBottomPx + TOLERANCE_PX
 }
 
+/** True when the keyboard just went from open to closed while the sheet is open. */
+internal fun shouldSettleAfterKeyboardClosed(
+  previousImePx: Int,
+  imePx: Int,
+  open: Boolean,
+): Boolean = open && previousImePx > 0 && imePx <= 0
+
 private const val TOLERANCE_PX = 1f
 private const val POLL_MS = 50L
 
@@ -120,6 +127,7 @@ fun rememberKeyboardClearancePx(sheetState: SheetState, bottomTarget: SheetBotto
   val view = LocalView.current
   var rootIme by remember { mutableIntStateOf(0) }
   var extra by remember { mutableIntStateOf(0) }
+  var lastIme by remember { mutableIntStateOf(0) }
   DisposableEffect(view) {
     fun read() {
       val now =
@@ -156,14 +164,22 @@ fun rememberKeyboardClearancePx(sheetState: SheetState, bottomTarget: SheetBotto
             sheetState.currentValue,
             sheetState.isVisible,
           )
-        listOf(imeBottom, overlap, if (settled) 1 else 0, if (open) surplus else 0)
+        listOf(
+          imeBottom,
+          overlap,
+          if (settled) 1 else 0,
+          if (open) surplus else 0,
+          if (open) 1 else 0,
+        )
       }
-      .collect { (imeBottom, overlap, settledFlag, surplus) ->
+      .collect { (imeBottom, overlap, settledFlag, surplus, openFlag) ->
         val settled = settledFlag == 1
+        val closed = shouldSettleAfterKeyboardClosed(lastIme, imeBottom, openFlag == 1)
+        lastIme = imeBottom
         // Only a settled sheet is measured: the show animation moves the target by itself.
         val delta = if (settled) overlap else surplus
         extra = nextExtraPaddingPx(extra, delta, imeBottom)
-        if (settled) sheetState.expand()
+        if (settled || closed) sheetState.expand()
       }
   }
   return extra

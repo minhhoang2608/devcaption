@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.components.needsResettle
 import io.github.minhhoang2608.devcaption.ui.components.nextExtraPaddingPx
 import io.github.minhhoang2608.devcaption.ui.components.overlapPx
+import io.github.minhhoang2608.devcaption.ui.components.shouldSettleAfterKeyboardClosed
 import io.github.minhhoang2608.devcaption.ui.components.surplusPx
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,5 +90,17 @@ class GlossarySheetTest {
     assertEquals(0, surplusPx(350f, 640, 280, 256))
     assertEquals(0, surplusPx(80f, 640, 280, 0))
     assertEquals(0, nextExtraPaddingPx(100, surplus, 280))
+  }
+
+  @Test
+  fun `keyboard closing on an open sheet settles it again`() {
+    assertTrue(shouldSettleAfterKeyboardClosed(280, 0, open = true))
+  }
+
+  @Test
+  fun `keyboard still open, already closed or sheet not open is left alone`() {
+    assertFalse(shouldSettleAfterKeyboardClosed(280, 200, open = true))
+    assertFalse(shouldSettleAfterKeyboardClosed(0, 0, open = true))
+    assertFalse(shouldSettleAfterKeyboardClosed(280, 0, open = false))
   }
 }
