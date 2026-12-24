@@ -32,7 +32,7 @@ Every acceptance criterion maps to a test at the lowest level that can prove it.
 
 ## E2E (Maestro on an Android emulator)
 
-- Runs in `e2e.yml` after merges into `dev`, on the Linux runner (`reactivecircus/android-emulator-runner`, API 34, x86_64). Nobody needs Android Studio for it.
+- Runs in `e2e.yml` after merges into `dev`, on the Linux runner (`reactivecircus/android-emulator-runner`, API 34, x86_64). Nobody needs Android Studio for it. The flows are split over three emulators that run at the same time (`scripts/factory/e2e-parts.py`), so every flow must start with `subflows/reset-state.yaml` and must not rely on another flow.
 - The APK is built with `./gradlew assembleDebug -Pe2e=true`, which sets `BuildConfig.E2E = true`. The DI container then wires:
   - `FakeTranslateEngine`: deterministic Vietnamese output from `assets/e2e/translate.json`, keeps protected segments, and can be told to fail (to show the "offline" label).
   - `FakeSpeechEngine` instead of `DeepgramSocket` + `AudioRecord`: replays `assets/e2e/live-session.json` (interim and final lines, two speakers) on a timer. No microphone permission prompt in E2E.
