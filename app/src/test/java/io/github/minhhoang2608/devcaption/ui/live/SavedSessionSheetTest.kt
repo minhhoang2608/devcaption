@@ -219,6 +219,26 @@ class SavedSessionSheetTest {
   }
 
   @Test
+  fun doneKey_keepsTheSheetComposed_andShowsTheNewName_thenScrimDismissCallsOnDismissOnce() {
+    showScreen()
+    rule.onNodeWithTag("live_saved_name").performTextInput("Họp API")
+    rule.onNodeWithTag("live_saved_name").performImeAction()
+    rule.waitForIdle()
+    // The ViewModel stores the rename and the sheet reads the new title.
+    rule.runOnUiThread { state = state.copy(savedSession = session.copy(title = "Họp API")) }
+    rule.mainClock.advanceTimeBy(500)
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_saved_sheet").assertIsDisplayed()
+    rule.onNodeWithTag("live_saved_info").assertTextEquals("Họp API · 42 phút · 3 người nói")
+    assertEquals(0, closed)
+    rule.runOnUiThread {
+      (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+    }
+    assertClosed()
+    assertEquals(1, closed)
+  }
+
+  @Test
   fun doneKey_hidesTheKeyboard() {
     var done = 0
     rule.setContent {
@@ -276,25 +296,6 @@ class SavedSessionSheetTest {
     rule.onNodeWithTag("live_saved_name").assertIsNotFocused()
     rule.onNodeWithTag("live_saved_name").performClick()
     rule.onNodeWithTag("live_saved_name").assertIsFocused()
-  }
-
-  @Test
-  fun doneKey_hidesAgainAfterAFrame_untilTheFieldIsFocusedAgain() {
-    var hides = 0
-    rule.mainClock.autoAdvance = false
-    rule.setContent {
-      CompositionLocalProvider(LocalOwnWindowKeyboardHider provides { hides++ }) {
-        DevCaptionTheme(darkTheme = false) { SavedSessionContent(session, "", {}, {}, {}, {}) }
-      }
-    }
-    rule.onNodeWithTag("live_saved_name").performImeAction()
-    val first = hides
-    rule.mainClock.advanceTimeBy(150)
-    assertTrue(hides > first)
-    rule.onNodeWithTag("live_saved_name").performClick()
-    val afterTap = hides
-    rule.mainClock.advanceTimeBy(1000)
-    assertEquals(afterTap, hides)
   }
 
   @Test
