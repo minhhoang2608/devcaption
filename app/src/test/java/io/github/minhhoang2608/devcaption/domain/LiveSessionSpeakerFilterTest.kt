@@ -4,8 +4,10 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSpeechEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -250,16 +252,85 @@ class LiveSessionSpeakerFilterTest {
   }
 
   @Test
-  fun unmarkAfterScriptEnd_restoresRow() = runTest {
-    val (session, dir) = sessionOver(FakeSpeechEngine(script))
+  fun unmarkAfterScriptEnd_restoresRowInOriginalPlace() = runTest {
+    val script2 =
+      listOf(
+        FakeSpeechEngine.Step(500, SpeechEvent.Final("Mine.", 0)),
+        FakeSpeechEngine.Step(500, SpeechEvent.Final("Theirs.", 1)),
+      )
+    val (session, dir) = sessionOver(FakeSpeechEngine(script2))
     advanceTimeBy(60_000)
     runCurrent()
     dir.setMe(0, true)
     runCurrent()
+    assertEquals(listOf("Theirs."), session.captions.value.map { it.english })
     dir.setMe(0, false)
     runCurrent()
-    assertEquals(1, session.captions.value.size)
+    assertEquals(listOf("Mine.", "Theirs."), session.captions.value.map { it.english })
     assertTrue(session.items.value.none { it is LiveCaptionItem.Hidden })
+  }
+
+  private class EndedRig(scope: TestScope, val gate: CompletableDeferred<Unit>) {
+    val events = Channel<SpeechEvent>(Channel.UNLIMITED)
+    val dir = InMemorySpeakerDirectory(SpeakerLabels("Người %d"))
+    val translator =
+      object : LiveTranslator {
+        override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
+          gate.await()
+          return LiveTranslation(
+            batch.sentences.map { LiveSentence(it, "vi:$it") },
+            LiveSource.Online,
+          )
+        }
+      }
+    val session =
+      LiveSession(
+        events.receiveAsFlow(),
+        translator,
+        CaptionQueue(FakeRateLimiter()),
+        scope.backgroundScope,
+        dir,
+        nowMs = { scope.testScheduler.currentTime },
+      )
+  }
+
+  @Test
+  fun unmarkAfterScriptEnd_translatesUntranslatedWhileQueueOpen() = runTest {
+    val rig = EndedRig(this, CompletableDeferred())
+    rig.dir.setMe(0, true)
+    runCurrent()
+    rig.events.send(SpeechEvent.Final("Mine.", 0))
+    rig.events.send(SpeechEvent.Final("Theirs.", 1))
+    advanceTimeBy(10_000)
+    runCurrent() // "Theirs." is in flight behind the gate
+    rig.events.close() // the speech flow ends while a translation is still running
+    runCurrent()
+    rig.dir.setMe(0, false)
+    runCurrent()
+    assertEquals(listOf("Mine.", "Theirs."), rig.session.captions.value.map { it.english })
+    assertNull(rig.session.captions.value.first().vietnamese)
+    rig.gate.complete(Unit)
+    advanceTimeBy(10_000)
+    runCurrent()
+    assertEquals(listOf("vi:Mine.", "vi:Theirs."), rig.session.captions.value.map { it.vietnamese })
+  }
+
+  @Test
+  fun unmarkAfterScriptEnd_closedQueue_staysEnglish() = runTest {
+    val gate = CompletableDeferred<Unit>().apply { complete(Unit) }
+    val rig = EndedRig(this, gate)
+    rig.dir.setMe(0, true)
+    runCurrent()
+    rig.events.send(SpeechEvent.Final("Mine.", 0))
+    rig.events.close()
+    advanceTimeBy(10_000)
+    runCurrent() // nothing in flight: the queue is closed
+    rig.dir.setMe(0, false)
+    advanceTimeBy(10_000)
+    runCurrent()
+    val shown = rig.session.captions.value.single()
+    assertEquals("Mine.", shown.english)
+    assertNull(shown.vietnamese)
   }
 
   @Test
