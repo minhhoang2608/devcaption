@@ -96,6 +96,7 @@ import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.NoDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.ObservableKeyStore
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
+import io.github.minhhoang2608.devcaption.domain.OpenRouterSessionSummarizer
 import io.github.minhhoang2608.devcaption.domain.ProtectedModelTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
@@ -309,9 +310,6 @@ class AppContainer(
       onSessionSaved = sessionSummaryCoordinator::onSessionStopped,
     )
   }
-
-  /** The Fake until the real summarizer (#657) is wired here. */
-  val sessionSummarizer: SessionSummarizer by lazy { FakeSessionSummarizer() }
 
   /** Summarises sessions in the app scope; the transcript UI calls its `retry`. */
   val sessionSummaryCoordinator: SessionSummaryCoordinator by lazy {
@@ -592,6 +590,33 @@ class AppContainer(
       drafts = if (isE2E) NoDraftTranslator else EngineDraftTranslator(offlineTranslateEngine),
       sessions = sessionRepository,
     )
+  }
+
+  /**
+   * Session summary through OpenRouter; the Fake in E2E. It has its own client with a 60 s call
+   * limit, because the 6 s of a caption is too short for a summary.
+   */
+  val sessionSummarizer: SessionSummarizer by lazy {
+    if (isE2E) FakeSessionSummarizer()
+    else
+      OpenRouterSessionSummarizer(
+        engine =
+          OpenRouterTranslateEngine(
+            openRouterClientFactory().newBuilder().callTimeout(60, TimeUnit.SECONDS).build(),
+            keyStore,
+            settingsRepository,
+          ),
+        keyStore = keyStore,
+        settings = settingsRepository,
+        availability = modelAvailability,
+        glossary = glossaryRepository,
+        sessions = sessionRepository,
+        labels = SpeakerLabels(appContext.getString(R.string.live_speaker_label)),
+        me = appContext.getString(R.string.live_speaker_me),
+        rateLimiter = rateLimiter,
+        usageCounter = usageCounter,
+        clock = clock,
+      )
   }
 
   /** Names and the "Tôi" flag of the current live session; reset by each new session. */

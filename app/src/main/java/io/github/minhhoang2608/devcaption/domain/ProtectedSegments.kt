@@ -348,6 +348,20 @@ object ProtectedSegments {
     }
   }
 
+  /**
+   * Like [restore] for a summary, which may leave a placeholder out or repeat it: every known `⟦n⟧`
+   * gets its original back. Only an unknown index makes the reply invalid.
+   */
+  fun restoreSummary(summary: String, segments: List<String>): RestoreResult {
+    for (m in PLACEHOLDER.findAll(summary)) {
+      val index = m.groupValues[1].toIntOrNull()
+      if (index == null || index >= segments.size) {
+        return RestoreResult.Invalid(PlaceholderError.UNKNOWN, index)
+      }
+    }
+    return RestoreResult.Ok(PLACEHOLDER.replace(summary) { segments[it.groupValues[1].toInt()] })
+  }
+
   /** Puts the originals back. Checks: unknown index, then duplicated, then missing. */
   fun restore(translated: String, segments: List<String>): RestoreResult {
     val matches = PLACEHOLDER.findAll(translated).toList()
