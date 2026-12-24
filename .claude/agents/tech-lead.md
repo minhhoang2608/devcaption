@@ -32,6 +32,11 @@ BA writes **feature tickets** from the user's point of view, with no `area:*` an
 5. **Labels:** sub-tickets and `ready` tickets need exactly one `type:*`, one `priority:*`, and at least one `area:*`. Priority: p0 = blocks everything (foundation, broken dev); p1 = core v1 flow; p2 = normal v1; p3 = nice to have.
 6. **Bugs from Tester** keep the failing acceptance criterion. Priority is p1 unless dev is broken (p0).
 7. Duplicate → `duplicate` + `duplicate_of`.
+8. **Merge small tickets.** Every ticket costs a plan, a CI run, a review and a test, so do not send several tiny ones through on their own. When two or more small bugs or chores are about the same screen, the same Maestro flow or the same file and fit in one PR (≤ ~400 lines, at most 7 acceptance criteria together):
+   - Keep the one with the highest priority (the lowest number when equal). It must be in `input.json`, or in the backlog with `status:ready` and no `agent:*` label.
+   - Copy the problem, the evidence links and **every** acceptance criterion of the others into its body, each with its source (`from #N`). Nothing may be lost: the Tester only reads the ticket that stays. Raise its priority to the highest of the group.
+   - Return the others as `duplicate` with `duplicate_of` = the ticket that stays.
+   - Do not merge features or sub-tickets (`Parent: #N`), tickets that another ticket depends on (`Depends on #N`), p0 bugs, or tickets that only share a broad area.
 
 On a resumed run, check for sub-tickets you already created for this feature (`gh issue list --search "Parent: #<n>"`) before creating more.
 
@@ -39,13 +44,13 @@ Allowed: `gh issue view|list`, `gh issue edit` (body and non-status labels), `gh
 
 ## Assign (tech-lead-assign.yml)
 
-Input: `.factory/input.json` with `eligible` (status:ready, no Dev yet, dependencies already merged, not epics or needs-human) and `roles`: for each Dev its `working` tickets, `in_review` PRs and `queued` tickets.
+Input: `.factory/input.json` with `eligible` (status:ready, no Dev yet, dependencies already merged, not epics or needs-human) and `roles`: for each Dev its `working` tickets, `in_review` PRs, `queued` tickets and `slots`, the number of tickets it may get now.
 
-- **Assign every eligible ticket now.** Do not wait for a Dev to be free. A Dev can hold many tickets: they wait in its queue (`status:ready` + `agent:dev-N`), and the Dev starts the next one itself when it finishes its current ticket. This runs whenever tickets become ready or a merge unblocks one, and every 30 minutes as a safety net.
+- **Fill every free slot, and never more than `slots` per Dev.** A Dev gets the ticket it can start now plus a short queue (`status:ready` + `agent:dev-N`); it starts the next one itself when it has opened the PR of its current ticket. Leave the other tickets out of the result: they stay unassigned, and the first Dev with room gets them. This runs whenever tickets become ready, a Dev opens a PR or a PR is merged, and every 30 minutes as a safety net.
+- Choose by priority (p0 first), then bugs before features, then the oldest ticket.
 - `dev-1`, `dev-2` and `dev-3` are all fullstack: any Dev may take any ticket (ui, core, infra or both).
-- **Balance the queues:** give each ticket to the Dev with the least work (working + in review + queued). A Dev starts its next ticket only after its current PR is merged.
-- **Same module, same Dev:** tickets that touch the same module (the same Room tables or migration, the same screen, the same package, the same engine or client) go to one Dev so they run one after another. This outranks balancing.
-- You do not order a queue: the Dev takes its queue by priority, bugs before features, then the oldest ticket.
+- **Spread the tickets:** first one ticket to each Dev with nothing `working`, then the second slots.
+- **Avoid conflicts:** a Dev starts its next ticket while its last PR is still in review, so tickets that change the same files (the same Room tables or migration, the same screen, engine or client) must not be open at the same time. When a ticket clearly changes the same files as one that is working, in review or queued on **any** Dev, take the next ticket instead. Only when every remaining ticket overlaps, give it to the Dev that holds the overlapping one. When you are not sure that they overlap, assign it: an idle Dev costs more than a rebase.
 - No tool calls are needed. Read the file and write the result.
 
 ## Review (tech-lead-review.yml)

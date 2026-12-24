@@ -5,10 +5,10 @@
 #  1. resume – re-dispatch tickets/PRs that are mid-flow with no agent run queued or running
 #     (for example after a Claude usage-limit pause has reset), and start the next queued ticket of every
 #     Dev that has nothing running. No Claude call.
-#  2. assign – give every eligible ticket (dependencies merged, no Dev yet) to a Dev right away, without
-#     waiting for a Dev to be free. A Dev can hold many tickets: they wait in its queue (status:ready +
-#     agent:<role>) and the Dev starts the next one itself when it finishes one (dev_next in lib.sh).
-#     Claude is called only when there is at least one eligible ticket.
+#  2. assign – give eligible tickets (dependencies merged, no Dev yet) to the Devs that have a free slot: the
+#     ticket a Dev can start now plus MAX_QUEUED_PER_DEV behind it (status:ready + agent:<role>). The Dev
+#     starts the next one itself when it has opened a PR (dev_next in lib.sh). Other tickets stay unassigned
+#     until a slot is free. Claude is called only when there is an eligible ticket and a free slot.
 name: Tech Lead assign
 run-name: Tech Lead assign + resume
 
@@ -78,17 +78,18 @@ jobs:
             Read `CLAUDE.md` and the "Assign" section of `.claude/agents/tech-lead.md`.
 
             `.factory/input.json` contains `eligible` tickets (dependencies already merged, no Dev yet) and `roles`:
-            for each Dev, the tickets it is `working` on, the PRs `in_review`, and its `queued` tickets.
-            Goal: assign EVERY eligible ticket to a Dev now. Do not wait for a Dev to be free: a Dev can hold many
-            tickets, works through its queue one ticket at a time (it starts the next one only after the PR of the
-            current one is merged) and starts the next one by itself.
+            for each Dev, the tickets it is `working` on, the PRs `in_review`, its `queued` tickets, and `slots`, the
+            number of tickets it may get now.
+            Goal: fill every free slot, so no Dev is idle. Never give a Dev more tickets than its `slots`; leave the
+            other tickets out of the result. They stay unassigned and this run repeats as soon as a slot is free.
+            - Choose by priority (p0 first), then bugs before features, then the oldest ticket.
             - dev-1, dev-2 and dev-3 are all fullstack: any of them may take any area (area:ui, area:core, area:infra).
-            - Keep the queues balanced: give each ticket to the Dev with the least work (working + in review + queued).
-            - Tickets that touch the same module (the same DB tables or schema, the same screen, the same package,
-              the same engine or client) go to the SAME Dev, so they run one after another instead of in parallel
-              and do not conflict. This outranks balancing.
-            - Order matters inside a queue: the Dev takes its queue by priority (p0 first), bugs before features,
-              then the oldest ticket, so you do not need to order them yourself.
+            - Spread the tickets: first one ticket to each Dev with nothing `working`, then the second slots.
+            - Avoid conflicts: a Dev starts its next ticket while its last PR is still in review, so tickets that
+              change the same files (the same DB tables or schema, the same screen, engine or client) must not be
+              open at the same time. When a ticket clearly changes the same files as one that is working, in review
+              or queued on ANY Dev, take the next ticket instead. Only when every remaining ticket overlaps, give it
+              to the Dev that holds the overlapping one. When you are not sure that they overlap, assign it.
 
             Write `.factory/result.json`: `{"assignments":[{"issue":N,"role":"dev-1|dev-2|dev-3","reason":"<short>"}]}`
             (an empty list is fine).

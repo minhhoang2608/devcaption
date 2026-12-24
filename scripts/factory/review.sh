@@ -136,7 +136,7 @@ merge() {
   # The merge was made with GITHUB_TOKEN, so its push to dev starts no workflow. Hand off explicitly.
   dispatch tester.yml
   dispatch conflict-check.yml
-  # The Dev that held this ticket is free only now that its PR is merged: it starts its next queued ticket.
+  # The Dev has one PR less waiting: if that limit held it back, it starts its next queued ticket now.
   if [[ -n "${ROLE:-}" ]]; then dev_next "$ROLE" || log "could not start the next ticket of $ROLE"; fi
   # The merge may have unblocked dependent tickets: assign them now instead of waiting for the 30-minute sweep.
   kick_assign

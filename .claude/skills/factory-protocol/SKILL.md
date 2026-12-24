@@ -14,7 +14,7 @@ description: How factory agents hand off work – the label state machine, the .
 | Creates or edits ticket text and type/priority/area labels (BA, Triage) | Merge PRs, close issues, open Tester bugs                                          |
 | Writes **`.factory/result.json`**                                       | Count attempts and escalate past limits; dispatch the next workflow                |
 
-GitHub doesn't start workflows for events made with `GITHUB_TOKEN`, so scripts hand off with `gh workflow run` (workflow_dispatch). Assignment is event-driven too: newly ready tickets, a merge or an escalation call `kick_assign`. The Tech Lead assigns every eligible ticket at once, without waiting for a free Dev; a ticket waits in its Dev's queue (`status:ready` + `agent:<role>`) and the Dev starts the next one itself when it finishes one (`dev_next` in `scripts/factory/lib.sh`). The 30-minute cron is only a safety net. Dev pushes and PRs made with the Claude App token start CI by themselves.
+GitHub doesn't start workflows for events made with `GITHUB_TOKEN`, so scripts hand off with `gh workflow run` (workflow_dispatch). Assignment is event-driven too: newly ready tickets, a new PR, a merge or an escalation call `kick_assign`. The Tech Lead fills the free slots of the Devs: the ticket a Dev can start now plus `MAX_QUEUED_PER_DEV` behind it (`status:ready` + `agent:<role>`); other tickets stay unassigned until a slot is free. The Dev starts its next ticket itself when it has opened a PR, while at most `MAX_PRS_WAITING_PER_DEV` of its PRs wait for review (`dev_next` in `scripts/factory/lib.sh`). The 30-minute cron is only a safety net. Dev pushes and PRs made with the Claude App token start CI by themselves.
 
 ## Result file contract
 

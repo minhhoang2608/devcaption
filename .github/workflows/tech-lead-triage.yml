@@ -71,6 +71,9 @@ jobs:
               implement the real class in parallel; both depend only on the interface ticket. Add a wiring ticket only when
               switching the screen from the Fake to the real implementation is more than a one-line DI change.
             - Small single-area tickets (bugs, chores): add `area:*` (and type/priority if missing) and return `ready`.
+            - Merge small tickets: when several small bugs or chores in input.json are about the same screen, flow or
+              file and fit in one PR, keep one ticket and return the others as `duplicate` of it. See "Merge small
+              tickets" in `.claude/agents/tech-lead.md`.
             - Before creating sub-tickets, check for existing ones (`gh issue list --search "Parent: #N"`); a resumed run must not duplicate them.
             - Never add or remove `status:*`, `agent:*` or `needs-human` labels yourself.
 

@@ -58,7 +58,8 @@ done
 # --- Queued tickets: a Dev with nothing running takes its next queued ticket ---
 # Normally a Dev starts its next ticket when it finishes one (dev_next). This catches a lost hand-off, a Dev
 # that was paused by the usage limit, and tickets queued while the Dev was idle. dev_next does nothing for a
-# Dev that has a run queued or running or a ticket in progress (the loop above re-dispatches that one).
+# Dev that has a run queued or running, a ticket in progress (the loop above re-dispatches that one) or too
+# many PRs waiting for review.
 for role in $(enabled_roles); do
   dev_next "$role" || true
 done
