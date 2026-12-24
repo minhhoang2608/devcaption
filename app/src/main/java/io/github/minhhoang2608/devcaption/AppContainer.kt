@@ -452,6 +452,7 @@ class AppContainer(
       settingsRepository,
       rateLimiter,
       usageCounter,
+      modelCatalog,
       clock,
     )
   }

@@ -1,6 +1,9 @@
 package io.github.minhhoang2608.devcaption.domain
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AppSettingsTest {
@@ -47,7 +50,11 @@ class AppSettingsTest {
     val s = AppSettings()
     assertEquals(VisionAiConsent.UNSET, s.visionAiConsent)
     assertEquals("google/gemma-4-31b-it:free", s.visionModel)
-    assertEquals("mistralai/mistral-small-3.1-24b-instruct:free", s.visionBackupModel)
+    assertEquals("nvidia/nemotron-3.5-super-vl:free", s.visionBackupModel)
+    val b = AppSettings.DEFAULT_VISION_BACKUP_MODEL
+    assertTrue(b.endsWith(":free"))
+    assertNotEquals(AppSettings.DEFAULT_VISION_MODEL.substringBefore('/'), b.substringBefore('/'))
+    assertFalse(b in AppSettings.OLD_VISION_BACKUP_MODELS)
   }
 
   @Test

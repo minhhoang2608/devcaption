@@ -53,9 +53,13 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
   /** Stored (main, backup); a missing key is the default, a stored "" backup is null. */
   private fun visionPair(p: Preferences): Pair<String, String?> {
     val main = p[VISION_MODEL]?.takeIf { it.isNotBlank() } ?: AppSettings.DEFAULT_VISION_MODEL
+    val stored = p[VISION_BACKUP]
+    val untouched =
+      (p[VISION_MODEL].isNullOrBlank() || main == AppSettings.DEFAULT_VISION_MODEL) &&
+        stored in AppSettings.OLD_VISION_BACKUP_MODELS
     val backup =
-      if (p[VISION_BACKUP] == null) AppSettings.DEFAULT_VISION_BACKUP_MODEL
-      else p[VISION_BACKUP]?.takeIf { it.isNotBlank() }
+      if (stored == null || untouched) AppSettings.DEFAULT_VISION_BACKUP_MODEL
+      else stored.takeIf { it.isNotBlank() }
     return main to backup?.takeIf { it != main }
   }
 

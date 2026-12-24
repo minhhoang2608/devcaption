@@ -44,7 +44,10 @@ data class AppSettings(
      */
     const val DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
     const val DEFAULT_VISION_MODEL = "google/gemma-4-31b-it:free"
-    const val DEFAULT_VISION_BACKUP_MODEL = "mistralai/mistral-small-3.1-24b-instruct:free"
+    const val DEFAULT_VISION_BACKUP_MODEL = "nvidia/nemotron-3.5-super-vl:free"
+
+    /** Retired default backups (no longer on OpenRouter); only the settings migration reads it. */
+    val OLD_VISION_BACKUP_MODELS = setOf("mistralai/mistral-small-3.1-24b-instruct:free")
     val CAPTION_SIZE_RANGE = 16..32
   }
 }

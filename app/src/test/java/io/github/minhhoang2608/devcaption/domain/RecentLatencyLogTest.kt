@@ -59,6 +59,22 @@ class RecentLatencyLogTest {
   }
 
   @Test
+  fun modelNotFoundLineIsFormatted() {
+    val log = RecentLatencyLog(clock = clock, zone = ZoneOffset.UTC)
+    log.layoutFailed(
+      io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt(
+        "a/b:free",
+        io.github.minhhoang2608.devcaption.domain.image.LayoutFailure.MODEL_NOT_FOUND,
+        404,
+      )
+    )
+    assertEquals(
+      listOf("03:04:05 layout_failed model=a/b:free reason=MODEL_NOT_FOUND http=404"),
+      log.lines(),
+    )
+  }
+
+  @Test
   fun layoutFailureLineHasModelAndStatusOnly() {
     val log = RecentLatencyLog(clock = clock, zone = ZoneOffset.UTC)
     log.layoutFailed(

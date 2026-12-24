@@ -5,6 +5,7 @@ enum class LayoutFailure {
   TIMEOUT,
   NETWORK,
   RATE_LIMITED,
+  MODEL_NOT_FOUND,
   NO_MODEL,
   EMPTY_REPLY,
   INVALID_REPLY,
