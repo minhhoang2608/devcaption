@@ -1,0 +1,55 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# The AI summary appears in the "Đã lưu phiên" sheet and in the transcript of the saved session.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_live"
+- extendedWaitUntil:
+    visible: "Bắt đầu nghe"
+    timeout: 10000
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible:
+      id: "live_saved_sheet"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "live_saved_summary_text"
+      text: ".*kế hoạch rollback.*"
+    timeout: 10000
+- runFlow: subflows/close-saved-sheet.yaml
+# Row 1 is seeded; the new session is row 2.
+- tapOn:
+    id: "tab_history"
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible:
+      id: "session_item_2"
+    timeout: 10000
+- tapOn:
+    id: "session_item_2"
+- extendedWaitUntil:
+    visible:
+      id: "screen_transcript"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "transcript_summary_text"
+      text: ".*kế hoạch rollback.*"
+    timeout: 10000

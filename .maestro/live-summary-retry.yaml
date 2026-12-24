@@ -1,0 +1,55 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# The first summary fails (no network); "Thử lại" in the transcript makes it succeed.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+    arguments:
+      e2e_prefill_keys: "true"
+      e2e_summary_scenario: "fail_once"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_live"
+- extendedWaitUntil:
+    visible: "Bắt đầu nghe"
+    timeout: 10000
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible:
+      id: "live_saved_sheet"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "live_saved_summary_failed"
+      text: "Không có mạng. Hãy kết nối rồi thử lại."
+    timeout: 10000
+- tapOn:
+    id: "live_saved_open"
+- extendedWaitUntil:
+    visible:
+      id: "screen_transcript"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "transcript_summary_failed"
+      text: "Không có mạng. Hãy kết nối rồi thử lại."
+    timeout: 10000
+- tapOn:
+    id: "transcript_summary_retry"
+- extendedWaitUntil:
+    visible:
+      id: "transcript_summary_text"
+      text: ".*kế hoạch rollback.*"
+    timeout: 10000
+- assertNotVisible:
+    id: "transcript_summary_failed"

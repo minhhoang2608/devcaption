@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
+import io.github.minhhoang2608.devcaption.data.fake.E2eSummaryScenario
 import io.github.minhhoang2608.devcaption.ui.nav.DevCaptionAppShell
 import io.github.minhhoang2608.devcaption.ui.processtext.ProcessTextActivity
 import io.github.minhhoang2608.devcaption.ui.theme.SavedModeTheme
@@ -62,6 +63,8 @@ class MainActivity : ComponentActivity() {
         E2eSpeechScenario.fromArg(intent.getStringExtra(E2E_SPEECH_SCENARIO))
       container.e2eImageScenario =
         E2eImageScenario.fromArg(intent.getStringExtra(E2E_IMAGE_SCENARIO))
+      container.e2eSummaryScenario =
+        E2eSummaryScenario.fromArg(intent.getStringExtra(E2E_SUMMARY_SCENARIO))
     }
     if (container.isE2E && intent.getStringExtra(E2E_PREFILL_KEYS) == "true") {
       runBlocking { container.prefillE2eKeys() }
@@ -117,5 +120,6 @@ class MainActivity : ComponentActivity() {
     const val E2E_EMPTY_SESSIONS = "e2e_empty_sessions"
     const val E2E_SPEECH_SCENARIO = "e2e_speech_scenario"
     const val E2E_IMAGE_SCENARIO = "e2e_image_scenario"
+    const val E2E_SUMMARY_SCENARIO = "e2e_summary_scenario"
   }
 }

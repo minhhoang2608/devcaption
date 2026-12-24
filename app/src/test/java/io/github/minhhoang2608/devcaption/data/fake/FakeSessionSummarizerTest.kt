@@ -34,4 +34,28 @@ class FakeSessionSummarizerTest {
       fake.summarize(session),
     )
   }
+
+  @Test
+  fun failOnceFailsTheFirstCallThenSucceeds() = runTest {
+    val fake = FakeSessionSummarizer { E2eSummaryScenario.FAIL_ONCE }
+    assertEquals(SummarizeResult.Failure(SummaryFailure.NO_NETWORK), fake.summarize(session))
+    val ok = SummarizeResult.Success(FakeSessionSummarizer.FIXTURE_TEXT)
+    assertEquals(ok, fake.summarize(session))
+    assertEquals(ok, fake.summarize(session))
+  }
+
+  @Test
+  fun aSetFailureOverridesTheScenario() = runTest {
+    val fake = FakeSessionSummarizer { E2eSummaryScenario.NORMAL }
+    fake.failure = SummaryFailure.NO_KEY
+    assertEquals(SummarizeResult.Failure(SummaryFailure.NO_KEY), fake.summarize(session))
+  }
+
+  @Test
+  fun theScenarioIsReadAtCallTime() = runTest {
+    var scenario = E2eSummaryScenario.NORMAL
+    val fake = FakeSessionSummarizer { scenario }
+    scenario = E2eSummaryScenario.FAIL_ONCE
+    assertEquals(SummarizeResult.Failure(SummaryFailure.NO_NETWORK), fake.summarize(session))
+  }
 }
