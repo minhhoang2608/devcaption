@@ -32,10 +32,13 @@ appId: io.github.minhhoang2608.devcaption
 - tapOn:
     id: "speaker_save"
 - extendedWaitUntil:
-    visible: "Câu của tôi đã ẩn"
+    visible:
+      id: "caption_hidden_own"
     timeout: 20000
+- assertVisible: "Câu của tôi đã ẩn"
 # Tapping the placeholder opens the dialog with the switch on; turning it off shows the lines.
-- tapOn: "Câu của tôi đã ẩn"
+- tapOn:
+    id: "caption_hidden_own"
 - assertVisible: "Đổi tên Sarah"
 - assertVisible:
     id: "speaker_me_switch"
@@ -44,6 +47,8 @@ appId: io.github.minhhoang2608.devcaption
     id: "speaker_me_switch"
 - tapOn:
     id: "speaker_save"
+- assertNotVisible:
+    id: "caption_hidden_own"
 - assertNotVisible: "Câu của tôi đã ẩn"
 - assertVisible: "Sarah"
 - tapOn:

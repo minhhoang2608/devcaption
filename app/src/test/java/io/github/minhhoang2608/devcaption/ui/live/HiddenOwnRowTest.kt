@@ -74,6 +74,14 @@ class HiddenOwnRowTest {
   }
 
   @Test
+  fun placeholder_mergedNode_exposesVisibleText() {
+    items = listOf(card(1), hidden)
+    show()
+    rule.onNodeWithText("Câu của tôi đã ẩn").assertIsDisplayed().performClick()
+    assertEquals(hidden, clicked)
+  }
+
+  @Test
   fun placeholderTextStartsAtTheCaptionTextColumn() {
     items = listOf(card(1), hidden)
     show()
