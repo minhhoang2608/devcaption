@@ -282,12 +282,21 @@ class RealLiveSessionController(
                 .onEach { _level.value = if (isOpen()) rms(it) else 0f }
                 .filter { isOpen() }
             )
+          // The limiter is shared with text translation, which uses wall-clock instants: map the
+          // queue's monotonic time onto the wall clock so both agree on when slots free up.
+          val wallStartMs = clock.instant().toEpochMilli()
+          val monoStartMs = nowMs()
           val live =
             LiveSession(
               events,
               liveTranslator,
-              // One request per card, so each card is translated as soon as it is shown.
-              CaptionQueue(rateLimiter, maxSentences = 1),
+              // One request per card while slots are plentiful; below the reserve cards group.
+              CaptionQueue(
+                rateLimiter,
+                maxSentences = 3,
+                instantWhileAbove = LIVE_SLOT_RESERVE,
+                instantOf = { ms -> Instant.ofEpochMilli(wallStartMs + (ms - monoStartMs)) },
+              ),
               scope,
               speakers,
               firstId = firstId,
@@ -459,5 +468,8 @@ class RealLiveSessionController(
     const val KEEP_ALIVE_INTERVAL_MS = 5_000L
     const val FLUSH_SECONDS = 60
     const val CAP_POLL_SECONDS = 5
+
+    /** Slots of the minute kept for new cards; below it cards group and retries wait. */
+    const val LIVE_SLOT_RESERVE = 4
   }
 }

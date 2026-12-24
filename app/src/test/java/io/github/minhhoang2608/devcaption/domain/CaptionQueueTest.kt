@@ -107,3 +107,40 @@ class CaptionQueueTest {
 
   private fun assertNull(v: Any?) = org.junit.jupiter.api.Assertions.assertNull(v)
 }
+
+class CaptionQueueBudgetTest {
+  private val limiter = SlidingWindowRateLimiter()
+
+  @org.junit.jupiter.api.Test
+  fun instant_while_plenty_then_groups_below_the_reserve() {
+    val q = CaptionQueue(limiter, instantWhileAbove = 4)
+    // 18 slots: finals flush at once until 4 are left.
+    var instant = 0
+    for (i in 0 until 14) {
+      instant += q.onEvent(CaptionQueueEvent.Final(i.toLong(), 0, "s$i")).size
+    }
+    org.junit.jupiter.api.Assertions.assertEquals(14, instant)
+    org.junit.jupiter.api.Assertions.assertTrue(q.isLow(14))
+    org.junit.jupiter.api.Assertions.assertTrue(
+      q.onEvent(CaptionQueueEvent.Final(14, 0, "a")).isEmpty()
+    )
+    org.junit.jupiter.api.Assertions.assertTrue(
+      q.onEvent(CaptionQueueEvent.Final(15, 0, "b")).isEmpty()
+    )
+    val out = q.advanceTo(3_014)
+    org.junit.jupiter.api.Assertions.assertEquals(listOf("a", "b"), out.single().sentences)
+  }
+
+  @org.junit.jupiter.api.Test
+  fun instantOf_is_used_for_the_limiter() {
+    val q = CaptionQueue(limiter, instantOf = { java.time.Instant.ofEpochMilli(it + 1_000_000) })
+    q.onEvent(CaptionQueueEvent.Final(0, 0, "x"))
+    q.onEvent(CaptionQueueEvent.Stop(0))
+    org.junit.jupiter.api.Assertions.assertEquals(
+      17,
+      limiter.remaining(java.time.Instant.ofEpochMilli(1_000_000)),
+    )
+    org.junit.jupiter.api.Assertions.assertEquals(17, q.remaining(0))
+    org.junit.jupiter.api.Assertions.assertEquals(60_000L, q.nextRefillAtMs(0))
+  }
+}

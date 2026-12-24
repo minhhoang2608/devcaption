@@ -58,6 +58,13 @@ class CaptionQueue(
   private val rateLimiter: RateLimiter,
   private val windowMs: Long = 3_000,
   private val maxSentences: Int = 3,
+  /** Maps the queue's monotonic time to the time base the [rateLimiter] is used with. */
+  private val instantOf: (Long) -> Instant = Instant::ofEpochMilli,
+  /**
+   * When set, a final goes out at once (one card, one call) while more than this many slots are
+   * left; at or below it, finals group like a normal batch so the last slots stretch further.
+   */
+  private val instantWhileAbove: Int? = null,
 ) {
   private val sentences = mutableListOf<String>()
   private var speaker = 0
@@ -77,7 +84,7 @@ class CaptionQueue(
           openedAtMs = event.atMs
         }
         sentences += event.text
-        if (sentences.size >= maxSentences) {
+        if (sentences.size >= maxSentences || (instantWhileAbove != null && !isLow(event.atMs))) {
           flush(CaptionFlushReason.Size, event.atMs)?.let(out::add)
         }
       }
@@ -101,11 +108,29 @@ class CaptionQueue(
   /** When the open batch expires, or null when nothing is waiting. */
   fun nextDeadlineMs(): Long? = if (closed || sentences.isEmpty()) null else openedAtMs + windowMs
 
+  /** True when grouping is on and no more than the reserve of slots is left at [nowMs]. */
+  fun isLow(nowMs: Long): Boolean {
+    val reserve = instantWhileAbove ?: return false
+    return remaining(nowMs) <= reserve
+  }
+
+  /** Slots left at [nowMs]. */
+  fun remaining(nowMs: Long): Int = rateLimiter.remaining(instantOf(nowMs))
+
+  /** Slots a caller must leave for new sends (0 when grouping is off). */
+  val reserve: Int
+    get() = instantWhileAbove ?: 0
+
+  /** When the oldest slot frees up, in queue time, or null when the whole capacity is free. */
+  fun nextRefillAtMs(nowMs: Long): Long? {
+    val now = instantOf(nowMs).toEpochMilli()
+    return rateLimiter.nextRefillAt(instantOf(nowMs))?.let { nowMs + (it.toEpochMilli() - now) }
+  }
+
   private fun flush(reason: CaptionFlushReason, atMs: Long): CaptionBatch? {
     if (sentences.isEmpty()) return null
     val engine =
-      if (rateLimiter.tryAcquire(Instant.ofEpochMilli(atMs))) CaptionEngine.Llm
-      else CaptionEngine.Offline
+      if (rateLimiter.tryAcquire(instantOf(atMs))) CaptionEngine.Llm else CaptionEngine.Offline
     val batch = CaptionBatch(atMs, reason, speaker, sentences.toList(), engine)
     sentences.clear()
     return batch
