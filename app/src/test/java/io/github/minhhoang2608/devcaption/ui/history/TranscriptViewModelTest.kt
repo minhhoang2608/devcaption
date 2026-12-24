@@ -119,6 +119,16 @@ class TranscriptViewModelTest {
     }
 
   @Test
+  fun exportIncludesReadySummary() =
+    runTest(dispatcher) {
+      repo.saveSummary(1, "Tóm lại: `kubectl get pods`")
+      vm.export(ExportFormat.Md)
+      val r = vm.exportRequests.first()
+      assertTrue(r.content.contains("## Tóm tắt"))
+      assertTrue(r.content.contains("Tóm lại: `kubectl get pods`"))
+    }
+
+  @Test
   fun exportUsesCustomNames() =
     runTest(dispatcher) {
       repo.saveSpeaker(1, 0, SpeakerInfo(name = "Sarah"))

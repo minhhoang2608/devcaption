@@ -114,4 +114,57 @@ class TranscriptExporterTest {
     assertEquals("25:00", TranscriptExporter.duration(1500))
     assertEquals("1:02:05", TranscriptExporter.duration(3725))
   }
+
+  private val summaryText =
+    "Deploy xong.\n```bash\nkubectl get pods -n prod\n```\nLỗi `ORDER_ID` null."
+
+  private fun ready(text: String = summaryText) =
+    SessionSummaryState(text, SummaryStatus.READY, null, 1L)
+
+  @Test
+  fun markdownReadySummaryBeforeFirstCaptionWithFenceIntact() {
+    val md = TranscriptExporter.toMarkdown(detail, name, fmt, ready())
+    val h = md.indexOf("## Tóm tắt")
+    val t = md.indexOf(summaryText)
+    val c = md.indexOf("**[00:00]")
+    assertTrue(h in 0 until t)
+    assertTrue(t < c)
+  }
+
+  @Test
+  fun textReadySummaryBeforeFirstCaptionWithFenceIntact() {
+    val txt = TranscriptExporter.toText(detail, name, fmt, ready())
+    val h = txt.indexOf("Tóm tắt\n")
+    val t = txt.indexOf(summaryText)
+    val c = txt.indexOf("[00:00]")
+    assertTrue(h in 0 until t)
+    assertTrue(t < c)
+  }
+
+  @Test
+  fun nonReadySummaryExportsExactlyAsBefore() {
+    val states =
+      listOf(
+        SessionSummaryState.NONE,
+        SessionSummaryState("old", SummaryStatus.PENDING, null, 1L),
+        SessionSummaryState("old", SummaryStatus.FAILED, SummaryFailure.values().first(), 1L),
+      )
+    for (st in states) {
+      assertEquals(
+        TranscriptExporter.toText(detail, name, fmt),
+        TranscriptExporter.toText(detail, name, fmt, st),
+      )
+      assertEquals(
+        TranscriptExporter.toMarkdown(detail, name, fmt),
+        TranscriptExporter.toMarkdown(detail, name, fmt, st),
+      )
+    }
+  }
+
+  @Test
+  fun readySummaryOnEmptySessionStillWritten() {
+    val d = with()
+    assertTrue(TranscriptExporter.toMarkdown(d, name, fmt, ready()).contains(summaryText))
+    assertTrue(TranscriptExporter.toText(d, name, fmt, ready()).contains(summaryText))
+  }
 }
