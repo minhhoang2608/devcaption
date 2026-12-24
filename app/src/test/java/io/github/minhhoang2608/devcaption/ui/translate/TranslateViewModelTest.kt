@@ -420,6 +420,52 @@ class TranslateViewModelTest {
     }
 
   @Test
+  fun favorite_afterRowDeleted_starStaysUnsaved() =
+    runTest(dispatcher) {
+      val history = FakeHistoryRepository()
+      favoriteVm(history)
+      translate("The deployment failed on staging.")
+      history.delete(vm.state.value.historyId!!)
+      dispatcher.scheduler.advanceUntilIdle()
+      vm.onToggleFavorite()
+      dispatcher.scheduler.advanceUntilIdle()
+      assertFalse(vm.state.value.favorite)
+      assertEquals(null, vm.state.value.historyId)
+      assertTrue(history.observe("", true).first().isEmpty())
+    }
+
+  @Test
+  fun favorite_filledStarClearsWhenRowDeleted_andReturnsOnUndo() =
+    runTest(dispatcher) {
+      val history = FakeHistoryRepository()
+      favoriteVm(history)
+      translate("The deployment failed on staging.")
+      val id = vm.state.value.historyId!!
+      vm.onToggleFavorite()
+      dispatcher.scheduler.advanceUntilIdle()
+      assertTrue(vm.state.value.favorite)
+      val item = history.observe("", false).first().single()
+      history.delete(id)
+      dispatcher.scheduler.advanceUntilIdle()
+      assertFalse(vm.state.value.favorite)
+      history.restore(item)
+      dispatcher.scheduler.advanceUntilIdle()
+      assertTrue(vm.state.value.favorite)
+      assertEquals(id, vm.state.value.historyId)
+    }
+
+  @Test
+  fun favorite_followsChangesMadeInHistory() =
+    runTest(dispatcher) {
+      val history = FakeHistoryRepository()
+      favoriteVm(history)
+      translate("The deployment failed on staging.")
+      history.setFavorite(vm.state.value.historyId!!, true)
+      dispatcher.scheduler.advanceUntilIdle()
+      assertTrue(vm.state.value.favorite)
+    }
+
+  @Test
   fun favorite_resetByNewTranslationAndSwap() =
     runTest(dispatcher) {
       val history = FakeHistoryRepository()

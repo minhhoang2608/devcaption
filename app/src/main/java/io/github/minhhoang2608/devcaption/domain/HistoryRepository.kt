@@ -17,8 +17,11 @@ interface HistoryRepository {
    */
   fun observe(query: String, favoritesOnly: Boolean): Flow<List<HistoryItem>>
 
-  /** Does nothing for an unknown [id]. */
-  suspend fun setFavorite(id: Long, favorite: Boolean)
+  /**
+   * Returns true when a row with [id] exists and was updated, false for an unknown or deleted [id]
+   * (nothing changes then).
+   */
+  suspend fun setFavorite(id: Long, favorite: Boolean): Boolean
 
   /**
    * Puts back a deleted [item] (undo): keeps its id, createdAt, favorite and every other field. An

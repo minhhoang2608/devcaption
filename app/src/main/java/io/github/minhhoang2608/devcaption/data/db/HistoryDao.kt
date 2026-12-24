@@ -14,7 +14,7 @@ interface HistoryDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertWithId(entity: HistoryEntity)
 
   @Query("UPDATE history SET favorite = :favorite WHERE id = :id")
-  suspend fun setFavorite(id: Long, favorite: Boolean)
+  suspend fun setFavorite(id: Long, favorite: Boolean): Int
 
   @Query("DELETE FROM history WHERE id = :id") suspend fun delete(id: Long)
 

@@ -59,10 +59,16 @@ class TranslateViewModel(
     }
     history?.let { repo ->
       viewModelScope.launch {
-        repo
-          .observe("", favoritesOnly = false)
-          .map { recentRows(it) }
-          .collect { items -> _state.update { it.copy(recent = items) } }
+        repo.observe("", favoritesOnly = false).collect { rows ->
+          val items = recentRows(rows)
+          _state.update { s ->
+            val id = s.historyId
+            // Keep the star in step with the saved row; a missing row can only clear it.
+            val fav =
+              if (id == null) s.favorite else rows.firstOrNull { it.id == id }?.favorite == true
+            s.copy(recent = items, favorite = fav)
+          }
+        }
       }
     }
     viewModelScope.launch {
@@ -88,6 +94,7 @@ class TranslateViewModel(
   }
 
   private var translateJob: Job? = null
+  private var favoriteJob: Job? = null
 
   /** Replaces the screen content with text coming from outside (share, selection, floating). */
   fun onIncomingText(text: String, autoTranslate: Boolean, presetResult: TranslateResult? = null) {
@@ -237,9 +244,19 @@ class TranslateViewModel(
     val current = _state.value
     val id = current.historyId ?: return
     val repo = history ?: return
+    if (favoriteJob?.isActive == true) return
     val favorite = !current.favorite
-    _state.update { if (it.historyId == id) it.copy(favorite = favorite) else it }
-    viewModelScope.launch { repo.setFavorite(id, favorite) }
+    favoriteJob =
+      viewModelScope.launch {
+        val updated = repo.setFavorite(id, favorite)
+        _state.update {
+          when {
+            it.historyId != id -> it
+            updated -> it.copy(favorite = favorite)
+            else -> it.copy(favorite = false, historyId = null)
+          }
+        }
+      }
   }
 
   /** Same as [onToggleFavorite]; the name used by the redesigned screen. */

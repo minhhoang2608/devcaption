@@ -69,7 +69,7 @@ class HistoryRecordingTranslateEngineTest {
     override fun observe(query: String, favoritesOnly: Boolean) =
       kotlinx.coroutines.flow.flowOf(emptyList<HistoryItem>())
 
-    override suspend fun setFavorite(id: Long, favorite: Boolean) = Unit
+    override suspend fun setFavorite(id: Long, favorite: Boolean) = false
 
     override suspend fun restore(item: HistoryItem) = Unit
 
