@@ -32,6 +32,7 @@ import io.github.minhhoang2608.devcaption.domain.highlightRanges
 import io.github.minhhoang2608.devcaption.ui.components.EmptyState
 import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.live.sessionTime
+import io.github.minhhoang2608.devcaption.ui.nav.plusShellBottom
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import java.time.ZoneId
 
@@ -69,7 +70,8 @@ fun SessionList(
     )
     LazyColumn(
       Modifier.fillMaxSize().testTag("sessions_list"),
-      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+      contentPadding =
+        PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp).plusShellBottom(),
     ) {
       itemsIndexed(state.sessions, key = { _, session -> session.id }) { index, session ->
         SessionRow(

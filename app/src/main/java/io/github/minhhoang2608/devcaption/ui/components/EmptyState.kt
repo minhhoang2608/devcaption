@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
 
@@ -41,7 +42,8 @@ internal fun EmptyState(
     modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(horizontal = 24.dp, vertical = 40.dp),
+      .padding(horizontal = 24.dp, vertical = 40.dp)
+      .padding(bottom = LocalShellBottomInset.current),
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {

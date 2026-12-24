@@ -82,6 +82,27 @@ class ShellPaddingsTest {
     assertEquals(16f, (window.bottom - content.bottom).value, 0.5f)
   }
 
+  /** On a tab the page reaches the window bottom; the bar height is given as an inset. */
+  @Test
+  fun page_onATab_extendsToTheBottom_andProvidesTheInset() {
+    val paddings = ShellPaddings()
+    paddings.update(shellChrome(tab), tabBars, LayoutDirection.Ltr)
+    var inset = 0.dp
+    rule.setContent {
+      Box(Modifier.fillMaxSize().testTag("window")) {
+        ShellPage(tab, paddings) {
+          inset = LocalShellBottomInset.current
+          Box(Modifier.fillMaxSize().testTag("content"))
+        }
+      }
+    }
+    val window = rule.onNodeWithTag("window").getUnclippedBoundsInRoot()
+    val content = rule.onNodeWithTag("content").getUnclippedBoundsInRoot()
+    assertEquals(window.bottom.value, content.bottom.value, 0.5f)
+    assertEquals(64f, content.top.value, 0.5f)
+    assertEquals(80f, inset.value, 0.01f)
+  }
+
   /** Draws a solid red area, [dx]/[dy] px away from a 100 x 100 page, through the page's clip. */
   private fun drawnThroughClip(dx: Float, dy: Float): androidx.compose.ui.graphics.PixelMap {
     val bitmap = ImageBitmap(300, 300)

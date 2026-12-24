@@ -1,0 +1,20 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- runFlow: subflows/reset-state.yaml
+- launchApp
+- tapOn:
+    id: "tab_glossary"
+- assertVisible:
+    id: "screen_glossary"
+# The last term (sorted by term) is reachable above the tab bar and "Thêm", and can be tapped.
+- scrollUntilVisible:
+    element:
+      id: "glossary_row_6"
+- assertVisible:
+    id: "glossary_row_6"
+- tapOn:
+    id: "glossary_row_6"
+- extendedWaitUntil:
+    visible:
+      id: "editor_term"
+    timeout: 10000

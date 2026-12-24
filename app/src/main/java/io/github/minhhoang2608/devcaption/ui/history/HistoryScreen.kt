@@ -57,6 +57,7 @@ import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.components.Segment
 import io.github.minhhoang2608.devcaption.ui.components.SegmentedSelector
 import io.github.minhhoang2608.devcaption.ui.components.UndoBar
+import io.github.minhhoang2608.devcaption.ui.nav.plusShellBottom
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
 import io.github.minhhoang2608.devcaption.ui.theme.MotionTokens
@@ -253,7 +254,7 @@ private fun TranslationList(
     }
     LazyColumn(
       Modifier.fillMaxSize().testTag("history_list"),
-      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp).plusShellBottom(),
     ) {
       // Search results and favourites are one card without day headers, as in the mockups.
       val flat = state.query.isNotBlank() || state.favoritesOnly
