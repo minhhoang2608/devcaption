@@ -67,6 +67,7 @@ class KeyboardAwareSheetComposeTest {
     advance(2_000)
     assertEquals(0, dismissed)
     assertEquals(false, sheet!!.dismissing)
+    assertEquals(SheetValue.Expanded, sheet!!.sheetState.currentValue)
   }
 
   @Test

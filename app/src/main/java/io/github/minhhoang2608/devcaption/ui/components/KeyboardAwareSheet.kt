@@ -39,6 +39,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** The window bottom (px) of the element that must stay above the keyboard, e.g. "Lưu". */
 @Stable
@@ -178,19 +179,24 @@ fun rememberKeyboardAwareSheet(onDismiss: () -> Unit): KeyboardAwareSheet {
   val latest by rememberUpdatedState(onDismiss)
   sheet.onDismiss = { latest() }
   LaunchedEffect(sheet) {
-    snapshotFlow { Triple(sheetState.currentValue, sheetState.targetValue, sheet.dismissing) }
-      .collectLatest { (current, target, dismissing) ->
-        if (current == SheetValue.Expanded && target == SheetValue.Expanded) return@collectLatest
-        if (dismissing) return@collectLatest
-        // collectLatest cancels this block when the state changes. While the state stays stuck it
-        // is retried: an expand() cut short by an anchor update leaves the state where it was.
+    // Only the "stuck" boolean is collected: expand() itself moves `targetValue`, and a flow of
+    // the raw state would cancel the very expand() it started.
+    snapshotFlow {
+        stuckSheetAction(
+          sheetState.currentValue,
+          sheetState.targetValue,
+          sheet.dismissing,
+          STUCK_GRACE_MS,
+        ) == SheetFix.Expand
+      }
+      .distinctUntilChanged()
+      .collectLatest { stuck ->
+        if (!stuck) return@collectLatest
+        // While the state stays stuck it is retried: an expand() cut short by an anchor update
+        // leaves the state where it was.
         while (true) {
           delay(STUCK_GRACE_MS)
-          if (
-            stuckSheetAction(current, target, sheet.dismissing, STUCK_GRACE_MS) != SheetFix.Expand
-          ) {
-            break
-          }
+          if (sheet.dismissing) break
           try {
             sheetState.expand()
           } catch (e: CancellationException) {
