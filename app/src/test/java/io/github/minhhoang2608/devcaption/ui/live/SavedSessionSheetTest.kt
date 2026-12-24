@@ -235,16 +235,31 @@ class SavedSessionSheetTest {
 
   @Test
   fun doneKey_hidesTheKeyboardOfTheSheetWindow() {
-    showScreen()
-    val imm =
-      androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        .getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
-        as android.view.inputmethod.InputMethodManager
+    val hiddenFor = mutableListOf<android.view.View>()
+    rule.setContent {
+      CompositionLocalProvider(LocalOwnWindowKeyboardHider provides { hiddenFor += it }) {
+        DevCaptionTheme(darkTheme = false) {
+          LiveScreen(
+            state,
+            onStartStop = {},
+            onOpenSettings = {},
+            onOpenSystemSettings = {},
+            onContinue = {},
+            onRenameSession = { id, title -> renames += id to title },
+            onSavedSessionClosed = {},
+            onOpenSession = {},
+          )
+        }
+      }
+    }
+    rule.waitForIdle()
     rule.onNodeWithTag("live_saved_name").performTextInput("Demo sheet")
     rule.onNodeWithTag("live_saved_name").performImeAction()
     rule.waitForIdle()
     assertEquals(listOf(7L to "Demo sheet"), renames)
-    assertFalse(org.robolectric.Shadows.shadowOf(imm).isSoftInputVisible)
+    assertEquals(1, hiddenFor.size)
+    // The view handed over is the sheet's own dialog content, not the activity's.
+    assertTrue(hiddenFor.single().parent is androidx.compose.ui.window.DialogWindowProvider)
   }
 
   @Test

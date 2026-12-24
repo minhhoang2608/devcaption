@@ -1,5 +1,6 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
+import android.view.View
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -162,6 +164,10 @@ internal fun SavedSessionContent(
 /**
  * The current name is the hint, as in the mockup: typing gives a new name, an empty field keeps it.
  */
+/** Seam for tests: hides the keyboard through the window that owns the given view. */
+internal val LocalOwnWindowKeyboardHider =
+  staticCompositionLocalOf<(View) -> Unit> { ::hideKeyboardInOwnWindow }
+
 @Composable
 private fun NameField(
   value: String,
@@ -177,6 +183,7 @@ private fun NameField(
   val textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp)
   val focus = LocalFocusManager.current
   val view = LocalView.current
+  val hideOwnWindowKeyboard = LocalOwnWindowKeyboardHider.current
   BasicTextField(
     value = value,
     onValueChange = onValueChange,
@@ -189,7 +196,7 @@ private fun NameField(
         onDone = {
           onDone()
           keyboard?.hide()
-          hideKeyboardInOwnWindow(view)
+          hideOwnWindowKeyboard(view)
           focus.clearFocus()
         }
       ),
