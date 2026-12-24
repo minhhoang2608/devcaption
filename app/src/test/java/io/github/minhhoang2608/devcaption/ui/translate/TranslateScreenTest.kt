@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -19,7 +21,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -32,6 +36,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -79,27 +84,31 @@ class TranslateScreenTest {
     onShare: () -> Unit = {},
     onOpenRecent: (Long) -> Unit = {},
     onCopy: () -> Unit = {},
+    onTranslate: () -> Unit = {},
+    keyboard: SoftwareKeyboardController? = null,
   ) =
     rule.setContent {
-      DevCaptionTheme(darkTheme = dark) {
-        TranslateScreen(
-          state,
-          snackbar,
-          {},
-          {},
-          onSwap,
-          onCopy,
-          onErrorDismiss,
-          onOpenSettings,
-          onKeep,
-          onFavorite,
-          onTakePhoto = onTakePhoto,
-          onPickImage = onPickImage,
-          onClear = onClear,
-          onPaste = onPaste,
-          onShare = onShare,
-          onOpenRecent = onOpenRecent,
-        )
+      CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+        DevCaptionTheme(darkTheme = dark) {
+          TranslateScreen(
+            state,
+            snackbar,
+            {},
+            onTranslate,
+            onSwap,
+            onCopy,
+            onErrorDismiss,
+            onOpenSettings,
+            onKeep,
+            onFavorite,
+            onTakePhoto = onTakePhoto,
+            onPickImage = onPickImage,
+            onClear = onClear,
+            onPaste = onPaste,
+            onShare = onShare,
+            onOpenRecent = onOpenRecent,
+          )
+        }
       }
     }
 
@@ -165,6 +174,39 @@ class TranslateScreenTest {
   fun translateDisabledWhenInputEmpty() {
     show(TranslateUiState())
     rule.onNodeWithTag("translate_button").assertIsNotEnabled()
+  }
+
+  @Test
+  fun translateButton_hidesKeyboardAndClearsFocus() {
+    var hides = 0
+    var translations = 0
+    val keyboard =
+      object : SoftwareKeyboardController {
+        override fun hide() {
+          hides++
+        }
+
+        override fun show() = Unit
+      }
+    show(
+      TranslateUiState(input = "Run npm ci before the build"),
+      onTranslate = { translations++ },
+      keyboard = keyboard,
+    )
+    rule.onNodeWithTag("translate_input").performSemanticsAction(SemanticsActions.RequestFocus)
+    rule.onNodeWithTag("translate_input").assertIsFocused()
+    rule.onNodeWithTag("translate_button").performClick()
+    rule.onNodeWithTag("translate_input").assertIsNotFocused()
+    assertEquals(1, hides)
+    assertEquals(1, translations)
+  }
+
+  @Test
+  fun translateButton_disabledDoesNotTranslate() {
+    var translations = 0
+    show(TranslateUiState(), onTranslate = { translations++ })
+    rule.onNodeWithTag("translate_button").performClick()
+    assertEquals(0, translations)
   }
 
   @Test

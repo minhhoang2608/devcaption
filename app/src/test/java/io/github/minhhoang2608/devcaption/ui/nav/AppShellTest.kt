@@ -927,6 +927,8 @@ class AppShellTest {
     rule.waitForTag("translate_keep_terms")
     val start = topOf("translate_input")
     rule.onNodeWithTag("translate_keep_terms").performScrollTo()
+    // Dịch clears the input focus, so focus the control at the end like a keyboard user would.
+    rule.onNodeWithTag("translate_keep_terms").performSemanticsAction(SemanticsActions.RequestFocus)
     rule.waitForIdle()
     val before = topOf("translate_input")
     assertTrue("Dịch did not scroll", before < start)
