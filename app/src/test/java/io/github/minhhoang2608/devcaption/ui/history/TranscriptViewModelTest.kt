@@ -1,20 +1,28 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
+import io.github.minhhoang2608.devcaption.data.fake.FakeSessionSummarizer
 import io.github.minhhoang2608.devcaption.data.fake.FakeSummaryRetry
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
+import io.github.minhhoang2608.devcaption.domain.SessionSummarizer
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryCoordinator
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
+import io.github.minhhoang2608.devcaption.domain.SummarizeResult
+import io.github.minhhoang2608.devcaption.domain.SummaryFailure
 import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.domain.TranscriptExporter
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -175,5 +183,111 @@ class TranscriptViewModelTest {
       assertTrue(retry.calls.isEmpty())
       vm.retrySummary()
       assertEquals(listOf(1L), retry.calls)
+    }
+
+  private fun newVm(r: FakeSummaryRetry) =
+    TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt, r)
+
+  @Test
+  fun stalePending_withCaptions_retriesOnceOnOpen() =
+    runTest(dispatcher) {
+      repo.setSummaryPending(1)
+      val r = FakeSummaryRetry()
+      newVm(r)
+      assertEquals(listOf(1L), r.calls)
+    }
+
+  @Test
+  fun none_makesNoCallOnOpen() =
+    runTest(dispatcher) {
+      val r = FakeSummaryRetry()
+      newVm(r)
+      advanceUntilIdle()
+      assertTrue(r.calls.isEmpty())
+    }
+
+  @Test
+  fun ready_makesNoCallOnOpen() =
+    runTest(dispatcher) {
+      repo.saveSummary(1, "Tóm tắt")
+      val r = FakeSummaryRetry()
+      newVm(r)
+      advanceUntilIdle()
+      assertTrue(r.calls.isEmpty())
+    }
+
+  @Test
+  fun failed_makesNoCallOnOpen() =
+    runTest(dispatcher) {
+      repo.saveSummaryFailure(1, SummaryFailure.NO_NETWORK)
+      val r = FakeSummaryRetry()
+      newVm(r)
+      advanceUntilIdle()
+      assertTrue(r.calls.isEmpty())
+    }
+
+  @Test
+  fun pendingWithoutCaptions_makesNoCallOnOpen() =
+    runTest(dispatcher) {
+      val empty = FakeSessionRepository.empty()
+      val id = empty.startSession(0)
+      empty.finishSession(id, 10)
+      empty.setSummaryPending(id)
+      val r = FakeSummaryRetry()
+      TranscriptViewModel(id, empty, SpeakerLabels("Người %d"), "Tôi", fmt, r)
+      advanceUntilIdle()
+      assertTrue(r.calls.isEmpty())
+    }
+
+  @Test
+  fun stalePending_withRealCoordinator_endsReadyWithoutATap() =
+    runTest(dispatcher) {
+      repo.setSummaryPending(1)
+      val summarizer = FakeSessionSummarizer()
+      val coordinator = SessionSummaryCoordinator(repo, summarizer, backgroundScope)
+      val vm2 =
+        TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt, coordinator::retry)
+      vm2.state.launchIn(backgroundScope)
+      advanceUntilIdle()
+      assertEquals(SummaryStatus.READY, vm2.state.value.summaryState.status)
+      assertEquals(FakeSessionSummarizer.FIXTURE_TEXT, vm2.state.value.summaryState.text)
+      assertEquals(1, summarizer.calls.size)
+    }
+
+  @Test
+  fun activeRun_isNotRestartedOnOpen() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val calls = AtomicInteger()
+      val summarizer =
+        object : SessionSummarizer {
+          override suspend fun summarize(session: SessionDetail): SummarizeResult {
+            calls.incrementAndGet()
+            gate.await()
+            return SummarizeResult.Success("xong")
+          }
+        }
+      val coordinator = SessionSummaryCoordinator(repo, summarizer, backgroundScope)
+      coordinator.onSessionStopped(1)
+      advanceUntilIdle()
+      assertEquals(SummaryStatus.PENDING, repo.observeSummary(1).first()?.status)
+      val vm2 =
+        TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt, coordinator::retry)
+      vm2.state.launchIn(backgroundScope)
+      advanceUntilIdle()
+      assertEquals(1, calls.get())
+      gate.complete(Unit)
+      advanceUntilIdle()
+      assertEquals(1, calls.get())
+      assertEquals(SummaryStatus.READY, vm2.state.value.summaryState.status)
+    }
+
+  @Test
+  fun hasCaptions_ignoresTheSearchQuery() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      vm.onQueryChange("zzzz-no-match")
+      assertTrue(vm.state.value.segments.isEmpty())
+      assertTrue(vm.state.value.hasCaptions)
     }
 }
