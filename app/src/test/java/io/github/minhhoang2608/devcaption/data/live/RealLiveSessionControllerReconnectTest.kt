@@ -125,7 +125,7 @@ class RealLiveSessionControllerReconnectTest {
     }
     SessionRecordingObserver(
         r.c.state,
-        r.c.captions,
+        r.c::sessionCaptions,
         r.c.sessionNumber,
         r.c.continuedSessionId,
         repo,

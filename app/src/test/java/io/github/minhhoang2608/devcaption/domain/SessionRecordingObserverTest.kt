@@ -4,7 +4,10 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -25,7 +28,7 @@ class SessionRecordingObserverTest {
     val number = MutableStateFlow(1)
     SessionRecordingObserver(
         state,
-        captions,
+        { n -> captions.takeWhile { number.value == n } },
         number,
         MutableStateFlow<Long?>(null),
         repo,
@@ -73,7 +76,7 @@ class SessionRecordingObserverTest {
     val number = MutableStateFlow(1)
     SessionRecordingObserver(
         state,
-        captions,
+        { n -> captions.takeWhile { number.value == n } },
         number,
         MutableStateFlow<Long?>(null),
         repo,
@@ -120,7 +123,7 @@ class SessionRecordingObserverTest {
     val continued = MutableStateFlow<Long?>(null)
     SessionRecordingObserver(
         state,
-        captions,
+        { n -> captions.takeWhile { number.value == n } },
         number,
         continued,
         repo,
@@ -157,7 +160,7 @@ class SessionRecordingObserverTest {
       val observer =
         SessionRecordingObserver(
           state,
-          captions,
+          { n -> captions.takeWhile { number.value == n } },
           number,
           MutableStateFlow<Long?>(null),
           repo,
@@ -209,7 +212,7 @@ class SessionRecordingObserverTest {
     val number = MutableStateFlow(1)
     SessionRecordingObserver(
         state,
-        MutableStateFlow(emptyList<Caption>()),
+        { _ -> MutableStateFlow(emptyList<Caption>()) },
         number,
         MutableStateFlow<Long?>(null),
         repo,
@@ -242,7 +245,7 @@ class SessionRecordingObserverTest {
     val observer =
       SessionRecordingObserver(
         state,
-        captions,
+        { n -> captions.takeWhile { number.value == n } },
         number,
         continued,
         sessions,
@@ -472,4 +475,59 @@ class SessionRecordingObserverTest {
     assertEquals(emptyList<String>(), repo.english(first))
     assertEquals(listOf("short session"), repo.english(second))
   }
+
+  @Test
+  fun `a translation of the stopped session that arrives after the next start is stored in it`() =
+    runTest {
+      val repo = FakeSessionRepository.empty()
+      val state = MutableStateFlow(ListenState.Idle)
+      val number = MutableStateFlow(0)
+      val feeds =
+        mapOf(
+          1 to MutableStateFlow(emptyList<Caption>()),
+          2 to MutableStateFlow(emptyList<Caption>()),
+        )
+      val ends = mapOf(1 to MutableStateFlow(false), 2 to MutableStateFlow(false))
+      SessionRecordingObserver(
+          state,
+          { n ->
+            combine(feeds.getValue(n), ends.getValue(n)) { list, end -> list to end }
+              .transformWhile {
+                emit(it.first)
+                !it.second
+              }
+          },
+          number,
+          MutableStateFlow<Long?>(null),
+          repo,
+          { SessionRecorder(repo, virtualClock()) { "Phiên $it" } },
+          backgroundScope,
+        )
+        .start()
+      number.value = 1
+      state.value = ListenState.Listening
+      runCurrent()
+      feeds.getValue(1).value = listOf(waiting)
+      runCurrent()
+      state.value = ListenState.Idle
+      runCurrent()
+      // The next session begins before the reply of the first arrives.
+      number.value = 2
+      state.value = ListenState.Listening
+      runCurrent()
+      feeds.getValue(1).value = listOf(translated)
+      feeds.getValue(2).value = listOf(waiting.copy(english = "second"))
+      ends.getValue(1).value = true
+      runCurrent()
+      // The old reader has ended: reused ids never touch the old segments again.
+      feeds.getValue(1).value = listOf(translated.copy(vietnamese = "late"))
+      runCurrent()
+
+      val (first, second) = repo.sessions("").first().map { it.id }.sorted()
+      assertEquals(
+        listOf("last words" to "lời cuối"),
+        repo.session(first).first()!!.segments.map { it.textEn to it.textVi },
+      )
+      assertEquals(listOf("second"), repo.session(second).first()!!.segments.map { it.textEn })
+    }
 }

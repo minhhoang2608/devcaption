@@ -288,7 +288,7 @@ class AppContainer(
   val sessionRecordingObserver: SessionRecordingObserver by lazy {
     SessionRecordingObserver(
       liveSessionController.state,
-      liveSessionController.allCaptions,
+      liveSessionController::sessionCaptions,
       liveSessionController.sessionNumber,
       liveSessionController.continuedSessionId,
       sessionRepository,

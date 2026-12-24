@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -23,14 +22,14 @@ import kotlinx.coroutines.launch
  * session, and so does listening again while [sessionNumber] is unchanged: the recorder resumes and
  * its segments go to the same session. Does not change the caption list.
  *
- * The last sentence is often still being translated when the session stops. The recorder therefore
- * goes on reading [captions] after the stop, until another session begins; [sessionNumber] must
- * change before the captions of that session arrive. [scope] must run one coroutine at a time,
- * because a [SessionRecorder] is not thread-safe.
+ * The last sentence is often still being translated when the session stops, even when another
+ * session has begun by then. The recorder therefore reads [captionsOf] its own session number until
+ * that flow completes (the session is stopped and its last reply is in). [scope] must run one
+ * coroutine at a time, because a [SessionRecorder] is not thread-safe.
  */
 class SessionRecordingObserver(
   private val state: StateFlow<ListenState>,
-  private val captions: Flow<List<Caption>>,
+  private val captionsOf: (Int) -> Flow<List<Caption>>,
   private val sessionNumber: StateFlow<Int>,
   private val continuedSessionId: StateFlow<Long?>,
   private val sessions: SessionRepository,
@@ -114,7 +113,7 @@ class SessionRecordingObserver(
   }
 
   private suspend fun observe(recorder: SessionRecorder, number: Int) =
-    recorder.observe(captions.takeWhile { sessionNumber.value == number }) {
+    recorder.observe(captionsOf(number)) {
       // The next start resets the speakers after the stop and before the number changes.
       state.value != ListenState.Idle && sessionNumber.value == number
     }

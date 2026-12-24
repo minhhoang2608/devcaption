@@ -1,6 +1,8 @@
 package io.github.minhhoang2608.devcaption.domain
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.takeWhile
 
 enum class ListenState {
   Idle,
@@ -99,6 +101,14 @@ interface LiveSessionController {
 
   /** Which session the captions belong to. It grows on every [start] and [continueSession]. */
   val sessionNumber: StateFlow<Int>
+
+  /**
+   * Every caption (including "Tôi") of session [number]. It completes once that session is stopped
+   * and its last reply is in, so a reply that arrives after a new session began still reaches its
+   * own session. The default stops as soon as another session begins.
+   */
+  fun sessionCaptions(number: Int): Flow<List<Caption>> =
+    allCaptions.takeWhile { sessionNumber.value == number }
 
   /**
    * The stored session that the current run continues; null when the run began with [start]. The
