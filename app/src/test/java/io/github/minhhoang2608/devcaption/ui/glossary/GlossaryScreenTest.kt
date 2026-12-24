@@ -348,7 +348,10 @@ class GlossaryScreenTest {
     show(three)
     val actions =
       rule
-        .onNodeWithTag("glossary_row_1")
+        .onNode(
+          hasAnyAncestor(hasTestTag("glossary_row_1")) and
+            SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
+        )
         .fetchSemanticsNode()
         .config[SemanticsActions.CustomActions]
     val delete = actions.single { it.label == "Xoá" }

@@ -186,7 +186,7 @@ class GlossaryViewModelTest {
       vm.onEvent(GlossaryEvent.EditClicked(deploy))
       vm.onEvent(GlossaryEvent.TranslationChanged("unsaved"))
       vm.onEvent(GlossaryEvent.DeleteEditing)
-      advanceUntilIdle()
+      runCurrent()
       assertNull(vm.state.value.editor)
       assertTrue(repo.all().none { it.id == deploy.id })
       assertEquals(deploy, vm.state.value.undo)
