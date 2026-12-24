@@ -14,6 +14,24 @@ android {
   namespace = "io.github.minhhoang2608.devcaption"
   compileSdk = 35
 
+  // Short commit of the build, shown in Cài đặt. Empty when git is not available.
+  val gitSha =
+    runCatching {
+        providers
+          .exec {
+            commandLine("git", "rev-parse", "--short=7", "HEAD")
+            isIgnoreExitValue = true
+          }
+          .standardOutput
+          .asText
+          .get()
+          .trim()
+      }
+      .getOrDefault("")
+      .takeIf { it.matches(Regex("[0-9a-f]{7}")) }
+      ?: System.getenv("GITHUB_SHA")?.take(7)?.takeIf { it.matches(Regex("[0-9a-f]{7}")) }
+      ?: ""
+
   defaultConfig {
     applicationId = "io.github.minhhoang2608.devcaption"
     minSdk = 26
@@ -22,6 +40,7 @@ android {
     versionName = "1.0.0-rc.7"
     // E2E build: fake engines, no network. Never put keys here.
     buildConfigField("boolean", "E2E", (findProperty("e2e") == "true").toString())
+    buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
   }
 
   // Fixed, public debug key, so APKs from different CI runs install over each other. It signs the

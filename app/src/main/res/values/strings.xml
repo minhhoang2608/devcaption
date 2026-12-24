@@ -210,6 +210,7 @@
     <string name="key_status_unchecked">Chưa kiểm tra</string>
     <string name="model_role_active">Đang dùng</string>
     <string name="model_role_backup">Dự phòng</string>
+    <string name="settings_version_line_commit" translatable="false">%1$s · %2$s</string>
     <string name="settings_version_line" translatable="false">%1$s %2$s (%3$d)</string>
     <string name="key_invalid">API key không hợp lệ</string>
     <string name="key_no_network">Không có mạng</string>

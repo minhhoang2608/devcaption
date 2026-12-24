@@ -4,4 +4,7 @@ package io.github.minhhoang2608.devcaption.domain
 interface AppVersionInfo {
   val versionName: String
   val versionCode: Long
+
+  /** Short build commit; empty when unknown. */
+  val commit: String
 }

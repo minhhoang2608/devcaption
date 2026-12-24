@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.settings
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.AppContainer
+import io.github.minhhoang2608.devcaption.BuildConfig
 import io.github.minhhoang2608.devcaption.data.AndroidAppVersionInfo
 import io.github.minhhoang2608.devcaption.data.fake.FakeAppVersionInfo
 import io.github.minhhoang2608.devcaption.data.fake.FakeKeyCheckHistory
@@ -29,14 +30,40 @@ class SettingsLabelsTest {
       longVersionCode = 4321
     }
     val info = AndroidAppVersionInfo(app)
+    val suffix = if (BuildConfig.GIT_SHA.isEmpty()) "" else " · ${BuildConfig.GIT_SHA}"
     assertEquals("9.8.7-test", info.versionName)
     assertEquals(4321L, info.versionCode)
-    assertEquals("DevCaption 9.8.7-test (4321)", appVersionLine(app.resources, info))
+    assertEquals("DevCaption 9.8.7-test (4321)" + suffix, appVersionLine(app.resources, info))
   }
 
   @Test
   fun versionLineOfTheFake() {
-    assertEquals("DevCaption 1.0.0-rc.7 (8)", appVersionLine(app.resources, FakeAppVersionInfo()))
+    assertEquals(
+      "DevCaption 1.0.0-rc.7 (8) · 5cbc5f9",
+      appVersionLine(app.resources, FakeAppVersionInfo()),
+    )
+  }
+
+  @Test
+  fun anotherCommitChangesTheLine() {
+    assertEquals(
+      "DevCaption 1.0.0-rc.7 (8) · abc1234",
+      appVersionLine(app.resources, FakeAppVersionInfo(commit = "abc1234")),
+    )
+  }
+
+  @Test
+  fun versionLineWithoutCommit() {
+    for (blank in listOf("", "  ")) {
+      val line = appVersionLine(app.resources, FakeAppVersionInfo(commit = blank))
+      assertEquals("DevCaption 1.0.0-rc.7 (8)", line)
+    }
+  }
+
+  @Test
+  fun commitComesFromBuildConfig() {
+    assertEquals(BuildConfig.GIT_SHA, AndroidAppVersionInfo(app).commit)
+    assertTrue(Regex("([0-9a-f]{7})?").matches(BuildConfig.GIT_SHA))
   }
 
   @Test

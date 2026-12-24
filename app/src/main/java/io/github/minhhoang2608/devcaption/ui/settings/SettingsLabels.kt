@@ -25,11 +25,19 @@ val ModelRole.labelRes: Int
       ModelRole.BACKUP -> R.string.model_role_backup
     }
 
-/** The line at the bottom of Cài đặt, "DevCaption 1.0.0-rc.7 (8)". */
-fun appVersionLine(resources: Resources, info: AppVersionInfo): String =
-  resources.getString(
-    R.string.settings_version_line,
-    resources.getString(R.string.app_name),
-    info.versionName,
-    info.versionCode,
-  )
+/**
+ * The line at the bottom of Cài đặt, "DevCaption 1.0.0-rc.7 (8) · 5cbc5f9", without the commit when
+ * unknown.
+ */
+fun appVersionLine(resources: Resources, info: AppVersionInfo): String {
+  val base =
+    resources.getString(
+      R.string.settings_version_line,
+      resources.getString(R.string.app_name),
+      info.versionName,
+      info.versionCode,
+    )
+  val commit = info.commit.trim()
+  return if (commit.isEmpty()) base
+  else resources.getString(R.string.settings_version_line_commit, base, commit)
+}
