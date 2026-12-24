@@ -46,6 +46,11 @@ class GlossaryViewModel(
   private val filter = MutableStateFlow(GlossaryFilter.ALL)
   private val pendingUndo = MutableStateFlow<GlossaryEntry?>(null)
   private var undoTimer: Job? = null
+  private val pendingDraft = MutableStateFlow<EditorState?>(null)
+  private var draftTimer: Job? = null
+
+  /** The editor as it was when the sheet opened, to tell whether the user changed anything. */
+  private var editorInitial: EditorState? = null
 
   /** The applied (debounced) query with the repository result for it. */
   private val entriesWithQuery =
@@ -69,8 +74,8 @@ class GlossaryViewModel(
     }
 
   val state: StateFlow<GlossaryUiState> =
-    combine(listState, editor, totalCount, pendingUndo) { s, ed, total, undo ->
-        s.copy(editor = ed, totalCount = total, undo = undo)
+    combine(listState, editor, totalCount, pendingUndo, pendingDraft) { s, ed, total, undo, draft ->
+        s.copy(editor = ed, totalCount = total, undo = undo, draft = draft)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GlossaryUiState())
 
@@ -78,10 +83,10 @@ class GlossaryViewModel(
     when (event) {
       is GlossaryEvent.QueryChanged -> query.value = event.query
       is GlossaryEvent.FilterChanged -> filter.value = event.filter
-      GlossaryEvent.AddClicked -> editor.value = newEntry()
-      is GlossaryEvent.AddTermClicked -> editor.value = newEntry(event.term)
+      GlossaryEvent.AddClicked -> openEditor(newEntry())
+      is GlossaryEvent.AddTermClicked -> openEditor(newEntry(event.term))
       is GlossaryEvent.EditClicked ->
-        editor.value =
+        openEditor(
           EditorState(
             id = event.entry.id,
             term = event.entry.term,
@@ -89,12 +94,15 @@ class GlossaryViewModel(
             keepEnglish = event.entry.keepEnglish,
             note = event.entry.note.orEmpty(),
           )
+        )
       is GlossaryEvent.TermChanged -> editor.update { it?.copy(term = event.value, error = null) }
       is GlossaryEvent.TranslationChanged -> editor.update { it?.copy(translation = event.value) }
       is GlossaryEvent.NoteChanged -> editor.update { it?.copy(note = event.value) }
       is GlossaryEvent.KeepEnglishChanged -> editor.update { it?.copy(keepEnglish = event.value) }
       GlossaryEvent.Save -> save()
-      GlossaryEvent.DismissEditor -> editor.value = null
+      GlossaryEvent.DismissEditor -> dismissEditor()
+      GlossaryEvent.ReopenDraft -> reopenDraft()
+      GlossaryEvent.DraftDismissed -> clearDraft()
       is GlossaryEvent.Delete -> delete(event.entry)
       GlossaryEvent.DeleteEditing -> deleteEditing()
       GlossaryEvent.Undo -> undo()
@@ -103,6 +111,45 @@ class GlossaryViewModel(
       is GlossaryEvent.ExportFilePicked -> event.uri?.let(::export)
     }
   }
+
+  private fun openEditor(initial: EditorState) {
+    clearDraft()
+    editorInitial = initial
+    editor.value = initial
+  }
+
+  private fun dismissEditor() {
+    val current = editor.value
+    editor.value = null
+    if (current == null || !current.differsFrom(editorInitial)) return
+    clearUndo()
+    draftTimer?.cancel()
+    pendingDraft.value = current.copy(error = null)
+    draftTimer =
+      viewModelScope.launch {
+        delay(DRAFT_MILLIS)
+        pendingDraft.value = null
+      }
+  }
+
+  private fun reopenDraft() {
+    val draft = pendingDraft.value ?: return
+    clearDraft()
+    editor.value = draft
+  }
+
+  private fun clearDraft() {
+    draftTimer?.cancel()
+    draftTimer = null
+    pendingDraft.value = null
+  }
+
+  private fun EditorState.differsFrom(other: EditorState?) =
+    other == null ||
+      term != other.term ||
+      translation != other.translation ||
+      keepEnglish != other.keepEnglish ||
+      note != other.note
 
   private fun deleteEditing() {
     val id = editor.value?.id ?: return
@@ -118,6 +165,7 @@ class GlossaryViewModel(
   private fun delete(entry: GlossaryEntry) {
     viewModelScope.launch {
       repository.delete(entry)
+      clearDraft()
       undoTimer?.cancel()
       pendingUndo.value = entry
       undoTimer = launch {
@@ -206,6 +254,9 @@ class GlossaryViewModel(
   companion object {
     /** Same as [androidx.compose.material3.SnackbarDuration.Short]. */
     const val UNDO_MILLIS = 4_000L
+
+    /** How long "Mở lại" is offered for an unsaved sheet. */
+    const val DRAFT_MILLIS = 5_000L
 
     fun factory(container: AppContainer) = viewModelFactory {
       initializer { GlossaryViewModel(container.glossaryRepository, container.glossaryFileIo) }

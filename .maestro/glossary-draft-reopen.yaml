@@ -1,0 +1,41 @@
+appId: io.github.minhhoang2608.devcaption
+---
+- runFlow: subflows/reset-state.yaml
+- launchApp
+- tapOn:
+    id: "tab_glossary"
+- assertVisible:
+    id: "screen_glossary"
+- tapOn:
+    id: "glossary_add"
+- extendedWaitUntil:
+    visible:
+      id: "editor_term"
+    timeout: 10000
+- tapOn:
+    id: "editor_term"
+- inputText: "idempotent"
+- tapOn:
+    id: "editor_translation"
+- inputText: "lũy đẳng"
+# The first Back only hides the keyboard.
+- hideKeyboard
+- back
+- extendedWaitUntil:
+    visible: "Chưa lưu thuật ngữ"
+    timeout: 5000
+- assertVisible: "Mở lại"
+- tapOn: "Mở lại"
+- extendedWaitUntil:
+    visible:
+      id: "editor_term"
+    timeout: 5000
+- assertVisible: "idempotent"
+- assertVisible: "lũy đẳng"
+- tapOn:
+    id: "editor_save"
+- extendedWaitUntil:
+    notVisible:
+      id: "editor_term"
+    timeout: 5000
+- assertNotVisible: "Chưa lưu thuật ngữ"

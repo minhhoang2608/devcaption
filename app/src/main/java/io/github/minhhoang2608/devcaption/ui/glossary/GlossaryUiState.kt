@@ -32,6 +32,8 @@ data class GlossaryUiState(
   val noResultQuery: String? = null,
   /** The last deleted entry while its undo is on offer, else null. */
   val undo: GlossaryEntry? = null,
+  /** The dismissed unsaved editor while "Mở lại" is on offer, else null. */
+  val draft: EditorState? = null,
 )
 
 sealed interface GlossaryEvent {
@@ -67,6 +69,12 @@ sealed interface GlossaryEvent {
 
   /** The user swiped the delete message away. */
   data object UndoDismissed : GlossaryEvent
+
+  /** The user tapped "Mở lại" on the unsaved-draft message. */
+  data object ReopenDraft : GlossaryEvent
+
+  /** The user swiped the unsaved-draft message away. */
+  data object DraftDismissed : GlossaryEvent
 
   /** [uri] is null when the user cancelled the picker. */
   data class ImportFilePicked(val uri: String?) : GlossaryEvent

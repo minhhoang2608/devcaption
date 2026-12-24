@@ -584,4 +584,158 @@ class GlossaryViewModelTest {
       val rows = fileIo.files.getValue("f").lines().drop(1).count { it.isNotBlank() }
       assertEquals(GlossaryEffect.ExportDone(rows), effects.single())
     }
+
+  private fun TestScope.typeNewEntry() {
+    vm.onEvent(GlossaryEvent.AddClicked)
+    vm.onEvent(GlossaryEvent.TermChanged("idempotent"))
+    vm.onEvent(GlossaryEvent.TranslationChanged("lũy đẳng"))
+    runCurrent()
+  }
+
+  @Test
+  fun dismissAddWithInput_offersDraft() =
+    runTest(dispatcher) {
+      collect()
+      typeNewEntry()
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      runCurrent()
+      assertNull(vm.state.value.editor)
+      assertEquals("idempotent", vm.state.value.draft?.term)
+      assertEquals("lũy đẳng", vm.state.value.draft?.translation)
+    }
+
+  @Test
+  fun reopenDraft_restoresTermMeaningKindAndNote() =
+    runTest(dispatcher) {
+      collect()
+      typeNewEntry()
+      vm.onEvent(GlossaryEvent.KeepEnglishChanged(false))
+      vm.onEvent(GlossaryEvent.NoteChanged("ghi chú"))
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      runCurrent()
+      val draft = vm.state.value.draft
+      vm.onEvent(GlossaryEvent.ReopenDraft)
+      runCurrent()
+      assertEquals(draft, vm.state.value.editor)
+      assertEquals(0L, vm.state.value.editor?.id)
+      assertEquals(false, vm.state.value.editor?.keepEnglish)
+      assertEquals("ghi chú", vm.state.value.editor?.note)
+      assertNull(vm.state.value.draft)
+    }
+
+  @Test
+  fun dismissEditWithChangedMeaning_reopensChangedText() =
+    runTest(dispatcher) {
+      collect()
+      val entry = repo.all().first { it.term == "on-call" }
+      vm.onEvent(GlossaryEvent.EditClicked(entry))
+      vm.onEvent(GlossaryEvent.TranslationChanged("trực ca mới"))
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      vm.onEvent(GlossaryEvent.ReopenDraft)
+      runCurrent()
+      assertEquals(entry.id, vm.state.value.editor?.id)
+      assertEquals("trực ca mới", vm.state.value.editor?.translation)
+    }
+
+  @Test
+  fun dismissAddWithoutInput_offersNoDraft() =
+    runTest(dispatcher) {
+      collect()
+      vm.onEvent(GlossaryEvent.AddClicked)
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      runCurrent()
+      assertNull(vm.state.value.draft)
+    }
+
+  @Test
+  fun dismissEditWithoutChange_offersNoDraft() =
+    runTest(dispatcher) {
+      collect()
+      vm.onEvent(GlossaryEvent.EditClicked(repo.all().first { it.term == "on-call" }))
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      runCurrent()
+      assertNull(vm.state.value.draft)
+    }
+
+  @Test
+  fun dismissPrefilledAddUntouched_offersNoDraft() =
+    runTest(dispatcher) {
+      collect()
+      vm.onEvent(GlossaryEvent.AddTermClicked("foobar"))
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      runCurrent()
+      assertNull(vm.state.value.draft)
+    }
+
+  @Test
+  fun save_offersNoDraft() =
+    runTest(dispatcher) {
+      collect()
+      vm.onEvent(GlossaryEvent.AddClicked)
+      vm.onEvent(GlossaryEvent.TermChanged("on-call"))
+      vm.onEvent(GlossaryEvent.Save)
+      advanceUntilIdle()
+      assertEquals(EditorError.DUPLICATE_TERM, vm.state.value.editor?.error)
+      vm.onEvent(GlossaryEvent.TermChanged("rollback"))
+      vm.onEvent(GlossaryEvent.Save)
+      advanceUntilIdle()
+      assertNull(vm.state.value.editor)
+      assertNull(vm.state.value.draft)
+    }
+
+  @Test
+  fun draftExpiresAfter5s() =
+    runTest(dispatcher) {
+      collect()
+      typeNewEntry()
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      runCurrent()
+      advanceTimeBy(GlossaryViewModel.DRAFT_MILLIS - 1)
+      assertNotNull(vm.state.value.draft)
+      advanceTimeBy(2)
+      runCurrent()
+      assertNull(vm.state.value.draft)
+      vm.onEvent(GlossaryEvent.ReopenDraft)
+      runCurrent()
+      assertNull(vm.state.value.editor)
+    }
+
+  @Test
+  fun deleteClearsDraft_andDraftClearsUndo() =
+    runTest(dispatcher) {
+      collect()
+      typeNewEntry()
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      vm.onEvent(GlossaryEvent.Delete(repo.all().first { it.term == "backlog" }))
+      runCurrent()
+      assertNull(vm.state.value.draft)
+      assertNotNull(vm.state.value.undo)
+      typeNewEntry()
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      runCurrent()
+      assertNotNull(vm.state.value.draft)
+      assertNull(vm.state.value.undo)
+    }
+
+  @Test
+  fun addClickedDropsDraft() =
+    runTest(dispatcher) {
+      collect()
+      typeNewEntry()
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      vm.onEvent(GlossaryEvent.AddClicked)
+      runCurrent()
+      assertNull(vm.state.value.draft)
+    }
+
+  @Test
+  fun draftDismissed_clearsDraft() =
+    runTest(dispatcher) {
+      collect()
+      typeNewEntry()
+      vm.onEvent(GlossaryEvent.DismissEditor)
+      vm.onEvent(GlossaryEvent.DraftDismissed)
+      runCurrent()
+      assertNull(vm.state.value.draft)
+    }
 }
