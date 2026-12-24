@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.data.openrouter
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeLoadedImage
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
 import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
@@ -9,6 +10,7 @@ import io.github.minhhoang2608.devcaption.data.fake.RawKeyStore
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt
 import io.github.minhhoang2608.devcaption.domain.image.LayoutFailure
 import io.github.minhhoang2608.devcaption.domain.image.LayoutResult
@@ -56,6 +58,8 @@ class OpenRouterLayoutAnalyzerTest {
   private var keys: KeyStore = InMemoryKeyStore(mapOf(KeyService.OPENROUTER to key))
   private var settings =
     AppSettings(visionModel = "main/m:free", visionBackupModel = "backup/b:free")
+  private var catalog: ModelCatalog =
+    FakeModelCatalog(visionModels = listOf("main/m:free", "backup/b:free", "cat/c:free"))
   private lateinit var server: MockWebServer
 
   @BeforeEach fun setUp() = run { server = MockWebServer().also { it.start() } }
@@ -79,6 +83,7 @@ class OpenRouterLayoutAnalyzerTest {
       FakeSettingsRepository(settings),
       limiter,
       usage,
+      catalog,
       clock,
       encoder = { jpeg },
       baseUrl = server.url("/"),
@@ -206,6 +211,124 @@ class OpenRouterLayoutAnalyzerTest {
       ),
       r.attempts.map { it.line() },
     )
+  }
+
+  private fun modelOf(): String =
+    Json.parseToJsonElement(server.takeRequest().body.readUtf8())
+      .jsonObject["model"]!!
+      .jsonPrimitive
+      .content
+
+  @Test
+  fun main429Backup200GivesReply() = runTest {
+    server.enqueue(MockResponse().setResponseCode(429))
+    server.enqueue(ok())
+    val r = analyzeReal(analyzer()) as LayoutResult.Reply
+    assertEquals(listOf(LayoutAttempt("main/m:free", LayoutFailure.RATE_LIMITED, 429)), r.attempts)
+  }
+
+  @Test
+  fun main429Backup404CatalogueGivesReply() = runTest {
+    server.enqueue(MockResponse().setResponseCode(429))
+    server.enqueue(MockResponse().setResponseCode(404))
+    server.enqueue(ok())
+    val r = analyzeReal(analyzer()) as LayoutResult.Reply
+    assertEquals(3, server.requestCount)
+    assertEquals(
+      listOf(
+        LayoutAttempt("main/m:free", LayoutFailure.RATE_LIMITED, 429),
+        LayoutAttempt("backup/b:free", LayoutFailure.MODEL_NOT_FOUND, 404),
+      ),
+      r.attempts,
+    )
+    assertEquals("main/m:free", modelOf())
+    assertEquals("backup/b:free", modelOf())
+    assertEquals("cat/c:free", modelOf())
+    assertEquals(3, calls())
+    assertEquals(3, limiter.attempts)
+  }
+
+  @Test
+  fun allFailListsEveryReason() = runTest {
+    server.enqueue(MockResponse().setResponseCode(429))
+    server.enqueue(MockResponse().setResponseCode(404))
+    server.enqueue(MockResponse().setResponseCode(500))
+    val r = analyzeReal(analyzer()) as LayoutResult.Failed
+    assertEquals(
+      listOf(
+        "layout_failed model=main/m:free reason=RATE_LIMITED http=429",
+        "layout_failed model=backup/b:free reason=MODEL_NOT_FOUND http=404",
+        "layout_failed model=cat/c:free reason=NETWORK http=500",
+      ),
+      r.attempts.map { it.line() },
+    )
+  }
+
+  @Test
+  fun notFoundRetriesOnlyOnce() = runTest {
+    catalog = FakeModelCatalog(visionModels = listOf("cat/c:free", "cat/d:free"))
+    repeat(3) { server.enqueue(MockResponse().setResponseCode(404)) }
+    analyzeReal(analyzer())
+    assertEquals(3, server.requestCount)
+  }
+
+  @Test
+  fun noRetryWithout404() = runTest {
+    var asked = false
+    catalog =
+      object : ModelCatalog {
+        override suspend fun freeModels() = emptyList<String>()
+
+        override suspend fun freeVisionModels(): List<String> {
+          asked = true
+          return listOf("cat/c:free")
+        }
+
+        override suspend fun allModelIds(): Set<String>? = null
+      }
+    server.enqueue(MockResponse().setResponseCode(429))
+    server.enqueue(MockResponse().setResponseCode(503))
+    analyzeReal(analyzer())
+    assertEquals(2, server.requestCount)
+    assertFalse(asked)
+  }
+
+  @Test
+  fun catalogueSkipsTriedModelsAndEmptyCatalogueStops() = runTest {
+    catalog = FakeModelCatalog(visionModels = listOf("main/m:free", "backup/b:free"))
+    server.enqueue(MockResponse().setResponseCode(404))
+    server.enqueue(MockResponse().setResponseCode(404))
+    val r = analyzeReal(analyzer()) as LayoutResult.Failed
+    assertEquals(2, server.requestCount)
+    assertEquals(LayoutFailure.MODEL_NOT_FOUND, r.reason)
+  }
+
+  @Test
+  fun limiterDeniedBeforeCatalogueCallMakesNoRequest() = runTest {
+    server.enqueue(MockResponse().setResponseCode(404))
+    server.enqueue(MockResponse().setResponseCode(404))
+    // Allow two calls, then deny the third.
+    val denying =
+      object : io.github.minhhoang2608.devcaption.domain.RateLimiter by limiter {
+        var n = 0
+
+        override fun tryAcquire(now: Instant) = ++n <= 2
+      }
+    val r =
+      OpenRouterLayoutAnalyzer(
+        OkHttpClient(),
+        keys,
+        FakeSettingsRepository(settings),
+        denying,
+        usage,
+        catalog,
+        clock,
+        encoder = { jpeg },
+        baseUrl = server.url("/"),
+      )
+    val res = withContext(Dispatchers.Default) { r.analyze(image, lines) } as LayoutResult.Failed
+    assertEquals(LayoutFailure.RATE_LIMITED, res.reason)
+    assertEquals(2, server.requestCount)
   }
 
   @Test

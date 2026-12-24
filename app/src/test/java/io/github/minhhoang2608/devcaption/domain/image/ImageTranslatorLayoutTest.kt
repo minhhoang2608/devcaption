@@ -257,6 +257,7 @@ class ImageTranslatorLayoutTest {
         FakeSettingsRepository(allowed),
         limiter,
         usage,
+        io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog(),
         clock,
         encoder = { byteArrayOf(1) },
       )
@@ -280,6 +281,7 @@ class ImageTranslatorLayoutTest {
         FakeSettingsRepository(allowed),
         l,
         usage,
+        io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog(),
         clock,
         encoder = { byteArrayOf(1) },
         baseUrl = server.url("/"),

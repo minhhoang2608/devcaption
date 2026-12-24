@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.data.openrouter
 
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
+import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
@@ -45,8 +46,10 @@ import okhttp3.Response
 
 /**
  * Asks free OpenRouter vision models how the recognised lines of an image group into blocks: the
- * main model, then the backup (at most 2 calls, 20 s in total). Each call passes the rate limiter
- * and counts once in the daily usage. Never logs; the key and the image live only in locals.
+ * main model, then the backup. A 404 (model gone from OpenRouter) unlocks one more call with a free
+ * vision model from the catalogue that was not tried yet, so at most 3 calls in 20 s. Each call
+ * passes the rate limiter and counts once in the daily usage. Never logs; the key and the image
+ * live only in locals.
  */
 class OpenRouterLayoutAnalyzer(
   client: OkHttpClient,
@@ -54,6 +57,7 @@ class OpenRouterLayoutAnalyzer(
   private val settings: SettingsRepository,
   private val rateLimiter: RateLimiter,
   private val usageCounter: UsageCounter,
+  private val catalog: ModelCatalog,
   private val clock: Clock,
   private val encoder: VisionImageEncoder = JpegVisionImageEncoder,
   private val baseUrl: HttpUrl = "https://openrouter.ai/api/v1/".toHttpUrl(),
@@ -98,7 +102,26 @@ class OpenRouterLayoutAnalyzer(
     val dataUri = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg)
     val list = lines.joinToString("\n") { "[${it.index}] ${it.text}" }
     var failure = LayoutFailure.OTHER
-    for (model in models) {
+    val queue = ArrayDeque(models)
+    val tried = mutableSetOf<String>()
+    var extraUsed = false
+    while (true) {
+      if (queue.isEmpty()) {
+        if (extraUsed || attempts.none { it.reason == LayoutFailure.MODEL_NOT_FOUND }) break
+        extraUsed = true
+        val next =
+          try {
+            catalog.freeVisionModels().firstOrNull { it !in tried }
+          } catch (e: CancellationException) {
+            throw e
+          } catch (_: Exception) {
+            null
+          }
+        if (next == null) break
+        queue.add(next)
+      }
+      val model = queue.removeFirst()
+      tried += model
       onModel(model)
       val now = clock.instant()
       if (!rateLimiter.tryAcquire(now)) {
@@ -137,6 +160,7 @@ class OpenRouterLayoutAnalyzer(
           return LayoutResult.Failed(LayoutFailure.OTHER, attempts.toList())
         }
         reply.code == 429 -> failure = LayoutFailure.RATE_LIMITED
+        reply.code == 404 -> failure = LayoutFailure.MODEL_NOT_FOUND
         reply.code in 500..599 || reply.code == 408 -> failure = LayoutFailure.NETWORK
         else -> failure = LayoutFailure.OTHER
       }

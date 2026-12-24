@@ -147,6 +147,58 @@ class DataStoreSettingsRepositoryTest {
     scope.shutdown()
   }
 
+  private fun seedVision(main: String?, backup: String?) = runBlocking {
+    val scope = CoroutineScope(Dispatchers.IO + Job())
+    val ds = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "s.preferences_pb") }
+    ds.edit {
+      main?.let { v ->
+        it[androidx.datastore.preferences.core.stringPreferencesKey("vision_model")] = v
+      }
+      backup?.let { v ->
+        it[androidx.datastore.preferences.core.stringPreferencesKey("vision_backup_model")] = v
+      }
+    }
+    scope.shutdown()
+  }
+
+  private val oldBackup = "mistralai/mistral-small-3.1-24b-instruct:free"
+
+  @Test
+  fun untouchedOldVisionBackupBecomesNewDefault() = runBlocking {
+    seedVision(AppSettings.DEFAULT_VISION_MODEL, oldBackup)
+    val (repo, scope) = open()
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, repo.settings.first().visionBackupModel)
+    repo.setVisionModel(AppSettings.DEFAULT_VISION_MODEL)
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, repo.settings.first().visionBackupModel)
+    scope.shutdown()
+  }
+
+  @Test
+  fun oldBackupWithoutStoredMainBecomesNewDefault() = runBlocking {
+    seedVision(null, oldBackup)
+    val (repo, scope) = open()
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, repo.settings.first().visionBackupModel)
+    scope.shutdown()
+  }
+
+  @Test
+  fun changedVisionListsAreNotOverwritten() = runBlocking {
+    seedVision("x/y:free", oldBackup)
+    val (repo, scope) = open()
+    assertEquals(oldBackup, repo.settings.first().visionBackupModel)
+    scope.shutdown()
+    java.io.File(dir, "s.preferences_pb").delete()
+    seedVision(AppSettings.DEFAULT_VISION_MODEL, "c/d:free")
+    val (repo2, scope2) = open()
+    assertEquals("c/d:free", repo2.settings.first().visionBackupModel)
+    scope2.shutdown()
+    java.io.File(dir, "s.preferences_pb").delete()
+    seedVision(AppSettings.DEFAULT_VISION_MODEL, "")
+    val (repo3, scope3) = open()
+    assertEquals(null, repo3.settings.first().visionBackupModel)
+    scope3.shutdown()
+  }
+
   @Test
   fun migratesOldKeys() = runBlocking {
     seed("A", "B\nA\nC")
@@ -242,7 +294,7 @@ class DataStoreSettingsRepositoryTest {
     val d = repo.settings.first()
     assertEquals(VisionAiConsent.UNSET, d.visionAiConsent)
     assertEquals("google/gemma-4-31b-it:free", d.visionModel)
-    assertEquals("mistralai/mistral-small-3.1-24b-instruct:free", d.visionBackupModel)
+    assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, d.visionBackupModel)
     for (c in VisionAiConsent.entries) {
       repo.setVisionAiConsent(c)
       assertEquals(c, repo.settings.first().visionAiConsent)
