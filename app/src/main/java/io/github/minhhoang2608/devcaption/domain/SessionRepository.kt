@@ -54,6 +54,21 @@ interface SessionRepository {
    */
   suspend fun saveSpeaker(sessionId: Long, index: Int, info: SpeakerInfo)
 
-  /** Removes the session, its segments and its speakers. */
+  /**
+   * The summary of session [id]: [SessionSummaryState.NONE] when it has none, null for an unknown
+   * session.
+   */
+  fun observeSummary(id: Long): Flow<SessionSummaryState?>
+
+  /** Marks the summary as being generated. Keeps the previous text, clears the error. */
+  suspend fun setSummaryPending(id: Long)
+
+  /** Stores [text] as the ready summary. */
+  suspend fun saveSummary(id: Long, text: String)
+
+  /** Marks the summary as failed with [reason]. Keeps the previous text. */
+  suspend fun saveSummaryFailure(id: Long, reason: SummaryFailure)
+
+  /** Removes the session, its segments, its speakers and its summary. */
   suspend fun deleteSession(id: Long)
 }

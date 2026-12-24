@@ -4,7 +4,10 @@ import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
+import io.github.minhhoang2608.devcaption.domain.SummaryFailure
+import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import io.github.minhhoang2608.devcaption.domain.fold
 import kotlinx.coroutines.flow.Flow
@@ -13,13 +16,17 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** In-memory [SessionRepository]. Call counts are derived from segment engines. */
-class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
+class FakeSessionRepository(
+  initial: Data = FIXTURE,
+  private val clock: () -> Long = System::currentTimeMillis,
+) : SessionRepository {
   /** Stored session without derived counts. */
   data class Stored(
     val id: Long,
     val title: String,
     val startedAtMillis: Long,
     val durationSec: Int,
+    val summary: SessionSummaryState = SessionSummaryState.NONE,
   )
 
   data class Data(val sessions: List<Stored>, val segments: List<TranscriptSegment>)
@@ -143,6 +150,24 @@ class FakeSessionRepository(initial: Data = FIXTURE) : SessionRepository {
         all + (sessionId to (all[sessionId].orEmpty() + (index to clean)))
       }
   }
+
+  override fun observeSummary(id: Long): Flow<SessionSummaryState?> =
+    state.map { d -> d.sessions.firstOrNull { it.id == id }?.summary }.distinctUntilChanged()
+
+  override suspend fun setSummaryPending(id: Long) =
+    updateSession(id) {
+      it.copy(summary = SessionSummaryState(it.summary.text, SummaryStatus.PENDING, null, clock()))
+    }
+
+  override suspend fun saveSummary(id: Long, text: String) =
+    updateSession(id) {
+      it.copy(summary = SessionSummaryState(text, SummaryStatus.READY, null, clock()))
+    }
+
+  override suspend fun saveSummaryFailure(id: Long, reason: SummaryFailure) =
+    updateSession(id) {
+      it.copy(summary = SessionSummaryState(it.summary.text, SummaryStatus.FAILED, reason, clock()))
+    }
 
   override suspend fun deleteSession(id: Long) {
     speakerState.value = speakerState.value - id

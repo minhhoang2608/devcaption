@@ -226,4 +226,56 @@ class MigrationTest {
     assertEquals(0, count(db, "SELECT isMe FROM speaker"))
     db.close()
   }
+
+  @Test
+  fun migrates6To7KeepsRowsAndDefaultsSummaryNone() {
+    val v6 = helper.createDatabase("migration-67", 6)
+    v6.execSQL(
+      "INSERT INTO session(id, title, titleFolded, startedAt) VALUES(1, 'Sprint', 'sprint', 10)"
+    )
+    v6.execSQL(
+      "INSERT INTO segment(sessionId, speaker, startMs, textEn, textVi, engine, textEnFolded, " +
+        "textViFolded) VALUES(1, 1, 0, 'Deploy now', 'Triển khai', 'Online', 'deploy now', 'trien khai')"
+    )
+    v6.execSQL("INSERT INTO speaker(sessionId, `index`, name, color) VALUES(1, 1, 'Sarah', 1)")
+    v6.close()
+
+    val db = helper.runMigrationsAndValidate("migration-67", 7, true, MIGRATION_6_7)
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM session"))
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM segment"))
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM speaker"))
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM session WHERE summaryStatus = 'NONE'"))
+    assertEquals(
+      1,
+      count(
+        db,
+        "SELECT COUNT(*) FROM session WHERE summaryText IS NULL AND summaryError IS NULL " +
+          "AND summaryUpdatedAt IS NULL",
+      ),
+    )
+    db.close()
+  }
+
+  @Test
+  fun migrates1To7ThroughAllMigrations() {
+    val v1 = helper.createDatabase("migration-17", 1)
+    v1.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2025-03-01', 2)")
+    v1.close()
+    val db =
+      helper.runMigrationsAndValidate(
+        "migration-17",
+        7,
+        true,
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+        MIGRATION_6_7,
+      )
+    assertEquals(2, count(db, "SELECT openRouterCalls FROM usage_day"))
+    db.execSQL("INSERT INTO session(id, title, titleFolded, startedAt) VALUES(1, 'S', 's', 10)")
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM session WHERE summaryStatus = 'NONE'"))
+    db.close()
+  }
 }

@@ -26,6 +26,27 @@ abstract class SessionDao {
   @Query("SELECT s.*, $SPEAKER_COUNT FROM session s WHERE s.id = :id")
   abstract fun observeSession(id: Long): Flow<SessionWithCounts?>
 
+  @Query(
+    "SELECT summaryText, summaryStatus, summaryError, summaryUpdatedAt FROM session WHERE id = :id"
+  )
+  abstract fun observeSummaryRow(id: Long): Flow<SummaryRow?>
+
+  /** Does nothing for an unknown session. */
+  @Query(
+    "UPDATE session SET summaryText = :text, summaryStatus = :status, summaryError = :error, " +
+      "summaryUpdatedAt = :updatedAt WHERE id = :id"
+  )
+  abstract suspend fun updateSummary(
+    id: Long,
+    text: String?,
+    status: String,
+    error: String?,
+    updatedAt: Long,
+  )
+
+  @Query("SELECT summaryText FROM session WHERE id = :id")
+  abstract suspend fun summaryTextOf(id: Long): String?
+
   @Query("SELECT * FROM segment WHERE sessionId = :id ORDER BY startMs, id")
   abstract fun observeSegments(id: Long): Flow<List<SegmentEntity>>
 
@@ -114,6 +135,14 @@ abstract class SessionDao {
     deleteSessionRow(id)
   }
 }
+
+/** Summary columns of one session row. */
+data class SummaryRow(
+  val summaryText: String?,
+  val summaryStatus: String,
+  val summaryError: String?,
+  val summaryUpdatedAt: Long?,
+)
 
 private const val SPEAKER_COUNT =
   "(SELECT COUNT(DISTINCT speaker) FROM segment WHERE sessionId = s.id) AS speakerCount"

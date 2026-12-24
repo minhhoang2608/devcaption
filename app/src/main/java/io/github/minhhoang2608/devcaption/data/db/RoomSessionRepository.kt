@@ -4,8 +4,11 @@ import io.github.minhhoang2608.devcaption.domain.CaptionSource
 import io.github.minhhoang2608.devcaption.domain.SessionDetail
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
+import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SpeakerInfo
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
+import io.github.minhhoang2608.devcaption.domain.SummaryFailure
+import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.domain.TranscriptSegment
 import io.github.minhhoang2608.devcaption.domain.fold
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +23,10 @@ import kotlinx.coroutines.flow.map
  * its tokenizer glues words to Unicode punctuation. Call counts are recomputed from segment engines
  * inside the write transaction.
  */
-class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
+class RoomSessionRepository(
+  private val dao: SessionDao,
+  private val clock: () -> Long = System::currentTimeMillis,
+) : SessionRepository {
   override val latestSession: Flow<SessionSummary?>
     get() = sessions("").map { it.firstOrNull() }.distinctUntilChanged()
 
@@ -102,6 +108,18 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
       )
     )
 
+  override fun observeSummary(id: Long): Flow<SessionSummaryState?> =
+    dao.observeSummaryRow(id).map { it?.toState() }.distinctUntilChanged()
+
+  override suspend fun setSummaryPending(id: Long) =
+    dao.updateSummary(id, dao.summaryTextOf(id), SummaryStatus.PENDING.name, null, clock())
+
+  override suspend fun saveSummary(id: Long, text: String) =
+    dao.updateSummary(id, text, SummaryStatus.READY.name, null, clock())
+
+  override suspend fun saveSummaryFailure(id: Long, reason: SummaryFailure) =
+    dao.updateSummary(id, dao.summaryTextOf(id), SummaryStatus.FAILED.name, reason.name, clock())
+
   override suspend fun deleteSession(id: Long) = dao.deleteSession(id)
 
   private fun like(q: String) =
@@ -117,6 +135,18 @@ class RoomSessionRepository(private val dao: SessionDao) : SessionRepository {
       session.offlineCalls,
       speakerCount,
     )
+
+  private fun SummaryRow.toState(): SessionSummaryState {
+    val status =
+      SummaryStatus.entries.firstOrNull { it.name == summaryStatus } ?: SummaryStatus.NONE
+    val error = summaryError?.let { e -> SummaryFailure.entries.firstOrNull { it.name == e } }
+    return SessionSummaryState(
+      summaryText,
+      status,
+      error ?: SummaryFailure.API_ERROR.takeIf { status == SummaryStatus.FAILED },
+      summaryUpdatedAt,
+    )
+  }
 
   private fun SegmentEntity.toDomain() =
     TranscriptSegment(

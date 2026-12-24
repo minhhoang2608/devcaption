@@ -18,4 +18,8 @@ data class SessionEntity(
   @ColumnInfo(defaultValue = "0") val durationSec: Int = 0,
   @ColumnInfo(defaultValue = "0") val llmCalls: Int = 0,
   @ColumnInfo(defaultValue = "0") val offlineCalls: Int = 0,
+  val summaryText: String? = null,
+  @ColumnInfo(defaultValue = "NONE") val summaryStatus: String = "NONE",
+  val summaryError: String? = null,
+  val summaryUpdatedAt: Long? = null,
 )
