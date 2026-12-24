@@ -20,8 +20,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class HistoryViewModel(private val repository: HistoryRepository, private val clock: Clock) :
-  ViewModel() {
+class HistoryViewModel(
+  private val repository: HistoryRepository,
+  private val clock: Clock,
+  private val undoMillis: Long = UNDO_MILLIS,
+) : ViewModel() {
   private val query = MutableStateFlow("")
   private val favoritesOnly = MutableStateFlow(false)
   private val deleted = MutableStateFlow<HistoryItem?>(null)
@@ -64,7 +67,7 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
       undoTimer?.cancel()
       deleted.value = item
       undoTimer = launch {
-        delay(UNDO_MILLIS)
+        delay(undoMillis)
         deleted.value = null
       }
     }
@@ -87,9 +90,12 @@ class HistoryViewModel(private val repository: HistoryRepository, private val cl
   companion object {
     const val UNDO_MILLIS = 5_000L
 
-    fun factory(repository: HistoryRepository, clock: Clock): ViewModelProvider.Factory =
-      viewModelFactory {
-        initializer { HistoryViewModel(repository, clock) }
-      }
+    fun factory(
+      repository: HistoryRepository,
+      clock: Clock,
+      undoMillis: Long = UNDO_MILLIS,
+    ): ViewModelProvider.Factory = viewModelFactory {
+      initializer { HistoryViewModel(repository, clock, undoMillis) }
+    }
   }
 }
