@@ -55,7 +55,10 @@ class HistoryRouteTest {
 
   private fun stored() = runBlocking { repository.observe("", favoritesOnly = false).first() }
 
-  private fun show(repository: HistoryRepository = this.repository) {
+  private fun show(
+    repository: HistoryRepository = this.repository,
+    undoMillis: Long = HistoryViewModel.UNDO_MILLIS,
+  ) {
     rule.setContent {
       DevCaptionTheme {
         HistoryRoute(
@@ -66,6 +69,7 @@ class HistoryRouteTest {
           onTryTranslate = {},
           onStartListening = {},
           clock = Clock.fixed(Instant.ofEpochMilli(3_000), ZoneOffset.UTC),
+          undoMillis = undoMillis,
         )
       }
     }
@@ -80,6 +84,17 @@ class HistoryRouteTest {
     rule.waitUntil(5_000) {
       rule.onAllNodesWithTag("history_item_$id").fetchSemanticsNodes().isNotEmpty() == present
     }
+
+  @Test
+  fun longUndoWindow_keepsTheUndoBarPastFiveSeconds() {
+    show(undoMillis = 30_000)
+    waitForRow(1, present = true)
+    rule.onNodeWithTag("history_item_1").performTouchInput { swipeLeft() }
+    waitForRow(1, present = false)
+    ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS)
+    rule.waitForIdle()
+    rule.onNodeWithTag("history_undo").assertIsDisplayed()
+  }
 
   @Test
   fun swipeThenUndo_bringsTheSameRowBackInPlace() {

@@ -75,8 +75,11 @@ fun HistoryRoute(
   onTryTranslate: () -> Unit,
   onStartListening: () -> Unit,
   clock: Clock = (LocalContext.current.applicationContext as DevCaptionApp).container.clock,
+  undoMillis: Long =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.historyUndoMillis,
 ) {
-  val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(repository, clock))
+  val vm: HistoryViewModel =
+    viewModel(factory = HistoryViewModel.factory(repository, clock, undoMillis))
   val state by vm.state.collectAsStateWithLifecycle()
   val sessionsVm: SessionsViewModel =
     viewModel(factory = SessionsViewModel.factory(sessionRepository, clock))

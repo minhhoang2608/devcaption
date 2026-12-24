@@ -127,6 +127,7 @@ import io.github.minhhoang2608.devcaption.domain.image.TextRecognizer
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import io.github.minhhoang2608.devcaption.ui.glossary.ContentResolverGlossaryFileIo
 import io.github.minhhoang2608.devcaption.ui.glossary.GlossaryFileIo
+import io.github.minhhoang2608.devcaption.ui.history.HistoryViewModel
 import io.github.minhhoang2608.devcaption.ui.image.AndroidOverlayLoader
 import io.github.minhhoang2608.devcaption.ui.image.OverlayLoader
 import io.github.minhhoang2608.devcaption.ui.translate.AndroidClipboard
@@ -233,6 +234,12 @@ class AppContainer(
   val incomingTextBus = IncomingTextBus()
   val clipboard: Clipboard by lazy { AndroidClipboard(appContext) }
   val clock: Clock = Clock.systemUTC()
+
+  /**
+   * How long the "Đã xoá" undo bar stays. Users always get the documented 5 s; the E2E build keeps
+   * it for [E2E_HISTORY_UNDO_MILLIS] so a slow emulator cannot race the Maestro tap (#623).
+   */
+  val historyUndoMillis: Long = if (isE2E) E2E_HISTORY_UNDO_MILLIS else HistoryViewModel.UNDO_MILLIS
 
   /** The newest live translation timings, for "Sao chép log thời gian dịch"; also logcat. */
   val latencyLog: RecentLatencyLog by lazy {
@@ -587,3 +594,6 @@ private fun defaultHttpClient(): OkHttpClient =
     .connectTimeout(10, TimeUnit.SECONDS)
     .readTimeout(10, TimeUnit.SECONDS)
     .build()
+
+/** Undo window of the history delete in the E2E build only (#623). */
+const val E2E_HISTORY_UNDO_MILLIS = 30_000L

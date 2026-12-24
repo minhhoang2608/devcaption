@@ -177,6 +177,24 @@ class HistoryViewModelTest {
     }
 
   @Test
+  fun undoStaysForTheGivenWindow() =
+    runTest(dispatcher) {
+      vm =
+        HistoryViewModel(repo, Clock.fixed(Instant.ofEpochMilli(1_000_000), ZoneOffset.UTC), 30_000)
+      val (a, b) = addTwo()
+      vm.onDelete(a)
+      advance(29_999)
+      assertEquals(a, vm.state.value.deleted)
+      vm.onUndo()
+      runCurrent()
+      assertEquals(listOf(b, a), vm.state.value.items)
+      assertTrue(vm.state.value.items.last().favorite)
+      vm.onDelete(b)
+      advance(30_000)
+      assertNull(vm.state.value.deleted)
+    }
+
+  @Test
   fun undoRestoresTheSameItemWithItsFavorite() =
     runTest(dispatcher) {
       val (a, b) = addTwo()

@@ -47,6 +47,16 @@ class AppContainerTest {
   }
 
   @Test
+  fun historyUndoWindowIsLongOnlyInE2e() {
+    val e2e = AppContainer(context, isE2E = true)
+    val normal = AppContainer(context, isE2E = false)
+    assertEquals(30_000L, e2e.historyUndoMillis)
+    assertEquals(5_000L, normal.historyUndoMillis)
+    e2e.database.close()
+    normal.database.close()
+  }
+
+  @Test
   fun normalBuildUsesRealEnginesAndFileDatabase() {
     val container = AppContainer(context, isE2E = false)
     assertSame(RealEngines, container.engines)
