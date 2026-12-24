@@ -51,6 +51,11 @@ appId: io.github.minhhoang2608.devcaption
       id: "live_saved_info"
       text: "Demo sheet · .*"
     timeout: 5000
+# Both buttons are visible right after Enter, without hiding the keyboard or scrolling.
+- assertVisible:
+    id: "live_saved_continue"
+- assertVisible:
+    id: "live_saved_open"
 - tapOn:
     id: "live_saved_open"
 - extendedWaitUntil:

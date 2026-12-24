@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -10,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -79,6 +82,16 @@ class SavedSessionSheetTest {
   private fun close() {
     state = state.copy(savedSession = null)
   }
+
+  private var keyboardHides = 0
+  private val fakeKeyboard =
+    object : SoftwareKeyboardController {
+      override fun show() {}
+
+      override fun hide() {
+        keyboardHides++
+      }
+    }
 
   private fun showScreen(owner: LifecycleOwner? = null) {
     rule.setContent {
@@ -201,6 +214,33 @@ class SavedSessionSheetTest {
     rule.waitForIdle()
     assertEquals(listOf(7L to "Họp API"), renames)
     rule.onNodeWithTag("live_saved_sheet").assertIsDisplayed()
+  }
+
+  @Test
+  fun doneKey_hidesTheKeyboard() {
+    var done = 0
+    rule.setContent {
+      // The sheet window provides its own controller, so the content is tested without it.
+      CompositionLocalProvider(LocalSoftwareKeyboardController provides fakeKeyboard) {
+        DevCaptionTheme(darkTheme = false) {
+          SavedSessionContent(session, "", {}, { done++ }, {}, {})
+        }
+      }
+    }
+    rule.onNodeWithTag("live_saved_name").performImeAction()
+    rule.waitForIdle()
+    assertEquals(1, done)
+    assertEquals(1, keyboardHides)
+  }
+
+  @Test
+  fun smallViewport_buttonsReachableByScroll() {
+    rule.setContent {
+      DevCaptionTheme(darkTheme = false) {
+        Column(Modifier.height(200.dp)) { SavedSessionContent(session, "", {}, {}, {}, {}) }
+      }
+    }
+    rule.onNodeWithTag("live_saved_open").performScrollTo().assertIsDisplayed()
   }
 
   @Test

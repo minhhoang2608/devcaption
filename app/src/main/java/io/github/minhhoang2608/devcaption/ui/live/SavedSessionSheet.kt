@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -41,11 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +71,7 @@ import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
+import kotlinx.coroutines.launch
 
 /** "Đã lưu phiên" after stopping (mockup LiveStopped). The session is already stored. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,9 +106,9 @@ internal fun SavedSessionSheet(
       onNameDone = saveName,
       onContinue = { onContinue(session.id) },
       onOpen = { onOpen(session.id) },
-      modifier =
-        Modifier.padding(bottom = with(LocalDensity.current) { clearancePx.toDp() })
-          .sheetBottomTarget(bottomTarget),
+      modifier = Modifier.padding(bottom = with(LocalDensity.current) { clearancePx.toDp() }),
+      // Only the name field must clear the keyboard; the buttons stay reachable by scrolling.
+      nameFieldModifier = Modifier.sheetBottomTarget(bottomTarget),
     )
   }
 }
@@ -116,6 +122,7 @@ internal fun SavedSessionContent(
   onContinue: () -> Unit,
   onOpen: () -> Unit,
   modifier: Modifier = Modifier,
+  nameFieldModifier: Modifier = Modifier,
 ) {
   val scheme = MaterialTheme.colorScheme
   Column(
@@ -145,7 +152,7 @@ internal fun SavedSessionContent(
       color = scheme.onSurfaceVariant,
       modifier = Modifier.testTag("live_saved_info"),
     )
-    NameField(name, session.title, onNameChange, onNameDone)
+    NameField(name, session.title, onNameChange, onNameDone, nameFieldModifier)
     SheetButtons(onContinue, onOpen)
   }
 }
@@ -159,8 +166,12 @@ private fun NameField(
   currentName: String,
   onValueChange: (String) -> Unit,
   onDone: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val scheme = MaterialTheme.colorScheme
+  val keyboard = LocalSoftwareKeyboardController.current
+  val bringIntoView = remember { BringIntoViewRequester() }
+  val scope = rememberCoroutineScope()
   val textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp)
   val focus = LocalFocusManager.current
   BasicTextField(
@@ -174,12 +185,18 @@ private fun NameField(
       KeyboardActions(
         onDone = {
           onDone()
+          keyboard?.hide()
           focus.clearFocus()
         }
       ),
     // The label belongs to the field: TalkBack reads both and a tap on it gives focus.
     modifier =
-      Modifier.fillMaxWidth().testTag("live_saved_name").semantics(mergeDescendants = true) {},
+      modifier
+        .fillMaxWidth()
+        .bringIntoViewRequester(bringIntoView)
+        .onFocusChanged { if (it.isFocused) scope.launch { bringIntoView.bringIntoView() } }
+        .testTag("live_saved_name")
+        .semantics(mergeDescendants = true) {},
     decorationBox = { field ->
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
