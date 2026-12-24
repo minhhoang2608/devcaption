@@ -33,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,13 +71,13 @@ import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.components.hideKeyboardInOwnWindow
+import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardAwareSheet
 import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardClearancePx
 import io.github.minhhoang2608.devcaption.ui.components.sheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** "Đã lưu phiên" after stopping (mockup LiveStopped). The session is already stored. */
@@ -96,17 +95,17 @@ internal fun SavedSessionSheet(
   val saveName = { if (name.isNotBlank()) rename(session.id, name) }
   // Covers every way out of the sheet, and leaving the app while it is open.
   LifecycleResumeEffect(session.id) { onPauseOrDispose { saveName() } }
-  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val sheet = rememberKeyboardAwareSheet(onDismiss)
   val bottomTarget = remember { SheetBottomTarget() }
   ModalBottomSheet(
-    onDismissRequest = onDismiss,
+    onDismissRequest = sheet.onDismissRequest,
     modifier = Modifier.statusBarsPadding(),
     // Half open, the sheet would hide its buttons.
-    sheetState = sheetState,
+    sheetState = sheet.sheetState,
     dragHandle = null,
     contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
   ) {
-    val clearancePx = rememberKeyboardClearancePx(sheetState, bottomTarget)
+    val clearancePx = rememberKeyboardClearancePx(sheet, bottomTarget)
     SavedSessionContent(
       session,
       name,
@@ -177,9 +176,6 @@ internal fun SavedSessionContent(
 internal val LocalOwnWindowKeyboardHider =
   staticCompositionLocalOf<(View) -> Unit> { ::hideKeyboardInOwnWindow }
 
-private const val REHIDE_FRAMES = 5
-private const val REHIDE_STEP_MS = 100L
-
 @Composable
 private fun NameField(
   value: String,
@@ -190,7 +186,6 @@ private fun NameField(
   modifier: Modifier = Modifier,
 ) {
   val scheme = MaterialTheme.colorScheme
-  var fieldFocused by remember { mutableStateOf(false) }
   val keyboard = LocalSoftwareKeyboardController.current
   val bringIntoView = remember { BringIntoViewRequester() }
   val scope = rememberCoroutineScope()
@@ -213,14 +208,6 @@ private fun NameField(
           if (!moved) focus.clearFocus(force = true)
           keyboard?.hide()
           hideOwnWindowKeyboard(view)
-          // Safety net: hide again for a few frames unless the user taps the field again.
-          scope.launch {
-            repeat(REHIDE_FRAMES) {
-              delay(REHIDE_STEP_MS)
-              if (fieldFocused) return@launch
-              hideOwnWindowKeyboard(view)
-            }
-          }
         }
       ),
     // The label belongs to the field: TalkBack reads both and a tap on it gives focus.
@@ -228,10 +215,7 @@ private fun NameField(
       modifier
         .fillMaxWidth()
         .bringIntoViewRequester(bringIntoView)
-        .onFocusChanged {
-          fieldFocused = it.isFocused
-          if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
-        }
+        .onFocusChanged { if (it.isFocused) scope.launch { bringIntoView.bringIntoView() } }
         .testTag("live_saved_name")
         .semantics(mergeDescendants = true) {},
     decorationBox = { field ->

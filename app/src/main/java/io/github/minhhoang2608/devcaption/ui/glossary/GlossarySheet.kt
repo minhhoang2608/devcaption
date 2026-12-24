@@ -20,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.ui.components.SheetBottomTarget
+import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardAwareSheet
 import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardClearancePx
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 
@@ -46,15 +46,15 @@ internal fun GlossarySheet(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   // Half open, the sheet would hide its last button.
-  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val sheet = rememberKeyboardAwareSheet(onDismiss)
   ModalBottomSheet(
-    onDismissRequest = onDismiss,
+    onDismissRequest = sheet.onDismissRequest,
     modifier = Modifier.statusBarsPadding(),
-    sheetState = sheetState,
+    sheetState = sheet.sheetState,
     dragHandle = null,
     contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
   ) {
-    val clearancePx = rememberKeyboardClearancePx(sheetState, bottomTarget)
+    val clearancePx = rememberKeyboardClearancePx(sheet, bottomTarget)
     Column(
       // The sheet is its own window: the shell's resource-id export does not reach it.
       Modifier.fillMaxWidth()

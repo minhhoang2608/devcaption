@@ -279,25 +279,6 @@ class SavedSessionSheetTest {
   }
 
   @Test
-  fun doneKey_hidesAgainAfterAFrame_untilTheFieldIsFocusedAgain() {
-    var hides = 0
-    rule.mainClock.autoAdvance = false
-    rule.setContent {
-      CompositionLocalProvider(LocalOwnWindowKeyboardHider provides { hides++ }) {
-        DevCaptionTheme(darkTheme = false) { SavedSessionContent(session, "", {}, {}, {}, {}) }
-      }
-    }
-    rule.onNodeWithTag("live_saved_name").performImeAction()
-    val first = hides
-    rule.mainClock.advanceTimeBy(150)
-    assertTrue(hides > first)
-    rule.onNodeWithTag("live_saved_name").performClick()
-    val afterTap = hides
-    rule.mainClock.advanceTimeBy(1000)
-    assertEquals(afterTap, hides)
-  }
-
-  @Test
   fun smallViewport_buttonsReachableByScroll() {
     rule.setContent {
       DevCaptionTheme(darkTheme = false) {

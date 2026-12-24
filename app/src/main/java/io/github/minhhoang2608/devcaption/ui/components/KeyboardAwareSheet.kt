@@ -3,6 +3,7 @@ package io.github.minhhoang2608.devcaption.ui.components
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +19,9 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -29,6 +33,9 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import io.github.minhhoang2608.devcaption.BuildConfig
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /** The window bottom (px) of the element that must stay above the keyboard, e.g. "Lưu". */
 @Stable
@@ -51,20 +58,17 @@ fun Modifier.sheetBottomTarget(target: SheetBottomTarget): Modifier = onGlobally
 }
 
 /**
- * True when an open, settled sheet has its [targetBottomPx] under the keyboard top. The decision
- * comes from the geometry, not from a keyboard event, so a keyboard that was already open (or one
- * that took the sheet's anchor back during the show animation) is caught as well.
+ * True when an open sheet has its [targetBottomPx] under the keyboard top. The decision comes from
+ * the geometry, not from a keyboard event, so a keyboard that was already open (or one that took
+ * the sheet's anchor back during the show animation) is caught as well.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 internal fun needsResettle(
   targetBottomPx: Float,
   windowHeightPx: Int,
   imeBottomPx: Int,
-  target: SheetValue,
-  current: SheetValue,
   visible: Boolean,
 ): Boolean {
-  if (!visible || target != SheetValue.Expanded || current != SheetValue.Expanded) return false
+  if (!visible) return false
   if (targetBottomPx == SheetBottomTarget.UNKNOWN || imeBottomPx <= 0) return false
   return targetBottomPx > windowHeightPx - imeBottomPx + TOLERANCE_PX
 }
@@ -115,6 +119,75 @@ private const val KEEP_GAP_PX = 16f
 internal fun nextExtraPaddingPx(currentExtraPx: Int, overlapPx: Int, imeBottomPx: Int): Int =
   if (imeBottomPx <= 0) 0 else maxOf(0, currentExtraPx + overlapPx)
 
+private const val TAG = "DevCaptionSheet"
+private const val STUCK_GRACE_MS = 100L
+
+/** What to do with a composed sheet whose state may disagree with what is drawn. */
+internal enum class SheetFix {
+  None,
+  Expand,
+}
+
+/**
+ * A composed sheet that is not leaving must end up `Expanded/Expanded`. When the show animation is
+ * cut short (animations off, a window change) the state can stay `Hidden` while the sheet is drawn
+ * expanded; the next anchor update then moves it away. After [STUCK_GRACE_MS] without settling it
+ * is expanded again. A hide in progress (current `Expanded`, target `Hidden`) is a user gesture and
+ * is never fought, nor is any dismissal that went through [KeyboardAwareSheet.onDismissRequest].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun stuckSheetAction(
+  current: SheetValue,
+  target: SheetValue,
+  dismissing: Boolean,
+  stuckMs: Long,
+): SheetFix {
+  if (dismissing || stuckMs < STUCK_GRACE_MS) return SheetFix.None
+  if (current == SheetValue.Expanded && target == SheetValue.Expanded) return SheetFix.None
+  if (current == SheetValue.Expanded && target == SheetValue.Hidden) return SheetFix.None
+  return SheetFix.Expand
+}
+
+/** A modal sheet state that keeps a composed sheet expanded, and knows when the user closes it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+class KeyboardAwareSheet internal constructor(val sheetState: SheetState) {
+  var dismissing by mutableStateOf(false)
+    private set
+
+  internal var onDismiss: () -> Unit = {}
+
+  /** Pass to `ModalBottomSheet(onDismissRequest = …)`: every user dismissal goes through here. */
+  val onDismissRequest: () -> Unit = {
+    dismissing = true
+    onDismiss()
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberKeyboardAwareSheet(onDismiss: () -> Unit): KeyboardAwareSheet {
+  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val sheet = remember { KeyboardAwareSheet(sheetState) }
+  val latest by rememberUpdatedState(onDismiss)
+  sheet.onDismiss = { latest() }
+  LaunchedEffect(sheet) {
+    snapshotFlow { Triple(sheetState.currentValue, sheetState.targetValue, sheet.dismissing) }
+      .collectLatest { (current, target, dismissing) ->
+        if (current == SheetValue.Expanded && target == SheetValue.Expanded) return@collectLatest
+        if (dismissing) return@collectLatest
+        delay(STUCK_GRACE_MS)
+        // collectLatest cancels the delay when the state changes, so it is still the same here.
+        if (
+          stuckSheetAction(current, target, sheet.dismissing, STUCK_GRACE_MS) == SheetFix.Expand
+        ) {
+          sheetState.expand()
+        }
+      }
+  }
+  return sheet
+}
+
 /**
  * Keeps [bottomTarget] above the keyboard. The keyboard inset may never reach the sheet window (the
  * sheet is laid out as if the keyboard were closed), and then `expand()` moves nothing, so the
@@ -125,8 +198,9 @@ internal fun nextExtraPaddingPx(currentExtraPx: Int, overlapPx: Int, imeBottomPx
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun rememberKeyboardClearancePx(sheetState: SheetState, bottomTarget: SheetBottomTarget?): Int {
+fun rememberKeyboardClearancePx(sheet: KeyboardAwareSheet, bottomTarget: SheetBottomTarget?): Int {
   if (bottomTarget == null) return 0
+  val sheetState = sheet.sheetState
   val density = LocalDensity.current
   val ime = WindowInsets.ime
   val view = LocalView.current
@@ -151,24 +225,14 @@ fun rememberKeyboardClearancePx(sheetState: SheetState, bottomTarget: SheetBotto
     handler.post(poll)
     onDispose { handler.removeCallbacks(poll) }
   }
-  LaunchedEffect(sheetState, density, ime, view, bottomTarget) {
+  LaunchedEffect(sheet, density, ime, view, bottomTarget) {
     snapshotFlow {
         val imeBottom = maxOf(ime.getBottom(density), rootIme)
         val overlap = overlapPx(bottomTarget.bottomPx, view.rootView.height, imeBottom)
         val surplus = surplusPx(bottomTarget.bottomPx, view.rootView.height, imeBottom, extra)
-        val open =
-          sheetState.isVisible &&
-            sheetState.targetValue == SheetValue.Expanded &&
-            sheetState.currentValue == SheetValue.Expanded
-        val settled =
-          needsResettle(
-            bottomTarget.bottomPx,
-            view.rootView.height,
-            imeBottom,
-            sheetState.targetValue,
-            sheetState.currentValue,
-            sheetState.isVisible,
-          )
+        // The state may be stale (see stuckSheetAction), so only "composed, not leaving" counts.
+        val open = !sheet.dismissing
+        val settled = needsResettle(bottomTarget.bottomPx, view.rootView.height, imeBottom, open)
         listOf(
           imeBottom,
           overlap,
@@ -180,6 +244,15 @@ fun rememberKeyboardClearancePx(sheetState: SheetState, bottomTarget: SheetBotto
       .collect { (imeBottom, overlap, settledFlag, surplus, openFlag) ->
         val settled = settledFlag == 1
         val closed = shouldSettleAfterKeyboardClosed(lastIme, imeBottom, openFlag == 1)
+        if (BuildConfig.E2E) {
+          val offset = runCatching { sheetState.requireOffset() }.getOrNull()
+          Log.d(
+            TAG,
+            "current=${sheetState.currentValue} target=${sheetState.targetValue} " +
+              "offset=$offset ime=$imeBottom targetBottom=${bottomTarget.bottomPx} " +
+              "settled=$settled closed=$closed",
+          )
+        }
         lastIme = imeBottom
         // Only a settled sheet is measured: the show animation moves the target by itself.
         val delta = if (settled) overlap else surplus
