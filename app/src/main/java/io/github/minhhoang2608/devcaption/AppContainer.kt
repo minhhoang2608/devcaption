@@ -14,6 +14,7 @@ import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramKeyChecker
 import io.github.minhhoang2608.devcaption.data.deepgram.DeepgramSocket
 import io.github.minhhoang2608.devcaption.data.fake.E2eImageScenario
 import io.github.minhhoang2608.devcaption.data.fake.E2eSpeechScenario
+import io.github.minhhoang2608.devcaption.data.fake.E2eSummaryScenario
 import io.github.minhhoang2608.devcaption.data.fake.FakeAppVersionInfo
 import io.github.minhhoang2608.devcaption.data.fake.FakeAudioSource
 import io.github.minhhoang2608.devcaption.data.fake.FakeEngines
@@ -423,6 +424,9 @@ class AppContainer(
   /** E2E only: which scripted image behaviour the fakes play. Set from a launch argument. */
   @Volatile var e2eImageScenario: E2eImageScenario = E2eImageScenario.NORMAL
 
+  /** E2E only: how the fake session summary behaves; read at each call. */
+  @Volatile var e2eSummaryScenario: E2eSummaryScenario = E2eSummaryScenario.NORMAL
+
   /** The Fake of the current scenario in E2E, the real implementation otherwise. */
   val imageSource: ImageSource by lazy {
     if (isE2E) FakeImageSource(e2eImageScenario) else AndroidImageSource(appContext.contentResolver)
@@ -601,7 +605,7 @@ class AppContainer(
    * limit, because the 6 s of a caption is too short for a summary.
    */
   val sessionSummarizer: SessionSummarizer by lazy {
-    if (isE2E) FakeSessionSummarizer()
+    if (isE2E) FakeSessionSummarizer { e2eSummaryScenario }
     else
       OpenRouterSessionSummarizer(
         engine =
