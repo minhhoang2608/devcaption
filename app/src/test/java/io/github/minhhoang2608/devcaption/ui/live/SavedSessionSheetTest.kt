@@ -23,6 +23,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -257,9 +259,42 @@ class SavedSessionSheetTest {
     rule.onNodeWithTag("live_saved_name").performImeAction()
     rule.waitForIdle()
     assertEquals(listOf(7L to "Demo sheet"), renames)
-    assertEquals(1, hiddenFor.size)
+    assertTrue(hiddenFor.isNotEmpty())
     // The view handed over is the sheet's own dialog content, not the activity's.
     assertTrue(hiddenFor.single().parent is androidx.compose.ui.window.DialogWindowProvider)
+  }
+
+  @Test
+  fun doneKey_movesFocusOffTheField_andTapFocusesItAgain() {
+    rule.setContent {
+      DevCaptionTheme(darkTheme = false) { SavedSessionContent(session, "", {}, {}, {}, {}) }
+    }
+    rule.onNodeWithTag("live_saved_name").performClick()
+    rule.onNodeWithTag("live_saved_name").assertIsFocused()
+    rule.onNodeWithTag("live_saved_name").performImeAction()
+    rule.waitForIdle()
+    rule.onNodeWithTag("live_saved_name").assertIsNotFocused()
+    rule.onNodeWithTag("live_saved_name").performClick()
+    rule.onNodeWithTag("live_saved_name").assertIsFocused()
+  }
+
+  @Test
+  fun doneKey_hidesAgainAfterAFrame_untilTheFieldIsFocusedAgain() {
+    var hides = 0
+    rule.mainClock.autoAdvance = false
+    rule.setContent {
+      CompositionLocalProvider(LocalOwnWindowKeyboardHider provides { hides++ }) {
+        DevCaptionTheme(darkTheme = false) { SavedSessionContent(session, "", {}, {}, {}, {}) }
+      }
+    }
+    rule.onNodeWithTag("live_saved_name").performImeAction()
+    val first = hides
+    rule.mainClock.advanceTimeBy(150)
+    assertTrue(hides > first)
+    rule.onNodeWithTag("live_saved_name").performClick()
+    val afterTap = hides
+    rule.mainClock.advanceTimeBy(1000)
+    assertEquals(afterTap, hides)
   }
 
   @Test

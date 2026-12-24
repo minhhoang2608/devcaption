@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import android.view.View
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -75,6 +78,7 @@ import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
 import io.github.minhhoang2608.devcaption.ui.theme.cssGradientLine
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** "Đã lưu phiên" after stopping (mockup LiveStopped). The session is already stored. */
@@ -129,9 +133,14 @@ internal fun SavedSessionContent(
   nameFieldModifier: Modifier = Modifier,
 ) {
   val scheme = MaterialTheme.colorScheme
+  // A focus target that is not a text field: after Done the focus lands here, so a focus restore of
+  // the sheet's window cannot bring the keyboard back.
+  val idleFocus = remember { FocusRequester() }
   Column(
     modifier
       .fillMaxWidth()
+      .focusRequester(idleFocus)
+      .focusable()
       // The sheet is its own window: the shell's resource-id export does not reach it.
       .semantics { testTagsAsResourceId = true }
       .testTag("live_saved_sheet")
@@ -156,7 +165,7 @@ internal fun SavedSessionContent(
       color = scheme.onSurfaceVariant,
       modifier = Modifier.testTag("live_saved_info"),
     )
-    NameField(name, session.title, onNameChange, onNameDone, nameFieldModifier)
+    NameField(name, session.title, onNameChange, onNameDone, idleFocus, nameFieldModifier)
     SheetButtons(onContinue, onOpen)
   }
 }
@@ -168,15 +177,20 @@ internal fun SavedSessionContent(
 internal val LocalOwnWindowKeyboardHider =
   staticCompositionLocalOf<(View) -> Unit> { ::hideKeyboardInOwnWindow }
 
+private const val REHIDE_FRAMES = 5
+private const val REHIDE_STEP_MS = 100L
+
 @Composable
 private fun NameField(
   value: String,
   currentName: String,
   onValueChange: (String) -> Unit,
   onDone: () -> Unit,
+  idleFocus: FocusRequester,
   modifier: Modifier = Modifier,
 ) {
   val scheme = MaterialTheme.colorScheme
+  var fieldFocused by remember { mutableStateOf(false) }
   val keyboard = LocalSoftwareKeyboardController.current
   val bringIntoView = remember { BringIntoViewRequester() }
   val scope = rememberCoroutineScope()
@@ -195,9 +209,18 @@ private fun NameField(
       KeyboardActions(
         onDone = {
           onDone()
+          val moved = runCatching { idleFocus.requestFocus() }.getOrDefault(false)
+          if (!moved) focus.clearFocus(force = true)
           keyboard?.hide()
           hideOwnWindowKeyboard(view)
-          focus.clearFocus()
+          // Safety net: hide again for a few frames unless the user taps the field again.
+          scope.launch {
+            repeat(REHIDE_FRAMES) {
+              delay(REHIDE_STEP_MS)
+              if (fieldFocused) return@launch
+              hideOwnWindowKeyboard(view)
+            }
+          }
         }
       ),
     // The label belongs to the field: TalkBack reads both and a tap on it gives focus.
@@ -205,7 +228,10 @@ private fun NameField(
       modifier
         .fillMaxWidth()
         .bringIntoViewRequester(bringIntoView)
-        .onFocusChanged { if (it.isFocused) scope.launch { bringIntoView.bringIntoView() } }
+        .onFocusChanged {
+          fieldFocused = it.isFocused
+          if (it.isFocused) scope.launch { bringIntoView.bringIntoView() }
+        }
         .testTag("live_saved_name")
         .semantics(mergeDescendants = true) {},
     decorationBox = { field ->
