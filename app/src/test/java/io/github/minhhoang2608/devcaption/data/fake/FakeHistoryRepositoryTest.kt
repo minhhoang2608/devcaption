@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -92,7 +93,7 @@ class FakeHistoryRepositoryTest {
   fun unknownIdIsNoOp() = runTest {
     repo.add(item("x", "y", 1))
     repo.delete(999)
-    repo.setFavorite(999, true)
+    assertFalse(repo.setFavorite(999, true))
     assertEquals(1, repo.observe("", false).first().size)
     assertTrue(repo.observe("", true).first().isEmpty())
   }

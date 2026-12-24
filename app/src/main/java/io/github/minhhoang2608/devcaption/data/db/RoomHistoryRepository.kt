@@ -39,7 +39,8 @@ class RoomHistoryRepository(private val dao: HistoryDao) : HistoryRepository {
     }
   }
 
-  override suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, favorite)
+  override suspend fun setFavorite(id: Long, favorite: Boolean): Boolean =
+    dao.setFavorite(id, favorite) > 0
 
   override suspend fun delete(id: Long) = dao.delete(id)
 

@@ -132,7 +132,9 @@ class RoomHistoryRepositoryTest {
   @Test
   fun unknownIdIsNoOp() = runBlocking {
     val a = repo.add(item("x", "y"))
-    repo.setFavorite(999, true)
+    assertEquals(false, repo.setFavorite(999, true))
+    assertEquals(true, repo.setFavorite(a, true))
+    repo.setFavorite(a, false)
     repo.delete(999)
     assertEquals(listOf(a), repo.ids())
     assertEquals(false, repo.observe("", false).first().single().favorite)

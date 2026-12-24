@@ -33,8 +33,12 @@ class FakeHistoryRepository(initial: List<HistoryItem> = emptyList()) : HistoryR
     }
   }
 
-  override suspend fun setFavorite(id: Long, favorite: Boolean) {
-    items.value = items.value.map { if (it.id == id) it.copy(favorite = favorite) else it }
+  override suspend fun setFavorite(id: Long, favorite: Boolean): Boolean {
+    val exists = items.value.any { it.id == id }
+    if (exists) {
+      items.value = items.value.map { if (it.id == id) it.copy(favorite = favorite) else it }
+    }
+    return exists
   }
 
   override suspend fun delete(id: Long) {
