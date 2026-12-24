@@ -34,5 +34,12 @@ class ObservableKeyStore(val delegate: KeyStore) : KeyStore by delegate {
   }
 }
 
+/**
+ * Keeps only printable non-space ASCII (`!`..`~`). A pasted key often carries a zero-width space,
+ * BOM, NBSP, tab or newline; real keys never do, and an HTTP header value with such a character is
+ * rejected by OkHttp.
+ */
+fun cleanKey(raw: String): String = raw.filter { it in '!'..'~' }
+
 /** First 3 characters, "…", last 4 characters. Keys shorter than 8 characters give "…" only. */
 fun maskKey(key: String): String = if (key.length < 8) "…" else key.take(3) + "…" + key.takeLast(4)

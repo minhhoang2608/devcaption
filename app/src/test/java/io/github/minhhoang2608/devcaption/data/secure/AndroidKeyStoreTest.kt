@@ -146,6 +146,26 @@ class AndroidKeyStoreTest {
     assertFalse(store.hasKey(KeyService.OPENROUTER))
     scope.shutdown()
   }
+
+  @Test
+  fun invisibleCharactersAreDroppedOnSaveAndOnRead() = runBlocking {
+    val (ds, scope) = open()
+    val store = AndroidKeyStore(ds, cipher)
+    store.save(KeyService.OPENROUTER, " sk-or\u200B-v1\uFEFF-abc\u00A0\n")
+    assertEquals("sk-or-v1-abc", store.read(KeyService.OPENROUTER))
+    // A key saved before the fix: ciphertext of the raw text.
+    val sealed = cipher.encrypt("sk-\u200Bold".toByteArray(Charsets.UTF_8))
+    ds.edit {
+      it[stringPreferencesKey("key_deepgram_iv")] = Base64.getEncoder().encodeToString(sealed.iv)
+      it[stringPreferencesKey("key_deepgram_ct")] =
+        Base64.getEncoder().encodeToString(sealed.ciphertext)
+    }
+    assertEquals("sk-old", store.read(KeyService.DEEPGRAM))
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { store.save(KeyService.SONIOX, "\u200B\u200B") }
+    }
+    scope.shutdown()
+  }
 }
 
 // cancel() alone does not wait: DataStore releases its file only once the Job completes.

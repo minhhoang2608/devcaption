@@ -420,4 +420,17 @@ class FallbackTranslateEngineTest {
     engine(online).translate("hi", Direction.EN_VI)
     assertEquals(listOf("c"), online.calls)
   }
+
+  @Test
+  fun unexpectedEngineErrorStillReachesMlKit() = runTest {
+    val online =
+      ScriptedModelEngine(
+        mapOf(
+          "a" to { throw IllegalArgumentException("Unexpected char") },
+          "b" to { throw IllegalArgumentException("Unexpected char") },
+        )
+      )
+    val r = engine(online).translate("hi", Direction.EN_VI)
+    assertEquals(TranslationSource.MLKIT, r.source)
+  }
 }

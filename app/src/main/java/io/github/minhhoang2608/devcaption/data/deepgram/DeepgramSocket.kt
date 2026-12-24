@@ -55,7 +55,14 @@ class DeepgramSocket(
         return@callbackFlow
       }
       val request =
-        Request.Builder().url(buildUrl(keyterms())).header("Authorization", "Token $key").build()
+        try {
+          Request.Builder().url(buildUrl(keyterms())).header("Authorization", "Token $key").build()
+        } catch (_: IllegalArgumentException) {
+          // A key OkHttp refuses as a header value; its message would quote the key.
+          trySend(SpeechEvent.Failed("Deepgram API key invalid", SpeechFailureKind.AuthRejected))
+          close()
+          return@callbackFlow
+        }
       val done = AtomicBoolean(false)
       // Set once our audio ended; a normal close before that was not asked for by the app.
       val audioDone = AtomicBoolean(false)

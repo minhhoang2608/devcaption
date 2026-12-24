@@ -162,12 +162,17 @@ class OpenRouterTranslateEngine(
           if (turnOffThinking) put("reasoning", buildJsonObject { put("effort", "none") })
         }
         .toString()
-    return Request.Builder()
-      .url(baseUrl.newBuilder().addPathSegments("chat/completions").build())
-      .header("Authorization", "Bearer $key")
-      .header("X-Title", "DevCaption")
-      .post(body.toRequestBody("application/json".toMediaType()))
-      .build()
+    return try {
+      Request.Builder()
+        .url(baseUrl.newBuilder().addPathSegments("chat/completions").build())
+        .header("Authorization", "Bearer $key")
+        .header("X-Title", "DevCaption")
+        .post(body.toRequestBody("application/json".toMediaType()))
+        .build()
+    } catch (_: IllegalArgumentException) {
+      // A key OkHttp refuses as a header value; its message would quote the key.
+      throw InvalidKey()
+    }
   }
 
   override suspend fun stream(

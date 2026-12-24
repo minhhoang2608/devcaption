@@ -56,6 +56,10 @@ class FallbackTranslateEngine(
           is InvalidKey -> return offlineWith(text, direction, TranslateWarning.InvalidKey)
           else -> continue
         }
+      } catch (e: Exception) {
+        // Any unexpected engine error: this model failed, ML Kit is still reached. No message
+        // is kept, it can quote the key.
+        continue
       }
     }
     val allGone = availability.unavailable.first()
