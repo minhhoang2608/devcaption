@@ -151,7 +151,9 @@ class RealLiveTranslator(
   /**
    * Limit on: one attempt, and a second model only after a chat reply when the limiter grants a
    * slot. Limit off: a paid model needs no slot; a refused free model, a failure or a chat reply
-   * moves on to the next model, at most two attempts in total.
+   * moves on to the next model, at most two attempts in total. The warning always comes from the
+   * last attempt: a refusal gives PerMinuteLimit, a failure its own warning, a chat reply
+   * ModelError.
    */
   private suspend fun onlineChain(
     batch: CaptionBatch,
@@ -166,7 +168,7 @@ class RealLiveTranslator(
       val first = tried.isEmpty()
       tried += model
       if (!slotFor(model, s.perMinuteLimit, batch.slotTaken && first)) {
-        if (first) warning = LiveWarning.PerMinuteLimit
+        warning = LiveWarning.PerMinuteLimit
         if (s.perMinuteLimit) break
         continue
       }
