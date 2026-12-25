@@ -21,7 +21,11 @@ enum class LiveWarning {
   NoKey,
   InvalidKey,
 
-  /** The [CaptionQueue] was over the per-minute limit and sent the batch offline. */
+  /**
+   * The [CaptionQueue] was over the per-minute limit and sent the batch offline. With the limit
+   * switched off the batch still tries models that need no slot; this warning stays only when none
+   * could run.
+   */
   PerMinuteLimit,
   DailyCap,
   OfflineOnly,
@@ -65,7 +69,9 @@ interface LiveTranslator {
 
 /**
  * One LLM call per batch (the [CaptionQueue] already took the rate-limit slot, so the limiter is
- * not asked again), with ML Kit offline as the fallback for every failure.
+ * not asked again), with ML Kit offline as the fallback for every failure. With the per-minute
+ * limit off, an Offline batch (no slot for the free first model) still goes through the online
+ * chain, so a paid second model is tried without a slot.
  */
 class RealLiveTranslator(
   private val online: PromptCompletionEngine,
@@ -132,7 +138,7 @@ class RealLiveTranslator(
     val warning =
       when {
         s.offlineOnly -> LiveWarning.OfflineOnly
-        batch.engine == CaptionEngine.Offline -> LiveWarning.PerMinuteLimit
+        batch.engine == CaptionEngine.Offline && s.perMinuteLimit -> LiveWarning.PerMinuteLimit
         !keyStore.hasKey(KeyService.OPENROUTER) -> LiveWarning.NoKey
         usageCounter.usage(clock.instant()).remaining <= 0 -> LiveWarning.DailyCap
         else -> {
