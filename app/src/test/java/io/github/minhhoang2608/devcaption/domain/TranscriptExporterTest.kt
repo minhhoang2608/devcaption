@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -139,6 +140,18 @@ class TranscriptExporterTest {
     val c = txt.indexOf("[00:00]")
     assertTrue(h in 0 until t)
     assertTrue(t < c)
+  }
+
+  @Test
+  fun textExportHasNoMarkdownMarkersButKeepsCode() {
+    val raw = SummaryFixtures.PHONE_REPLY + "\nDùng a ** b nhé"
+    val txt = TranscriptExporter.toText(detail, name, fmt, ready(raw))
+    assertFalse(txt.contains("**") && !txt.contains("a ** b"))
+    assertFalse(txt.contains("Chủ đề cuộc họp:**"))
+    assertTrue(txt.lines().none { it.startsWith("* ") || it.startsWith("- ") })
+    assertTrue(txt.contains("a ** b"))
+    val md = TranscriptExporter.toMarkdown(detail, name, fmt, ready(raw))
+    assertTrue(md.contains("## Tóm tắt\n\n$raw"))
   }
 
   @Test
