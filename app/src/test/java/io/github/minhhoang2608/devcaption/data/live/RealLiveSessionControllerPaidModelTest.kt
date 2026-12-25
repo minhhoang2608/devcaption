@@ -176,4 +176,56 @@ class RealLiveSessionControllerPaidModelTest {
     r.controller.stop()
     runCurrent()
   }
+
+  /** Takes every slot of the shared limiter at the session's start. */
+  private fun TestScope.fill(r: Rig) {
+    val now = virtualClock().instant()
+    repeat(18) { r.limiter.tryAcquire(now) }
+  }
+
+  @Test
+  fun freeFirstPaidSecondSwitchOffFullLimiterTranslatesOnlineWithPaid() = runTest {
+    val settings =
+      FakeSettingsRepository(AppSettings(models = listOf(free, paid), perMinuteLimit = false))
+    val r = Rig(this, settings)
+    fill(r)
+    r.controller.start()
+    advanceTimeBy(30_500)
+    runCurrent()
+    assertEquals(true, r.online.models.isNotEmpty())
+    assertEquals(setOf(paid), r.online.models.toSet())
+    assertEquals(18, r.limiter.granted)
+    r.controller.stop()
+    runCurrent()
+  }
+
+  @Test
+  fun freeOnlySwitchOffNeverExceeds18FreeCallsPerMinute() = runTest {
+    val settings =
+      FakeSettingsRepository(AppSettings(models = listOf(free), perMinuteLimit = false))
+    val r = Rig(this, settings)
+    r.controller.start()
+    advanceTimeBy(50_000)
+    runCurrent()
+    assertEquals(true, r.limiter.granted <= 18)
+    assertEquals(true, r.online.models.size <= 18)
+    assertEquals(setOf(free), r.online.models.toSet())
+    r.controller.stop()
+    runCurrent()
+  }
+
+  @Test
+  fun switchOnFreeFirstPaidSecondFullLimiterStaysOffline() = runTest {
+    val settings =
+      FakeSettingsRepository(AppSettings(models = listOf(free, paid), perMinuteLimit = true))
+    val r = Rig(this, settings)
+    fill(r)
+    r.controller.start()
+    advanceTimeBy(30_500)
+    runCurrent()
+    assertEquals(0, r.online.models.size)
+    assertEquals(18, r.limiter.granted)
+    r.controller.stop()
+    runCurrent()
+  }
 }
