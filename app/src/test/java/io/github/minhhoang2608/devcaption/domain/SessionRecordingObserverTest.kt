@@ -14,6 +14,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
@@ -107,6 +109,55 @@ class SessionRecordingObserverTest {
     val segments = repo.session(session.id).first()!!.segments
     assertEquals(listOf("first run", "second run"), segments.map { it.textEn })
     assertEquals(listOf(0L, 15_000L), segments.map { it.startMs })
+  }
+
+  @Test
+  fun `recordingSessionId follows start, pause, continue and stop`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val older = repo.startSession(1_000)
+    repo.finishSession(older, 30)
+    val clock = virtualClock()
+    val state = MutableStateFlow(ListenState.Idle)
+    val captions = MutableStateFlow(emptyList<Caption>())
+    val number = MutableStateFlow(1)
+    val continued = MutableStateFlow<Long?>(null)
+    val observer =
+      SessionRecordingObserver(
+        state,
+        { n -> captions.takeWhile { number.value == n } },
+        number,
+        continued,
+        repo,
+        { SessionRecorder(repo, clock) { "Phiên $it" } },
+        backgroundScope,
+      )
+    observer.start()
+    runCurrent()
+    assertNull(observer.recordingSessionId.value)
+
+    state.value = ListenState.Listening
+    runCurrent()
+    val first = observer.recordingSessionId.value
+    assertNotNull(first)
+    assertNotEquals(older, first)
+
+    state.value = ListenState.Paused
+    runCurrent()
+    assertEquals(first, observer.recordingSessionId.value)
+
+    state.value = ListenState.Idle
+    runCurrent()
+    assertNull(observer.recordingSessionId.value)
+
+    number.value = 2
+    continued.value = older
+    state.value = ListenState.Listening
+    runCurrent()
+    assertEquals(older, observer.recordingSessionId.value)
+
+    state.value = ListenState.Idle
+    runCurrent()
+    assertNull(observer.recordingSessionId.value)
   }
 
   @Test
