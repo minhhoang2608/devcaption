@@ -23,3 +23,27 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 20000
 - assertVisible: "The build is flaky on CI."
 - assertVisible: "[VI] The build is flaky on CI."
+# A running session goes on, and the shared text still lands on Dịch with the listening bar.
+- tapOn:
+    id: "tab_live"
+- tapOn:
+    id: "live_start_stop"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- launchApp:
+    stopApp: false
+    arguments:
+      e2e_share_text: "Rollback the deploy."
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- assertVisible:
+    id: "listening_bar"
+- tapOn:
+    id: "listening_bar"
+- tapOn:
+    id: "live_start_stop"
+- runFlow: subflows/close-saved-sheet.yaml

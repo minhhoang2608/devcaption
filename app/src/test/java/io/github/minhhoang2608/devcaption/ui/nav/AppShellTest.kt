@@ -57,6 +57,8 @@ import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.domain.ReadinessInput
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeechSource
+import io.github.minhhoang2608.devcaption.domain.TranslateResult
+import io.github.minhhoang2608.devcaption.domain.TranslationSource
 import io.github.minhhoang2608.devcaption.ui.a11y.scrollClearOfBars
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import java.time.Duration
@@ -654,11 +656,69 @@ class AppShellTest {
     rule.waitForIdle()
     val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
     val bus = app.container.incomingTextBus
-    rule.runOnUiThread { bus.publish("Run it again.", false) }
     // Whoever takes the text first (the Translate ViewModel) must not hide it from the shell.
-    rule.runOnUiThread { bus.pending.value?.let { bus.consume(it.id) } }
+    rule.runOnUiThread {
+      bus.publish("Run it again.", false)
+      bus.pending.value?.let { bus.consume(it.id) }
+    }
     rule.waitForIdle()
     rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+  }
+
+  @Test
+  fun incomingText_whileOnGlossary_switchesEvenWhenTranslateConsumesFirst() {
+    show()
+    rule.onNodeWithTag("tab_glossary").performClick()
+    rule.waitForTag("screen_glossary")
+    val bus = app().container.incomingTextBus
+    rule.runOnUiThread {
+      bus.publish("Run it again.", false)
+      bus.pending.value?.let { bus.consume(it.id) }
+    }
+    rule.waitForIdle()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+    rule.onNodeWithTag("tab_translate").assertIsSelected()
+  }
+
+  @Test
+  fun incomingText_withPreset_fromHistory_showsPresetWithoutTranslatingAgain() {
+    useFakeContainer()
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.waitForTag("screen_history")
+    val preset = TranslateResult("bản dịch có sẵn", TranslationSource.MLKIT)
+    rule.runOnUiThread { app().container.incomingTextBus.publish("Hello preset", true, preset) }
+    rule.waitForTag("screen_translate")
+    rule.onNodeWithTag("translate_input").assertTextEquals("Hello preset")
+    rule.onNodeWithTag("translate_result").assertTextEquals("bản dịch có sẵn")
+    // The fake engine would answer "[VI] Hello preset" if it had been called.
+    rule.onNodeWithText("[VI] Hello preset").assertDoesNotExist()
+  }
+
+  @Test
+  fun incomingText_whileMinimisedSession_switchesAndKeepsListening() {
+    useFakeContainer()
+    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    val live = app().container.liveSessionController
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.waitForTag("screen_history")
+    rule.onNodeWithTag("tab_live").performClick()
+    rule.waitForTag("live_idle")
+    try {
+      rule.runOnUiThread { live.start() }
+      rule.waitForTag("live_control_bar")
+      rule.onNodeWithTag("live_minimise").performClick()
+      rule.waitForTag("listening_bar")
+      rule.onNodeWithTag("screen_history").assertIsDisplayed()
+      rule.runOnUiThread { app().container.incomingTextBus.publish("The build is flaky.", false) }
+      rule.waitForTag("screen_translate")
+      rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+      rule.onNodeWithTag("listening_bar").assertIsDisplayed()
+      assertEquals(ListenState.Listening, live.state.value)
+    } finally {
+      rule.runOnUiThread { live.stop() }
+    }
   }
 
   @Test

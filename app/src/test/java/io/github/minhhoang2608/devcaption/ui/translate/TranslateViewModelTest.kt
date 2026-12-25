@@ -19,6 +19,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -318,6 +319,34 @@ class TranslateViewModelTest {
     dispatcher.scheduler.advanceUntilIdle()
     assertEquals("Triển khai thất bại trên staging.", vm.state.value.result)
     assertNull(bus.pending.value)
+  }
+
+  @Test
+  fun bus_publishWithAutoTranslate_translatesOnceWithTwoCollectors() {
+    val calls = mutableListOf<String>()
+    val counting =
+      object : io.github.minhhoang2608.devcaption.domain.TranslateEngine {
+        override suspend fun translate(
+          text: String,
+          direction: Direction,
+        ): io.github.minhhoang2608.devcaption.domain.TranslateResult {
+          calls += text
+          return engine.translate(text, direction)
+        }
+      }
+    val bus = IncomingTextBus()
+    vm = TranslateViewModel(counting, usage, { copied += it }, clock, settings, bus)
+    // The shell collects the switch signal alongside the view model; neither may cause a retry.
+    val signals = mutableListOf<Long>()
+    val job =
+      kotlinx.coroutines.CoroutineScope(dispatcher).launch {
+        bus.switchToTranslate.collect { signals += it }
+      }
+    bus.publish("The deployment failed on staging.", true)
+    dispatcher.scheduler.advanceUntilIdle()
+    assertEquals(listOf("The deployment failed on staging."), calls)
+    assertEquals(1, signals.size)
+    job.cancel()
   }
 
   @Test
