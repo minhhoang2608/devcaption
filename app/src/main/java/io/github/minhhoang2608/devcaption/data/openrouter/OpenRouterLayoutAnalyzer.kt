@@ -6,6 +6,7 @@ import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.SettingsRepository
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
+import io.github.minhhoang2608.devcaption.domain.VisionModelCooldown
 import io.github.minhhoang2608.devcaption.domain.image.LayoutAnalyzer
 import io.github.minhhoang2608.devcaption.domain.image.LayoutAttempt
 import io.github.minhhoang2608.devcaption.domain.image.LayoutFailure
@@ -46,9 +47,10 @@ import okhttp3.Response
 
 /**
  * Asks free OpenRouter vision models how the recognised lines of an image group into blocks: the
- * main model, then the backup. A 404 (model gone from OpenRouter) unlocks one more call with a free
- * vision model from the catalogue that was not tried yet, so at most 3 calls in 20 s. Each call
- * passes the rate limiter and counts once in the daily usage. Never logs; the key and the image
+ * user's models in list order (a model that answered 429 or 5xx in the last 5 minutes goes last).
+ * After a 404, 429, 5xx, 408 or network failure, once the list is used up, one free vision model
+ * from the catalogue that was not tried yet may follow. At most [MAX_CALLS] calls in 20 s. Each
+ * call passes the rate limiter and counts once in the daily usage. Never logs; the key and the image
  * live only in locals.
  */
 class OpenRouterLayoutAnalyzer(
@@ -59,6 +61,7 @@ class OpenRouterLayoutAnalyzer(
   private val usageCounter: UsageCounter,
   private val catalog: ModelCatalog,
   private val clock: Clock,
+  private val cooldown: VisionModelCooldown = VisionModelCooldown(clock),
   private val encoder: VisionImageEncoder = JpegVisionImageEncoder,
   private val baseUrl: HttpUrl = "https://openrouter.ai/api/v1/".toHttpUrl(),
   private val timeoutMillis: Long = 20_000,
@@ -75,7 +78,7 @@ class OpenRouterLayoutAnalyzer(
     if (usageCounter.usage(clock.instant()).remaining <= 0) {
       return failed(s.visionModel, LayoutFailure.RATE_LIMITED)
     }
-    val models = listOfNotNull(s.visionModel, s.visionBackupModel).distinct().take(MAX_MODELS)
+    val models = cooldown.order(s.visionModels.distinct())
     // Local CPU work, done before the 20 s clock starts so the clock covers the network only.
     val jpeg = withContext(Dispatchers.Default) { encoder.encode(image) }
     val attempts = mutableListOf<LayoutAttempt>()
@@ -104,10 +107,12 @@ class OpenRouterLayoutAnalyzer(
     var failure = LayoutFailure.OTHER
     val queue = ArrayDeque(models)
     val tried = mutableSetOf<String>()
+    var calls = 0
     var extraUsed = false
-    while (true) {
+    while (calls < MAX_CALLS) {
       if (queue.isEmpty()) {
-        if (extraUsed || attempts.none { it.reason == LayoutFailure.MODEL_NOT_FOUND }) break
+        // An empty or invalid reply never opens the catalogue; a busy or missing model does.
+        if (extraUsed || attempts.none { it.reason in CATALOG_TRIGGERS }) break
         extraUsed = true
         val next =
           try {
@@ -122,6 +127,7 @@ class OpenRouterLayoutAnalyzer(
       }
       val model = queue.removeFirst()
       tried += model
+      calls++
       onModel(model)
       val now = clock.instant()
       if (!rateLimiter.tryAcquire(now)) {
@@ -159,9 +165,15 @@ class OpenRouterLayoutAnalyzer(
           attempts += LayoutAttempt(model, LayoutFailure.OTHER, reply.code)
           return LayoutResult.Failed(LayoutFailure.OTHER, attempts.toList())
         }
-        reply.code == 429 -> failure = LayoutFailure.RATE_LIMITED
+        reply.code == 429 -> {
+          failure = LayoutFailure.RATE_LIMITED
+          cooldown.demote(model)
+        }
         reply.code == 404 -> failure = LayoutFailure.MODEL_NOT_FOUND
-        reply.code in 500..599 || reply.code == 408 -> failure = LayoutFailure.NETWORK
+        reply.code in 500..599 || reply.code == 408 -> {
+          failure = LayoutFailure.NETWORK
+          cooldown.demote(model)
+        }
         else -> failure = LayoutFailure.OTHER
       }
       attempts += LayoutAttempt(model, failure, reply.code)
@@ -268,7 +280,10 @@ class OpenRouterLayoutAnalyzer(
   }
 
   internal companion object {
-    private const val MAX_MODELS = 2
+    /** Calls for one picture: the user's models first, then the catalogue. */
+    const val MAX_CALLS = 3
+    private val CATALOG_TRIGGERS =
+      setOf(LayoutFailure.MODEL_NOT_FOUND, LayoutFailure.RATE_LIMITED, LayoutFailure.NETWORK)
     private const val MAX_TOKENS = 4096
 
     /** docs/tech-stack.md § 6, system message. */

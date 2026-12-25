@@ -168,6 +168,7 @@
     <string name="settings_model_backup">Dự phòng</string>
     <string name="settings_model_menu">Lên, xuống hoặc xoá %1$s</string>
     <string name="settings_model_add">Thêm model</string>
+    <string name="settings_vision_models_max">Tối đa 5 model. Xoá bớt một model để thêm model khác.</string>
     <string name="pref_model_id_label">Thêm model theo ID</string>
     <string name="pref_model_id_placeholder">vd. openai/gpt-4o-mini</string>
     <string name="pref_model_add">Thêm</string>

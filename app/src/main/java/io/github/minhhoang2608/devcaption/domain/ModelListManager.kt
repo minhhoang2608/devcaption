@@ -12,6 +12,9 @@ sealed interface AddResult {
   /** The id is already in this list, so nothing changed. */
   data object AlreadyInList : AddResult
 
+  /** The list is at its maximum size, so nothing was added. */
+  data object ListFull : AddResult
+
   /** The id is not in OpenRouter's list. */
   data object NotFound : AddResult
 
@@ -24,7 +27,7 @@ enum class ModelListKind {
   /** "Model dịch": any length. */
   TRANSLATE,
 
-  /** "Model xem ảnh": a main model and at most one backup. */
+  /** "Model xem ảnh": 1 to 5 models, tried in order. */
   VISION,
 }
 
@@ -45,8 +48,8 @@ interface ModelListManager {
   fun models(kind: ModelListKind): Flow<List<ModelEntry>>
 
   /**
-   * Appends [id], picked from the free list or typed. The vision list holds two models, so there it
-   * fills or replaces the backup. An id already in the list changes nothing and gives
+   * Appends [id], picked from the free list or typed. The vision list holds at most
+   * [AppSettings.MAX_VISION_MODELS] models; adding to a full one gives [AddResult.ListFull]. An id already in the list changes nothing and gives
    * [AddResult.AlreadyInList].
    */
   suspend fun add(id: String, kind: ModelListKind = ModelListKind.TRANSLATE): AddResult
@@ -72,7 +75,7 @@ class RealModelListManager(
   private fun AppSettings.ids(kind: ModelListKind): List<String> =
     when (kind) {
       ModelListKind.TRANSLATE -> models
-      ModelListKind.VISION -> listOfNotNull(visionModel, visionBackupModel)
+      ModelListKind.VISION -> visionModels
     }
 
   private suspend fun ids(kind: ModelListKind) = settings.settings.first().ids(kind)
@@ -80,12 +83,16 @@ class RealModelListManager(
   override suspend fun add(id: String, kind: ModelListKind): AddResult {
     val trimmed = id.trim()
     if (trimmed.isEmpty()) return AddResult.NotFound
-    if (trimmed in ids(kind)) return AddResult.AlreadyInList
+    val current = ids(kind)
+    if (trimmed in current) return AddResult.AlreadyInList
+    if (kind == ModelListKind.VISION && current.size >= AppSettings.MAX_VISION_MODELS) {
+      return AddResult.ListFull
+    }
     val ids = catalog.allModelIds() ?: return AddResult.Unverified
     if (trimmed !in ids) return AddResult.NotFound
     when (kind) {
       ModelListKind.TRANSLATE -> settings.addModel(trimmed)
-      ModelListKind.VISION -> settings.setVisionBackupModel(trimmed)
+      ModelListKind.VISION -> settings.addVisionModel(trimmed)
     }
     availability.clear(trimmed)
     return AddResult.Added
@@ -94,27 +101,13 @@ class RealModelListManager(
   override suspend fun move(id: String, up: Boolean, kind: ModelListKind): Boolean =
     when (kind) {
       ModelListKind.TRANSLATE -> settings.moveModel(id, up)
-      ModelListKind.VISION -> {
-        val ids = ids(kind)
-        val moved = ModelList.move(ids, id, up)
-        // Two models at most, so every possible move is the swap done by picking the backup.
-        if (moved != null) settings.setVisionModel(moved.first())
-        moved != null
-      }
+      ModelListKind.VISION -> settings.moveVisionModel(id, up)
     }
 
   override suspend fun remove(id: String, kind: ModelListKind): Boolean =
     when (kind) {
       ModelListKind.TRANSLATE -> settings.removeModel(id)
-      ModelListKind.VISION -> {
-        val left = ModelList.remove(ids(kind), id)
-        if (left != null) {
-          // Removing the main model promotes the backup, which leaves the old main as backup.
-          settings.setVisionModel(left.first())
-          settings.setVisionBackupModel(null)
-        }
-        left != null
-      }
+      ModelListKind.VISION -> settings.removeVisionModel(id)
     }
 
   override suspend fun refreshAvailability() {

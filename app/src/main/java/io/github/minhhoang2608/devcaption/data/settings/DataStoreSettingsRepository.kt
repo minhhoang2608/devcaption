@@ -45,8 +45,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
             VisionAiConsent.entries.firstOrNull { it.name == p[VISION_CONSENT] }
               ?: d.visionAiConsent,
           themeMode = ThemeMode.entries.firstOrNull { it.name == p[THEME_MODE] } ?: d.themeMode,
-          visionModel = visionPair(p).first,
-          visionBackupModel = visionPair(p).second,
+          visionModels = resolveVisionModels(p),
         )
       }
 
@@ -63,6 +62,26 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     return main to backup?.takeIf { it != main }
   }
 
+  /** The stored vision list, or the old main + backup pair migrated in the same order. */
+  private fun resolveVisionModels(p: Preferences): List<String> {
+    p[VISION_MODELS]?.let { stored ->
+      ModelList.normalize(stored.split('\n'))
+        .take(AppSettings.MAX_VISION_MODELS)
+        .takeIf { it.isNotEmpty() }
+        ?.let {
+          return it
+        }
+    }
+    return visionPair(p).toList().filterNotNull()
+  }
+
+  /** Persists [list] and keeps the two old keys equal to its first two entries. */
+  private fun MutablePreferences.writeVisionModels(list: List<String>) {
+    this[VISION_MODELS] = list.joinToString("\n")
+    this[VISION_MODEL] = list.first()
+    this[VISION_BACKUP] = list.getOrNull(1).orEmpty()
+  }
+
   override suspend fun setThemeMode(mode: ThemeMode) {
     dataStore.edit { it[THEME_MODE] = mode.name }
   }
@@ -75,19 +94,47 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
 
   override suspend fun setVisionModel(id: String) {
     dataStore.edit {
-      val (main, backup) = visionPair(it)
-      val r = VisionModels.setMain(main, backup, id) ?: return@edit
-      it[VISION_MODEL] = r.first
-      it[VISION_BACKUP] = r.second.orEmpty()
+      val r = VisionModels.setMainIn(resolveVisionModels(it), id) ?: return@edit
+      it.writeVisionModels(r)
     }
   }
 
   override suspend fun setVisionBackupModel(id: String?): Boolean {
     var ok = false
     dataStore.edit {
-      val r = VisionModels.setBackup(visionPair(it).first, id)
-      ok = r.accepted
-      if (r.accepted) it[VISION_BACKUP] = r.backup.orEmpty()
+      val r = VisionModels.setBackupIn(resolveVisionModels(it), id)
+      ok = r != null
+      if (r != null) it.writeVisionModels(r)
+    }
+    return ok
+  }
+
+  override suspend fun addVisionModel(id: String): Boolean {
+    var ok = false
+    dataStore.edit {
+      val r = VisionModels.add(resolveVisionModels(it), id)
+      ok = r != null
+      if (r != null) it.writeVisionModels(r)
+    }
+    return ok
+  }
+
+  override suspend fun moveVisionModel(id: String, up: Boolean): Boolean {
+    var ok = false
+    dataStore.edit {
+      val r = ModelList.move(resolveVisionModels(it), id, up)
+      ok = r != null
+      if (r != null) it.writeVisionModels(r)
+    }
+    return ok
+  }
+
+  override suspend fun removeVisionModel(id: String): Boolean {
+    var ok = false
+    dataStore.edit {
+      val r = ModelList.remove(resolveVisionModels(it), id)
+      ok = r != null
+      if (r != null) it.writeVisionModels(r)
     }
     return ok
   }
@@ -192,6 +239,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val MIC_DENIED = booleanPreferencesKey("mic_denied")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val VISION_CONSENT = stringPreferencesKey("vision_ai_consent")
+    val VISION_MODELS = stringPreferencesKey("vision_models")
     val VISION_MODEL = stringPreferencesKey("vision_model")
     val VISION_BACKUP = stringPreferencesKey("vision_backup_model")
   }

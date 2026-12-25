@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.minhhoang2608.devcaption.R
+import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ModelEntry
 import io.github.minhhoang2608.devcaption.domain.ModelListKind
 import io.github.minhhoang2608.devcaption.domain.ModelRole
@@ -113,8 +114,10 @@ fun ModelListScreen(
         }
       }
     }
+    val full = kind == ModelListKind.VISION && models.size >= AppSettings.MAX_VISION_MODELS
     FilledTonalButton(
       onClick = { actions.onModelSheet(true) },
+      enabled = !full,
       shape = PillShape,
       colors =
         ButtonDefaults.filledTonalButtonColors(
@@ -125,6 +128,14 @@ fun ModelListScreen(
     ) {
       Icon(painterResource(R.drawable.ic_add), contentDescription = null, Modifier.size(20.dp))
       Text(stringResource(R.string.settings_model_add), Modifier.padding(start = 8.dp))
+    }
+    if (full) {
+      Text(
+        stringResource(R.string.settings_vision_models_max),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 6.dp).testTag("model_add_limit"),
+      )
     }
   }
   ModelAddSheet(kind, prefs, actions)
