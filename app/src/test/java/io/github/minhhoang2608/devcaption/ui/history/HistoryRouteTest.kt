@@ -17,13 +17,17 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.SessionDeletion
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -52,6 +56,9 @@ class HistoryRouteTest {
     )
   private val other = starred.copy(id = 2, favorite = false, createdAt = 2_000)
   private val repository = FakeHistoryRepository(listOf(starred, other))
+  private val sessions = FakeSessionRepository()
+  private val recording = MutableStateFlow<Long?>(null)
+  private val deletionScope = CoroutineScope(Dispatchers.Main)
 
   private fun stored() = runBlocking { repository.observe("", favoritesOnly = false).first() }
 
@@ -63,13 +70,15 @@ class HistoryRouteTest {
       DevCaptionTheme {
         HistoryRoute(
           repository,
-          FakeSessionRepository(),
+          sessions,
           onOpenItem = {},
           onOpenSession = {},
           onTryTranslate = {},
           onStartListening = {},
           clock = Clock.fixed(Instant.ofEpochMilli(3_000), ZoneOffset.UTC),
           undoMillis = undoMillis,
+          sessionDeletion = SessionDeletion(sessions, recording, undoMillis, deletionScope),
+          recordingSessionId = recording,
         )
       }
     }
@@ -158,5 +167,24 @@ class HistoryRouteTest {
     rule.onNodeWithTag("history_undo").performClick()
     waitForRow(1, present = true)
     rule.onNodeWithTag("history_empty").assertDoesNotExist()
+  }
+
+  @Test
+  fun sessionSwipeThenUndo_bringsTheRowBack() {
+    show()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("session_item_1").fetchSemanticsNodes().isNotEmpty()
+    }
+    rule.onNodeWithTag("session_item_1").performTouchInput { swipeLeft() }
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("session_item_1").fetchSemanticsNodes().isEmpty()
+    }
+    rule.onNodeWithText("Đã xoá 1 phiên").assertIsDisplayed()
+    rule.onNodeWithTag("sessions_undo").performClick()
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("session_item_1").fetchSemanticsNodes().isNotEmpty()
+    }
+    rule.onNodeWithText("Đã xoá 1 phiên").assertDoesNotExist()
   }
 }

@@ -50,6 +50,7 @@ import io.github.minhhoang2608.devcaption.domain.HistoryDay
 import io.github.minhhoang2608.devcaption.domain.HistoryDayGroup
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
 import io.github.minhhoang2608.devcaption.domain.HistoryRepository
+import io.github.minhhoang2608.devcaption.domain.SessionDeletion
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.groupByDay
 import io.github.minhhoang2608.devcaption.ui.components.EmptyState
@@ -67,6 +68,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun HistoryRoute(
@@ -79,12 +81,28 @@ fun HistoryRoute(
   clock: Clock = (LocalContext.current.applicationContext as DevCaptionApp).container.clock,
   undoMillis: Long =
     (LocalContext.current.applicationContext as DevCaptionApp).container.historyUndoMillis,
+  sessionDeletion: SessionDeletion =
+    (LocalContext.current.applicationContext as DevCaptionApp).container.sessionDeletion,
+  recordingSessionId: StateFlow<Long?> =
+    (LocalContext.current.applicationContext as DevCaptionApp)
+      .container
+      .sessionRecordingObserver
+      .recordingSessionId,
 ) {
   val vm: HistoryViewModel =
     viewModel(factory = HistoryViewModel.factory(repository, clock, undoMillis))
   val state by vm.state.collectAsStateWithLifecycle()
   val sessionsVm: SessionsViewModel =
-    viewModel(factory = SessionsViewModel.factory(sessionRepository, clock))
+    viewModel(
+      factory =
+        SessionsViewModel.factory(
+          sessionRepository,
+          clock,
+          sessionDeletion,
+          recordingSessionId,
+          undoMillis,
+        )
+    )
   val sessionsState by sessionsVm.state.collectAsStateWithLifecycle()
   var tab by rememberSaveable { mutableStateOf(HistoryTab.Translations) }
   HistoryScreen(
@@ -98,12 +116,15 @@ fun HistoryRoute(
     selectedTab = tab,
     onTabChange = { tab = it },
     onTryTranslate = onTryTranslate,
+    sessionDeleted = sessionsState.deletedId != null,
+    onSessionUndo = sessionsVm::onUndo,
     sessionsContent = {
       SessionList(
         state = sessionsState,
         onQueryChange = sessionsVm::onQueryChange,
         onOpen = onOpenSession,
         onStartListening = onStartListening,
+        onDelete = sessionsVm::onDelete,
       )
     },
   )
@@ -123,13 +144,33 @@ fun HistoryScreen(
   onTabChange: (HistoryTab) -> Unit = {},
   onTryTranslate: () -> Unit = {},
   zone: ZoneId = ZoneId.systemDefault(),
+  sessionDeleted: Boolean = false,
+  onSessionUndo: () -> Unit = {},
   sessionsContent: @Composable () -> Unit = {},
 ) {
   Scaffold(
     modifier = modifier.semantics { testTagsAsResourceId = true }.testTag("screen_history"),
     containerColor = Color.Transparent,
     contentWindowInsets = WindowInsets(0),
-    snackbarHost = { DeletedMessage(visible = state.deleted != null, onUndo) },
+    snackbarHost = {
+      // One bar at a time: the newer session delete wins over the translation one.
+      if (sessionDeleted)
+        DeletedMessage(
+          true,
+          stringResource(R.string.sessions_deleted),
+          onSessionUndo,
+          "sessions_undo",
+          "sessions_undo_bar",
+        )
+      else
+        DeletedMessage(
+          state.deleted != null,
+          stringResource(R.string.history_deleted),
+          onUndo,
+          "history_undo",
+          "history_undo_bar",
+        )
+    },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
       SegmentedSelector(
@@ -178,7 +219,13 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun DeletedMessage(visible: Boolean, onUndo: () -> Unit) {
+private fun DeletedMessage(
+  visible: Boolean,
+  message: String,
+  onUndo: () -> Unit,
+  actionTag: String,
+  barTag: String,
+) {
   val motion = LocalMotion.current
   val rise = with(LocalDensity.current) { MotionTokens.UndoRise.roundToPx() }
   val inset = LocalShellBottomInset.current
@@ -190,13 +237,12 @@ private fun DeletedMessage(visible: Boolean, onUndo: () -> Unit) {
     exit = fadeOut(motion.enter(MotionTokens.UNDO_MS)),
   ) {
     UndoBar(
-      stringResource(R.string.history_deleted),
+      message,
       stringResource(R.string.history_undo),
       onUndo,
-      actionTestTag = "history_undo",
+      actionTestTag = actionTag,
       modifier =
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp + inset)
-          .testTag("history_undo_bar"),
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp + inset).testTag(barTag),
     )
   }
 }
