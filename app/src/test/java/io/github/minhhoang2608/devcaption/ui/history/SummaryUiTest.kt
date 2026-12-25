@@ -7,12 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -21,6 +23,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
 import io.github.minhhoang2608.devcaption.domain.SessionSummaryState
 import io.github.minhhoang2608.devcaption.domain.SummaryFailure
+import io.github.minhhoang2608.devcaption.domain.SummaryFixtures
 import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.ui.live.SavedSessionContent
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
@@ -150,13 +153,33 @@ class SummaryUiTest {
   }
 
   @Test
-  fun transcript_noneWithCaptions_offersRetry() {
+  fun transcript_noneWithCaptions_offersCreate() {
     transcript = transcriptState(SessionSummaryState.NONE).copy(hasCaptions = true)
     showTranscript()
     rule.onNodeWithTag("transcript_summary").assertIsDisplayed()
     rule.onNodeWithTag("transcript_summary_failed").assertDoesNotExist()
-    rule.onNodeWithTag("transcript_summary_retry").performClick()
+    rule.onNodeWithTag("transcript_summary_retry").assertDoesNotExist()
+    rule.onNodeWithTag("transcript_summary_create").assert(hasText("Tạo tóm tắt")).performClick()
     assertEquals(1, retries)
+  }
+
+  @Test
+  fun transcript_failed_hasRetryAndNoCreate() {
+    transcript = transcriptState(failed(SummaryFailure.API_ERROR))
+    showTranscript()
+    rule.onNodeWithTag("transcript_summary_retry").assert(hasText("Thử lại"))
+    rule.onNodeWithTag("transcript_summary_create").assertDoesNotExist()
+  }
+
+  @Test
+  fun markdownSummaryShowsNoRawMarkers() {
+    transcript =
+      transcriptState(ready(SummaryFixtures.PHONE_REPLY.lines().take(4).joinToString("\n")))
+    showTranscript()
+    rule.onNodeWithText("Chủ đề cuộc họp:").assertIsDisplayed()
+    rule.onNodeWithText("Mở terminal và chạy lệnh").assertIsDisplayed()
+    rule.onAllNodes(hasText("**", substring = true)).assertCountEquals(0)
+    rule.onAllNodes(hasText("*   ", substring = true)).assertCountEquals(0)
   }
 
   @Test

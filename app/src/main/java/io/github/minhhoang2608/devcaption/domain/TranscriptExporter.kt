@@ -26,7 +26,8 @@ object TranscriptExporter {
     append(dateFormat.format(Instant.ofEpochMilli(s.startedAtMillis))).append('\n')
     append(duration(s.durationSec)).append('\n')
     append('\n')
-    readyText(aiSummary)?.let { text ->
+    readyText(aiSummary)?.let { raw ->
+      val text = SummaryMarkdown.toPlainText(raw)
       append(SUMMARY_HEADING).append('\n').append(text)
       if (!text.endsWith('\n')) append('\n')
       append('\n')

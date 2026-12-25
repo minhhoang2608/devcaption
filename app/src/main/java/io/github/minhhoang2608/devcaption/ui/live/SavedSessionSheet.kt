@@ -79,6 +79,7 @@ import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardAwareShe
 import io.github.minhhoang2608.devcaption.ui.components.rememberKeyboardClearancePx
 import io.github.minhhoang2608.devcaption.ui.components.sheetBottomTarget
 import io.github.minhhoang2608.devcaption.ui.history.SessionFormat
+import io.github.minhhoang2608.devcaption.ui.history.SummaryBody
 import io.github.minhhoang2608.devcaption.ui.history.messageRes
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.PillShape
@@ -363,10 +364,9 @@ private fun SummaryBlock(summary: SessionSummaryState) {
           .verticalScroll(rememberScrollState())
           .padding(12.dp)
       ) {
-        Text(
+        SummaryBody(
           text,
           modifier = Modifier.testTag("live_saved_summary_text"),
-          style = MaterialTheme.typography.bodyMedium,
           color = if (dim) scheme.onSurfaceVariant else scheme.onSurface,
         )
       }

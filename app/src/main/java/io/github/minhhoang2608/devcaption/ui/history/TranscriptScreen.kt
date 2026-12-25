@@ -256,9 +256,8 @@ private fun TranscriptSummarySection(summary: SessionSummaryState, onRetry: () -
     }
     val text = summary.text
     if (!text.isNullOrBlank()) {
-      Text(
+      SummaryBody(
         text,
-        style = MaterialTheme.typography.bodyMedium,
         color =
           if (summary.status == SummaryStatus.READY) scheme.onSurface else scheme.onSurfaceVariant,
         modifier = Modifier.testTag("transcript_summary_text"),
@@ -272,9 +271,13 @@ private fun TranscriptSummarySection(summary: SessionSummaryState, onRetry: () -
         modifier = Modifier.testTag("transcript_summary_failed"),
       )
     }
-    if (summary.status == SummaryStatus.FAILED || summary.status == SummaryStatus.NONE) {
+    if (summary.status == SummaryStatus.FAILED) {
       OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("transcript_summary_retry")) {
         Text(stringResource(R.string.summary_retry))
+      }
+    } else if (summary.status == SummaryStatus.NONE) {
+      OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("transcript_summary_create")) {
+        Text(stringResource(R.string.summary_create))
       }
     }
   }

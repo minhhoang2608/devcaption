@@ -63,6 +63,34 @@ class OpenRouterSessionSummarizerTest {
   }
 
   @Test
+  fun leakedPlaceholderRuleLineIsDropped() = runTest {
+    val engine = RecordingEngine { _, _ -> SummaryFixtures.PHONE_REPLY }
+    val rig = SummarizerRig(engine)
+    val text =
+      (rig.summarizer.summarize(rig.detail(0 to "Open the terminal")) as SummarizeResult.Success)
+        .text
+    assertFalse(text.contains("⟦") || text.contains("⟧"))
+    assertFalse(text.contains("Ký hiệu định dạng"))
+    assertTrue(text.contains("Mở terminal"))
+  }
+
+  @Test
+  fun onlyStrayMarkersTriesNextModelThenFails() = runTest {
+    val engine = RecordingEngine { _, model -> if (model == "a/a:free") "- ⟦số⟧" else "ổn" }
+    val rig = SummarizerRig(engine)
+    assertEquals(
+      SummarizeResult.Success("ổn"),
+      rig.summarizer.summarize(rig.detail(0 to "Open the terminal")),
+    )
+    val bad = RecordingEngine { _, _ -> "⟦số⟧" }
+    val rig2 = SummarizerRig(bad)
+    assertEquals(
+      SummaryFailure.API_ERROR,
+      failure(rig2.summarizer.summarize(rig2.detail(0 to "Open the terminal"))),
+    )
+  }
+
+  @Test
   fun emptyTranscriptMakesNoCall() = runTest {
     val engine = RecordingEngine { _, _ -> "x" }
     val rig = SummarizerRig(engine)

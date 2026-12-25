@@ -28,4 +28,29 @@ class SummaryPromptBuilderTest {
     val p = SummaryPromptBuilder.combine(listOf("một", "hai"), emptyList())
     assertTrue(p.user.contains("Phần 1:\nmột") && p.user.contains("Phần 2:\nhai"))
   }
+
+  @Test
+  fun placeholderRuleOnlyWhenTheTextHasPlaceholders() {
+    assertFalse(SummaryPromptBuilder.part("An: hi", emptyList()).system.contains("⟦"))
+    assertTrue(SummaryPromptBuilder.part("An: ⟦0⟧", emptyList()).system.contains("⟦số⟧"))
+    assertFalse(SummaryPromptBuilder.combine(listOf("a"), emptyList()).system.contains("⟦"))
+    assertTrue(SummaryPromptBuilder.combine(listOf("⟦0⟧"), emptyList()).system.contains("⟦số⟧"))
+  }
+
+  @Test
+  fun newInstructionsArePresentInPartAndCombine() {
+    for (p in
+      listOf(
+        SummaryPromptBuilder.part("x", emptyList()),
+        SummaryPromptBuilder.combine(listOf("x"), emptyList()),
+      )) {
+      assertTrue(p.system.contains("Bỏ hẳn nhóm không có nội dung"))
+      assertTrue(p.system.contains("thật sự đã thống nhất hoặc giao cho ai đó"))
+      assertTrue(p.system.contains("miễn phí, trả phí"))
+      assertTrue(p.system.contains("không bỏ sót"))
+      assertTrue(p.system.contains("ngắn nhưng phải đầy đủ"))
+      assertTrue(p.system.contains("mới giải thích phần đầu"))
+      assertTrue(p.system.contains("không bao giờ đánh vần"))
+    }
+  }
 }

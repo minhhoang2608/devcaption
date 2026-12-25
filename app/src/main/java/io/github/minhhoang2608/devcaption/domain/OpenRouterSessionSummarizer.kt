@@ -87,7 +87,9 @@ class OpenRouterSessionSummarizer(
         val text = engine.complete(prompt, model).text
         if (text.isBlank()) continue
         if (ProtectedSegments.restoreSummary(text, segments) is RestoreResult.Invalid) continue
-        return text
+        val clean = dropLeakedMarkers(text, segments)
+        if (clean.isBlank()) continue
+        return clean
       } catch (e: CancellationException) {
         throw e
       } catch (e: TranslateException) {
@@ -105,6 +107,16 @@ class OpenRouterSessionSummarizer(
     }
     throw Failed(SummaryFailure.API_ERROR)
   }
+
+  /** Drops reply lines that still hold a `⟦` or `⟧` once the placeholders are restored. */
+  private fun dropLeakedMarkers(text: String, segments: List<String>): String =
+    text
+      .lines()
+      .filter { line ->
+        val restored = (ProtectedSegments.restoreSummary(line, segments) as? RestoreResult.Ok)?.text
+        restored != null && !restored.contains('⟦') && !restored.contains('⟧')
+      }
+      .joinToString("\n")
 
   /** Takes one rate-limiter slot, but only while the live captions keep their reserve. */
   private suspend fun acquireSlot() {
