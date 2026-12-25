@@ -184,13 +184,18 @@ fun TranslateScreen(
   onOpenRecent: (Long) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
+  val inset = LocalShellBottomInset.current
   Scaffold(
     modifier = modifier.fillMaxSize().testTag("screen_translate"),
     containerColor = Color.Transparent,
     contentWindowInsets = WindowInsets(0),
-    snackbarHost = { SnackbarHost(snackbarHostState) },
+    snackbarHost = {
+      SnackbarHost(
+        snackbarHostState,
+        Modifier.padding(bottom = inset).testTag("translate_snackbar"),
+      )
+    },
   ) { padding ->
-    val inset = LocalShellBottomInset.current
     var usageHeight by remember { mutableIntStateOf(0) }
     Box(Modifier.padding(padding).fillMaxSize()) {
       Column(Modifier.fillMaxSize()) {
