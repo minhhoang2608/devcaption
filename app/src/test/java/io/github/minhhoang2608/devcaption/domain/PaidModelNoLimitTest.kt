@@ -92,6 +92,7 @@ class PaidModelNoLimitTest {
     assertEquals(listOf(paid), online.models)
     assertEquals(LiveSource.Offline, r.source)
     assertEquals(1, limiter.attempts)
+    assertEquals(LiveWarning.PerMinuteLimit, r.warning)
   }
 
   @Test

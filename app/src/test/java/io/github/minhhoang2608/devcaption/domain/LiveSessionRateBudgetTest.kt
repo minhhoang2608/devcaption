@@ -214,4 +214,42 @@ class LiveSessionRateBudgetTest {
     assertEquals(1, s.translator.calls.size)
     assertEquals(listOf("Hello there."), s.translator.calls[0].second.sentences)
   }
+
+  @Test
+  fun card_offline_by_limit_on_last_attempt_is_retried_online() = runTest {
+    var llmCalls = 0
+    val translator =
+      object : LiveTranslator {
+        override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation {
+          if (batch.engine != CaptionEngine.Llm) return offline(batch)
+          delay(100)
+          return if (llmCalls++ == 0) offline(batch)
+          else
+            LiveTranslation(batch.sentences.map { LiveSentence(it, "vi:$it") }, LiveSource.Online)
+        }
+
+        private fun offline(batch: CaptionBatch) =
+          LiveTranslation(
+            batch.sentences.map { LiveSentence(it, "off:$it") },
+            LiveSource.Offline,
+            warning = LiveWarning.PerMinuteLimit,
+          )
+      }
+    val flow = MutableSharedFlow<SpeechEvent>()
+    val queue =
+      CaptionQueue(
+        SlidingWindowRateLimiter(),
+        maxSentences = 3,
+        instantWhileAbove = 4,
+        instantOf = { Instant.ofEpochMilli(it) },
+      )
+    val session = LiveSession(flow, translator, queue, backgroundScope) { currentTime }
+    runCurrent()
+    flow.emit(SpeechEvent.Final("Hello there.", 0))
+    advanceTimeBy(20_000)
+    assertEquals(2, llmCalls)
+    val card = session.captions.value.single()
+    assertEquals(CaptionSource.Online, card.source)
+    assertNull(card.offlineReason)
+  }
 }
