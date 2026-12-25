@@ -25,6 +25,11 @@ class RecentLatencyLog(
     next.reply(entry)
   }
 
+  override fun attemptFailed(attempt: FailedAttempt) {
+    add(attempt.line())
+    next.attemptFailed(attempt)
+  }
+
   override fun layoutFailed(attempt: LayoutAttempt) {
     add(attempt.line())
   }

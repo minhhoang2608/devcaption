@@ -68,6 +68,7 @@ class LiveTranslatorTest {
     online: PromptCompletionEngine,
     offlineEngine: TranslateEngine = offline,
     limiter: RateLimiter? = null,
+    latencyLog: LatencyLog = NoLatencyLog,
   ) =
     RealLiveTranslator(
       online,
@@ -79,12 +80,60 @@ class LiveTranslatorTest {
       availability,
       clock,
       rateLimiter = limiter,
+      latencyLog = latencyLog,
     )
 
   private fun batch(vararg s: String, engine: CaptionEngine = CaptionEngine.Llm) =
     CaptionBatch(0, CaptionFlushReason.Window, 0, s.toList(), engine)
 
   private suspend fun llm() = usage.usage(clock.instant()).calls
+
+  private class FailureLog : LatencyLog {
+    val failed = mutableListOf<FailedAttempt>()
+
+    override fun reply(entry: LatencyEntry) = Unit
+
+    override fun attemptFailed(attempt: FailedAttempt) {
+      failed += attempt
+    }
+  }
+
+  @Test
+  fun everyFailedOnlineAttemptIsLoggedOnceWithModelStatusAndReason() = runTest {
+    val cases =
+      listOf<Pair<Exception, Pair<Int?, FailureReason>>>(
+        ModelNotFound(400) to (400 to FailureReason.BadRequest),
+        NoCredit() to (402 to FailureReason.NoCredit),
+        ServerError(403) to (403 to FailureReason.NotAllowed),
+        RateLimited() to (429 to FailureReason.RateLimited),
+        ServerError(500) to (500 to FailureReason.Server),
+        ServerError(503) to (503 to FailureReason.Server),
+        Timeout() to (null to FailureReason.Timeout),
+        IOException("boom $secret") to (null to FailureReason.Other),
+      )
+    for ((error, expected) in cases) {
+      val log = FailureLog()
+      val online = Online { _, _ -> throw error }
+      translator(online, latencyLog = log).translate(batch("hello there"), LiveContext())
+      assertEquals(
+        listOf(FailedAttempt("a", expected.first, expected.second)),
+        log.failed.take(1),
+        error.toString(),
+      )
+      log.failed.forEach {
+        assertFalse(it.line().contains(secret))
+        assertFalse(it.line().contains("hello there"))
+      }
+    }
+  }
+
+  @Test
+  fun successLogsNoFailure() = runTest {
+    val log = FailureLog()
+    translator(Online { _, _ -> "xin chào" }, latencyLog = log)
+      .translate(batch("hello"), LiveContext())
+    assertTrue(log.failed.isEmpty())
+  }
 
   @Test
   fun oneCallPerBatchAndLinesMapOneToOne() = runTest {

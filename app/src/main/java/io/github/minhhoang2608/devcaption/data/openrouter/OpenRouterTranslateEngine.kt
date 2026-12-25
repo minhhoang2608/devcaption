@@ -309,7 +309,7 @@ class OpenRouterTranslateEngine(
     when (val code = reply.code) {
       401 -> throw InvalidKey()
       404 -> throw ModelNotFound()
-      400 -> throw if (isModelNotFound(reply.body)) ModelNotFound() else ServerError(code)
+      400 -> throw if (isModelNotFound(reply.body)) ModelNotFound(400) else ServerError(code)
       402 -> throw NoCredit()
       429 -> throw RateLimited()
       408 -> throw ServerError(code)
