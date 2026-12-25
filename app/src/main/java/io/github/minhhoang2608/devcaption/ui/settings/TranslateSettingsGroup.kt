@@ -55,6 +55,17 @@ fun TranslateSettingsGroup(
     }
     SettingsDivider()
     SettingsSwitchRow(
+      stringResource(R.string.pref_per_minute_limit),
+      stringResource(
+        if (prefs.perMinuteLimit) R.string.pref_per_minute_limit_on
+        else R.string.pref_per_minute_limit_off
+      ),
+      prefs.perMinuteLimit,
+      actions.onPerMinuteLimit,
+      Modifier.testTag("pref_per_minute_limit"),
+    )
+    SettingsDivider()
+    SettingsSwitchRow(
       stringResource(R.string.pref_offline_only),
       stringResource(R.string.pref_offline_only_subtitle),
       prefs.offlineOnly,

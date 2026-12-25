@@ -35,6 +35,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
           captionSizeViSp = p[CAPTION_VI] ?: d.captionSizeViSp,
           dailyCap = p[DAILY_CAP] ?: d.dailyCap,
           offlineOnly = p[OFFLINE_ONLY] ?: d.offlineOnly,
+          perMinuteLimit = p[PER_MINUTE_LIMIT] ?: d.perMinuteLimit,
           keepTerms = p[KEEP_TERMS] ?: d.keepTerms,
           speechSource =
             SpeechSource.entries.firstOrNull { it.name == p[SPEECH_SOURCE] } ?: d.speechSource,
@@ -202,6 +203,10 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     dataStore.edit { it[OFFLINE_ONLY] = offlineOnly }
   }
 
+  override suspend fun setPerMinuteLimit(on: Boolean) {
+    dataStore.edit { it[PER_MINUTE_LIMIT] = on }
+  }
+
   override suspend fun setKeepTerms(keepTerms: Boolean) {
     dataStore.edit { it[KEEP_TERMS] = keepTerms }
   }
@@ -232,6 +237,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     val CAPTION_VI = intPreferencesKey("caption_vi_sp")
     val DAILY_CAP = intPreferencesKey("daily_cap")
     val OFFLINE_ONLY = booleanPreferencesKey("offline_only")
+    val PER_MINUTE_LIMIT = booleanPreferencesKey("per_minute_limit")
     val KEEP_TERMS = booleanPreferencesKey("keep_terms")
     val SPEECH_SOURCE = stringPreferencesKey("speech_source")
     val TEXT_ENGINE = stringPreferencesKey("text_engine")

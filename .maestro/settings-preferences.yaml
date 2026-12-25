@@ -56,6 +56,16 @@ appId: io.github.minhhoang2608.devcaption
 - assertVisible: "500 lượt, đặt lại lúc .*"
 - scrollUntilVisible:
     element:
+      id: "pref_per_minute_limit"
+- assertVisible: "Áp dụng cho mọi model. Nên bật khi dùng model miễn phí."
+- tapOn:
+    id: "pref_per_minute_limit"
+- assertVisible: "Model trả phí dịch ngay, không chờ gom câu. Model miễn phí vẫn giữ giới hạn."
+- tapOn:
+    id: "pref_per_minute_limit"
+- assertVisible: "Áp dụng cho mọi model. Nên bật khi dùng model miễn phí."
+- scrollUntilVisible:
+    element:
       id: "pref_offline_only"
 - tapOn:
     id: "pref_offline_only"

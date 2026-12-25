@@ -20,6 +20,8 @@ class FakeSettingsRepositoryTest {
       assertEquals(listOf(AppSettings.DEFAULT_MODEL, "a:free"), awaitItem().models)
       r.setOfflineOnly(true)
       assertEquals(true, awaitItem().offlineOnly)
+      r.setPerMinuteLimit(false)
+      assertEquals(false, awaitItem().perMinuteLimit)
       r.setDailyCap(50)
       assertEquals(50, awaitItem().dailyCap)
       r.setCaptionSizeViSp(24)

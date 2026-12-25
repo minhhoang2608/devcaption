@@ -93,6 +93,7 @@ data class PrefsState(
   val dailyCapInput: String = "",
   val dailyCapError: Boolean = false,
   val offlineOnly: Boolean = false,
+  val perMinuteLimit: Boolean = true,
   val showLatency: Boolean = false,
   /** Lines copied by the last tap on "Sao chép log thời gian dịch"; null before any tap. */
   val latencyCopiedLines: Int? = null,
@@ -132,6 +133,7 @@ class PrefsActions(
   val onCaptionSize: (Int) -> Unit = {},
   val onDailyCapInput: (String) -> Unit = {},
   val onOfflineOnly: (Boolean) -> Unit = {},
+  val onPerMinuteLimit: (Boolean) -> Unit = {},
   val onShowLatency: (Boolean) -> Unit = {},
   val onCopyLatencyLog: () -> Unit = {},
   val onSpeechSource: (SpeechSource) -> Unit = {},
@@ -212,6 +214,7 @@ class SettingsViewModel(
                     if (typed == s.dailyCap) p.dailyCapInput else formatDailyCap(s.dailyCap),
                   dailyCapError = if (typed == s.dailyCap) p.dailyCapError else false,
                   offlineOnly = s.offlineOnly,
+                  perMinuteLimit = s.perMinuteLimit,
                   showLatency = s.showLatency,
                   speechSource = s.speechSource,
                   visionAi = s.visionAiConsent == VisionAiConsent.ALLOWED,
@@ -410,6 +413,10 @@ class SettingsViewModel(
       it.copy(prefs = it.prefs.copy(dailyCapInput = digits, dailyCapError = invalid))
     }
     if (!invalid) viewModelScope.launch(dispatcher) { settingsRepository.setDailyCap(cap) }
+  }
+
+  fun onPerMinuteLimit(value: Boolean) {
+    viewModelScope.launch(dispatcher) { settingsRepository.setPerMinuteLimit(value) }
   }
 
   fun onOfflineOnly(value: Boolean) {

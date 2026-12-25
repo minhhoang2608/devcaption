@@ -195,6 +195,9 @@
     <string name="pref_daily_cap">Hạn mức lượt dịch mỗi ngày</string>
     <string name="pref_daily_cap_helper">Tính theo ngày UTC. Hết lượt sẽ chuyển sang dịch offline.</string>
     <string name="pref_daily_cap_error">Nhập một số từ 1 trở lên.</string>
+    <string name="pref_per_minute_limit">Giới hạn 18 lượt/phút</string>
+    <string name="pref_per_minute_limit_on">Áp dụng cho mọi model. Nên bật khi dùng model miễn phí.</string>
+    <string name="pref_per_minute_limit_off">Model trả phí dịch ngay, không chờ gom câu. Model miễn phí vẫn giữ giới hạn.</string>
     <string name="pref_offline_only">Chỉ dùng offline</string>
     <string name="pref_offline_only_subtitle">Không gửi văn bản lên OpenRouter</string>
     <string name="pref_show_latency">Hiện thời gian dịch</string>

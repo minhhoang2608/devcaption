@@ -79,6 +79,7 @@ fun SettingsViewModel.prefsActions() =
     onCaptionSize = this::onCaptionSize,
     onDailyCapInput = this::onDailyCapInput,
     onOfflineOnly = this::onOfflineOnly,
+    onPerMinuteLimit = this::onPerMinuteLimit,
     onShowLatency = this::onShowLatency,
     onCopyLatencyLog = this::onCopyLatencyLog,
     onSpeechSource = this::onSpeechSource,
