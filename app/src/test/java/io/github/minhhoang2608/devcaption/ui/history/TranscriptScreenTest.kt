@@ -113,6 +113,22 @@ class TranscriptScreenTest {
   }
 
   @Test
+  fun deleteMenu_itemExportsResourceId() {
+    state = state.copy(canDelete = true)
+    show()
+    rule.onNodeWithTag("transcript_more").performClick()
+    rule.waitForIdle()
+    assertExportsResourceId("transcript_delete")
+  }
+
+  @Test
+  fun deleteDialog_buttonsExportResourceId() {
+    openDeleteDialog()
+    assertExportsResourceId("session_delete_confirm")
+    assertExportsResourceId("session_delete_cancel")
+  }
+
+  @Test
   fun deleteMenu_opensTheDialogWithItsCopy() {
     openDeleteDialog()
     rule.onNodeWithText("Xoá phiên này?").assertIsDisplayed()
