@@ -102,4 +102,32 @@ class ProtectedTranslateEngineTest {
     assertEquals(TranslationSource.MLKIT, r.source)
     assertEquals("Chạy `npm ci` đi.", r.text)
   }
+
+  @Test
+  fun commandsInSentencesSurviveAnEngineThatRewritesEverythingElse() = runTest {
+    val placeholder = Regex("⟦\\d+⟧")
+    val scrambler = Recording { text ->
+      val keep = placeholder.findAll(text).map { it.value }.toList()
+      val parts = placeholder.split(text)
+      buildString {
+        parts.forEachIndexed { i, part ->
+          append(part.uppercase())
+          if (i < keep.size) append(keep[i])
+        }
+      }
+    }
+    val engine = ProtectedTranslateEngine(scrambler)
+    val cases =
+      mapOf(
+        "Run ./gradlew test --info before you push." to listOf("./gradlew test --info"),
+        "Run npm run build and then docker compose up -d on the server." to
+          listOf("npm run build", "docker compose up -d"),
+        "Please run git status and check the output." to listOf("git status"),
+        "Call getUserById(id) in UserService.kt now." to listOf("getUserById(id)", "UserService.kt"),
+      )
+    for ((input, kept) in cases) {
+      val r = engine.translate(input, Direction.EN_VI)
+      kept.forEach { assertTrue(it in r.text, "$it in ${r.text}") }
+    }
+  }
 }

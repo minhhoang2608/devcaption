@@ -165,4 +165,51 @@ class ProtectedSegmentsTest {
       ProtectedSegments.restoreSummary("⟦5⟧", listOf("a")),
     )
   }
+
+  @Test
+  fun commandsInsideASentenceAreMaskedWithArguments() {
+    val cases =
+      mapOf(
+        "Run ./gradlew test --info before you push." to listOf("./gradlew test --info"),
+        "Run npm run build and then docker compose up -d on the server." to
+          listOf("npm run build", "docker compose up -d"),
+        "Please run git status and check the output." to listOf("git status"),
+        "Then git push origin feat/12-x." to listOf("git push origin feat/12-x"),
+        "Try sudo docker ps -a now" to listOf("sudo docker ps -a"),
+        "Use curl -s https://x.io/a and wait." to listOf("curl -s https://x.io/a"),
+      )
+    for ((text, expected) in cases) assertEquals(expected, roundTrip(text).segments, text)
+  }
+
+  @Test
+  fun flagsAreMaskedOnTheirOwn() {
+    assertEquals(listOf("--dry-run"), roundTrip("Add --dry-run").segments)
+    assertEquals(listOf("--out=build/x"), roundTrip("use --out=build/x").segments)
+    assertEquals(listOf("-v"), roundTrip("pass -v").segments)
+    assertEquals(emptyList<String>(), roundTrip("the on-call engineer saw and/or - item").segments)
+    assertEquals(listOf("ORA-00942"), roundTrip("ORA-00942").segments)
+  }
+
+  @Test
+  fun callsWithArgumentsAreMaskedWithBrackets() {
+    assertEquals(
+      listOf("getUserById(id)", "UserService.kt"),
+      roundTrip("Call getUserById(id) in UserService.kt now.").segments,
+    )
+    assertEquals(listOf("repo.find(a, b)"), roundTrip("Use repo.find(a, b) here").segments)
+    assertEquals(emptyList<String>(), roundTrip("Pick the user(s) you want").segments)
+    assertEquals(listOf("getUserById()"), roundTrip("Call getUserById() now.").segments)
+  }
+
+  @Test
+  fun ordinarySentencesStayPlain() {
+    listOf(
+        "make sure to test it",
+        "go to the node",
+        "we use docker on the server",
+        "git is great",
+        "Please push the button",
+      )
+      .forEach { assertEquals(emptyList<String>(), roundTrip(it).segments, it) }
+  }
 }
