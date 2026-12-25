@@ -28,6 +28,7 @@ import io.github.minhhoang2608.devcaption.data.fake.FakeKeyChecker
 import io.github.minhhoang2608.devcaption.data.fake.FakeLiveTranslator
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelCatalog
+import io.github.minhhoang2608.devcaption.data.fake.FakeModelHealth
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelListManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.fake.FakeOfflineTranslator
@@ -96,6 +97,7 @@ import io.github.minhhoang2608.devcaption.domain.LiveTranslator
 import io.github.minhhoang2608.devcaption.domain.MicPermission
 import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
+import io.github.minhhoang2608.devcaption.domain.ModelHealth
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.NoDraftTranslator
 import io.github.minhhoang2608.devcaption.domain.NotificationPermission
@@ -108,6 +110,7 @@ import io.github.minhhoang2608.devcaption.domain.ProtectedTranslateEngine
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.ReadinessChecker
 import io.github.minhhoang2608.devcaption.domain.RealLiveTranslator
+import io.github.minhhoang2608.devcaption.domain.RealModelHealth
 import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.RealReadinessChecker
 import io.github.minhhoang2608.devcaption.domain.RecentLatencyLog
@@ -599,8 +602,12 @@ class AppContainer(
         clock,
         rateLimiter = rateLimiter,
         latencyLog = latencyLog,
+        modelHealth = modelHealth,
       )
   }
+
+  /** Per-model 4xx streaks for the live captions; in memory only. */
+  val modelHealth: ModelHealth by lazy { if (isE2E) FakeModelHealth() else RealModelHealth(clock) }
 
   private fun singleThreadScope() =
     CoroutineScope(
