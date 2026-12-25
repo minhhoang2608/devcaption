@@ -246,4 +246,48 @@ class SessionSummaryCoordinatorTest {
     runCurrent()
     assertEquals("**Các ý chính:**\n* A", repo.state(id).text)
   }
+
+  @Test
+  fun `the filtered text is stored again after more captions`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val raw =
+      RawSummarizer("**Các ý chính:**\n* A\n4. Câu hỏi còn mở\nKhông có câu hỏi nào được nêu bật.")
+    val id = repo.session("hello")
+    val c = coordinator(repo, raw)
+    c.onSessionStopped(id)
+    runCurrent()
+    repo.appendSegment(id, TranscriptSegment(0, id, 0, 0, "more", null, null))
+    c.onSessionStopped(id)
+    runCurrent()
+    assertEquals(2, raw.calls)
+    assertEquals("**Các ý chính:**\n* A", repo.state(id).text)
+  }
+
+  @Test
+  fun `the filtered text is stored after retry from FAILED`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val raw =
+      RawSummarizer("**Các ý chính:**\n* A\n4) Câu hỏi còn mở:\nKhông có câu hỏi nào được nêu rõ.")
+    raw.failFirst = true
+    val id = repo.session("hello")
+    val c = coordinator(repo, raw)
+    c.onSessionStopped(id)
+    runCurrent()
+    assertEquals(SummaryStatus.FAILED, repo.state(id).status)
+    c.retry(id)
+    runCurrent()
+    assertEquals(SummaryStatus.READY, repo.state(id).status)
+    assertEquals("**Các ý chính:**\n* A", repo.state(id).text)
+  }
+
+  private class RawSummarizer(private val reply: String) : SessionSummarizer {
+    var calls = 0
+    var failFirst = false
+
+    override suspend fun summarize(session: SessionDetail): SummarizeResult {
+      calls++
+      return if (failFirst && calls == 1) SummarizeResult.Failure(SummaryFailure.API_ERROR)
+      else SummarizeResult.Success(reply)
+    }
+  }
 }

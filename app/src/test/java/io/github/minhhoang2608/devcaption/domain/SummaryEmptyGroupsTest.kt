@@ -148,4 +148,43 @@ class SummaryEmptyGroupsTest {
     val c = "**Số liệu:**\n* Không có downtime khi deploy"
     assertEquals(c, SummaryEmptyGroups.drop(c))
   }
+
+  @Test
+  fun `every group is dropped in numbered, bare and bold layouts, last and middle`() {
+    val empties =
+      mapOf(
+        "Số liệu" to "Không có số liệu nào được nêu rõ trong bản ghi.",
+        "Quyết định" to "Không có quyết định nào được nêu rõ trong bản ghi.",
+        "Việc cần làm" to "Không có việc cần làm nào được nêu rõ trong bản ghi.",
+        "Câu hỏi còn mở" to emptyQ,
+      )
+    for ((name, empty) in empties) {
+      val headings = listOf("2. $name", "$name:", "**$name**", "**2. $name:**", "- $name")
+      for (h in headings) for (item in listOf(empty, "- $empty", "**$empty**")) {
+        val last = "**Các ý chính:**\n* Mở terminal\n$h\n$item"
+        assertEquals("**Các ý chính:**\n* Mở terminal", SummaryEmptyGroups.drop(last), "$h | $item")
+        val middle = "**Các ý chính:**\n* Mở terminal\n$h\n$item\n**Chủ đề:**\n* Deploy"
+        assertEquals(
+          "**Các ý chính:**\n* Mở terminal\n**Chủ đề:**\n* Deploy",
+          SummaryEmptyGroups.drop(middle),
+          "$h | $item",
+        )
+      }
+    }
+  }
+
+  @Test
+  fun `the owner wording with nêu bật is dropped`() {
+    val empty = "Không có câu hỏi nào được nêu bật trong bản ghi."
+    val text = "**Các ý chính:**\n* A\nCâu hỏi còn mở\n$empty"
+    assertEquals("**Các ý chính:**\n* A", SummaryEmptyGroups.drop(text))
+    val numbered = "**Các ý chính:**\n* A\n4. Câu hỏi còn mở\n$empty"
+    assertEquals("**Các ý chính:**\n* A", SummaryEmptyGroups.drop(numbered))
+  }
+
+  @Test
+  fun `a numbered group with the empty sentence and a real item is kept in full`() {
+    val text = "**Các ý chính:**\n* A\n4. Câu hỏi còn mở\n$emptyQ\n* Ai trả tiền?"
+    assertEquals(text, SummaryEmptyGroups.drop(text))
+  }
 }

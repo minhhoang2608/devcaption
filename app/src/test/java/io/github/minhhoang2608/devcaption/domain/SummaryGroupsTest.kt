@@ -38,4 +38,18 @@ class SummaryGroupsTest {
     val plain = "Mở đầu ngắn\n## Chủ đề\nA"
     assertEquals(plain, SummaryGroups.dropTitle(plain))
   }
+
+  @Test
+  fun numberedHeadingsAreDroppedAndTitled() {
+    val text = "# Cuộc họp\n1. Các ý chính\n- A\n3. Việc cần làm\n- y\n4. Câu hỏi còn mở\n- z"
+    assertEquals(
+      "1. Các ý chính\n- A\n4. Câu hỏi còn mở\n- z",
+      SummaryGroups.dropGroups(text.substringAfter("\n"), drop),
+    )
+    assertEquals(
+      "1. Các ý chính\n- A",
+      SummaryGroups.dropTitle("Cuộc họp kỹ thuật\n**Cuộc họp**\n1. Các ý chính\n- A"),
+    )
+    assertEquals("2) Chủ đề:\nA", SummaryGroups.dropTitle("**Cuộc họp kỹ thuật**\n2) Chủ đề:\nA"))
+  }
 }
