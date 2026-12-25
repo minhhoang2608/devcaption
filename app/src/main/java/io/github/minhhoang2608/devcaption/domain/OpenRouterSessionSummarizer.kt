@@ -67,7 +67,7 @@ class OpenRouterSessionSummarizer(
           call(SummaryPromptBuilder.combine(partSummaries, glossaryLines), masked.segments)
         }
       val restored = ProtectedSegments.restoreSummary(summary, masked.segments)
-      SummarizeResult.Success((restored as RestoreResult.Ok).text)
+      SummarizeResult.Success(SummaryEmptyGroups.drop((restored as RestoreResult.Ok).text))
     } catch (e: Failed) {
       fail(e.reason)
     }

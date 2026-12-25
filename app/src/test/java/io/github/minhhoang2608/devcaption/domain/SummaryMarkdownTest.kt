@@ -45,8 +45,29 @@ class SummaryMarkdownTest {
   }
 
   @Test
-  fun fencedCodeIsKept() {
-    val t = "```\n* a\n- b\n```"
-    assertEquals(t, SummaryMarkdown.toPlainText(t))
+  fun fenceLinesAreHiddenAndCodeIsKeptByteForByte() {
+    val lines = SummaryMarkdown.parse("```bash\n./gradlew x\n```")
+    assertEquals(listOf<SummaryLine>(SummaryLine.Code("./gradlew x")), lines)
+  }
+
+  @Test
+  fun codeLinesIgnoreMarkdownRules() {
+    val code = listOf("* a", "- b", "# c", "1. d", "**k**", "  indented", "")
+    val lines = SummaryMarkdown.parse("Trước\n```\n" + code.joinToString("\n") + "\n```\nSau")
+    assertEquals(SummaryLine.Paragraph("Trước"), lines.first())
+    assertEquals(code.map { SummaryLine.Code(it) }, lines.subList(1, lines.size - 1))
+    assertEquals(SummaryLine.Paragraph("Sau"), lines.last())
+  }
+
+  @Test
+  fun unclosedFenceKeepsEveryLine() {
+    val lines = SummaryMarkdown.parse("```\n* a\nb")
+    assertEquals(listOf<SummaryLine>(SummaryLine.Code("* a"), SummaryLine.Code("b")), lines)
+  }
+
+  @Test
+  fun plainTextHasTheCodeButNoFenceLine() {
+    val plain = SummaryMarkdown.toPlainText("Chạy:\n```\n* a\n- b\n```")
+    assertEquals("Chạy:\n* a\n- b", plain)
   }
 }
