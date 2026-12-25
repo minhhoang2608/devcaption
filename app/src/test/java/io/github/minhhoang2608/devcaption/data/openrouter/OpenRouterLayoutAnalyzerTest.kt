@@ -485,4 +485,69 @@ class OpenRouterLayoutAnalyzerTest {
     assertFalse(r.toString().contains("secret"))
     assertEquals(0, server.requestCount)
   }
+
+  @Test
+  fun paidVisionModelSwitchOffIgnoresFullLimiter() = runTest {
+    settings = AppSettings(visionModels = listOf("v/paid"), perMinuteLimit = false)
+    limiter.allow = false
+    server.enqueue(ok())
+    assertTrue(analyzeReal(analyzer()) is LayoutResult.Reply)
+    assertEquals(1, server.requestCount)
+    assertEquals(0, limiter.attempts)
+    assertEquals(1, calls())
+  }
+
+  @Test
+  fun freeRefusedThenPaidAnswersSwitchOff() = runTest {
+    settings = AppSettings(visionModels = listOf("v/f:free", "v/paid"), perMinuteLimit = false)
+    limiter.allow = false
+    server.enqueue(ok())
+    val r = analyzeReal(analyzer())
+    assertTrue(r is LayoutResult.Reply)
+    assertEquals(1, server.requestCount)
+    assertEquals(1, limiter.attempts)
+    assertEquals(
+      listOf(LayoutAttempt("v/f:free", LayoutFailure.RATE_LIMITED)),
+      (r as LayoutResult.Reply).attempts,
+    )
+  }
+
+  @Test
+  fun freeVisionModelSwitchOffFullLimiterRateLimited() = runTest {
+    settings = AppSettings(visionModels = listOf("v/f:free"), perMinuteLimit = false)
+    limiter.allow = false
+    val r = analyzeReal(analyzer())
+    assertEquals(0, server.requestCount)
+    assertEquals(LayoutFailure.RATE_LIMITED, (r as LayoutResult.Failed).reason)
+  }
+
+  @Test
+  fun switchOnPaidModelFullLimiterRateLimited() = runTest {
+    settings = AppSettings(visionModels = listOf("v/paid"), perMinuteLimit = true)
+    limiter.allow = false
+    val r = analyzeReal(analyzer())
+    assertEquals(0, server.requestCount)
+    assertEquals(LayoutFailure.RATE_LIMITED, (r as LayoutResult.Failed).reason)
+  }
+
+  @Test
+  fun dailyCapStopsPaidVisionModel() = runTest {
+    settings = AppSettings(visionModels = listOf("v/paid"), perMinuteLimit = false)
+    val capped = FakeUsageCounter(dailyCap = 0)
+    val a =
+      OpenRouterLayoutAnalyzer(
+        OkHttpClient(),
+        keys,
+        FakeSettingsRepository(settings),
+        limiter,
+        capped,
+        catalog,
+        clock,
+        encoder = { jpeg },
+        baseUrl = server.url("/"),
+      )
+    val r = analyzeReal(a)
+    assertEquals(0, server.requestCount)
+    assertEquals(LayoutFailure.RATE_LIMITED, (r as LayoutResult.Failed).reason)
+  }
 }

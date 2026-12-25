@@ -14,6 +14,7 @@ import io.github.minhhoang2608.devcaption.domain.image.LayoutParser
 import io.github.minhhoang2608.devcaption.domain.image.LayoutResult
 import io.github.minhhoang2608.devcaption.domain.image.LoadedImage
 import io.github.minhhoang2608.devcaption.domain.image.RecognizedLine
+import io.github.minhhoang2608.devcaption.domain.takesSlot
 import java.io.IOException
 import java.time.Clock
 import java.util.Base64
@@ -50,8 +51,9 @@ import okhttp3.Response
  * user's models in list order (a model that answered 429 or 5xx in the last 5 minutes goes last).
  * After a 404, 429, 5xx, 408 or network failure, once the list is used up, one free vision model
  * from the catalogue that was not tried yet may follow. At most [MAX_CALLS] calls in 20 s. Each
- * call passes the rate limiter and counts once in the daily usage. Never logs; the key and the
- * image live only in locals.
+ * call counts once in the daily usage and passes the rate limiter, except a paid model while "Giới
+ * hạn 18 lượt/phút" is off (a free model the limiter refuses is skipped then, so a paid model after
+ * it can still answer). Never logs; the key and the image live only in locals.
  */
 class OpenRouterLayoutAnalyzer(
   client: OkHttpClient,
@@ -84,7 +86,9 @@ class OpenRouterLayoutAnalyzer(
     val attempts = mutableListOf<LayoutAttempt>()
     var inFlight: String? = models.firstOrNull()
     return try {
-      withTimeout(timeoutMillis) { run(key, models, jpeg, lines, attempts) { inFlight = it } }
+      withTimeout(timeoutMillis) {
+        run(key, models, s.perMinuteLimit, jpeg, lines, attempts) { inFlight = it }
+      }
     } catch (_: TimeoutCancellationException) {
       attempts += LayoutAttempt(inFlight, LayoutFailure.TIMEOUT)
       LayoutResult.Failed(LayoutFailure.TIMEOUT, attempts.toList())
@@ -97,6 +101,7 @@ class OpenRouterLayoutAnalyzer(
   private suspend fun run(
     key: String,
     models: List<String>,
+    perMinuteLimit: Boolean,
     jpeg: ByteArray,
     lines: List<RecognizedLine>,
     attempts: MutableList<LayoutAttempt>,
@@ -130,9 +135,12 @@ class OpenRouterLayoutAnalyzer(
       calls++
       onModel(model)
       val now = clock.instant()
-      if (!rateLimiter.tryAcquire(now)) {
+      if (takesSlot(model, perMinuteLimit) && !rateLimiter.tryAcquire(now)) {
+        failure = LayoutFailure.RATE_LIMITED
         attempts += LayoutAttempt(model, LayoutFailure.RATE_LIMITED)
-        return LayoutResult.Failed(LayoutFailure.RATE_LIMITED, attempts.toList())
+        if (perMinuteLimit)
+          return LayoutResult.Failed(LayoutFailure.RATE_LIMITED, attempts.toList())
+        continue
       }
       usageCounter.record(now)
       val reply =

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
  * budget, and the part summaries are merged by one last call. A part that fails gives
  * [SummaryFailure.PARTIAL], never a shortened summary.
  *
+ * A paid model takes no slot while "Giới hạn 18 lượt/phút" is off (the daily cap still applies).
  * Live captions come first: a slot is taken only while more than [captionReserve] slots are left in
  * the rate limiter, otherwise the summary waits up to [maxWaitMs] for the window to refill.
  */
@@ -117,10 +118,12 @@ class OpenRouterSessionSummarizer(
   private suspend fun call(prompt: Prompt, segments: List<String>, source: String): String {
     var cjkFallback: String? = null
     val gone = availability.unavailable.first()
-    val models = settings.settings.first().models.distinct().filterNot { it in gone }
+    val current = settings.settings.first()
+    val perMinuteLimit = current.perMinuteLimit
+    val models = current.models.distinct().filterNot { it in gone }
     if (models.isEmpty()) throw Failed(SummaryFailure.API_ERROR)
     for (model in models.take(MAX_MODELS)) {
-      acquireSlot()
+      acquireSlot(model, perMinuteLimit)
       usageCounter.record(clock.instant())
       try {
         val text = engine.complete(prompt, model).text
@@ -165,11 +168,12 @@ class OpenRouterSessionSummarizer(
       .joinToString("\n")
 
   /** Takes one rate-limiter slot, but only while the live captions keep their reserve. */
-  private suspend fun acquireSlot() {
+  private suspend fun acquireSlot(model: String, perMinuteLimit: Boolean) {
     var waited = 0L
     while (true) {
       val now = clock.instant()
       if (usageCounter.usage(now).remaining <= 0) throw Failed(SummaryFailure.NO_CALLS_LEFT)
+      if (!takesSlot(model, perMinuteLimit)) return
       if (rateLimiter.remaining(now) > captionReserve) {
         if (!rateLimiter.tryAcquire(now)) throw Failed(SummaryFailure.NO_CALLS_LEFT)
         return

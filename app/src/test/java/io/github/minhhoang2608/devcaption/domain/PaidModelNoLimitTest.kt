@@ -168,4 +168,80 @@ class PaidModelNoLimitTest {
     assertEquals(listOf(paid), online.calls)
     assertEquals(TranslationSource.MLKIT, engine(true).translate("hi", Direction.EN_VI).source)
   }
+
+  private fun fallback(
+    online: ModelTranslateEngine,
+    limiter: RateLimiter,
+    models: List<String>,
+    on: Boolean,
+    usage: FakeUsageCounter = FakeUsageCounter(dailyCap = 1000),
+    clk: Clock = clock,
+  ) =
+    FallbackTranslateEngine(
+      online,
+      ScriptedOfflineEngine(),
+      FakeSettingsRepository(AppSettings(models = models, perMinuteLimit = on)),
+      InMemoryKeyStore(mapOf(KeyService.OPENROUTER to "k")),
+      limiter,
+      usage,
+      clk,
+      FakeModelAvailability(),
+    )
+
+  private fun ok() =
+    ScriptedModelEngine(
+      mapOf(
+        free to { TranslateResult("vi", TranslationSource.OPENROUTER, model = free) },
+        paid to { TranslateResult("vi", TranslationSource.OPENROUTER, model = paid) },
+      )
+    )
+
+  @Test
+  fun paidModelSwitchOffTranslatesWithFullLimiter() = runTest {
+    val limiter = SlidingWindowRateLimiter(18, Duration.ofSeconds(60))
+    repeat(18) { limiter.tryAcquire(clock.instant()) }
+    val usage = FakeUsageCounter(dailyCap = 1000)
+    val r = fallback(ok(), limiter, listOf(paid), false, usage).translate("hi", Direction.EN_VI)
+    assertEquals(TranslationSource.OPENROUTER, r.source)
+    assertEquals(0, limiter.remaining(clock.instant()))
+    assertEquals(1, usage.usage(clock.instant()).calls)
+  }
+
+  @Test
+  fun freeModelSwitchOffRefusedOverLimit() = runTest {
+    var now = Instant.parse("2026-01-01T10:00:00Z")
+    val mutable =
+      object : Clock() {
+        override fun getZone() = ZoneOffset.UTC
+
+        override fun withZone(zone: java.time.ZoneId?) = this
+
+        override fun instant(): Instant = now
+      }
+    val limiter = SlidingWindowRateLimiter(18, Duration.ofSeconds(60))
+    val e = fallback(ok(), limiter, listOf(free), false, clk = mutable)
+    repeat(18) {
+      assertEquals(TranslationSource.OPENROUTER, e.translate("hi", Direction.EN_VI).source)
+    }
+    assertEquals(TranslationSource.MLKIT, e.translate("hi", Direction.EN_VI).source)
+    now = now.plusSeconds(61)
+    assertEquals(TranslationSource.OPENROUTER, e.translate("hi", Direction.EN_VI).source)
+  }
+
+  @Test
+  fun switchOnPaidModelTakesSlot() = runTest {
+    val limiter = FakeRateLimiter(allow = false)
+    val r = fallback(ok(), limiter, listOf(paid), true).translate("hi", Direction.EN_VI)
+    assertEquals(TranslationSource.MLKIT, r.source)
+  }
+
+  @Test
+  fun dailyCapStopsPaidModelSwitchOff() = runTest {
+    val online = ok()
+    val r =
+      fallback(online, FakeRateLimiter(), listOf(paid), false, FakeUsageCounter(dailyCap = 0))
+        .translate("hi", Direction.EN_VI)
+    assertEquals(TranslationSource.MLKIT, r.source)
+    assertTrue(online.calls.isEmpty())
+  }
 }
