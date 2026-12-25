@@ -44,7 +44,9 @@ class FallbackTranslateEngine(
       if (!rateLimiter.tryAcquire(now)) break
       usageCounter.record(now)
       try {
-        return withTimeout(timeoutMillis) { online.translate(text, direction, model) }
+        val result = withTimeout(timeoutMillis) { online.translate(text, direction, model) }
+        if (ReplyGuard.isChatReply(text, result.text, direction)) throw ChatReply()
+        return result
       } catch (e: TimeoutCancellationException) {
         continue
       } catch (e: CancellationException) {

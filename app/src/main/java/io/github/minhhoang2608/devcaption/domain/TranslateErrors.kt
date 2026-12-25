@@ -24,3 +24,6 @@ class Timeout : TranslateException("openrouter_timeout")
 class ServerError(val code: Int) : TranslateException("openrouter_$code")
 
 class EmptyResponse : TranslateException("openrouter_empty")
+
+/** The model answered a short text like a chat instead of translating it. */
+class ChatReply : TranslateException("reply_not_translation")

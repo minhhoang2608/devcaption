@@ -433,4 +433,34 @@ class FallbackTranslateEngineTest {
     val r = engine(online).translate("hi", Direction.EN_VI)
     assertEquals(TranslationSource.MLKIT, r.source)
   }
+
+  private val chat = "Dạ, tôi đã sẵn sàng. Bạn có đoạn văn bản cần dịch không?"
+
+  private fun reply(text: String): suspend () -> TranslateResult = {
+    TranslateResult(text, TranslationSource.OPENROUTER, model = "x")
+  }
+
+  @Test
+  fun chatReplyMovesToNextModel() = runTest {
+    val online = ScriptedModelEngine(mapOf("a" to reply(chat), "b" to ok("b")))
+    val r = engine(online).translate("K?", Direction.EN_VI)
+    assertEquals("vi:b", r.text)
+    assertEquals(listOf("a", "b"), online.calls)
+  }
+
+  @Test
+  fun chatRepliesFromBothModelsFallToOffline() = runTest {
+    val online = ScriptedModelEngine(mapOf("a" to reply(chat), "b" to reply(chat)))
+    val r = engine(online).translate("K?", Direction.EN_VI)
+    assertEquals("offline:K?", r.text)
+    assertEquals(1, offline.calls)
+  }
+
+  @Test
+  fun realShortTranslationIsKept() = runTest {
+    val online = ScriptedModelEngine(mapOf("a" to reply("Cho lên luôn đi.")))
+    val r = engine(online).translate("Ship it.", Direction.EN_VI)
+    assertEquals("Cho lên luôn đi.", r.text)
+    assertEquals(listOf("a"), online.calls)
+  }
 }

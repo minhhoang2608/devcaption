@@ -581,6 +581,7 @@ class AppContainer(
         usageCounter,
         modelAvailability,
         clock,
+        rateLimiter = rateLimiter,
       )
   }
 
