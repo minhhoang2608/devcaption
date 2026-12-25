@@ -150,7 +150,7 @@ class ChatDetectorTest {
 
   private val standaloneAvatars =
     arrayOf(
-      line("# backend-alerts", 40, left = 50, width = 200),
+      line("# backend-alerts", 40),
       line("alice 10:42", 100, left = 50, width = 100),
       line("A", 112, left = 14, width = 16),
       line("deploy failed", 124, left = 50, width = 200),
@@ -166,19 +166,18 @@ class ChatDetectorTest {
   @Test
   fun standaloneAvatarBetweenHeaderAndBody_isIgnored_threeMessages() {
     val r = detect(*standaloneAvatars)
-    // The title is a headerless message here; ChatLayout drops it as a paragraph.
-    assertNull(r.messages.first().header)
-    assertEquals("# backend-alerts", r.messages.first().body.single().text)
-    val chat = r.copy(messages = r.messages.drop(1))
-    assertEquals(listOf("alice", "bob", "alice"), chat.messages.map { it.header?.name })
-    assertEquals(listOf("10:42", "10:43", "10:45"), chat.messages.map { it.header?.time })
+    val (title, chat) = r.messages.first() to r.messages.drop(1)
+    assertNull(title.header)
+    assertEquals("# backend-alerts", title.body.single().text)
+    assertEquals(listOf("alice", "bob", "alice"), chat.map { it.header?.name })
+    assertEquals(listOf("10:42", "10:43", "10:45"), chat.map { it.header?.time })
     assertEquals(
       listOf("deploy failed", "retrying now", "fixed it"),
-      chat.messages.map { it.body.single().text },
+      chat.map { it.body.single().text },
     )
-    assertTrue(chat.messages.all { it.side == MessageSide.LEFT })
-    assertEquals(listOf("A", "B", "A"), r.ignored.map { it.text })
+    assertTrue(chat.all { it.side == MessageSide.LEFT })
     assertTrue(r.leftovers.isEmpty())
+    assertEquals(listOf("A", "B", "A"), r.ignored.map { it.text })
   }
 
   @Test

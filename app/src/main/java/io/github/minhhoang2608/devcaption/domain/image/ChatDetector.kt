@@ -96,7 +96,10 @@ object ChatDetector {
     val activeLines = active.flatten()
 
     // 3. Message area.
-    val areaLeft0 = activeLines.minOf { lines[it].box.left }
+    // Anchored on the rows that end in a time (headers) so a channel title or a lone line left of
+    // the messages does not shift the area; without such rows, on all lines.
+    val timeRowLines = active.filter { TIME.find(lines[it.last()].text.trim()) != null }.flatten()
+    val areaLeft0 = (timeRowLines.ifEmpty { activeLines }).minOf { lines[it].box.left }
     val areaRight = activeLines.maxOf { lines[it].box.right }
     fun side(box: TextBox, areaLeft: Int): MessageSide? {
       val w = max(1, areaRight - areaLeft).toDouble()

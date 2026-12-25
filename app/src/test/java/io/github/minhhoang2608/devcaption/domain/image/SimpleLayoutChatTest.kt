@@ -29,7 +29,7 @@ class SimpleLayoutChatTest {
   fun slackWithStandaloneAvatars_givesThreeBubblesUnderTitle() {
     val input =
       listOf(
-        line("# backend-alerts", 40, left = 50, width = 200),
+        line("# backend-alerts", 40),
         line("alice 10:42", 100, left = 50, width = 100),
         line("A", 112, left = 14, width = 16),
         line("deploy failed", 124, left = 50, width = 200),
@@ -140,7 +140,7 @@ class SimpleLayoutChatTest {
 
   private fun stackedInput() =
     arrayOf(
-      line("# backend-alerts", 40, left = 50, width = 200),
+      line("# backend-alerts", 40),
       line("alice", 100),
       line("10:42", 122),
       line("Deploy failed on staging", 146),
@@ -174,7 +174,7 @@ class SimpleLayoutChatTest {
   fun sameLineNameAndTime_giveSameResultAsStacked() {
     val blocks =
       build(
-        line("# backend-alerts", 40, left = 50, width = 200),
+        line("# backend-alerts", 40),
         line("alice 10:42", 100),
         line("Deploy failed on staging", 124),
         line("Checking the logs now", 146),
