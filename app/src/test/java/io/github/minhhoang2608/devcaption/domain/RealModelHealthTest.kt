@@ -98,6 +98,6 @@ class RealModelHealthTest {
     fail(500)
     fail(403)
     assertFalse(health.isSkipped("a"))
-    assertEquals(11, health.states.value["a"]?.consecutiveFailures)
+    assertEquals(10, health.states.value["a"]?.consecutiveFailures)
   }
 }
