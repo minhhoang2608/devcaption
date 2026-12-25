@@ -70,4 +70,14 @@ class SummaryMarkdownTest {
     val plain = SummaryMarkdown.toPlainText("Chạy:\n```\n* a\n- b\n```")
     assertEquals("Chạy:\n* a\n- b", plain)
   }
+
+  @Test
+  fun numberedAndPlainEmptyGroupsAreNotShown() {
+    val text =
+      "**Các ý chính:**\n* A\n4. Câu hỏi còn mở\nKhông có câu hỏi nào được nêu bật.\nSố liệu:\nKhông có số liệu nào."
+    val plain = SummaryMarkdown.toPlainText(text)
+    assertFalse(plain.contains("Câu hỏi"))
+    assertFalse(plain.contains("Số liệu"))
+    assertTrue(SummaryMarkdown.parse(text).none { it.toString().contains("Câu hỏi") })
+  }
 }

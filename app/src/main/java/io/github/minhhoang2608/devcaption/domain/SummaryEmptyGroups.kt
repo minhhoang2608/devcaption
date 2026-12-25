@@ -15,6 +15,10 @@ object SummaryEmptyGroups {
   private val BOLD_COLON_OUT = Regex("""^\s*\*\*(\S(?:[^*]*\S)?)\*\*:\s*(.*)$""")
   private val BULLET_BOLD = Regex("""^\s*[*\-•]\s+\*\*(\S(?:[^*]*\S)?:?)\*\*:?\s*(.*)$""")
   private val PLAIN = Regex("""^\s*([^\s*#\-•][^:]{0,60}):\s*(.*)$""")
+  private val LISTED_LABEL =
+    Regex("""^\s*(?:[*\-•]|\d{1,3}[.)])\s+\**([^:*#]{1,60}?):\**\s*(.*)$""")
+  private val PARENTHETICAL = Regex("""\s*\([^)]*\)""")
+  private val LEADING_MARKER = Regex("""^(?:[*\-•]|\d{1,3}[.)]|[ivx]{1,4}\.)\s+""")
   private val HEADING_NAMES
     get() = NAMES_ALL
 
@@ -48,7 +52,7 @@ object SummaryEmptyGroups {
       while (
         end < lines.size &&
           lines[end].trimStart().startsWith("```").not() &&
-          heading(lines[end]) == null
+          (heading(lines[end]) == null || isEmptyItem(lines[end]))
       ) end++
       val items = ArrayList<String>()
       if (heading.inlineRest.isNotBlank()) items.add(heading.inlineRest)
@@ -96,17 +100,32 @@ object SummaryEmptyGroups {
       val n = name(it.groupValues[1])
       if (HEADING_NAMES.any(n::startsWith)) return Heading(n, it.groupValues[2])
     }
+    // "4. Câu hỏi còn mở: ..." and "- Câu hỏi còn mở:" (no bold).
+    LISTED_LABEL.matchEntire(line)?.let {
+      val n = name(it.groupValues[1])
+      if (HEADING_NAMES.any(n::startsWith)) return Heading(n, it.groupValues[2])
+    }
+    // A whole line that is exactly a group name, with or without marker, bold or colon.
+    val bare = name(PARENTHETICAL.replace(line, ""))
+    if (bare in HEADING_NAMES) return Heading(bare, "")
     return null
   }
 
-  internal fun name(raw: String): String =
-    raw.lowercase().replace(Regex("""[:"'“”()*]"""), "").trim()
+  internal fun name(raw: String): String {
+    var n = raw.lowercase().replace(Regex("""[:"'“”()*_]"""), "").trim()
+    n = n.trimStart { it.isWhitespace() }
+    n = n.replace(LEADING_MARKER, "")
+    n = n.trimStart { !it.isLetterOrDigit() }
+    return n.trimEnd { it == '.' || it == ':' || it.isWhitespace() }
+  }
 
   private fun isEmptyItem(item: String): Boolean {
     val body =
       item
         .replace(CJK, "")
         .replace(MARKER, "")
+        .replace("**", "")
+        .trim('*', '_', ' ')
         .trim()
         .removePrefix("(")
         .replace(")", "")

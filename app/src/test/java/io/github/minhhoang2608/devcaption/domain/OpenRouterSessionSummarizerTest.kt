@@ -246,4 +246,13 @@ class OpenRouterSessionSummarizerTest {
     )
     assertEquals(1, engine.calls.size)
   }
+
+  @Test
+  fun numberedEmptyGroupIsNotStored() = runTest {
+    val reply =
+      "**Các ý chính:**\n* Mở terminal\n4. Câu hỏi còn mở\nKhông có câu hỏi nào được nêu bật trong bản ghi."
+    val rig = SummarizerRig(RecordingEngine { _, _ -> reply })
+    val result = rig.summarizer.summarize(rig.detail(0 to "Open the terminal"))
+    assertEquals(SummarizeResult.Success("**Các ý chính:**\n* Mở terminal"), result)
+  }
 }

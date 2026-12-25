@@ -81,7 +81,8 @@ class SessionSummaryCoordinator(
     repository.setSummaryPending(id)
     try {
       when (val result = summarizer.summarize(detail)) {
-        is SummarizeResult.Success -> repository.saveSummary(id, result.text)
+        is SummarizeResult.Success ->
+          repository.saveSummary(id, SummaryEmptyGroups.drop(result.text))
         is SummarizeResult.Failure -> repository.saveSummaryFailure(id, result.reason)
       }
     } catch (e: CancellationException) {
