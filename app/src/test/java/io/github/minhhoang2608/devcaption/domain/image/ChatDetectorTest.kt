@@ -18,7 +18,7 @@ class ChatDetectorTest {
           m.header?.nameLine?.let { input[it] },
           m.header?.timeLine?.takeIf { it != m.header.nameLine }?.let { input[it] },
         ) + m.body
-      } + result.leftovers
+      } + result.leftovers + result.ignored
     assertEquals(input.map { it.text }.sorted(), seen.map { it.text }.sorted())
     return result
   }
@@ -146,6 +146,53 @@ class ChatDetectorTest {
     assertEquals(listOf("LN", "MP"), r.leftovers.map { it.text })
     assertEquals(listOf("Lan", "Minh"), r.messages.map { it.header?.name })
     assertTrue(r.messages.all { it.side == MessageSide.LEFT })
+  }
+
+  private val standaloneAvatars =
+    arrayOf(
+      line("# backend-alerts", 40, left = 50, width = 200),
+      line("alice 10:42", 100, left = 50, width = 100),
+      line("A", 112, left = 14, width = 16),
+      line("deploy failed", 124, left = 50, width = 200),
+      line("bob", 200, left = 50, width = 40),
+      line("10:43", 200, left = 100, width = 50),
+      line("B", 212, left = 14, width = 16),
+      line("retrying now", 224, left = 50, width = 200),
+      line("alice 10:45", 300, left = 50, width = 100),
+      line("A", 312, left = 14, width = 16),
+      line("fixed it", 324, left = 50, width = 200),
+    )
+
+  @Test
+  fun standaloneAvatarBetweenHeaderAndBody_isIgnored_threeMessages() {
+    val r = detect(*standaloneAvatars)
+    // The title is a headerless message here; ChatLayout drops it as a paragraph.
+    assertNull(r.messages.first().header)
+    assertEquals("# backend-alerts", r.messages.first().body.single().text)
+    val chat = r.copy(messages = r.messages.drop(1))
+    assertEquals(listOf("alice", "bob", "alice"), chat.messages.map { it.header?.name })
+    assertEquals(listOf("10:42", "10:43", "10:45"), chat.messages.map { it.header?.time })
+    assertEquals(
+      listOf("deploy failed", "retrying now", "fixed it"),
+      chat.messages.map { it.body.single().text },
+    )
+    assertTrue(chat.messages.all { it.side == MessageSide.LEFT })
+    assertEquals(listOf("A", "B", "A"), r.ignored.map { it.text })
+    assertTrue(r.leftovers.isEmpty())
+  }
+
+  @Test
+  fun loneInitialsNotBetweenTimeRowAndMessage_stayLeftover() {
+    val r =
+      detect(
+        *twoMessages,
+        line("OK", 148, left = 50, width = 16),
+        line("Lan 10:09 AM", 400),
+        line("Later", 424),
+      )
+    assertTrue(r.ignored.isEmpty())
+    val shown = r.messages.flatMap { m -> m.body.map { it.text } } + r.leftovers.map { it.text }
+    assertTrue("OK" in shown)
   }
 
   @Test
