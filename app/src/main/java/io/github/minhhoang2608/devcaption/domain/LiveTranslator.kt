@@ -91,6 +91,7 @@ class RealLiveTranslator(
   /** Grants the slot for a retry on a second model; null means no retry. */
   private val rateLimiter: RateLimiter? = null,
   private val latencyLog: LatencyLog = NoLatencyLog,
+  private val modelHealth: ModelHealth = NoModelHealth,
 ) : LiveTranslator {
 
   override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation =
@@ -171,7 +172,12 @@ class RealLiveTranslator(
     val tried = mutableSetOf<String>()
     var warning = LiveWarning.ModelError
     while (tried.size < MAX_ATTEMPTS) {
-      val model = thinkingModels.pick(s.models, availability.unavailable.first() + tried) ?: break
+      val gone = availability.unavailable.first() + tried
+      // A model skipped for repeated 4xx waits; when every model is skipped, try them anyway.
+      val model =
+        thinkingModels.pick(s.models, gone + s.models.filter { modelHealth.isSkipped(it) })
+          ?: thinkingModels.pick(s.models, gone)
+          ?: break
       val first = tried.isEmpty()
       tried += model
       if (!slotFor(model, s.perMinuteLimit, batch.slotTaken && first)) {
@@ -207,6 +213,7 @@ class RealLiveTranslator(
   }
 
   private fun logFailure(model: String, status: Int?, timeout: Boolean) {
+    modelHealth.recordFailure(model, status, timeout)
     latencyLog.attemptFailed(FailedAttempt(model, status, FailureReason.classify(status, timeout)))
   }
 
@@ -257,6 +264,7 @@ class RealLiveTranslator(
         logFailure(model, null, false)
         return Attempt.Failed()
       }
+    modelHealth.recordSuccess(model)
     thinkingModels.report(model, result.reasoningTokens)
     val restored =
       when (
