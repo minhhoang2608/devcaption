@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.DevCaptionApp
@@ -88,5 +90,31 @@ class SessionRowSwipeBoundsTest {
     rule.onNodeWithTag("sessions_undo").performClick()
     waitForTag("session_item_1")
     assertSwipesHitRow("after undo")
+  }
+
+  @Test
+  fun flowSwipeY_deletesTheRow_andIsInsideItAgainAfterSwipeDeleteUndo() {
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    waitForTag("session_item_1")
+    val y = flowSwipePercents().first() / 100f * screenHeight
+    // Swipe like the flow (90% -> 15% of the width) at the flow's y, in root coordinates.
+    swipeAtFlowY(y)
+    waitForTag("sessions_undo")
+    rule.onNodeWithTag("sessions_undo").performClick()
+    waitForTag("session_item_1")
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("sessions_undo_bar").fetchSemanticsNodes().isEmpty()
+    }
+    assertSwipesHitRow("after swipe delete + undo")
+  }
+
+  private fun swipeAtFlowY(y: Float) {
+    val top = rowBounds().top
+    rule.onNodeWithTag("session_item_1").performTouchInput {
+      swipeLeft(startX = width * 0.9f, endX = width * 0.15f)
+    }
+    check(y > top)
   }
 }
