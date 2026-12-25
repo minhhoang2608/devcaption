@@ -48,7 +48,7 @@ class SummaryGroupsTest {
     )
     assertEquals(
       "1. Các ý chính\n- A",
-      SummaryGroups.dropTitle("Cuộc họp kỹ thuật\n**Cuộc họp**\n1. Các ý chính\n- A"),
+      SummaryGroups.dropTitle("# Cuộc họp kỹ thuật\n**Cuộc họp**\n1. Các ý chính\n- A"),
     )
     assertEquals("2) Chủ đề:\nA", SummaryGroups.dropTitle("**Cuộc họp kỹ thuật**\n2) Chủ đề:\nA"))
   }
