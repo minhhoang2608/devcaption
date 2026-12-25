@@ -30,6 +30,7 @@ import io.github.minhhoang2608.devcaption.domain.SpeechFailureKind
 import io.github.minhhoang2608.devcaption.domain.SpeechUnavailable
 import io.github.minhhoang2608.devcaption.domain.UsageCounter
 import io.github.minhhoang2608.devcaption.domain.rms
+import io.github.minhhoang2608.devcaption.domain.takesSlot
 import io.github.minhhoang2608.devcaption.domain.utcDate
 import io.github.minhhoang2608.devcaption.domain.wallClockOf
 import java.time.Clock
@@ -79,6 +80,9 @@ class RealLiveSessionController(
   private val latencyLog: LatencyLog = NoLatencyLog,
   private val drafts: DraftTranslator = NoDraftTranslator,
   private val sessions: SessionRepository? = null,
+  /** Models the translator skips; the queue must judge the same first model it does. */
+  private val unavailable: kotlinx.coroutines.flow.Flow<Set<String>> =
+    kotlinx.coroutines.flow.flowOf(emptySet()),
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -316,6 +320,12 @@ class RealLiveSessionController(
           // queue's monotonic time onto the wall clock so both agree on when slots free up.
           val wallStartMs = clock.instant().toEpochMilli()
           val monoStartMs = nowMs()
+          // Limit off and a paid first model: no slot, every final goes out at once. Read per
+          // caption, so a change in Cài đặt applies from the next one.
+          val latest = java.util.concurrent.atomic.AtomicReference(settings.settings.first())
+          val gone = java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet())
+          val settingsJob = scope.launch { settings.settings.collect { latest.set(it) } }
+          val goneJob = scope.launch { unavailable.collect { gone.set(it) } }
           val live =
             LiveSession(
               events,
@@ -326,6 +336,14 @@ class RealLiveSessionController(
                 maxSentences = 3,
                 instantWhileAbove = LIVE_SLOT_RESERVE,
                 instantOf = wallClockOf(wallStartMs, monoStartMs),
+                skipSlot = {
+                  val s = latest.get()
+                  // Same pick as the translator, minus its thinking-model reorder: a model that
+                  // is only reordered still takes its own slot in the translator (within 18/min).
+                  s.models
+                    .firstOrNull { it !in gone.get() }
+                    ?.let { !takesSlot(it, s.perMinuteLimit) } == true
+                },
               ),
               scope,
               speakers,
@@ -353,7 +371,12 @@ class RealLiveSessionController(
               }
               joined(all.map { it.captions }).collect { publish(live, it) }
             }
-          live.join()
+          try {
+            live.join()
+          } finally {
+            settingsJob.cancel()
+            goneJob.cancel()
+          }
           live.failure?.let { throw it }
         } catch (e: CancellationException) {
           throw e

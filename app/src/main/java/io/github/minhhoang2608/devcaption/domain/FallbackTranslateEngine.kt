@@ -41,7 +41,10 @@ class FallbackTranslateEngine(
     }
     for (model in candidates.take(MAX_MODELS)) {
       val now = clock.instant()
-      if (!rateLimiter.tryAcquire(now)) break
+      if (takesSlot(model, s.perMinuteLimit) && !rateLimiter.tryAcquire(now)) {
+        // Limit on: stop (ML Kit). Limit off: only a free model is refused, a paid one may follow.
+        if (s.perMinuteLimit) break else continue
+      }
       usageCounter.record(now)
       try {
         val result = withTimeout(timeoutMillis) { online.translate(text, direction, model) }
