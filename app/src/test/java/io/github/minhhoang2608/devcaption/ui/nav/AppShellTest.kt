@@ -648,6 +648,20 @@ class AppShellTest {
   }
 
   @Test
+  fun incomingText_whileOnHistory_switchesEvenWhenTranslateConsumesFirst() {
+    show()
+    rule.onNodeWithTag("tab_history").performClick()
+    rule.waitForIdle()
+    val app = ApplicationProvider.getApplicationContext<DevCaptionApp>()
+    val bus = app.container.incomingTextBus
+    rule.runOnUiThread { bus.publish("Run it again.", false) }
+    // Whoever takes the text first (the Translate ViewModel) must not hide it from the shell.
+    rule.runOnUiThread { bus.pending.value?.let { bus.consume(it.id) } }
+    rule.waitForIdle()
+    rule.onNodeWithTag("screen_translate").assertIsDisplayed()
+  }
+
+  @Test
   fun incomingText_fromSettings_returnsToTranslate() {
     rule.setContent {
       DevCaptionTheme {

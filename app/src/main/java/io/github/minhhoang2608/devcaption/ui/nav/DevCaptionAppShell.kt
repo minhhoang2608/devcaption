@@ -79,7 +79,6 @@ import io.github.minhhoang2608.devcaption.ui.translate.IncomingTextBus
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateEngineSheetHost
 import io.github.minhhoang2608.devcaption.ui.translate.TranslateRoute
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -108,10 +107,9 @@ fun DevCaptionAppShell(
   // The ⋮ button is in the shell's top bar, its sheet on the Glossary screen.
   var glossaryCsvOpen by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(incomingTextBus, navController) {
-    incomingTextBus.pending.filterNotNull().collect {
+    incomingTextBus.switchToTranslate.collect {
       glossaryCsvOpen = false
-      // Lịch sử switches the tab itself, which keeps its own search and scroll.
-      if (it.saved != null) return@collect
+      // Saved items from Lịch sử never reach this stream: that screen switches the tab itself.
       // Opening Dịch again from Dịch would replace its back stack entry and stop the screen's
       // updates.
       if (navController.currentDestination?.route == TopLevelTab.Translate.route) return@collect
