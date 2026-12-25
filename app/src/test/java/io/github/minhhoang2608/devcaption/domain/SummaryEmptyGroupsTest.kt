@@ -53,4 +53,58 @@ class SummaryEmptyGroupsTest {
     val plain = "Cuộc họp bàn về API\nChốt kế hoạch rollback"
     assertEquals(plain, SummaryEmptyGroups.drop(plain))
   }
+
+  private val keep = "**Các ý chính:**\n* Mở terminal"
+
+  @Test
+  fun emptyGroupsInAllHeadingForms() {
+    val figures = "• Không có số liệu, ngày tháng được nhắc đến trong bản ghi (chỉ提到 các phiên bản)"
+    val question = "Không có câu hỏi nào được nêu rõ trong bản ghi."
+    val forms =
+      listOf(
+        "**Số liệu:**\n$figures",
+        "**Số liệu**:\n$figures",
+        "* **Số liệu:**\n$figures",
+        "### Số liệu\n$figures",
+        "Số liệu, ngày tháng, tên người, phiên bản:\n$figures",
+        "**Câu hỏi còn mở:** $question",
+        "**Câu hỏi còn mở**: $question",
+        "* **Câu hỏi còn mở:** $question",
+        "Câu hỏi còn mở: $question",
+      )
+    for (f in forms) {
+      val text = "$f\n$keep"
+      val out = SummaryEmptyGroups.drop(text)
+      assertEquals(keep, out, f)
+      assertEquals(out, SummaryEmptyGroups.drop(out))
+    }
+  }
+
+  @Test
+  fun otherPhrasingsAndWrappedLinesAreDropped() {
+    for (body in
+      listOf(
+        "Chưa có quyết định nào.",
+        "Không câu hỏi nào được đề cập trong bản ghi.",
+        "Không có câu hỏi nào được nêu rõ\ntrong bản ghi.",
+      )) {
+      assertEquals(keep, SummaryEmptyGroups.drop("**Câu hỏi còn mở:**\n$body\n$keep"), body)
+    }
+  }
+
+  @Test
+  fun groupWithARealItemKeepsEverything() {
+    val text = "**Số liệu:**\n• Không có số liệu nào được nhắc\n• Claude Opus 4\n$keep"
+    assertEquals(text, SummaryEmptyGroups.drop(text))
+  }
+
+  @Test
+  fun khongCoInsideContentGroupsIsKept() {
+    val a = "**Các ý chính:**\n* Không có backup nên phải rollback"
+    assertEquals(a, SummaryEmptyGroups.drop(a))
+    val b = "**Việc cần làm:**\n* Không có backup nên phải rollback\n$keep"
+    assertEquals(b, SummaryEmptyGroups.drop(b))
+    val c = "**Các ý chính:**\nCâu hỏi: tại sao lỗi xảy ra"
+    assertEquals(c, SummaryEmptyGroups.drop(c))
+  }
 }

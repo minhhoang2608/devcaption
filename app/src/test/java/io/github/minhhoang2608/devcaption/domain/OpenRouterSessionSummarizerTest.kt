@@ -201,4 +201,49 @@ class OpenRouterSessionSummarizerTest {
     rig.summarizer.summarize(rig.detail(0 to "Open it", 1 to " "))
     assertFalse(engine.calls.single().first.system.contains("- Quyết định đã chốt"))
   }
+
+  @Test
+  fun cjkReplyMovesToNextModel() = runTest {
+    val engine = RecordingEngine { _, m -> if (m == "a/a:free") "Chỉ提到 ổn" else "Sạch" }
+    val rig = SummarizerRig(engine)
+    assertEquals(
+      SummarizeResult.Success("Sạch"),
+      rig.summarizer.summarize(rig.detail(0 to "Open the terminal")),
+    )
+    assertEquals(2, engine.calls.size)
+  }
+
+  @Test
+  fun cjkInEveryReplyIsStripped() = runTest {
+    val engine = RecordingEngine { _, _ -> "Chỉ提到 ổn" }
+    val rig = SummarizerRig(engine)
+    assertEquals(
+      SummarizeResult.Success("Chỉ ổn"),
+      rig.summarizer.summarize(rig.detail(0 to "Open the terminal")),
+    )
+    assertEquals(2, engine.calls.size)
+  }
+
+  @Test
+  fun cjkReplyThenFailingModelIsStripped() = runTest {
+    val engine = RecordingEngine { _, m ->
+      if (m == "a/a:free") "Chỉ 提到 ổn" else throw IllegalStateException()
+    }
+    val rig = SummarizerRig(engine)
+    assertEquals(
+      SummarizeResult.Success("Chỉ ổn"),
+      rig.summarizer.summarize(rig.detail(0 to "Open the terminal")),
+    )
+  }
+
+  @Test
+  fun cjkFromTheTranscriptIsAccepted() = runTest {
+    val engine = RecordingEngine { _, _ -> "Họp ở 东京" }
+    val rig = SummarizerRig(engine)
+    assertEquals(
+      SummarizeResult.Success("Họp ở 东京"),
+      rig.summarizer.summarize(rig.detail(0 to "Meeting in 东京")),
+    )
+    assertEquals(1, engine.calls.size)
+  }
 }

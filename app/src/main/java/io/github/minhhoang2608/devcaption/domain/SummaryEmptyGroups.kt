@@ -6,12 +6,21 @@ package io.github.minhhoang2608.devcaption.domain
  * with any other item, and real content that merely starts with "Không có", is never touched.
  */
 object SummaryEmptyGroups {
+  private val NAMES = listOf("quyết định", "việc cần làm", "số liệu", "câu hỏi còn mở")
+  private val NAMES_ALL = NAMES + listOf("chủ đề", "các ý chính")
+
   private val HASH = Regex("""^\s*#{1,6}\s+(.*)$""")
   private val BOLD_ONLY = Regex("""^\s*\*\*(\S(?:.*\S)?)\*\*\s*$""")
   private val BOLD_LABEL = Regex("""^\s*\*\*(\S(?:[^*]*\S)?:)\*\*\s*(.*)$""")
+  private val BOLD_COLON_OUT = Regex("""^\s*\*\*(\S(?:[^*]*\S)?)\*\*:\s*(.*)$""")
+  private val BULLET_BOLD = Regex("""^\s*[*\-•]\s+\*\*(\S(?:[^*]*\S)?:?)\*\*:?\s*(.*)$""")
+  private val PLAIN = Regex("""^\s*([^\s*#\-•][^:]{0,60}):\s*(.*)$""")
+  private val HEADING_NAMES
+    get() = NAMES_ALL
+
+  private val CJK = Regex("""[\p{IsHan}\p{IsHiragana}\p{IsKatakana}\p{IsHangul}]""")
   private val MARKER = Regex("""^\s*(?:[*\-•]|\d{1,3}[.)])\s+""")
-  private val NAMES = listOf("quyết định", "việc cần làm", "số liệu", "câu hỏi còn mở")
-  private val EMPTY_START = Regex("""^(không|chưa) có""")
+  private val EMPTY_START = Regex("""^(?:(?:không|chưa) có|không\b[^.]*được (?:nhắc|nêu|đề cập))""")
   private val BARE = Regex("""^(không|chưa) có[\s.!]*$""")
   private val NOUN =
     Regex(
@@ -41,9 +50,19 @@ object SummaryEmptyGroups {
           lines[end].trimStart().startsWith("```").not() &&
           heading(lines[end]) == null
       ) end++
-      val items = buildList {
-        if (heading.inlineRest.isNotBlank()) add(heading.inlineRest)
-        for (k in i + 1 until end) if (lines[k].isNotBlank()) add(lines[k])
+      val items = ArrayList<String>()
+      if (heading.inlineRest.isNotBlank()) items.add(heading.inlineRest)
+      for (k in i + 1 until end) {
+        val l = lines[k]
+        if (l.isBlank()) continue
+        // A plain line continues the item before it only when that one is not finished yet.
+        if (
+          items.isNotEmpty() &&
+            !MARKER.containsMatchIn(l) &&
+            items.last().trimEnd().last() !in ".!?)"
+        )
+          items[items.size - 1] += " " + l.trim()
+        else items.add(l)
       }
       if (items.size == 1 && isEmptyItem(items[0])) {
         i = end
@@ -62,8 +81,20 @@ object SummaryEmptyGroups {
     BOLD_LABEL.matchEntire(line)?.let {
       return Heading(name(it.groupValues[1]), it.groupValues[2])
     }
+    BOLD_COLON_OUT.matchEntire(line)?.let {
+      return Heading(name(it.groupValues[1]), it.groupValues[2])
+    }
     BOLD_ONLY.matchEntire(line)?.let {
       if (!it.groupValues[1].contains("**")) return Heading(name(it.groupValues[1]), "")
+    }
+    // Bullet + bold label and plain "H:" lines: only known group names, so a sentence never is one.
+    BULLET_BOLD.matchEntire(line)?.let {
+      val n = name(it.groupValues[1])
+      if (HEADING_NAMES.any(n::startsWith)) return Heading(n, it.groupValues[2])
+    }
+    PLAIN.matchEntire(line)?.let {
+      val n = name(it.groupValues[1])
+      if (HEADING_NAMES.any(n::startsWith)) return Heading(n, it.groupValues[2])
     }
     return null
   }
@@ -72,7 +103,15 @@ object SummaryEmptyGroups {
     raw.lowercase().replace(Regex("""[:"'“”()*]"""), "").trim()
 
   private fun isEmptyItem(item: String): Boolean {
-    val body = item.replace(MARKER, "").trim().removePrefix("(").replace(")", "").trim().lowercase()
+    val body =
+      item
+        .replace(CJK, "")
+        .replace(MARKER, "")
+        .trim()
+        .removePrefix("(")
+        .replace(")", "")
+        .trim()
+        .lowercase()
     if (!EMPTY_START.containsMatchIn(body)) return false
     val first = body.split(Regex("""(?<=[.!])\s+"""), limit = 2)[0]
     if (BARE.matches(first)) return true
