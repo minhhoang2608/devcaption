@@ -1,12 +1,13 @@
 package io.github.minhhoang2608.devcaption.ui.nav
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.DevCaptionApp
@@ -111,10 +112,11 @@ class SessionRowSwipeBoundsTest {
   }
 
   private fun swipeAtFlowY(y: Float) {
-    val top = rowBounds().top
+    val b = rowBounds()
+    assertTrue("flow swipe y=$y outside row ${b.top}..${b.bottom}", y > b.top && y < b.bottom)
+    val localY = y - b.top
     rule.onNodeWithTag("session_item_1").performTouchInput {
-      swipeLeft(startX = width * 0.9f, endX = width * 0.15f)
+      swipe(start = Offset(width * 0.9f, localY), end = Offset(width * 0.15f, localY))
     }
-    check(y > top)
   }
 }
