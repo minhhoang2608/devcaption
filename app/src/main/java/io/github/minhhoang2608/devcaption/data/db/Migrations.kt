@@ -135,3 +135,11 @@ val MIGRATION_6_7 =
       db.execSQL("ALTER TABLE `session` ADD COLUMN `summaryUpdatedAt` INTEGER")
     }
   }
+
+/** Adds the pending-delete mark of a session; existing sessions stay visible (null). */
+val MIGRATION_7_8 =
+  object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE `session` ADD COLUMN `pendingDeleteAt` INTEGER")
+    }
+  }

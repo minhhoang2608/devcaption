@@ -13,17 +13,20 @@ abstract class SessionDao {
 
   @Insert abstract suspend fun insertSegmentRow(entity: SegmentEntity): Long
 
-  @Query("SELECT s.*, $SPEAKER_COUNT FROM session s ORDER BY s.startedAt DESC, s.id DESC")
+  @Query(
+    "SELECT s.*, $SPEAKER_COUNT FROM session s WHERE s.pendingDeleteAt IS NULL ORDER BY s.startedAt DESC, s.id DESC"
+  )
   abstract fun observeAllSessions(): Flow<List<SessionWithCounts>>
 
   /** [pattern] is a LIKE pattern with `\` as the escape character. */
   @Query(
-    "SELECT * FROM segment WHERE textEnFolded LIKE :pattern ESCAPE '\\' " +
-      "OR textViFolded LIKE :pattern ESCAPE '\\'"
+    "SELECT * FROM segment WHERE (textEnFolded LIKE :pattern ESCAPE '\\' " +
+      "OR textViFolded LIKE :pattern ESCAPE '\\') AND sessionId IN " +
+      "(SELECT id FROM session WHERE pendingDeleteAt IS NULL)"
   )
   abstract fun observeCandidatesLike(pattern: String): Flow<List<SegmentEntity>>
 
-  @Query("SELECT s.*, $SPEAKER_COUNT FROM session s WHERE s.id = :id")
+  @Query("SELECT s.*, $SPEAKER_COUNT FROM session s WHERE s.id = :id AND s.pendingDeleteAt IS NULL")
   abstract fun observeSession(id: Long): Flow<SessionWithCounts?>
 
   @Query(
@@ -47,12 +50,17 @@ abstract class SessionDao {
   @Query("SELECT summaryText FROM session WHERE id = :id")
   abstract suspend fun summaryTextOf(id: Long): String?
 
-  @Query("SELECT * FROM segment WHERE sessionId = :id ORDER BY startMs, id")
+  @Query(
+    "SELECT * FROM segment WHERE sessionId = :id AND sessionId IN " +
+      "(SELECT id FROM session WHERE pendingDeleteAt IS NULL) ORDER BY startMs, id"
+  )
   abstract fun observeSegments(id: Long): Flow<List<SegmentEntity>>
 
   @Query(
-    "SELECT * FROM segment WHERE sessionId = :id AND (textEnFolded LIKE :pattern ESCAPE '\\' " +
-      "OR textViFolded LIKE :pattern ESCAPE '\\') ORDER BY startMs, id"
+    "SELECT * FROM segment WHERE sessionId = :id AND sessionId IN " +
+      "(SELECT id FROM session WHERE pendingDeleteAt IS NULL) AND " +
+      "(textEnFolded LIKE :pattern ESCAPE '\\' OR textViFolded LIKE :pattern ESCAPE '\\') " +
+      "ORDER BY startMs, id"
   )
   abstract fun observeSegmentsLike(id: Long, pattern: String): Flow<List<SegmentEntity>>
 
@@ -99,6 +107,13 @@ abstract class SessionDao {
   open suspend fun saveSpeaker(entity: SpeakerEntity) {
     if (sessionExists(entity.sessionId)) upsertSpeakerRow(entity)
   }
+
+  /** Hides ([at] set) or shows ([at] null) a session. Does nothing for an unknown id. */
+  @Query("UPDATE session SET pendingDeleteAt = :at WHERE id = :id")
+  abstract suspend fun setPendingDelete(id: Long, at: Long?)
+
+  @Query("SELECT id FROM session WHERE pendingDeleteAt IS NOT NULL ORDER BY id")
+  abstract suspend fun pendingDeleteIds(): List<Long>
 
   @Query("DELETE FROM segment WHERE sessionId = :id") abstract suspend fun deleteSegments(id: Long)
 

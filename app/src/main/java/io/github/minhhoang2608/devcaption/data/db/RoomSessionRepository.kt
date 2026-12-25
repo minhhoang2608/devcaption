@@ -120,6 +120,12 @@ class RoomSessionRepository(
   override suspend fun saveSummaryFailure(id: Long, reason: SummaryFailure) =
     dao.updateSummary(id, dao.summaryTextOf(id), SummaryStatus.FAILED.name, reason.name, clock())
 
+  override suspend fun hideSession(id: Long) = dao.setPendingDelete(id, clock())
+
+  override suspend fun restoreSession(id: Long) = dao.setPendingDelete(id, null)
+
+  override suspend fun pendingDeletes(): List<Long> = dao.pendingDeleteIds()
+
   override suspend fun deleteSession(id: Long) = dao.deleteSession(id)
 
   private fun like(q: String) =

@@ -22,4 +22,6 @@ data class SessionEntity(
   @ColumnInfo(defaultValue = "NONE") val summaryStatus: String = "NONE",
   val summaryError: String? = null,
   val summaryUpdatedAt: Long? = null,
+  /** Epoch ms UTC when the user deleted the session and it awaits the commit; null = visible. */
+  val pendingDeleteAt: Long? = null,
 )

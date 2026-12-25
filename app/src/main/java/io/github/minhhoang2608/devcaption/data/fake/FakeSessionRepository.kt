@@ -27,6 +27,7 @@ class FakeSessionRepository(
     val startedAtMillis: Long,
     val durationSec: Int,
     val summary: SessionSummaryState = SessionSummaryState.NONE,
+    val pendingDelete: Boolean = false,
   )
 
   data class Data(val sessions: List<Stored>, val segments: List<TranscriptSegment>)
@@ -60,9 +61,10 @@ class FakeSessionRepository(
     return state.map { data ->
       data.sessions
         .filter { s ->
-          q.isBlank() ||
-            s.title.fold().contains(q) ||
-            data.segments.any { it.sessionId == s.id && it.matches(q) }
+          !s.pendingDelete &&
+            (q.isBlank() ||
+              s.title.fold().contains(q) ||
+              data.segments.any { it.sessionId == s.id && it.matches(q) })
         }
         .sortedWith(compareByDescending<Stored> { it.startedAtMillis }.thenByDescending { it.id })
         .map { data.summary(it) }
@@ -72,7 +74,7 @@ class FakeSessionRepository(
   override fun session(id: Long): Flow<SessionDetail?> =
     state.map { data ->
       data.sessions
-        .firstOrNull { it.id == id }
+        .firstOrNull { it.id == id && !it.pendingDelete }
         ?.let { s ->
           SessionDetail(
             data.summary(s),
@@ -86,8 +88,9 @@ class FakeSessionRepository(
   override fun searchSegments(id: Long, query: String): Flow<List<TranscriptSegment>> {
     val q = query.fold()
     return state.map { data ->
+      val hidden = data.sessions.any { it.id == id && it.pendingDelete }
       data.segments
-        .filter { it.sessionId == id && (q.isBlank() || it.matches(q)) }
+        .filter { !hidden && it.sessionId == id && (q.isBlank() || it.matches(q)) }
         .sortedWith(compareBy({ it.startMs }, { it.id }))
     }
   }
@@ -168,6 +171,14 @@ class FakeSessionRepository(
     updateSession(id) {
       it.copy(summary = SessionSummaryState(it.summary.text, SummaryStatus.FAILED, reason, clock()))
     }
+
+  override suspend fun hideSession(id: Long) = updateSession(id) { it.copy(pendingDelete = true) }
+
+  override suspend fun restoreSession(id: Long) =
+    updateSession(id) { it.copy(pendingDelete = false) }
+
+  override suspend fun pendingDeletes(): List<Long> =
+    state.value.sessions.filter { it.pendingDelete }.map { it.id }.sorted()
 
   override suspend fun deleteSession(id: Long) {
     speakerState.value = speakerState.value - id

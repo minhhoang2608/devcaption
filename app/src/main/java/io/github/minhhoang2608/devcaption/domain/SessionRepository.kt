@@ -69,6 +69,22 @@ interface SessionRepository {
   /** Marks the summary as failed with [reason]. Keeps the previous text. */
   suspend fun saveSummaryFailure(id: Long, reason: SummaryFailure)
 
-  /** Removes the session, its segments, its speakers and its summary. */
+  /**
+   * Hides session [id] from [sessions], [latestSession], [session] and [searchSegments] without
+   * deleting anything, so [restoreSession] brings it back unchanged. The hide is stored, so it
+   * survives a restart until it is committed with [deleteSession]. Does nothing for an unknown id.
+   */
+  suspend fun hideSession(id: Long)
+
+  /** Shows a hidden session again. Does nothing for an unknown, visible or deleted session. */
+  suspend fun restoreSession(id: Long)
+
+  /** Ids of the sessions that are hidden and not yet deleted. */
+  suspend fun pendingDeletes(): List<Long>
+
+  /**
+   * Removes the session, its segments, its speakers and its summary (the commit of a hide). Never
+   * touches translation history or the glossary.
+   */
   suspend fun deleteSession(id: Long)
 }

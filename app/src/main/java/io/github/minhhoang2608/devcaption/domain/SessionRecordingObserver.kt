@@ -7,9 +7,11 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -50,6 +52,14 @@ class SessionRecordingObserver(
    */
   val savedSessions: SharedFlow<Long> = _savedSessions.asSharedFlow()
 
+  private val _recordingSessionId = MutableStateFlow<Long?>(null)
+
+  /**
+   * The id of the session being recorded: set once the recorder has its session (new or continued),
+   * null after it stops. A paused session still counts as recording.
+   */
+  val recordingSessionId: StateFlow<Long?> = _recordingSessionId.asStateFlow()
+
   fun start() {
     if (started) return
     started = true
@@ -68,6 +78,7 @@ class SessionRecordingObserver(
           val old = recorder
           if (old != null && recording && !(listening && now.number == recordedNumber)) {
             recording = false
+            _recordingSessionId.value = null
             old.stop()
             val saved = sessions.session(old.sessionId).first()
             if (saved != null && saved.segments.isNotEmpty()) {
@@ -85,6 +96,7 @@ class SessionRecordingObserver(
                 newRecorder(now.continuedId)
               }
             recorder = r
+            _recordingSessionId.value = r.sessionId
             recordedNumber = now.number
             recording = true
             // The number read before the setup: another session may have begun meanwhile.

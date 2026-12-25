@@ -18,7 +18,7 @@ class RcUpgradeSafetyTest {
     assertTrue(schemas.contains("6.json") && schemas.contains("7.json"))
     assertEquals(
       "Schema bumped: add a migration, a migration test and update this expected version",
-      7,
+      8,
       schemas.maxOf { it.removeSuffix(".json").toInt() },
     )
   }
