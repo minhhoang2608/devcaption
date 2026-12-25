@@ -135,32 +135,58 @@ class RealLiveTranslator(
         !keyStore.hasKey(KeyService.OPENROUTER) -> LiveWarning.NoKey
         usageCounter.usage(clock.instant()).remaining <= 0 -> LiveWarning.DailyCap
         else -> {
-          val model = thinkingModels.pick(s.models, availability.unavailable.first())
-          if (model == null) {
-            LiveWarning.ModelError
-          } else {
-            when (val r = tryOnline(batch, context, s.keepTerms, model, onPartial)) {
-              is Attempt.Done -> return r.translation
-              is Attempt.Failed -> r.warning
-              Attempt.ChatReply -> {
-                val second = thinkingModels.pick(s.models, availability.unavailable.first() + model)
-                val limiter = rateLimiter
-                if (second != null && limiter != null && limiter.tryAcquire(clock.instant())) {
-                  when (val r2 = tryOnline(batch, context, s.keepTerms, second, onPartial)) {
-                    is Attempt.Done -> return r2.translation
-                    is Attempt.Failed -> r2.warning
-                    Attempt.ChatReply -> LiveWarning.ModelError
-                  }
-                } else {
-                  LiveWarning.ModelError
-                }
-              }
-            }
+          val chain = onlineChain(batch, context, s, onPartial)
+          chain.translation?.let {
+            return it
           }
+          chain.warning
         }
       }
     return offlineTranslate(batch, context, warning)
   }
+
+  /** Result of the online attempts: a translation, or the warning for the offline step. */
+  private class Chain(val translation: LiveTranslation?, val warning: LiveWarning)
+
+  /**
+   * Limit on: one attempt, and a second model only after a chat reply when the limiter grants a
+   * slot. Limit off: a paid model needs no slot; a refused free model, a failure or a chat reply
+   * moves on to the next model, at most two attempts in total.
+   */
+  private suspend fun onlineChain(
+    batch: CaptionBatch,
+    context: LiveContext,
+    s: AppSettings,
+    onPartial: (List<String?>) -> Unit,
+  ): Chain {
+    val tried = mutableSetOf<String>()
+    var warning = LiveWarning.ModelError
+    while (tried.size < MAX_ATTEMPTS) {
+      val model = thinkingModels.pick(s.models, availability.unavailable.first() + tried) ?: break
+      val first = tried.isEmpty()
+      tried += model
+      if (!slotFor(model, s.perMinuteLimit, batch.slotTaken && first)) {
+        if (first) warning = LiveWarning.PerMinuteLimit
+        if (s.perMinuteLimit) break
+        continue
+      }
+      when (val r = tryOnline(batch, context, s.keepTerms, model, onPartial)) {
+        is Attempt.Done -> return Chain(r.translation, warning)
+        is Attempt.Failed -> {
+          warning = r.warning
+          if (s.perMinuteLimit || r.warning != LiveWarning.ModelError) break
+        }
+        Attempt.ChatReply -> warning = LiveWarning.ModelError
+      }
+    }
+    return Chain(null, warning)
+  }
+
+  /** Whether the attempt on [model] may go: the queue's slot, no slot needed, or a fresh slot. */
+  private fun slotFor(model: String, perMinuteLimit: Boolean, queueTookSlot: Boolean): Boolean =
+    queueTookSlot ||
+      !takesSlot(model, perMinuteLimit) ||
+      (rateLimiter?.tryAcquire(clock.instant()) == true)
 
   private sealed interface Attempt {
     data class Done(val translation: LiveTranslation) : Attempt
@@ -299,6 +325,10 @@ class RealLiveTranslator(
   }
 
   private class FirstTextTimeout : Exception()
+
+  private companion object {
+    const val MAX_ATTEMPTS = 2
+  }
 
   private suspend fun offlineTranslate(
     batch: CaptionBatch,

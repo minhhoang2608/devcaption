@@ -47,6 +47,8 @@ data class CaptionBatch(
   val speaker: Int,
   val sentences: List<String>,
   val engine: CaptionEngine,
+  /** True when the queue took a rate-limit slot for this [CaptionEngine.Llm] batch. */
+  val slotTaken: Boolean = engine == CaptionEngine.Llm,
 )
 
 /**
@@ -65,6 +67,11 @@ class CaptionQueue(
    * left; at or below it, finals group like a normal batch so the last slots stretch further.
    */
   private val instantWhileAbove: Int? = null,
+  /**
+   * Read at each final and flush. True when the first model is paid and the per-minute limit is
+   * off: no slot is taken and every final goes out at once.
+   */
+  private val skipSlot: () -> Boolean = { false },
 ) {
   private val sentences = mutableListOf<String>()
   private var speaker = 0
@@ -84,7 +91,11 @@ class CaptionQueue(
           openedAtMs = event.atMs
         }
         sentences += event.text
-        if (sentences.size >= maxSentences || (instantWhileAbove != null && !isLow(event.atMs))) {
+        if (
+          sentences.size >= maxSentences ||
+            skipSlot() ||
+            (instantWhileAbove != null && !isLow(event.atMs))
+        ) {
           flush(CaptionFlushReason.Size, event.atMs)?.let(out::add)
         }
       }
@@ -129,9 +140,19 @@ class CaptionQueue(
 
   private fun flush(reason: CaptionFlushReason, atMs: Long): CaptionBatch? {
     if (sentences.isEmpty()) return null
+    val skip = skipSlot()
     val engine =
-      if (rateLimiter.tryAcquire(instantOf(atMs))) CaptionEngine.Llm else CaptionEngine.Offline
-    val batch = CaptionBatch(atMs, reason, speaker, sentences.toList(), engine)
+      if (skip || rateLimiter.tryAcquire(instantOf(atMs))) CaptionEngine.Llm
+      else CaptionEngine.Offline
+    val batch =
+      CaptionBatch(
+        atMs,
+        reason,
+        speaker,
+        sentences.toList(),
+        engine,
+        slotTaken = !skip && engine == CaptionEngine.Llm,
+      )
     sentences.clear()
     return batch
   }
