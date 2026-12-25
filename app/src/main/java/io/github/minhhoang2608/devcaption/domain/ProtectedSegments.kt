@@ -122,12 +122,168 @@ object ProtectedSegments {
         "v?\\d+\\.\\d+\\.\\d+(?:-[A-Za-z0-9]+(?:\\.[A-Za-z0-9]+)*)?(?![\\p{L}\\p{N}_]|\\.\\d)"
     )
 
-  private val CALL = Regex("$NOT_WORD_BEFORE(?:[A-Za-z_]\\w*\\.)*[A-Za-z_]\\w*\\(\\)")
+  private val CALL = Regex("$NOT_WORD_BEFORE(?:[A-Za-z_]\\w*\\.)*[A-Za-z_]\\w*\\([^()\\n\\r]*\\)")
+  private const val MAX_CALL_LENGTH = 80
+  private val PLURAL_SUFFIX = setOf("s", "es")
   private val MEMBER_CHAIN =
     Regex("(?<![\\p{L}\\p{N}_.])[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*){2,}$NOT_WORD_AFTER")
   private val TOKEN = Regex("$NOT_WORD_BEFORE[A-Za-z_][A-Za-z0-9_]*$NOT_WORD_AFTER")
   private val ISSUE = Regex("(?<![\\p{L}\\p{N}_&])#\\d+$NOT_WORD_AFTER")
   private val MENTION = Regex("$NOT_WORD_BEFORE@[A-Za-z0-9_][A-Za-z0-9_-]*$NOT_WORD_AFTER")
+
+  private val START_WORD =
+    Regex(
+      "(?<![\\p{L}\\p{N}_/.~\\\\-])(?:\\./[\\w.-]+|" +
+        COMMAND_WORDS.filter { !it.startsWith("./") }.joinToString("|") { Regex.escape(it) } +
+        ")(?![\\p{L}\\p{N}_/.\\\\-])"
+    )
+  private val STANDALONE_FLAG = Regex("(?<![^\\s(\\[\"'])--?[A-Za-z][\\w-]*(?:=\\S+)?")
+  private val FLAG_TOKEN = Regex("--?[A-Za-z][\\w-]*(?:=\\S+)?")
+  private val URL_TOKEN = Regex("(?:https?://|www\\.)\\S+")
+  private val PATH_TOKEN = Regex("(?:~|\\.{1,2})?/[\\w.~-]*(?:/[\\w.~-]+)*|[\\w.-]+(?:/[\\w.-]+)+")
+  private val FILE_TOKEN = Regex("[\\w-]+(?:\\.[\\w-]+)*\\.(?:$EXT_ALT)")
+  private val CAMEL_TASK = Regex(":?[a-z][a-z0-9]*(?::?[A-Za-z0-9]+)*[A-Z][A-Za-z0-9:]*|:[\\w:-]+")
+
+  private val GIT_SUBCOMMANDS =
+    setOf(
+      "status",
+      "push",
+      "pull",
+      "rebase",
+      "commit",
+      "checkout",
+      "switch",
+      "merge",
+      "log",
+      "diff",
+      "add",
+      "clone",
+      "fetch",
+      "branch",
+      "stash",
+      "reset",
+      "tag",
+      "init",
+      "restore",
+      "remote",
+      "cherry-pick",
+      "revert",
+      "show",
+      "origin",
+      "upstream",
+      "main",
+      "master",
+      "HEAD",
+    )
+  private val NODE_SUBCOMMANDS =
+    setOf(
+      "run",
+      "install",
+      "i",
+      "ci",
+      "test",
+      "start",
+      "build",
+      "exec",
+      "add",
+      "init",
+      "publish",
+      "dlx",
+      "uninstall",
+      "update",
+    )
+  private val DOCKER_SUBCOMMANDS =
+    setOf(
+      "compose",
+      "run",
+      "build",
+      "ps",
+      "exec",
+      "logs",
+      "pull",
+      "push",
+      "up",
+      "down",
+      "restart",
+      "images",
+      "stop",
+      "start",
+      "rm",
+      "rmi",
+    )
+  private val KUBECTL_SUBCOMMANDS =
+    setOf("get", "apply", "describe", "logs", "delete", "exec", "rollout", "port-forward", "config")
+  private val GRADLE_SUBCOMMANDS =
+    setOf(
+      "clean",
+      "build",
+      "test",
+      "check",
+      "lint",
+      "assemble",
+      "install",
+      "connectedCheck",
+      "tasks",
+      "dependencies",
+    )
+  private val ADB_SUBCOMMANDS =
+    setOf(
+      "devices",
+      "install",
+      "uninstall",
+      "logcat",
+      "shell",
+      "push",
+      "pull",
+      "reboot",
+      "connect",
+      "kill-server",
+      "start-server",
+    )
+  private val SUBCOMMANDS: Map<String, Set<String>> =
+    mapOf(
+      "git" to GIT_SUBCOMMANDS,
+      "npm" to NODE_SUBCOMMANDS,
+      "npx" to emptySet(),
+      "yarn" to NODE_SUBCOMMANDS,
+      "pnpm" to NODE_SUBCOMMANDS,
+      "docker" to DOCKER_SUBCOMMANDS,
+      "kubectl" to KUBECTL_SUBCOMMANDS,
+      "gradle" to GRADLE_SUBCOMMANDS,
+      "./gradlew" to GRADLE_SUBCOMMANDS,
+      "adb" to ADB_SUBCOMMANDS,
+      "pip" to setOf("install", "uninstall", "list", "freeze"),
+      "brew" to setOf("install", "upgrade", "update", "uninstall", "list"),
+    )
+
+  private val PROSE_WORDS =
+    setOf(
+      "is",
+      "are",
+      "was",
+      "were",
+      "on",
+      "in",
+      "to",
+      "the",
+      "a",
+      "an",
+      "and",
+      "or",
+      "can",
+      "will",
+      "has",
+      "have",
+      "does",
+      "do",
+      "for",
+      "of",
+      "with",
+      "it",
+      "that",
+      "this",
+      "if",
+    )
 
   private val PLACEHOLDER = Regex("$OPEN(\\d+)$CLOSE")
 
@@ -160,6 +316,13 @@ object ProtectedSegments {
     }
 
     fun sorted(): List<IntRange> = accepted.sortedBy { it.first }
+
+    fun overlapping(start: Int, endExclusive: Int): List<IntRange> =
+      accepted.filter { start < it.last + 1 && it.first < endExclusive }
+
+    fun remove(range: IntRange) {
+      accepted.remove(range)
+    }
   }
 
   /** Length of [s] after dropping trailing `.,;:!?` and unbalanced `)` (and `)` after `?` etc.). */
@@ -262,15 +425,17 @@ object ProtectedSegments {
     spans.addMatches(text, INLINE_CODE)
 
     // 3. URLs and e-mail addresses.
+    val beforeLinks = spans.sorted().toSet()
     spans.addMatches(text, URL, trim = true)
     spans.addMatches(text, EMAIL)
+    val absorbable = spans.sorted().filter { it !in beforeLinks }.toSet()
 
     // 4. Whole-line segments.
     for (line in lines) {
       if (line.indent >= line.end) continue
       val content = text.substring(line.indent, line.end)
       if (
-        COMMAND_LINE.containsMatchIn(content) ||
+        (COMMAND_LINE.containsMatchIn(content) && !startsWithProse(content)) ||
           STACK_AT.containsMatchIn(content) ||
           STACK_EXCEPTION.containsMatchIn(content) ||
           content.startsWith("Caused by:") ||
@@ -280,6 +445,10 @@ object ProtectedSegments {
         spans.add(line.indent, line.end)
       }
     }
+
+    // 4b. Commands inside a sentence, with their arguments. 4c. Flags on their own.
+    for (line in lines) addInlineCommands(text, line, spans, absorbable)
+    spans.addMatches(text, STANDALONE_FLAG, trim = true)
 
     // 5. Paths and file names.
     spans.addMatches(text, ABSOLUTE_PATH, trim = true)
@@ -297,13 +466,83 @@ object ProtectedSegments {
     spans.addMatches(text, VERSION)
 
     // 7. Identifiers.
-    spans.addMatches(text, CALL)
+    spans.addMatches(text, CALL) { call ->
+      call.length <= MAX_CALL_LENGTH && call.substringAfterLast('(').trimEnd(')') !in PLURAL_SUFFIX
+    }
     spans.addMatches(text, MEMBER_CHAIN) { !hasKnownExtension(it) }
     spans.addMatches(text, TOKEN) { isIdentifier(it) }
     spans.addMatches(text, ISSUE)
     spans.addMatches(text, MENTION)
 
     return spans.sorted()
+  }
+
+  /**
+   * "git is great": a command word followed by a plain English word is a sentence, not a command.
+   */
+  private fun startsWithProse(content: String): Boolean {
+    if (content.startsWith("\$ ")) return false
+    val second = content.split(' ').getOrNull(1)?.trimEnd('.', ',', '!', '?') ?: return false
+    return second in PROSE_WORDS
+  }
+
+  private fun isSubcommand(command: String, token: String): Boolean {
+    if (command == "sudo") return SUBCOMMANDS.values.any { token in it } || token in COMMAND_WORDS
+    if (token in (SUBCOMMANDS[command] ?: emptySet())) return true
+    return (command == "gradle" || command == "./gradlew") &&
+      (token.startsWith("assemble") || token.startsWith("install") || CAMEL_TASK.matches(token))
+  }
+
+  private fun isArgument(token: String): Boolean =
+    FLAG_TOKEN.matches(token) ||
+      URL_TOKEN.matches(token) ||
+      PATH_TOKEN.matches(token) ||
+      FILE_TOKEN.matches(token)
+
+  /** Rule 4b: a known command word plus the arguments that follow it, inside a line. */
+  private fun addInlineCommands(text: String, line: Line, spans: Spans, absorbable: Set<IntRange>) {
+    val content = text.substring(0, line.end)
+    for (m in START_WORD.findAll(content, line.start)) {
+      val start = m.range.first
+      if (spans.overlapping(start, m.range.last + 1).isNotEmpty()) continue
+      var command = m.value
+      val script = command.startsWith("./")
+      if (script && command != "./gradlew") command = ""
+      var end = m.range.last + 1
+      var tokens = 0
+      var previous = command
+      while (end < line.end && text[end] == ' ') {
+        var tokenEnd = end + 1
+        while (tokenEnd < line.end && text[tokenEnd] != ' ') tokenEnd++
+        if (tokenEnd == end + 1) break
+        val raw = text.substring(end + 1, tokenEnd)
+        val keep = trimmedLength(raw)
+        val token = raw.substring(0, keep)
+        val takesName = previous == "run" || previous == "exec"
+        val ok =
+          token.isNotEmpty() &&
+            (isArgument(token) ||
+              isSubcommand(command, token) ||
+              (takesName && token.matches(Regex("[\\w:.-]+"))))
+        if (!ok) break
+        val tokenStart = end + 1
+        val conflicts = spans.overlapping(tokenStart, tokenStart + keep)
+        if (
+          conflicts.any {
+            it !in absorbable || it.first < tokenStart || it.last >= tokenStart + keep
+          }
+        )
+          break
+        if (command == "sudo" && token in COMMAND_WORDS) command = token
+        end = tokenStart + keep
+        tokens++
+        previous = token
+        if (keep < raw.length) break
+      }
+      if (tokens == 0 && !script) continue
+      for (r in spans.overlapping(start, end)) if (r in absorbable) spans.remove(r)
+      spans.add(start, end)
+    }
   }
 
   /** A non-blank line whose indentation is at least 4 columns (a tab counts as 4). */
