@@ -112,6 +112,7 @@ class LiveTranslatorTest {
         IOException("boom $secret") to (null to FailureReason.Other),
       )
     for ((error, expected) in cases) {
+      availability.clear("a")
       val log = FailureLog()
       val online = Online { _, _ -> throw error }
       translator(online, latencyLog = log).translate(batch("hello there"), LiveContext())
