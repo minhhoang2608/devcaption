@@ -1,0 +1,117 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Delete a session through the transcript menu (cancel, confirm, undo), then swipe it away, undo it,
+# swipe it away again, let the undo window pass and check it stays gone, also after a relaunch.
+# Swipe numbers: 90% -> 15% of the width is a drag over the half-width threshold that starts outside the
+# back-gesture edge (#585). The session row is about 84 px tall on the 320 x 640 px E2E screen and starts
+# between y 290 and y 330 (the Phiên họp list has a search field but no filter chips), so 55% (y 352)
+# hits it in both cases. A larger emulator needs new numbers.
+# After each swipe the flow waits for the undo bar first, so a missed swipe fails at a clear step.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_history"
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible:
+      id: "session_item_1"
+    timeout: 10000
+# Transcript menu: cancel keeps the session, confirm deletes it, undo brings it back.
+- tapOn:
+    id: "session_item_1"
+- tapOn:
+    id: "transcript_more"
+- tapOn:
+    id: "transcript_delete"
+- assertVisible: "Xoá phiên này?"
+- tapOn:
+    id: "session_delete_cancel"
+- assertVisible:
+    id: "screen_transcript"
+- tapOn:
+    id: "transcript_more"
+- tapOn:
+    id: "transcript_delete"
+- tapOn:
+    id: "session_delete_confirm"
+- extendedWaitUntil:
+    visible: "Đã xoá 1 phiên"
+    timeout: 10000
+- assertNotVisible:
+    id: "session_item_1"
+- tapOn:
+    id: "sessions_undo"
+- extendedWaitUntil:
+    visible:
+      id: "session_title_1"
+      text: "Sprint planning"
+    timeout: 10000
+# Swipe 1, then undo.
+- waitForAnimationToEnd
+- swipe:
+    start: "90%, 55%"
+    end: "15%, 55%"
+    duration: 400
+# In the E2E build the undo window is 30 s, so emulator speed cannot race the tap.
+- extendedWaitUntil:
+    visible:
+      id: "sessions_undo"
+    timeout: 10000
+- assertVisible: "Đã xoá 1 phiên"
+- assertNotVisible:
+    id: "session_item_1"
+- tapOn:
+    id: "sessions_undo"
+- extendedWaitUntil:
+    visible:
+      id: "session_title_1"
+      text: "Sprint planning"
+    timeout: 10000
+# Swipe 2, let the undo window pass.
+- extendedWaitUntil:
+    notVisible:
+      id: "sessions_undo_bar"
+    timeout: 10000
+- waitForAnimationToEnd
+- swipe:
+    start: "90%, 55%"
+    end: "15%, 55%"
+    duration: 400
+- extendedWaitUntil:
+    visible:
+      id: "sessions_undo"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Đã xoá 1 phiên"
+    timeout: 45000
+- assertNotVisible:
+    id: "session_item_1"
+- assertVisible: "Chưa có phiên nào"
+# Stays gone after a relaunch (the E2E database is kept on disk and not seeded again).
+- stopApp
+- launchApp:
+    arguments:
+      e2e_prefill_keys: "true"
+- extendedWaitUntil:
+    visible:
+      id: "screen_translate"
+    timeout: 20000
+- tapOn:
+    id: "tab_history"
+- tapOn:
+    id: "history_tab_sessions"
+- extendedWaitUntil:
+    visible: "Chưa có phiên nào"
+    timeout: 10000
+- assertNotVisible:
+    id: "session_item_1"
+- tapOn:
+    id: "tab_live"
+- assertNotVisible: "Phiên gần nhất"
