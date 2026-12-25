@@ -49,8 +49,7 @@ appId: io.github.minhhoang2608.devcaption
 - extendedWaitUntil:
     visible:
       id: "transcript_summary_text"
-      containsDescendants:
-        - text: ".*kế hoạch rollback.*"
+      text: "(?s).*kế hoạch rollback.*"
     timeout: 10000
 - assertNotVisible:
     text: "```.*"
