@@ -250,6 +250,7 @@ internal fun SessionDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         Text(stringResource(R.string.session_cancel))
       }
     },
-    modifier = Modifier.testTag("session_delete_dialog"),
+    // The dialog is its own window: the shell's resource-id export does not reach it.
+    modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("session_delete_dialog"),
   )
 }

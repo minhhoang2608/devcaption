@@ -170,7 +170,13 @@ fun TranscriptScreen(
                   stringResource(R.string.session_delete),
                 )
               }
-              DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+              DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+                // The menu is a popup window: the resource-id export of the shell does not reach
+                // it.
+                modifier = Modifier.semantics { testTagsAsResourceId = true },
+              ) {
                 DropdownMenuItem(
                   text = { Text(stringResource(R.string.session_delete)) },
                   leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
