@@ -613,6 +613,7 @@ class AppContainer(
       latencyLog = latencyLog,
       drafts = if (isE2E) NoDraftTranslator else EngineDraftTranslator(offlineTranslateEngine),
       sessions = sessionRepository,
+      unavailable = modelAvailability.unavailable,
     )
   }
 

@@ -80,6 +80,9 @@ class RealLiveSessionController(
   private val latencyLog: LatencyLog = NoLatencyLog,
   private val drafts: DraftTranslator = NoDraftTranslator,
   private val sessions: SessionRepository? = null,
+  /** Models the translator skips; the queue must judge the same first model it does. */
+  private val unavailable: kotlinx.coroutines.flow.Flow<Set<String>> =
+    kotlinx.coroutines.flow.flowOf(emptySet()),
 ) : LiveSessionController {
   private val _state = MutableStateFlow(ListenState.Idle)
   private val _elapsed = MutableStateFlow(0)
@@ -320,7 +323,9 @@ class RealLiveSessionController(
           // Limit off and a paid first model: no slot, every final goes out at once. Read per
           // caption, so a change in Cài đặt applies from the next one.
           val latest = java.util.concurrent.atomic.AtomicReference(settings.settings.first())
+          val gone = java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet())
           val settingsJob = scope.launch { settings.settings.collect { latest.set(it) } }
+          val goneJob = scope.launch { unavailable.collect { gone.set(it) } }
           val live =
             LiveSession(
               events,
@@ -333,7 +338,11 @@ class RealLiveSessionController(
                 instantOf = wallClockOf(wallStartMs, monoStartMs),
                 skipSlot = {
                   val s = latest.get()
-                  s.models.firstOrNull()?.let { !takesSlot(it, s.perMinuteLimit) } == true
+                  // Same pick as the translator, minus its thinking-model reorder: a model that
+                  // is only reordered still takes its own slot in the translator (within 18/min).
+                  s.models
+                    .firstOrNull { it !in gone.get() }
+                    ?.let { !takesSlot(it, s.perMinuteLimit) } == true
                 },
               ),
               scope,
@@ -366,6 +375,7 @@ class RealLiveSessionController(
             live.join()
           } finally {
             settingsJob.cancel()
+            goneJob.cancel()
           }
           live.failure?.let { throw it }
         } catch (e: CancellationException) {
