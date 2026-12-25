@@ -194,6 +194,23 @@ class HistoryRouteTest {
   }
 
   @Test
+  fun sessionSwipeUndoSwipe_deletesAgain() {
+    show()
+    rule.onNodeWithTag("history_tab_sessions").performClick()
+    repeat(2) {
+      rule.waitUntil(5_000) {
+        rule.onAllNodesWithTag("session_item_1").fetchSemanticsNodes().isNotEmpty()
+      }
+      rule.onNodeWithTag("session_item_1").performTouchInput { swipeLeft() }
+      rule.waitUntil(5_000) {
+        rule.onAllNodesWithTag("session_item_1").fetchSemanticsNodes().isEmpty()
+      }
+      rule.onNodeWithText("Đã xoá 1 phiên").assertIsDisplayed()
+      if (it == 0) rule.onNodeWithTag("sessions_undo").performClick()
+    }
+  }
+
+  @Test
   fun deletedSessionRequest_opensSessionsHidesTheRowAndOffersUndo() {
     var consumed = 0
     show(deletedSessionRequest = 1, onConsumed = { consumed++ })

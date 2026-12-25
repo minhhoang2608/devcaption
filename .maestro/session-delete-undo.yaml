@@ -3,9 +3,11 @@ appId: io.github.minhhoang2608.devcaption
 # Delete a session through the transcript menu (cancel, confirm, undo), then swipe it away, undo it,
 # swipe it away again, let the undo window pass and check it stays gone, also after a relaunch.
 # Swipe numbers: 90% -> 15% of the width is a drag over the half-width threshold that starts outside the
-# back-gesture edge (#585). The session row is about 84 px tall on the 320 x 640 px E2E screen and starts
-# between y 290 and y 330 (the Phiên họp list has a search field but no filter chips), so 55% (y 352)
-# hits it in both cases. A larger emulator needs new numbers.
+# back-gesture edge (#585). On the 320 x 640 px E2E screen (mdpi) the session row spans y 219 to 352 (measured
+# by SessionRowSwipeBoundsTest, on first open and after delete + undo; the Phiên họp list has a search field
+# but no filter chips), so 45% (y 288) is near its centre. 55% (y 352) was exactly on the bottom edge and
+# missed. SessionRowSwipeBoundsTest reads the percentages from this file and fails if they leave the row.
+# A larger emulator needs new numbers.
 # After each swipe the flow waits for the undo bar first, so a missed swipe fails at a clear step.
 - runFlow: subflows/reset-state.yaml
 - launchApp:
@@ -56,8 +58,8 @@ appId: io.github.minhhoang2608.devcaption
 # Swipe 1, then undo.
 - waitForAnimationToEnd
 - swipe:
-    start: "90%, 55%"
-    end: "15%, 55%"
+    start: "90%, 45%"
+    end: "15%, 45%"
     duration: 400
 # In the E2E build the undo window is 30 s, so emulator speed cannot race the tap.
 - extendedWaitUntil:
@@ -81,8 +83,8 @@ appId: io.github.minhhoang2608.devcaption
     timeout: 10000
 - waitForAnimationToEnd
 - swipe:
-    start: "90%, 55%"
-    end: "15%, 55%"
+    start: "90%, 45%"
+    end: "15%, 45%"
     duration: 400
 - extendedWaitUntil:
     visible:
