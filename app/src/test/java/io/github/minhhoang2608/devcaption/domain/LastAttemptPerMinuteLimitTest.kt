@@ -9,6 +9,8 @@ import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -20,12 +22,16 @@ class LastAttemptPerMinuteLimitTest {
   private val paid2 = "vendor/paid2"
   private val free = "vendor/free:free"
 
-  private class Online(val fail: Set<String> = emptySet(), val chat: Set<String> = emptySet()) :
-    PromptCompletionEngine {
+  private class Online(
+    val fail: Set<String> = emptySet(),
+    val chat: Set<String> = emptySet(),
+    val hang: Set<String> = emptySet(),
+  ) : PromptCompletionEngine {
     val models = mutableListOf<String>()
 
     override suspend fun complete(prompt: Prompt, model: String): TranslateResult {
       models += model
+      if (model in hang) awaitCancellation()
       if (model in fail) throw RateLimited()
       val text =
         if (model in chat) "Dạ, tôi đã sẵn sàng. Bạn có đoạn văn bản cần dịch không?"
@@ -110,5 +116,16 @@ class LastAttemptPerMinuteLimitTest {
     assertEquals(LiveSource.Offline, r.source)
     assertEquals(LiveWarning.PerMinuteLimit, r.warning)
     assertEquals(listOf(paid), online.models)
+  }
+
+  @Test
+  fun timeoutOnLastAttemptStaysTimeout() = runTest {
+    val limiter = FakeRateLimiter(allow = true)
+    val online = Online(fail = setOf(paid), hang = setOf(free))
+    val r = translator(online, limiter, listOf(paid, free), false).translate(batch(), LiveContext())
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals(LiveWarning.Timeout, r.warning)
+    assertEquals(listOf(paid, free), online.models)
+    assertEquals(6_000L, currentTime)
   }
 }
