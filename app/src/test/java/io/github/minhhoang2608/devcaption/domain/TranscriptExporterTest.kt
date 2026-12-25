@@ -133,10 +133,11 @@ class TranscriptExporterTest {
   }
 
   @Test
-  fun textReadySummaryBeforeFirstCaptionWithFenceIntact() {
+  fun textReadySummaryBeforeFirstCaptionWithCodeAndNoFenceLine() {
     val txt = TranscriptExporter.toText(detail, name, fmt, ready())
     val h = txt.indexOf("Tóm tắt\n")
-    val t = txt.indexOf(summaryText)
+    // The .txt keeps the code but not the fence lines.
+    val t = txt.indexOf(summaryText.replace("```bash\n", "").replace("\n```", ""))
     val c = txt.indexOf("[00:00]")
     assertTrue(h in 0 until t)
     assertTrue(t < c)
@@ -178,6 +179,8 @@ class TranscriptExporterTest {
   fun readySummaryOnEmptySessionStillWritten() {
     val d = with()
     assertTrue(TranscriptExporter.toMarkdown(d, name, fmt, ready()).contains(summaryText))
-    assertTrue(TranscriptExporter.toText(d, name, fmt, ready()).contains(summaryText))
+    assertTrue(
+      TranscriptExporter.toText(d, name, fmt, ready()).contains("kubectl get pods -n prod")
+    )
   }
 }

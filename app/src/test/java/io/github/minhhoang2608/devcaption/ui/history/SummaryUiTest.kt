@@ -28,6 +28,7 @@ import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import io.github.minhhoang2608.devcaption.ui.live.SavedSessionContent
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -110,6 +111,26 @@ class SummaryUiTest {
     rule
       .onNodeWithTag("live_saved_summary_text")
       .assertTextContains("kế hoạch rollback", substring = true)
+  }
+
+  @Test
+  fun fencedCode_showsNoFenceLine_andHeadingIsBolderThanBody() {
+    sheet = ready("**Các ý chính:**\nMở terminal\n```bash\n./gradlew x\n```")
+    showSheet()
+    rule.onNodeWithText("```", substring = true).assertDoesNotExist()
+    rule.onNodeWithText("./gradlew x", substring = true).assertExists()
+    fun weight(text: String): Int {
+      val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+      rule
+        .onNodeWithText(text, substring = true, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(results)
+      return results.first().layoutInput.style.fontWeight!!.weight
+    }
+    assertTrue(weight("Các ý chính") >= 700)
+    assertEquals(400, weight("Mở terminal"))
   }
 
   @Test

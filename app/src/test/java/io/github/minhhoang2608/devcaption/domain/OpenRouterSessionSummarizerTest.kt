@@ -37,6 +37,16 @@ class OpenRouterSessionSummarizerTest {
   }
 
   @Test
+  fun emptyGroupIsNotStored() = runTest {
+    val engine = RecordingEngine { _, _ -> SummaryFixtures.LIVE_REPLY }
+    val rig = SummarizerRig(engine)
+    val result = rig.summarizer.summarize(rig.detail(0 to "Open the terminal"))
+    val text = (result as SummarizeResult.Success).text
+    assertFalse(text.contains("Câu hỏi còn mở"))
+    assertTrue(text.contains("Các ý chính"))
+  }
+
+  @Test
   fun summaryThatDropsOrRepeatsAPlaceholderStillRestores() = runTest {
     val engine = RecordingEngine { _, _ -> "Chỉ ⟦1⟧ và ⟦1⟧." }
     val rig = SummarizerRig(engine)

@@ -30,8 +30,11 @@ appId: io.github.minhhoang2608.devcaption
 - extendedWaitUntil:
     visible:
       id: "live_saved_summary_text"
-      text: ".*kế hoạch rollback.*"
+      containsDescendants:
+        - text: ".*kế hoạch rollback.*"
     timeout: 10000
+- assertNotVisible:
+    text: "```.*"
 - runFlow: subflows/close-saved-sheet.yaml
 # Row 1 is seeded; the new session is row 2.
 - tapOn:
@@ -51,5 +54,8 @@ appId: io.github.minhhoang2608.devcaption
 - extendedWaitUntil:
     visible:
       id: "transcript_summary_text"
-      text: ".*kế hoạch rollback.*"
+      containsDescendants:
+        - text: ".*kế hoạch rollback.*"
     timeout: 10000
+- assertNotVisible:
+    text: "```.*"

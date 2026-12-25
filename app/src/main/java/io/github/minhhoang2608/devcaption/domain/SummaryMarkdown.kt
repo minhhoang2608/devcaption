@@ -9,6 +9,9 @@ sealed interface SummaryLine {
   data class Numbered(val number: Int, val text: String) : SummaryLine
 
   data class Paragraph(val text: String) : SummaryLine
+
+  /** A line inside a fenced code block, byte for byte. */
+  data class Code(val text: String) : SummaryLine
 }
 
 /**
@@ -26,11 +29,16 @@ object SummaryMarkdown {
 
   fun parse(text: String): List<SummaryLine> = buildList {
     var inFence = false
-    for (raw in text.lines()) {
-      val isFence = raw.trimStart().startsWith("```")
-      if (isFence) inFence = !inFence
-      // Code inside a fence is kept byte for byte.
-      if (isFence || inFence) add(SummaryLine.Paragraph(raw)) else addAll(parseLine(raw))
+    for (raw in SummaryEmptyGroups.drop(text).lines()) {
+      if (raw.trimStart().startsWith("```")) {
+        // The fence line itself is never shown.
+        inFence = !inFence
+      } else if (inFence) {
+        // Code inside a fence is kept byte for byte.
+        add(SummaryLine.Code(raw))
+      } else {
+        addAll(parseLine(raw))
+      }
     }
   }
 
@@ -69,6 +77,7 @@ object SummaryMarkdown {
         is SummaryLine.Bullet -> "• ${it.text}"
         is SummaryLine.Numbered -> "${it.number}. ${it.text}"
         is SummaryLine.Paragraph -> it.text
+        is SummaryLine.Code -> it.text
       }
     }
 
