@@ -26,6 +26,33 @@ class SimpleLayoutChatTest {
   }
 
   @Test
+  fun slackWithStandaloneAvatars_givesThreeBubblesUnderTitle() {
+    val input =
+      listOf(
+        line("# backend-alerts", 40),
+        line("alice 10:42", 100, left = 50, width = 100),
+        line("A", 112, left = 14, width = 16),
+        line("deploy failed", 124, left = 50, width = 200),
+        line("bob", 200, left = 50, width = 40),
+        line("10:43", 200, left = 100, width = 50),
+        line("B", 212, left = 14, width = 16),
+        line("retrying now", 224, left = 50, width = 200),
+        line("alice 10:45", 300, left = 50, width = 100),
+        line("A", 312, left = 14, width = 16),
+        line("fixed it", 324, left = 50, width = 200),
+      )
+    val blocks = SimpleLayout.build(input)
+    assertEquals(
+      listOf(BlockType.PARAGRAPH, BlockType.MESSAGE, BlockType.MESSAGE, BlockType.MESSAGE),
+      blocks.map { it.type },
+    )
+    assertEquals("# backend-alerts", blocks[0].lines.single().text)
+    assertEquals(listOf("alice", "bob", "alice"), blocks.drop(1).map { it.message?.sender })
+    val shown = blocks.flatMap { b -> b.lines.map { it.text } }
+    assertTrue("A" !in shown && "B" !in shown)
+  }
+
+  @Test
   fun slackNamedHeaders_giveTwoMessagesWithSendersAndTimes() {
     val blocks =
       build(

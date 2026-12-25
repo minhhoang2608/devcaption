@@ -20,11 +20,12 @@ internal object ChatLayout {
 
   /**
    * Blocks in reading order, or null when [ordered] (numbered, in reading order) is not a chat.
-   * Every line appears exactly once.
+   * Every line appears exactly once, except ignored avatar initials.
    */
   fun build(ordered: List<RecognizedLine>, detection: ChatDetection): List<ImageBlock>? {
     val messages = usable(detection.messages, ordered)
-    val taken = messages.flatMap { indexes(it, ordered) }.toSet()
+    val ignored = detection.ignored.map { it.index }.toSet()
+    val taken = messages.flatMap { indexes(it, ordered) }.toSet() + ignored
     val leftovers = ordered.filter { it.index !in taken }
     if (!isChat(messages, leftovers, ordered)) return null
 

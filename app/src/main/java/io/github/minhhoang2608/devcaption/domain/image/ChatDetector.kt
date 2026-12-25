@@ -13,7 +13,12 @@ data class ChatMessage(
 )
 
 /** Candidate messages plus the lines that are not part of any message, in input order. */
-data class ChatDetection(val messages: List<ChatMessage>, val leftovers: List<RecognizedLine>)
+data class ChatDetection(
+  val messages: List<ChatMessage>,
+  val leftovers: List<RecognizedLine>,
+  /** Avatar initials between a header row and its body: not text of the picture. */
+  val ignored: List<RecognizedLine> = emptyList(),
+)
 
 /**
  * Finds chat message headers, messages and sides from text positions only (docs/tech-stack.md § 6).
@@ -77,8 +82,13 @@ object ChatDetector {
         rows += mutableListOf(i)
       }
     }
+    val ignoredIdx = mutableSetOf<Int>()
+    for (r in rows.indices) {
+      if (isStandaloneAvatar(lines, rows, r)) ignoredIdx += rows[r].single()
+    }
     val active =
       rows
+        .filter { row -> row.size != 1 || row.single() !in ignoredIdx }
         .map { row ->
           if (row.size > 1 && AVATAR.matches(lines[row.first()].text.trim())) row.drop(1) else row
         }
@@ -86,7 +96,10 @@ object ChatDetector {
     val activeLines = active.flatten()
 
     // 3. Message area.
-    val areaLeft0 = activeLines.minOf { lines[it].box.left }
+    // Anchored on the rows that end in a time (headers) so a channel title or a lone line left of
+    // the messages does not shift the area; without such rows, on all lines.
+    val timeRowLines = active.filter { TIME.find(lines[it.last()].text.trim()) != null }.flatten()
+    val areaLeft0 = (timeRowLines.ifEmpty { activeLines }).minOf { lines[it].box.left }
     val areaRight = activeLines.maxOf { lines[it].box.right }
     fun side(box: TextBox, areaLeft: Int): MessageSide? {
       val w = max(1, areaRight - areaLeft).toDouble()
@@ -228,8 +241,32 @@ object ChatDetector {
       used += d.body
       messages += ChatMessage(s, d.header, d.body.map { lines[it] })
     }
-    val leftovers = lines.indices.filter { it !in used }.map { lines[it] }
-    return ChatDetection(messages, leftovers)
+    val leftovers = lines.indices.filter { it !in used && it !in ignoredIdx }.map { lines[it] }
+    return ChatDetection(messages, leftovers, ignoredIdx.sorted().map { lines[it] })
+  }
+
+  /**
+   * A one-line row of avatar initials directly between a name/time header row above and a message
+   * row below, left of the text of both.
+   */
+  private fun isStandaloneAvatar(
+    lines: List<RecognizedLine>,
+    rows: List<List<Int>>,
+    r: Int,
+  ): Boolean {
+    val row = rows[r]
+    if (row.size != 1) return false
+    val avatar = lines[row.single()]
+    if (!AVATAR.matches(avatar.text.trim())) return false
+    val prev = rows.getOrNull(r - 1) ?: return false
+    val next = rows.getOrNull(r + 1) ?: return false
+    if (TIME.find(lines[prev.last()].text.trim()) == null) return false
+    val prevBox = union(prev.map { lines[it].box })
+    val nextBox = union(next.map { lines[it].box })
+    val textLeft = minOf(lines[prev.first()].box.left, lines[next.first()].box.left)
+    return avatar.box.right <= textLeft &&
+      avatar.box.top >= prevBox.top &&
+      avatar.box.bottom <= nextBox.bottom
   }
 
   /**
