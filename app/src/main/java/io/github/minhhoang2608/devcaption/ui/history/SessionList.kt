@@ -24,6 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
@@ -45,6 +48,7 @@ fun SessionList(
   modifier: Modifier = Modifier,
   zone: ZoneId = ZoneId.systemDefault(),
   onStartListening: () -> Unit = {},
+  onDelete: (Long) -> Unit = {},
 ) {
   if (state.nothingSaved) {
     EmptyState(
@@ -74,15 +78,21 @@ fun SessionList(
         PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp).plusShellBottom(),
     ) {
       itemsIndexed(state.sessions, key = { _, session -> session.id }) { index, session ->
-        SessionRow(
-          session,
-          state.query,
-          time = sessionTime(session.startedAtMillis, state.nowMillis, zone),
-          zone = zone,
-          first = index == 0,
-          last = index == state.sessions.lastIndex,
-          onOpen = { onOpen(session.id) },
-        )
+        val deletable = session.id != state.recordingId
+        val row =
+          @Composable {
+            SessionRow(
+              session,
+              state.query,
+              time = sessionTime(session.startedAtMillis, state.nowMillis, zone),
+              zone = zone,
+              first = index == 0,
+              last = index == state.sessions.lastIndex,
+              onOpen = { onOpen(session.id) },
+              onDelete = if (deletable) ({ onDelete(session.id) }) else null,
+            )
+          }
+        if (deletable) SwipeToDelete(onDelete = { onDelete(session.id) }) { row() } else row()
       }
     }
   }
@@ -97,7 +107,9 @@ private fun SessionRow(
   first: Boolean,
   last: Boolean,
   onOpen: () -> Unit,
+  onDelete: (() -> Unit)?,
 ) {
+  val deleteLabel = stringResource(R.string.history_delete)
   val colors = LocalDevCaptionColors.current
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   val stamp = defaultSessionStamp(session.startedAtMillis, zone)
@@ -113,6 +125,17 @@ private fun SessionRow(
     Row(
       Modifier.fillMaxWidth()
         .clickable(onClick = onOpen)
+        // TalkBack users cannot swipe the row.
+        .semantics {
+          if (onDelete != null)
+            customActions =
+              listOf(
+                CustomAccessibilityAction(deleteLabel) {
+                  onDelete()
+                  true
+                }
+              )
+        }
         .testTag("session_item_${session.id}")
         .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
       verticalAlignment = Alignment.CenterVertically,

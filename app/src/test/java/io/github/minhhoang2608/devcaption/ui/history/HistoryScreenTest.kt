@@ -35,9 +35,11 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.minhhoang2608.devcaption.domain.Direction
 import io.github.minhhoang2608.devcaption.domain.HistoryItem
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import io.github.minhhoang2608.devcaption.ui.theme.darkDevCaptionScheme
 import io.github.minhhoang2608.devcaption.ui.theme.lightDevCaptionScheme
@@ -104,10 +106,15 @@ class HistoryScreenTest {
     state: HistoryUiState = HistoryUiState(items = items, nowMillis = now),
     dark: Boolean = false,
     fontScale: Float = 1f,
+    sessionDeleted: Boolean = false,
+    shellInset: Dp = 0.dp,
   ) {
     var tab by mutableStateOf(HistoryTab.Translations)
     rule.setContent {
-      CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+      CompositionLocalProvider(
+        LocalDensity provides Density(1f, fontScale),
+        LocalShellBottomInset provides shellInset,
+      ) {
         DevCaptionTheme(darkTheme = dark) {
           HistoryScreen(
             state = state,
@@ -120,6 +127,8 @@ class HistoryScreenTest {
             selectedTab = tab,
             onTabChange = { tab = it },
             zone = zone,
+            sessionDeleted = sessionDeleted,
+            onSessionUndo = { calls += "session-undo" },
             sessionsContent = { Text("sessions-here") },
           )
         }
@@ -302,6 +311,18 @@ class HistoryScreenTest {
     assertEquals("Xoá", action.label)
     rule.runOnUiThread { assertTrue(action.action()) }
     assertEquals(listOf("delete:4"), calls)
+  }
+
+  @Test
+  fun sessionUndoBar_sitsAboveTheShellInset_andCallsUndo() {
+    show(sessionDeleted = true, shellInset = 120.dp)
+    rule.onNodeWithText("Đã xoá 1 phiên").assertIsDisplayed()
+    rule.onNodeWithTag("history_undo_bar").assertDoesNotExist()
+    val rootHeight = rule.onRoot().getUnclippedBoundsInRoot().bottom
+    val bar = rule.onNodeWithTag("sessions_undo_bar").getUnclippedBoundsInRoot()
+    assertTrue(bar.bottom <= rootHeight - 120.dp)
+    rule.onNodeWithTag("sessions_undo").assertTextEquals("Hoàn tác").performClick()
+    assertEquals(listOf("session-undo"), calls)
   }
 
   @Test

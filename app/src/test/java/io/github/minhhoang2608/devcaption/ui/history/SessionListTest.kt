@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,7 @@ class SessionListTest {
             state = state,
             onQueryChange = { calls += "q:$it" },
             onOpen = { calls += "open:$it" },
+            onDelete = { calls += "delete:$it" },
             zone = ZoneId.of("Asia/Ho_Chi_Minh"),
           )
         }
@@ -180,5 +183,37 @@ class SessionListTest {
       assertTrue("$tag height", paragraph.height <= node.size.height + 1f)
       assertTrue("$tag longest word", paragraph.minIntrinsicWidth <= node.size.width + 1f)
     }
+  }
+
+  @Test
+  fun swipeLeft_deletesTheRow() {
+    show()
+    rule.onNodeWithTag("session_item_3").performTouchInput { swipeLeft() }
+    rule.waitForIdle()
+    assertEquals(listOf("delete:3"), calls)
+  }
+
+  @Test
+  fun rowHasADeleteActionForTalkBack() {
+    show()
+    val action =
+      rule
+        .onNodeWithTag("session_item_3")
+        .fetchSemanticsNode()
+        .config[SemanticsActions.CustomActions]
+        .single()
+    assertEquals("Xoá", action.label)
+    rule.runOnUiThread { assertTrue(action.action()) }
+    assertEquals(listOf("delete:3"), calls)
+  }
+
+  @Test
+  fun recordingRow_cannotBeDeleted() {
+    show(SessionsUiState("", all, now, recordingId = 4))
+    val config = rule.onNodeWithTag("session_item_4").fetchSemanticsNode().config
+    assertFalse(config.contains(SemanticsActions.CustomActions))
+    rule.onNodeWithTag("session_item_4").performTouchInput { swipeLeft() }
+    rule.waitForIdle()
+    assertFalse(calls.any { it.startsWith("delete") })
   }
 }

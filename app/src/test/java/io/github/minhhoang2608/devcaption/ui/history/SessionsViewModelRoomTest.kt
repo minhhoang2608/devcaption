@@ -9,12 +9,15 @@ import io.github.minhhoang2608.devcaption.data.db.RoomSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSessionRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeSummaryRetry
 import io.github.minhhoang2608.devcaption.data.fake.seed
+import io.github.minhhoang2608.devcaption.domain.SessionDeletion
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SpeakerLabels
 import java.time.Clock
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,8 +58,20 @@ class SessionsViewModelRoomTest {
 
   /** The store is cleared before its database closes, so no query outlives it. */
   private fun viewModel(store: ViewModelStore, repo: SessionRepository): SessionsViewModel =
-    ViewModelProvider(store, SessionsViewModel.factory(repo, Clock.systemUTC()))[
-      SessionsViewModel::class.java]
+    ViewModelProvider(
+      store,
+      SessionsViewModel.factory(
+        repo,
+        Clock.systemUTC(),
+        SessionDeletion(
+          repo,
+          MutableStateFlow(null),
+          5_000,
+          CoroutineScope(Dispatchers.Unconfined),
+        ),
+        MutableStateFlow(null),
+      ),
+    )[SessionsViewModel::class.java]
 
   @Test
   fun renamePersistsInRoomAcrossRelaunch() = runBlocking {

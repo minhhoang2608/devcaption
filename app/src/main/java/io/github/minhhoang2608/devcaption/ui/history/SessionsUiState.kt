@@ -9,4 +9,8 @@ data class SessionsUiState(
   val nowMillis: Long = 0,
   /** Nothing is stored at all. False while loading, searching or filtering. */
   val nothingSaved: Boolean = false,
+  /** The session just deleted, whose undo bar is showing. */
+  val deletedId: Long? = null,
+  /** The session being recorded; it cannot be deleted. */
+  val recordingId: Long? = null,
 )
