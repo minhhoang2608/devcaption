@@ -69,6 +69,8 @@ class RcSettingsCompatibilityTest {
       showLatency = true,
       visionAiConsent = VisionAiConsent.ALLOWED,
       visionModels = listOf("v1:free", "v2:free"),
+      // Added after rc.7: an upgraded install keeps the 18/min limit on.
+      perMinuteLimit = true,
       // Added after rc.7, so an upgraded install gets the default.
       themeMode = ThemeMode.AUTO,
     )

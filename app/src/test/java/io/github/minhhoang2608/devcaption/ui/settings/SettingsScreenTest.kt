@@ -131,6 +131,33 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun perMinuteLimitSwitch_onShowsOnTextAndToggles() {
+    var toggled: Boolean? = null
+    showPrefs(PrefsState(perMinuteLimit = true), PrefsActions(onPerMinuteLimit = { toggled = it }))
+    rule.onNodeWithTag("pref_per_minute_limit").performScrollTo().assertIsOn()
+    rule
+      .onNodeWithTag("pref_per_minute_limit")
+      .assertTextEquals(
+        "Giới hạn 18 lượt/phút",
+        "Áp dụng cho mọi model. Nên bật khi dùng model miễn phí.",
+      )
+    rule.onNodeWithTag("pref_per_minute_limit").performClick()
+    assertEquals(false, toggled)
+  }
+
+  @Test
+  fun perMinuteLimitSwitch_offShowsOffText() {
+    showPrefs(PrefsState(perMinuteLimit = false), PrefsActions())
+    rule.onNodeWithTag("pref_per_minute_limit").performScrollTo().assertIsOff()
+    rule
+      .onNodeWithTag("pref_per_minute_limit")
+      .assertTextEquals(
+        "Giới hạn 18 lượt/phút",
+        "Model trả phí dịch ngay, không chờ gom câu. Model miễn phí vẫn giữ giới hạn.",
+      )
+  }
+
+  @Test
   fun pack_notDownloaded_showsDownloadButton() {
     var downloads = 0
     showPack(PackState.NotDownloaded, PrefsActions(onDownloadPack = { downloads++ }))
@@ -218,6 +245,7 @@ class SettingsScreenTest {
           listOf(
             "settings_models",
             "settings_daily_cap",
+            "pref_per_minute_limit",
             "pref_offline_only",
             "settings_pack",
             "pref_vision_ai",
@@ -314,6 +342,7 @@ class SettingsScreenTest {
       listOf(
         "settings_models",
         "settings_daily_cap",
+        "pref_per_minute_limit",
         "pref_offline_only",
         "settings_pack",
         "pref_vision_ai",

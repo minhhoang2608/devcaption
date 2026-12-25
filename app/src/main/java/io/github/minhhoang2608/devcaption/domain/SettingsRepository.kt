@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.domain
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** Storage of [AppSettings]. */
 interface SettingsRepository {
@@ -25,6 +26,9 @@ interface SettingsRepository {
   suspend fun setDailyCap(cap: Int)
 
   suspend fun setOfflineOnly(offlineOnly: Boolean)
+
+  /** "Giới hạn 18 lượt/phút" (see [AppSettings.perMinuteLimit]). */
+  suspend fun setPerMinuteLimit(on: Boolean)
 
   /** "Giữ thuật ngữ": keep common IT terms in English in translations. */
   suspend fun setKeepTerms(keepTerms: Boolean)
@@ -66,3 +70,6 @@ interface SettingsRepository {
   /** Null or blank clears the backup. Returns false (no change) when [id] equals the main model. */
   suspend fun setVisionBackupModel(id: String?): Boolean
 }
+
+/** Current value of "Giới hạn 18 lượt/phút", read at call time (never cached). */
+suspend fun SettingsRepository.perMinuteLimitOn(): Boolean = settings.first().perMinuteLimit

@@ -372,6 +372,17 @@ class SettingsViewModelTest {
     }
 
   @Test
+  fun perMinuteLimit_defaultsOnAndFollowsRepo() =
+    runTest(dispatcher) {
+      val vm = vm()
+      assertTrue(vm.state.value.prefs.perMinuteLimit)
+      vm.onPerMinuteLimit(false)
+      advanceUntilIdle()
+      assertFalse(repo.settings.first().perMinuteLimit)
+      assertFalse(vm.state.value.prefs.perMinuteLimit)
+    }
+
+  @Test
   fun pack_downloadsThenDeletes() =
     runTest(dispatcher) {
       val vm = vm()

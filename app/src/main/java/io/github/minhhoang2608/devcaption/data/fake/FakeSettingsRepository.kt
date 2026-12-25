@@ -60,6 +60,9 @@ class FakeSettingsRepository(
   override suspend fun setOfflineOnly(offlineOnly: Boolean) =
     state.update { it.copy(offlineOnly = offlineOnly) }
 
+  override suspend fun setPerMinuteLimit(on: Boolean) =
+    state.update { it.copy(perMinuteLimit = on) }
+
   override suspend fun setKeepTerms(keepTerms: Boolean) =
     state.update { it.copy(keepTerms = keepTerms) }
 

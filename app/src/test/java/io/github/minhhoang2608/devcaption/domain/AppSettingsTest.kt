@@ -15,6 +15,7 @@ class AppSettingsTest {
     assertEquals(1000, s.dailyCap)
     assertEquals(false, s.offlineOnly)
     assertEquals(true, s.keepTerms)
+    assertEquals(true, s.perMinuteLimit)
     assertEquals(TextEngine.OPENROUTER, s.textEngine)
     assertEquals(listOf("nvidia/nemotron-3.5-lightning:free"), s.models)
     assertEquals(16..32, AppSettings.CAPTION_SIZE_RANGE)

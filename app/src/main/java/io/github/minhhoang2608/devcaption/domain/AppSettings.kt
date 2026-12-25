@@ -7,6 +7,11 @@ data class AppSettings(
   val captionSizeViSp: Int = 20,
   val dailyCap: Int = 1000,
   val offlineOnly: Boolean = false,
+  /**
+   * "Giới hạn 18 lượt/phút": on = the 18 calls per minute limit applies to every model; off = only
+   * `:free` models keep it. Absent in storage means on.
+   */
+  val perMinuteLimit: Boolean = true,
   val keepTerms: Boolean = true,
   val speechSource: SpeechSource = SpeechSource.AUTO,
   /** Engine picked on the Dịch screen for text translation; live captions ignore it. */

@@ -47,6 +47,27 @@ class DataStoreSettingsRepositoryTest {
   }
 
   @Test
+  fun perMinuteLimitDefaultsOnAndSurvivesRestart() = runBlocking {
+    val (repo, scope) = open()
+    assertEquals(true, repo.settings.first().perMinuteLimit)
+    repo.setPerMinuteLimit(false)
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(false, repo2.settings.first().perMinuteLimit)
+    repo2.setPerMinuteLimit(true)
+    assertEquals(true, repo2.settings.first().perMinuteLimit)
+    scope2.shutdown()
+  }
+
+  @Test
+  fun perMinuteLimitIsOnWhenKeyIsMissingButOtherKeysExist() = runBlocking {
+    val (repo, scope) = open()
+    repo.setDailyCap(500)
+    assertEquals(true, repo.settings.first().perMinuteLimit)
+    scope.shutdown()
+  }
+
+  @Test
   fun valuesSurviveNewInstance() = runBlocking {
     val (repo, scope) = open()
     repo.setModels(listOf("x/y:free", "b/b", "a/a", "c/c"))
