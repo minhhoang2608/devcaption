@@ -218,7 +218,8 @@ class RealLiveTranslator(
     val result =
       try {
         streamWithin(prompt, model) { text ->
-          onPartial(partialLines(ProtectedSegments.restorePartial(text, masked.segments), batch))
+          val clean = TranslationLabel.stripPartial(masked.text, text)
+          onPartial(partialLines(ProtectedSegments.restorePartial(clean, masked.segments), batch))
         }
       } catch (e: TimeoutCancellationException) {
         return Attempt.Failed(LiveWarning.Timeout)
@@ -241,7 +242,13 @@ class RealLiveTranslator(
       }
     thinkingModels.report(model, result.reasoningTokens)
     val restored =
-      when (val r = ProtectedSegments.restore(result.text, masked.segments)) {
+      when (
+        val r =
+          ProtectedSegments.restore(
+            TranslationLabel.strip(masked.text, result.text),
+            masked.segments,
+          )
+      ) {
         is RestoreResult.Ok -> r.text
         is RestoreResult.Invalid -> return Attempt.Failed()
       }
