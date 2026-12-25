@@ -230,4 +230,20 @@ class SessionSummaryCoordinatorTest {
     runCurrent()
     assertTrue(repo.state(id).status != SummaryStatus.FAILED)
   }
+
+  @Test
+  fun `an unfiltered summary is stored without its empty groups`() = runTest {
+    val repo = FakeSessionRepository.empty()
+    val raw =
+      object : SessionSummarizer {
+        override suspend fun summarize(session: SessionDetail) =
+          SummarizeResult.Success(
+            "**Các ý chính:**\n* A\n4. Câu hỏi còn mở\nKhông có câu hỏi nào được nêu rõ."
+          )
+      }
+    val id = repo.session("hello")
+    coordinator(repo, raw).onSessionStopped(id)
+    runCurrent()
+    assertEquals("**Các ý chính:**\n* A", repo.state(id).text)
+  }
 }

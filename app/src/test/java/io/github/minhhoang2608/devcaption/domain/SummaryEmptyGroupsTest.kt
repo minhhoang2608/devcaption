@@ -107,4 +107,45 @@ class SummaryEmptyGroupsTest {
     val c = "**Các ý chính:**\nCâu hỏi: tại sao lỗi xảy ra"
     assertEquals(c, SummaryEmptyGroups.drop(c))
   }
+
+  private val emptyQ = "Không có câu hỏi nào được nêu rõ trong bản ghi."
+
+  @Test
+  fun `open questions group is dropped in every heading and item layout`() {
+    val headings =
+      listOf(
+        "## Câu hỏi còn mở",
+        "### 4. Câu hỏi còn mở",
+        "**Câu hỏi còn mở**",
+        "**Câu hỏi còn mở:**",
+        "**4. Câu hỏi còn mở**",
+        "4. Câu hỏi còn mở",
+        "4) Câu hỏi còn mở:",
+        "- Câu hỏi còn mở",
+        "- **Câu hỏi còn mở**",
+        "Câu hỏi còn mở",
+        "Câu hỏi còn mở:",
+      )
+    val items = listOf(emptyQ, "- $emptyQ", "* $emptyQ", "1. $emptyQ", "**$emptyQ**", "*$emptyQ*")
+    for (h in headings) for (item in items) {
+      val last = "**Các ý chính:**\n* Mở terminal\n$h\n$item"
+      assertEquals("**Các ý chính:**\n* Mở terminal", SummaryEmptyGroups.drop(last), "$h | $item")
+      val middle = "**Các ý chính:**\n* Mở terminal\n$h\n$item\n**Việc cần làm:**\n* Deploy"
+      assertEquals(
+        "**Các ý chính:**\n* Mở terminal\n**Việc cần làm:**\n* Deploy",
+        SummaryEmptyGroups.drop(middle),
+        "$h | $item",
+      )
+    }
+  }
+
+  @Test
+  fun `a bare heading sentence and real groups survive`() {
+    val a = "**Các ý chính:**\nCâu hỏi còn mở về ngân sách là ai trả."
+    assertEquals(a, SummaryEmptyGroups.drop(a))
+    val b = "**Câu hỏi còn mở:**\n$emptyQ\n* Ai trả tiền?"
+    assertEquals(b, SummaryEmptyGroups.drop(b))
+    val c = "**Số liệu:**\n* Không có downtime khi deploy"
+    assertEquals(c, SummaryEmptyGroups.drop(c))
+  }
 }
