@@ -17,7 +17,7 @@ class NoCredit : TranslateException("openrouter_402")
 
 class InvalidKey : TranslateException("openrouter_401")
 
-class ModelNotFound : TranslateException("openrouter_model_not_found")
+class ModelNotFound(val code: Int = 404) : TranslateException("openrouter_model_not_found")
 
 class Timeout : TranslateException("openrouter_timeout")
 

@@ -51,6 +51,24 @@ class RecentLatencyLogTest {
   }
 
   @Test
+  fun failedAttemptIsLoggedAndPassedOn() {
+    val passed = mutableListOf<FailedAttempt>()
+    val next =
+      object : LatencyLog {
+        override fun reply(entry: LatencyEntry) = Unit
+
+        override fun attemptFailed(attempt: FailedAttempt) {
+          passed += attempt
+        }
+      }
+    val log = RecentLatencyLog(next = next, clock = clock, zone = ZoneOffset.UTC)
+    val a = FailedAttempt("m", 429, FailureReason.RateLimited)
+    log.attemptFailed(a)
+    assertEquals("03:04:05 failed model=m status=429 reason=rate_limited", log.lines().single())
+    assertEquals(listOf(a), passed)
+  }
+
+  @Test
   fun keepsFiftyByDefault() {
     val log = RecentLatencyLog(clock = clock)
     (1L..60L).forEach { log.reply(entry(it)) }

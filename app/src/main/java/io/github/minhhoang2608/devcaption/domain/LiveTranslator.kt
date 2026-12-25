@@ -84,6 +84,7 @@ class RealLiveTranslator(
   private val thinkingModels: ThinkingModels = ThinkingModels(),
   /** Grants the slot for a retry on a second model; null means no retry. */
   private val rateLimiter: RateLimiter? = null,
+  private val latencyLog: LatencyLog = NoLatencyLog,
 ) : LiveTranslator {
 
   override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation =
@@ -197,6 +198,10 @@ class RealLiveTranslator(
     data object ChatReply : Attempt
   }
 
+  private fun logFailure(model: String, status: Int?, timeout: Boolean) {
+    latencyLog.attemptFailed(FailedAttempt(model, status, FailureReason.classify(status, timeout)))
+  }
+
   private suspend fun tryOnline(
     batch: CaptionBatch,
     context: LiveContext,
@@ -222,12 +227,15 @@ class RealLiveTranslator(
           onPartial(partialLines(ProtectedSegments.restorePartial(clean, masked.segments), batch))
         }
       } catch (e: TimeoutCancellationException) {
+        logFailure(model, null, true)
         return Attempt.Failed(LiveWarning.Timeout)
       } catch (e: FirstTextTimeout) {
+        logFailure(model, null, true)
         return Attempt.Failed(LiveWarning.Timeout)
       } catch (e: CancellationException) {
         throw e
       } catch (e: TranslateException) {
+        logFailure(model, httpStatusOf(e), e is Timeout)
         return when (e) {
           is ModelNotFound -> {
             availability.markUnavailable(model)
@@ -238,6 +246,7 @@ class RealLiveTranslator(
           else -> Attempt.Failed()
         }
       } catch (e: Exception) {
+        logFailure(model, null, false)
         return Attempt.Failed()
       }
     thinkingModels.report(model, result.reasoningTokens)

@@ -598,6 +598,7 @@ class AppContainer(
         modelAvailability,
         clock,
         rateLimiter = rateLimiter,
+        latencyLog = latencyLog,
       )
   }
 

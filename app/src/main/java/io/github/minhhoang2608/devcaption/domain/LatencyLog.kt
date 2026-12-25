@@ -35,6 +35,14 @@ data class LatencyEntry(
 /** Receives the timing of every live translation reply (logcat on a device). */
 fun interface LatencyLog {
   fun reply(entry: LatencyEntry)
+
+  /** A failed online attempt: model, status and a fixed reason only. */
+  fun attemptFailed(attempt: FailedAttempt) = Unit
+}
+
+/** One failed online caption attempt. Holds no text, key or response body by construction. */
+data class FailedAttempt(val model: String, val status: Int?, val reason: FailureReason) {
+  fun line(): String = "failed model=$model status=${status ?: "-"} reason=${reason.code}"
 }
 
 object NoLatencyLog : LatencyLog {
