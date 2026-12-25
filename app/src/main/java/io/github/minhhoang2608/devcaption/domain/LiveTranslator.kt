@@ -132,7 +132,7 @@ class RealLiveTranslator(
     val warning =
       when {
         s.offlineOnly -> LiveWarning.OfflineOnly
-        batch.engine == CaptionEngine.Offline -> LiveWarning.PerMinuteLimit
+        batch.engine == CaptionEngine.Offline && s.perMinuteLimit -> LiveWarning.PerMinuteLimit
         !keyStore.hasKey(KeyService.OPENROUTER) -> LiveWarning.NoKey
         usageCounter.usage(clock.instant()).remaining <= 0 -> LiveWarning.DailyCap
         else -> {

@@ -50,13 +50,13 @@ class PaidModelNoLimitTest {
       rateLimiter = limiter,
     )
 
-  private fun batch(slotTaken: Boolean) =
+  private fun batch(slotTaken: Boolean, engine: CaptionEngine = CaptionEngine.Llm) =
     CaptionBatch(
       0,
       CaptionFlushReason.Window,
       0,
       listOf("Let us review the deployment plan"),
-      CaptionEngine.Llm,
+      engine,
       slotTaken,
     )
 
@@ -77,9 +77,34 @@ class PaidModelNoLimitTest {
     val online = Online()
     val r =
       translator(online, limiter, listOf(free, paid), false)
-        .translate(batch(slotTaken = false), LiveContext())
+        .translate(batch(slotTaken = false, engine = CaptionEngine.Offline), LiveContext())
     assertEquals(listOf(paid), online.models)
     assertEquals(LiveSource.Online, r.source)
+    assertTrue(r.warning != LiveWarning.PerMinuteLimit)
+  }
+
+  @Test
+  fun freeOnlyModelsFullLimiterSwitchOffStaysOfflinePerMinuteLimit() = runTest {
+    val online = Online()
+    val r =
+      translator(online, FakeRateLimiter(allow = false), listOf(free, "vendor/b:free"), false)
+        .translate(batch(slotTaken = false, engine = CaptionEngine.Offline), LiveContext())
+    assertTrue(online.models.isEmpty())
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals(LiveWarning.PerMinuteLimit, r.warning)
+  }
+
+  @Test
+  fun switchOnOfflineBatchNeverTriesOnline() = runTest {
+    for (models in listOf(listOf(free, paid), listOf(paid, free))) {
+      val online = Online()
+      val r =
+        translator(online, FakeRateLimiter(allow = false), models, true)
+          .translate(batch(slotTaken = false, engine = CaptionEngine.Offline), LiveContext())
+      assertTrue(online.models.isEmpty())
+      assertEquals(LiveSource.Offline, r.source)
+      assertEquals(LiveWarning.PerMinuteLimit, r.warning)
+    }
   }
 
   @Test
