@@ -47,6 +47,10 @@ class SummaryPromptBuilderTest {
       assertTrue(p.system.contains("Bỏ hẳn nhóm không có nội dung"))
       assertTrue(p.system.contains("thật sự đã thống nhất hoặc giao cho ai đó"))
       assertTrue(p.system.contains("miễn phí, trả phí"))
+      assertTrue(p.system.contains("không bỏ sót"))
+      assertTrue(p.system.contains("ngắn nhưng phải đầy đủ"))
+      assertTrue(p.system.contains("mới giải thích phần đầu"))
+      assertTrue(p.system.contains("không bao giờ đánh vần"))
     }
   }
 }

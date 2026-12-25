@@ -56,6 +56,16 @@ object SummaryPromptBuilder {
       add(
         "- Giữ đúng nghĩa của lợi ích, số tiền, giá và điều kiện (ví dụ miễn phí, trả phí); không đổi nghĩa."
       )
+      add(
+        "- Mọi con số, phần trăm và số liệu người nói nêu đều phải có trong nhóm Số liệu, không bỏ sót; có số liệu thì không được viết là không có số liệu."
+      )
+      add("- Giữ đủ mọi lý do, số liệu và lời khuyên đã nói; bản tóm tắt ngắn nhưng phải đầy đủ.")
+      add(
+        "- Nếu bản ghi dừng giữa chừng (ví dụ nói có ba cách nhưng mới giải thích một cách), nói rõ là mới giải thích phần đầu; không bịa phần còn lại."
+      )
+      add(
+        "- Không giải thích thêm cho tên file, định danh hay code, và không bao giờ đánh vần từng chữ cái (ví dụ không viết \"claude.md (chuỗi ký tự c l a u d e . m d)\")."
+      )
       add("- Chỉ trả về bản tóm tắt, không lời dẫn.")
       if (glossaryLines.isNotEmpty()) {
         add("Thuật ngữ (làm theo):")
