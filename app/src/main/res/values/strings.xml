@@ -112,6 +112,10 @@
     <string name="translate_engine_mlkit_short">ML Kit</string>
     <string name="translate_engine_openrouter_info">Hiểu ngữ cảnh IT. Hôm nay còn %1$d lượt.</string>
     <string name="translate_engine_mlkit_info">Dịch ngay trên máy, không cần mạng.</string>
+    <string name="live_notif_off_text">Thông báo đang tắt, nên khi rời app bạn không tạm dừng hay dừng nghe được.</string>
+    <string name="live_notif_off_enable">Bật thông báo</string>
+    <string name="live_notif_off_never">Không nhắc lại</string>
+    <string name="live_notif_off_close">Đóng</string>
     <string name="processtext_close">Đóng</string>
     <string name="processtext_open_in_app">Mở trong app</string>
     <string name="translate_clipboard_empty">Clipboard không có chữ</string>

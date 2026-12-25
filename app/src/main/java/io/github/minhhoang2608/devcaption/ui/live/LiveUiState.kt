@@ -45,6 +45,8 @@ data class LiveUiState(
   val savedSession: SessionSummary? = null,
   /** The AI summary of [savedSession]; the sheet never waits for it. */
   val savedSummary: SessionSummaryState? = null,
+  /** The banner "Thông báo đang tắt" on the running screen. */
+  val showNotificationBanner: Boolean = false,
   /** When the idle screen was last refreshed; decides what "Hôm nay" is. */
   val nowMillis: Long = 0,
 ) {

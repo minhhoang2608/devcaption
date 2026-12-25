@@ -6,15 +6,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.minhhoang2608.devcaption.AppContainer
+import io.github.minhhoang2608.devcaption.data.fake.FakeNotificationPermission
+import io.github.minhhoang2608.devcaption.data.fake.FakeNotificationPromptStore
 import io.github.minhhoang2608.devcaption.domain.ActiveSpeechEngine
 import io.github.minhhoang2608.devcaption.domain.AppSettings
 import io.github.minhhoang2608.devcaption.domain.ConnectionState
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.ListenState
+import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveWarning
 import io.github.minhhoang2608.devcaption.domain.MicPermission
 import io.github.minhhoang2608.devcaption.domain.NoSpeakerDirectory
+import io.github.minhhoang2608.devcaption.domain.NoopLiveServiceLauncher
+import io.github.minhhoang2608.devcaption.domain.NotificationPermission
+import io.github.minhhoang2608.devcaption.domain.NotificationPromptStore
 import io.github.minhhoang2608.devcaption.domain.RateLimiter
 import io.github.minhhoang2608.devcaption.domain.ReadinessChecker
 import io.github.minhhoang2608.devcaption.domain.ReadinessRow
@@ -50,6 +56,8 @@ import kotlinx.coroutines.launch
 
 sealed interface LiveEvent {
   data object RequestMicPermission : LiveEvent
+
+  data object RequestNotificationPermission : LiveEvent
 }
 
 private data class NetworkState(
@@ -83,6 +91,9 @@ class LiveViewModel(
   private val micPermission: MicPermission = MicPermission { true },
   /** The service of every key saved; a new key clears that service's speech error. */
   keySaves: Flow<KeyService> = emptyFlow(),
+  private val notificationPermission: NotificationPermission = FakeNotificationPermission(false),
+  private val notificationPrompts: NotificationPromptStore = FakeNotificationPromptStore(),
+  private val launcher: LiveServiceLauncher = NoopLiveServiceLauncher,
 ) : ViewModel() {
   private val settingsRepository = settings
 
@@ -94,11 +105,14 @@ class LiveViewModel(
   private val noCreditSeenIn = MutableStateFlow<Int?>(null)
   private val idleRefreshes = MutableStateFlow(0)
 
+  /** The notification banner is armed for this session and not closed yet. */
+  private val notificationBanner = MutableStateFlow(false)
+
   /** The session of the "Đã lưu phiên" sheet; null while the sheet is closed. */
   private val savedId = MutableStateFlow<Long?>(null)
 
   /** What a granted microphone permission starts. */
-  private var onMicGranted: () -> Unit = controller::start
+  private var onMicGranted: () -> Unit = { listen { controller.start() } }
   private val _events = Channel<LiveEvent>(Channel.BUFFERED)
   val events = _events.receiveAsFlow()
 
@@ -215,6 +229,7 @@ class LiveViewModel(
           selfSpeaking = self,
         )
       }
+      .combine(notificationBanner) { ui, banner -> ui.copy(showNotificationBanner = banner) }
       .combine(idle) { ui, info ->
         ui.copy(
           readiness = info.readiness.withSpeechError(ui.speechError),
@@ -231,7 +246,12 @@ class LiveViewModel(
     // A session that just ended used calls, so the rows are read again.
     viewModelScope.launch {
       controller.state.collect {
-        if (it == ListenState.Idle) refreshIdle() else savedId.value = null
+        if (it == ListenState.Idle) {
+          notificationBanner.value = false
+          refreshIdle()
+        } else {
+          savedId.value = null
+        }
       }
     }
     viewModelScope.launch {
@@ -251,14 +271,14 @@ class LiveViewModel(
     when (controller.state.value) {
       ListenState.Listening,
       ListenState.Paused -> controller.stop()
-      ListenState.Idle -> withMic(hasPermission) { controller.start() }
+      ListenState.Idle -> withMic(hasPermission) { listen { controller.start() } }
     }
   }
 
   /** "Nghe tiếp": goes on with the stored session [sessionId]. */
   fun onContinue(sessionId: Long, hasPermission: Boolean) {
     onSavedSessionClosed()
-    withMic(hasPermission) { controller.continueSession(sessionId) }
+    withMic(hasPermission) { listen { controller.continueSession(sessionId) } }
   }
 
   /** "Tên phiên" in the "Đã lưu phiên" sheet; a blank name keeps the old one. */
@@ -270,6 +290,42 @@ class LiveViewModel(
 
   fun onSavedSessionClosed() {
     savedId.value = null
+  }
+
+  /**
+   * Every session start: listening begins whatever the notification answer is. Then the system
+   * dialog is asked once; after a refusal the banner is armed instead.
+   */
+  private fun listen(start: () -> Unit) {
+    start()
+    notificationBanner.value = false
+    if (!notificationPermission.needsRuntimeAsk() || notificationPermission.isGranted()) return
+    viewModelScope.launch {
+      if (!notificationPrompts.refused()) {
+        _events.trySend(LiveEvent.RequestNotificationPermission)
+      } else if (!notificationPrompts.neverRemind()) {
+        notificationBanner.value = controller.state.value != ListenState.Idle
+      }
+    }
+  }
+
+  fun onNotificationPermissionResult(granted: Boolean) {
+    if (granted) {
+      launcher.repostNotification()
+    } else {
+      viewModelScope.launch { notificationPrompts.setRefused(true) }
+    }
+  }
+
+  /** × on the banner: hidden until the next session start. */
+  fun onNotificationBannerDismiss() {
+    notificationBanner.value = false
+  }
+
+  /** "Không nhắc lại": hidden for good. */
+  fun onNotificationNeverRemind() {
+    notificationBanner.value = false
+    viewModelScope.launch { notificationPrompts.setNeverRemind(true) }
   }
 
   /** The microphone row: only asks for the permission, listening does not start. */
@@ -342,9 +398,19 @@ class LiveViewModel(
   fun onVisibilityChanged(visible: Boolean) {
     tabVisible.value = visible
     if (visible) {
+      refreshNotification()
       refreshMic()
       refreshIdle()
     }
+  }
+
+  /**
+   * Allowed in the system settings while the session runs: the banner goes, the notification shows.
+   */
+  private fun refreshNotification() {
+    if (!notificationBanner.value || !notificationPermission.isGranted()) return
+    notificationBanner.value = false
+    launcher.repostNotification()
   }
 
   /** The screen is no longer drawn: the app is in the background or another screen is open. */
@@ -367,6 +433,9 @@ class LiveViewModel(
           container.sessionRecordingObserver.savedSessions,
           container.micPermission,
           container.keySaves,
+          container.notificationPermission,
+          container.notificationPromptStore,
+          container.liveServiceLauncher,
         )
       }
     }

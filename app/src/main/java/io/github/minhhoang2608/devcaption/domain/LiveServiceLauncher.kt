@@ -5,10 +5,15 @@ interface LiveServiceLauncher {
   fun startService()
 
   fun stopService()
+
+  /** Posts the "Đang nghe" notification again, e.g. after the permission was granted. */
+  fun repostNotification() = Unit
 }
 
 object NoopLiveServiceLauncher : LiveServiceLauncher {
   override fun startService() = Unit
 
   override fun stopService() = Unit
+
+  override fun repostNotification() = Unit
 }

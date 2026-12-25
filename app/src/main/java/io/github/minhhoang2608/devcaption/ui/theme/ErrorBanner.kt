@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,11 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.minhhoang2608.devcaption.R
 
 /** An action on an [ErrorBanner], drawn as a filled pill button. */
 internal data class BannerAction(val label: String, val tag: String, val onClick: () -> Unit)
@@ -40,6 +44,10 @@ internal fun ErrorBanner(
   modifier: Modifier = Modifier,
   textModifier: Modifier = Modifier,
   action: BannerAction? = null,
+  secondaryAction: BannerAction? = null,
+  onClose: (() -> Unit)? = null,
+  closeDescription: String = "",
+  closeTag: String = "banner_close",
 ) {
   val scheme = MaterialTheme.colorScheme
   val box =
@@ -64,7 +72,11 @@ internal fun ErrorBanner(
   if (LocalDensity.current.fontScale > STACK_FONT_SCALE) {
     Column(box) {
       message(Modifier.fillMaxWidth())
-      action?.let { ActionButton(it, Modifier.align(Alignment.End)) }
+      Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        secondaryAction?.let { ActionButton(it) }
+        action?.let { ActionButton(it) }
+        onClose?.let { CloseButton(it, closeDescription, closeTag) }
+      }
     }
   } else {
     Row(
@@ -73,8 +85,21 @@ internal fun ErrorBanner(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       message(Modifier.weight(1f))
+      secondaryAction?.let { ActionButton(it) }
       action?.let { ActionButton(it) }
+      onClose?.let { CloseButton(it, closeDescription, closeTag) }
     }
+  }
+}
+
+@Composable
+private fun CloseButton(onClose: () -> Unit, description: String, tag: String) {
+  IconButton(onClick = onClose, modifier = Modifier.testTag(tag)) {
+    Icon(
+      painterResource(R.drawable.ic_close),
+      contentDescription = description,
+      tint = MaterialTheme.colorScheme.onErrorContainer,
+    )
   }
 }
 

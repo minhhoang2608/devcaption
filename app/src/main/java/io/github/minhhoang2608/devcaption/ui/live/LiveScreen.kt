@@ -1,8 +1,10 @@
 package io.github.minhhoang2608.devcaption.ui.live
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,9 +60,17 @@ fun LiveRoute(
     vm.events.collect { event ->
       when (event) {
         LiveEvent.RequestMicPermission -> launcher.launch(Manifest.permission.RECORD_AUDIO)
+        LiveEvent.RequestNotificationPermission ->
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+          }
       }
     }
   }
+  val notifLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+      vm.onNotificationPermissionResult(it)
+    }
   LifecycleResumeEffect(vm) {
     vm.onVisibilityChanged(true)
     onPauseOrDispose { vm.onVisibilityChanged(false) }
@@ -97,6 +107,9 @@ fun LiveRoute(
     onResume = vm::onResume,
     // Read only inside the level ring, so a new level recomposes the ring alone.
     audioLevel = { level },
+    onNotificationEnable = { context.startActivity(notificationSettingsIntent(context)) },
+    onNotificationNeverRemind = vm::onNotificationNeverRemind,
+    onNotificationClose = vm::onNotificationBannerDismiss,
     onOpenSystemSettings = {
       context.startActivity(
         Intent(
@@ -109,6 +122,12 @@ fun LiveRoute(
     modifier = modifier,
   )
 }
+
+/** The system notification settings page of this app. */
+fun notificationSettingsIntent(context: Context): Intent =
+  Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 @Composable
 fun LiveScreen(
@@ -129,6 +148,9 @@ fun LiveScreen(
   onCaptionSize: (Int) -> Unit = {},
   onMinimise: () -> Unit = {},
   onResume: () -> Unit = {},
+  onNotificationEnable: () -> Unit = {},
+  onNotificationNeverRemind: () -> Unit = {},
+  onNotificationClose: () -> Unit = {},
 ) {
   var editing by rememberSaveable { mutableStateOf<Int?>(null) }
   // [speakerIndex, connection] of a "Câu của tôi đã ẩn" row; Hidden itself is not saveable.
@@ -169,6 +191,27 @@ fun LiveScreen(
             "live_open_settings",
             onOpenSettings,
           ),
+      )
+    }
+    if (running && state.showNotificationBanner) {
+      ErrorBanner(
+        stringResource(R.string.live_notif_off_text),
+        modifier = Modifier.testTag("live_notif_banner"),
+        action =
+          BannerAction(
+            stringResource(R.string.live_notif_off_enable),
+            "live_notif_enable",
+            onNotificationEnable,
+          ),
+        secondaryAction =
+          BannerAction(
+            stringResource(R.string.live_notif_off_never),
+            "live_notif_never",
+            onNotificationNeverRemind,
+          ),
+        onClose = onNotificationClose,
+        closeDescription = stringResource(R.string.live_notif_off_close),
+        closeTag = "live_notif_close",
       )
     }
     val content = Modifier.weight(1f)

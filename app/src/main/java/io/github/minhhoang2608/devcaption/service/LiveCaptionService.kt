@@ -111,6 +111,8 @@ class LiveCaptionService : Service() {
   companion object {
     const val ACTION_STOP = "io.github.minhhoang2608.devcaption.action.STOP"
     const val ACTION_TOGGLE_PAUSE = "io.github.minhhoang2608.devcaption.action.TOGGLE_PAUSE"
+    const val ACTION_REPOST_NOTIFICATION =
+      "io.github.minhhoang2608.devcaption.action.REPOST_NOTIFICATION"
     const val NOTIFICATION_ID = 58
     private const val MIN_UPDATE_INTERVAL_MS = 500L
   }
