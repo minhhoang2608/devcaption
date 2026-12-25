@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,8 @@ fun HistoryRoute(
   onOpenSession: (Long) -> Unit,
   onTryTranslate: () -> Unit,
   onStartListening: () -> Unit,
+  deletedSessionRequest: Long? = null,
+  onDeletedSessionConsumed: () -> Unit = {},
   clock: Clock = (LocalContext.current.applicationContext as DevCaptionApp).container.clock,
   undoMillis: Long =
     (LocalContext.current.applicationContext as DevCaptionApp).container.historyUndoMillis,
@@ -105,6 +108,13 @@ fun HistoryRoute(
     )
   val sessionsState by sessionsVm.state.collectAsStateWithLifecycle()
   var tab by rememberSaveable { mutableStateOf(HistoryTab.Translations) }
+  // A delete asked on the transcript screen: consume it first, so it runs exactly once.
+  LaunchedEffect(deletedSessionRequest) {
+    val id = deletedSessionRequest ?: return@LaunchedEffect
+    onDeletedSessionConsumed()
+    tab = HistoryTab.Sessions
+    sessionsVm.onDelete(id)
+  }
   HistoryScreen(
     state = state,
     onQueryChange = vm::onQueryChange,

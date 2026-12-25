@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -65,6 +66,8 @@ class HistoryRouteTest {
   private fun show(
     repository: HistoryRepository = this.repository,
     undoMillis: Long = HistoryViewModel.UNDO_MILLIS,
+    deletedSessionRequest: Long? = null,
+    onConsumed: () -> Unit = {},
   ) {
     rule.setContent {
       DevCaptionTheme {
@@ -75,6 +78,8 @@ class HistoryRouteTest {
           onOpenSession = {},
           onTryTranslate = {},
           onStartListening = {},
+          deletedSessionRequest = deletedSessionRequest,
+          onDeletedSessionConsumed = onConsumed,
           clock = Clock.fixed(Instant.ofEpochMilli(3_000), ZoneOffset.UTC),
           undoMillis = undoMillis,
           sessionDeletion = SessionDeletion(sessions, recording, undoMillis, deletionScope),
@@ -186,5 +191,22 @@ class HistoryRouteTest {
       rule.onAllNodesWithTag("session_item_1").fetchSemanticsNodes().isNotEmpty()
     }
     rule.onNodeWithText("Đã xoá 1 phiên").assertDoesNotExist()
+  }
+
+  @Test
+  fun deletedSessionRequest_opensSessionsHidesTheRowAndOffersUndo() {
+    var consumed = 0
+    show(deletedSessionRequest = 1, onConsumed = { consumed++ })
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("sessions_undo_bar").fetchSemanticsNodes().isNotEmpty()
+    }
+    assertEquals(1, consumed)
+    rule.onNodeWithText("Đã xoá 1 phiên").assertIsDisplayed()
+    rule.onAllNodesWithTag("session_item_1").assertCountEquals(0)
+    rule.onNodeWithTag("sessions_undo").performClick()
+    rule.waitUntil(5_000) {
+      rule.onAllNodesWithTag("session_item_1").fetchSemanticsNodes().isNotEmpty()
+    }
+    assertEquals(1, consumed)
   }
 }

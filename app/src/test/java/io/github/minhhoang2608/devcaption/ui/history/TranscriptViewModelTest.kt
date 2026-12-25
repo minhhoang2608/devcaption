@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.launch
@@ -289,5 +290,20 @@ class TranscriptViewModelTest {
       vm.onQueryChange("zzzz-no-match")
       assertTrue(vm.state.value.segments.isEmpty())
       assertTrue(vm.state.value.hasCaptions)
+    }
+
+  @Test
+  fun canDelete_isFalseOnlyWhileThisSessionIsRecorded() =
+    runTest(dispatcher) {
+      val recording = MutableStateFlow<Long?>(null)
+      val v = TranscriptViewModel(1, repo, SpeakerLabels("Người %d"), "Tôi", fmt, retry, recording)
+      v.state.launchIn(backgroundScope)
+      assertTrue(v.state.value.canDelete)
+      recording.value = 2
+      assertTrue(v.state.value.canDelete)
+      recording.value = 1
+      assertFalse(v.state.value.canDelete)
+      recording.value = null
+      assertTrue(v.state.value.canDelete)
     }
 }
