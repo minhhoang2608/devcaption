@@ -56,6 +56,10 @@ fun LiveRoute(
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
       vm.onPermissionResult(it)
     }
+  val notifLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+      vm.onNotificationPermissionResult(it)
+    }
   LaunchedEffect(vm) {
     vm.events.collect { event ->
       when (event) {
@@ -67,10 +71,6 @@ fun LiveRoute(
       }
     }
   }
-  val notifLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-      vm.onNotificationPermissionResult(it)
-    }
   LifecycleResumeEffect(vm) {
     vm.onVisibilityChanged(true)
     onPauseOrDispose { vm.onVisibilityChanged(false) }

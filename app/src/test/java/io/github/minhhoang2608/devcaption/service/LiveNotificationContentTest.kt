@@ -95,6 +95,8 @@ class LiveNotificationContentTest {
     assertEquals(ListenState.Listening, controller.state.value)
     handleLiveAction(null, controller)
     assertEquals(ListenState.Listening, controller.state.value)
+    handleLiveAction(LiveCaptionService.ACTION_REPOST_NOTIFICATION, controller)
+    assertEquals(ListenState.Listening, controller.state.value)
     press("Dừng")
     assertEquals(ListenState.Idle, controller.state.value)
   }

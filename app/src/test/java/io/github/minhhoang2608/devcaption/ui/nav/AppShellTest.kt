@@ -121,7 +121,8 @@ class AppShellTest {
   @Test
   fun listening_hidesTheTabBar_andShowsTimerSourceAndCallsLeft() {
     useFakeContainer()
-    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    shadowOf(app())
+      .grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
     val live = app().container.liveSessionController
     val tabs = listOf("tab_translate", "tab_live", "tab_history", "tab_glossary")
     val topItems = listOf("live_timer", "live_engine_label", "live_llm_remaining")
@@ -156,7 +157,8 @@ class AppShellTest {
   @Test
   fun textSizeSheet_changesTheSettingsValue_andTheSessionGoesOn() {
     useFakeContainer()
-    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    shadowOf(app())
+      .grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
     val live = app().container.liveSessionController
     show()
     rule.onNodeWithTag("tab_live").performClick()
@@ -227,7 +229,8 @@ class AppShellTest {
   @Test
   fun continueButton_continuesTheLatestSession() {
     useFakeContainer()
-    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    shadowOf(app())
+      .grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
     show()
     rule.onNodeWithTag("tab_live").performClick()
     rule.waitForTag("live_continue")
@@ -252,7 +255,8 @@ class AppShellTest {
     useFakeContainer()
     val container = app().container
     container.sessionRecordingObserver.start()
-    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    shadowOf(app())
+      .grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
     show(sessions = container.sessionRepository)
     rule.onNodeWithTag("tab_live").performClick()
     rule.waitForTag("live_continue")
@@ -1011,7 +1015,8 @@ class AppShellTest {
   fun emptySessions_buttonOpensLiveWithoutListening() {
     useFakeContainer()
     // Nothing but the app itself could stop it from listening.
-    shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+    shadowOf(app())
+      .grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
     show(sessions = FakeSessionRepository.empty())
     rule.onNodeWithTag("tab_history").performClick()
     rule.onNodeWithTag("history_tab_sessions").performClick()
