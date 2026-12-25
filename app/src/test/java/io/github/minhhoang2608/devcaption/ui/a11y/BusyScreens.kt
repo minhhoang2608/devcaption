@@ -244,8 +244,7 @@ private val prefs =
     latencyCopiedLines = 3,
     pack = PackState.Downloaded,
     visionAi = true,
-    visionModel = "v/one:free",
-    visionBackupModel = "v/two:free",
+    visionModels = listOf("v/one:free", "v/two:free"),
     visionCatalog = listOf("v/three:free"),
   )
 

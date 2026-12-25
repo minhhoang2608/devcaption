@@ -50,8 +50,8 @@ import okhttp3.Response
  * user's models in list order (a model that answered 429 or 5xx in the last 5 minutes goes last).
  * After a 404, 429, 5xx, 408 or network failure, once the list is used up, one free vision model
  * from the catalogue that was not tried yet may follow. At most [MAX_CALLS] calls in 20 s. Each
- * call passes the rate limiter and counts once in the daily usage. Never logs; the key and the image
- * live only in locals.
+ * call passes the rate limiter and counts once in the daily usage. Never logs; the key and the
+ * image live only in locals.
  */
 class OpenRouterLayoutAnalyzer(
   client: OkHttpClient,

@@ -336,6 +336,34 @@ class DataStoreSettingsRepositoryTest {
   }
 
   @Test
+  fun visionListKeepsOrderLimitAndOldKeysAcrossRestart() = runBlocking {
+    val (repo, scope) = open()
+    val first = repo.settings.first().visionModels
+    assertEquals(true, repo.addVisionModel("c:free"))
+    assertEquals(false, repo.addVisionModel("c:free"))
+    assertEquals(true, repo.addVisionModel("d:free"))
+    assertEquals(true, repo.addVisionModel("e:free"))
+    assertEquals(false, repo.addVisionModel("f:free"))
+    assertEquals(true, repo.moveVisionModel("e:free", up = true))
+    scope.shutdown()
+    val (repo2, scope2) = open()
+    assertEquals(first + listOf("c:free", "e:free", "d:free"), repo2.settings.first().visionModels)
+    assertEquals(true, repo2.removeVisionModel("e:free"))
+    assertEquals(first + listOf("c:free", "d:free"), repo2.settings.first().visionModels)
+    scope2.shutdown()
+  }
+
+  @Test
+  fun oldTwoVisionKeysMigrateInTheSameOrder() = runBlocking {
+    seedVision("x:free", "y:free")
+    val (repo, scope) = open()
+    assertEquals(listOf("x:free", "y:free"), repo.settings.first().visionModels)
+    assertEquals(true, repo.addVisionModel("z:free"))
+    assertEquals(listOf("x:free", "y:free", "z:free"), repo.settings.first().visionModels)
+    scope.shutdown()
+  }
+
+  @Test
   fun unknownStoredConsentReadsAsUnset() = runBlocking {
     val scope = CoroutineScope(Dispatchers.IO + Job())
     val ds = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "s.preferences_pb") }

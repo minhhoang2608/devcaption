@@ -49,8 +49,8 @@ interface ModelListManager {
 
   /**
    * Appends [id], picked from the free list or typed. The vision list holds at most
-   * [AppSettings.MAX_VISION_MODELS] models; adding to a full one gives [AddResult.ListFull]. An id already in the list changes nothing and gives
-   * [AddResult.AlreadyInList].
+   * [AppSettings.MAX_VISION_MODELS] models; adding to a full one gives [AddResult.ListFull]. An id
+   * already in the list changes nothing and gives [AddResult.AlreadyInList].
    */
   suspend fun add(id: String, kind: ModelListKind = ModelListKind.TRANSLATE): AddResult
 

@@ -21,8 +21,8 @@ data class AppSettings(
   /** Consent to send images to the vision AI (OpenRouter); asked once, UNSET until answered. */
   val visionAiConsent: VisionAiConsent = VisionAiConsent.UNSET,
   /**
-   * Ordered OpenRouter models that read images: the first is tried first, the others when it
-   * fails. 1 to [MAX_VISION_MODELS] distinct ids.
+   * Ordered OpenRouter models that read images: the first is tried first, the others when it fails.
+   * 1 to [MAX_VISION_MODELS] distinct ids.
    */
   val visionModels: List<String> = listOf(DEFAULT_VISION_MODEL, DEFAULT_VISION_BACKUP_MODEL),
   /** Saved colour mode; [ThemeMode.AUTO] follows the system. */

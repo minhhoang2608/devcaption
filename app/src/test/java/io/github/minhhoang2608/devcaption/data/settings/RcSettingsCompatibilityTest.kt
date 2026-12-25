@@ -68,8 +68,7 @@ class RcSettingsCompatibilityTest {
       textEngine = TextEngine.MLKIT,
       showLatency = true,
       visionAiConsent = VisionAiConsent.ALLOWED,
-      visionModel = "v1:free",
-      visionBackupModel = "v2:free",
+      visionModels = listOf("v1:free", "v2:free"),
       // Added after rc.7, so an upgraded install gets the default.
       themeMode = ThemeMode.AUTO,
     )
@@ -99,7 +98,8 @@ class RcSettingsCompatibilityTest {
         setVisionModel(expected.visionModel)
         setVisionBackupModel(expected.visionBackupModel)
       }
-      assertEquals(rc7, ds.data.first().byName())
+      // "vision_models" is newer than rc.7; the two old vision keys are still kept in sync.
+      assertEquals(rc7, ds.data.first().byName() - "vision_models")
     }
   }
 
