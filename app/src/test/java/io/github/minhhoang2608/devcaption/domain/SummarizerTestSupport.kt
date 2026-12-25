@@ -21,6 +21,7 @@ class SummarizerRig(
   val clock: Clock = Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC),
   val tokenBudget: Int = TranscriptChunker.DEFAULT_TOKEN_BUDGET,
   maxWaitMs: Long = 60_000,
+  perMinuteLimit: Boolean = true,
 ) {
   val sessions = FakeSessionRepository.empty()
   val glossary = FakeGlossaryRepository()
@@ -31,7 +32,10 @@ class SummarizerRig(
     OpenRouterSessionSummarizer(
       engine = engine,
       keyStore = keys,
-      settings = FakeSettingsRepository(AppSettings(models = models, offlineOnly = false)),
+      settings =
+        FakeSettingsRepository(
+          AppSettings(models = models, offlineOnly = false, perMinuteLimit = perMinuteLimit)
+        ),
       availability = availability,
       glossary = glossary,
       sessions = sessions,
