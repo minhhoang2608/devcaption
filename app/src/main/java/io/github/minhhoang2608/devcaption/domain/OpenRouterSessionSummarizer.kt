@@ -65,6 +65,7 @@ class OpenRouterSessionSummarizer(
               targetPoints = SummaryPromptBuilder.targetPoints(durationSec),
             ),
             masked.segments,
+            masked.text,
           )
         } else {
           val partSummaries =
@@ -80,6 +81,7 @@ class OpenRouterSessionSummarizer(
                     SummaryPromptBuilder.targetPoints(durationSec / parts.size),
                   ),
                   masked.segments,
+                  masked.text,
                 )
               } catch (e: Failed) {
                 // A shortened summary would look complete, so say that a part is missing.
@@ -95,6 +97,7 @@ class OpenRouterSessionSummarizer(
               SummaryPromptBuilder.targetPoints(durationSec),
             ),
             masked.segments,
+            masked.text,
           )
         }
       val restored = ProtectedSegments.restoreSummary(summary, masked.segments)
@@ -111,7 +114,8 @@ class OpenRouterSessionSummarizer(
   private fun fail(reason: SummaryFailure) = SummarizeResult.Failure(reason)
 
   /** The still-masked reply of the first model that answers with usable text. */
-  private suspend fun call(prompt: Prompt, segments: List<String>): String {
+  private suspend fun call(prompt: Prompt, segments: List<String>, source: String): String {
+    var cjkFallback: String? = null
     val gone = availability.unavailable.first()
     val models = settings.settings.first().models.distinct().filterNot { it in gone }
     if (models.isEmpty()) throw Failed(SummaryFailure.API_ERROR)
@@ -124,6 +128,10 @@ class OpenRouterSessionSummarizer(
         if (ProtectedSegments.restoreSummary(text, segments) is RestoreResult.Invalid) continue
         val clean = dropLeakedMarkers(text, segments)
         if (clean.isBlank()) continue
+        if (CjkGuard.foreign(clean, source)) {
+          if (cjkFallback == null) cjkFallback = clean
+          continue
+        }
         return clean
       } catch (e: CancellationException) {
         throw e
@@ -139,6 +147,9 @@ class OpenRouterSessionSummarizer(
       } catch (e: Exception) {
         // Any other engine error: this model failed. No message is kept, it can quote the key.
       }
+    }
+    cjkFallback?.let {
+      return CjkGuard.strip(it, source)
     }
     throw Failed(SummaryFailure.API_ERROR)
   }
