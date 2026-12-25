@@ -257,14 +257,14 @@ class MigrationTest {
   }
 
   @Test
-  fun migrates1To7ThroughAllMigrations() {
+  fun migrates1To8ThroughAllMigrations() {
     val v1 = helper.createDatabase("migration-17", 1)
     v1.execSQL("INSERT INTO usage_day(date, openRouterCalls) VALUES('2025-03-01', 2)")
     v1.close()
     val db =
       helper.runMigrationsAndValidate(
         "migration-17",
-        7,
+        8,
         true,
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -272,10 +272,23 @@ class MigrationTest {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
+        MIGRATION_7_8,
       )
     assertEquals(2, count(db, "SELECT openRouterCalls FROM usage_day"))
     db.execSQL("INSERT INTO session(id, title, titleFolded, startedAt) VALUES(1, 'S', 's', 10)")
     assertEquals(1, count(db, "SELECT COUNT(*) FROM session WHERE summaryStatus = 'NONE'"))
+    db.close()
+  }
+
+  @Test
+  fun migrates7To8KeepsSessionsVisible() {
+    val v7 = helper.createDatabase("migration-78", 7)
+    v7.execSQL(
+      "INSERT INTO session(id, title, titleFolded, startedAt) VALUES(1, 'Sprint', 'sprint', 10)"
+    )
+    v7.close()
+    val db = helper.runMigrationsAndValidate("migration-78", 8, true, MIGRATION_7_8)
+    assertEquals(1, count(db, "SELECT COUNT(*) FROM session WHERE pendingDeleteAt IS NULL"))
     db.close()
   }
 }

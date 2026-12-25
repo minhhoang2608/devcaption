@@ -112,6 +112,7 @@ import io.github.minhhoang2608.devcaption.domain.RealModelListManager
 import io.github.minhhoang2608.devcaption.domain.RealReadinessChecker
 import io.github.minhhoang2608.devcaption.domain.RecentLatencyLog
 import io.github.minhhoang2608.devcaption.domain.SentenceStartTranslateEngine
+import io.github.minhhoang2608.devcaption.domain.SessionDeletion
 import io.github.minhhoang2608.devcaption.domain.SessionRecorder
 import io.github.minhhoang2608.devcaption.domain.SessionRecordingObserver
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
@@ -276,6 +277,11 @@ class AppContainer(
     )
   }
 
+  /** Deletes sessions that were hidden but never committed (the app ended during the undo time). */
+  fun commitPendingSessionDeletes() {
+    appScope.launch { sessionDeletion.commitPending() }
+  }
+
   /** Seeds the built-in terms in the background on first run. E2E keeps its fixed Fake entries. */
   fun seedGlossary() {
     if (isE2E) return
@@ -315,6 +321,16 @@ class AppContainer(
       // One thread: SessionRecorder is not thread-safe.
       scope = singleThreadScope(),
       onSessionSaved = sessionSummaryCoordinator::onSessionStopped,
+    )
+  }
+
+  /** Hides a session with undo and deletes it for good after [historyUndoMillis]. */
+  val sessionDeletion: SessionDeletion by lazy {
+    SessionDeletion(
+      sessionRepository,
+      sessionRecordingObserver.recordingSessionId,
+      historyUndoMillis,
+      appScope,
     )
   }
 

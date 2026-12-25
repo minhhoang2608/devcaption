@@ -89,6 +89,64 @@ class SessionRepositoryParityTest {
     }
   }
 
+  private suspend fun hideScenario(repo: SessionRepository): List<Any?> {
+    val out = mutableListOf<Any?>()
+    val a = repo.startSession(10)
+    repo.renameSession(a, "Alpha")
+    repo.appendSegment(a, TranscriptSegment(0, a, 0, 0, "rollback plan", "kế hoạch", null))
+    repo.saveSpeaker(a, 0, SpeakerInfo("Sarah", isMe = true))
+    repo.saveSummary(a, "Tóm tắt")
+    val b = repo.startSession(5)
+    repo.renameSession(b, "Beta")
+    val before =
+      listOf(
+        repo.session(a).first(),
+        repo.speakers(a).first(),
+        repo.observeSummary(a).first()?.text,
+      )
+    repo.hideSession(a)
+    out.add(repo.sessions("").first())
+    out.add(repo.sessions("alpha").first())
+    out.add(repo.sessions("rollback").first())
+    out.add(repo.latestSession.first())
+    out.add(repo.session(a).first())
+    out.add(repo.searchSegments(a, "").first())
+    out.add(repo.pendingDeletes())
+    repo.saveSummary(a, "Tóm tắt")
+    repo.restoreSession(a)
+    out.add(
+      before ==
+        listOf(
+          repo.session(a).first(),
+          repo.speakers(a).first(),
+          repo.observeSummary(a).first()?.text,
+        )
+    )
+    repo.restoreSession(999)
+    repo.hideSession(a)
+    repo.deleteSession(a)
+    repo.saveSummary(a, "Quá muộn")
+    out.add(repo.session(a).first())
+    out.add(repo.pendingDeletes())
+    out.add(repo.sessions("").first())
+    return out
+  }
+
+  @Test
+  fun hideAndRestoreMatchBetweenRoomAndFake() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = AppDatabase.inMemory(context)
+    try {
+      val room = hideScenario(RoomSessionRepository(db.sessionDao()))
+      val fake = hideScenario(FakeSessionRepository.empty())
+      assertEquals(fake, room)
+      assertEquals(true, room[7])
+      assertEquals(null, room[8])
+    } finally {
+      db.close()
+    }
+  }
+
   @Test
   fun roomMatchesFake() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()

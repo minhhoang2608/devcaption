@@ -11,6 +11,7 @@ class DevCaptionApp : Application() {
     super.onCreate()
     container = AppContainer(this, isE2E = BuildConfig.E2E)
     container.seedGlossary()
+    container.commitPendingSessionDeletes()
     container.sessionRecordingObserver.start()
   }
 }
