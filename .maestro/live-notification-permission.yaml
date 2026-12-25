@@ -1,0 +1,65 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Android 13+: the app asks for notifications once when listening starts. After a refusal, listening
+# goes on and the Trực tiếp banner (not a dialog) is the way back.
+- runFlow: subflows/reset-state.yaml
+- launchApp:
+    permissions:
+      all: allow
+      notifications: deny
+- runFlow: subflows/save-keys.yaml
+- tapOn:
+    id: "tab_live"
+- tapOn:
+    id: "live_start_stop"
+# First start: the system dialog; refusing keeps listening and shows no banner in that session.
+- tapOn:
+    id: "permission_deny(_and_dont_ask_again)?_button"
+- assertVisible: "Dừng nghe"
+- assertNotVisible:
+    id: "live_notif_banner"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- runFlow: subflows/close-saved-sheet.yaml
+# Second start: no dialog, the banner is shown.
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "Dừng nghe"
+- assertVisible:
+    id: "live_notif_banner"
+- assertVisible: "Thông báo đang tắt, nên khi rời app bạn không tạm dừng hay dừng nghe được."
+- assertVisible: "Bật thông báo"
+# × hides it for this session only.
+- tapOn:
+    id: "live_notif_close"
+- assertNotVisible:
+    id: "live_notif_banner"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- runFlow: subflows/close-saved-sheet.yaml
+- tapOn:
+    id: "live_start_stop"
+- assertVisible:
+    id: "live_notif_banner"
+# "Không nhắc lại" hides it for good.
+- tapOn:
+    id: "live_notif_never"
+- assertNotVisible:
+    id: "live_notif_banner"
+- extendedWaitUntil:
+    visible: "Chúng ta có thể dời ngày release sang thứ Năm không?"
+    timeout: 20000
+- tapOn:
+    id: "live_start_stop"
+- runFlow: subflows/close-saved-sheet.yaml
+- tapOn:
+    id: "live_start_stop"
+- assertVisible: "Dừng nghe"
+- assertNotVisible:
+    id: "live_notif_banner"

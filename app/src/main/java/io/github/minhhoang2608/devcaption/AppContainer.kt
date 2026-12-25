@@ -56,6 +56,7 @@ import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflinePackManager
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitOfflineTranslator
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateEngine
 import io.github.minhhoang2608.devcaption.data.mlkit.MlKitTranslateModelStore
+import io.github.minhhoang2608.devcaption.data.notifications.AndroidNotificationPermission
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterKeyChecker
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterLayoutAnalyzer
 import io.github.minhhoang2608.devcaption.data.openrouter.OpenRouterModelCatalog
@@ -65,6 +66,7 @@ import io.github.minhhoang2608.devcaption.data.secure.AndroidKeyStore
 import io.github.minhhoang2608.devcaption.data.secure.AndroidKeystoreCipher
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreKeyCheckHistory
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreModelAvailability
+import io.github.minhhoang2608.devcaption.data.settings.DataStoreNotificationPromptStore
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSeedFlag
 import io.github.minhhoang2608.devcaption.data.settings.DataStoreSettingsRepository
 import io.github.minhhoang2608.devcaption.data.settings.secureKeysDataStore
@@ -88,6 +90,7 @@ import io.github.minhhoang2608.devcaption.domain.KeyChecker
 import io.github.minhhoang2608.devcaption.domain.KeyService
 import io.github.minhhoang2608.devcaption.domain.KeyStore
 import io.github.minhhoang2608.devcaption.domain.LanguageDetector
+import io.github.minhhoang2608.devcaption.domain.LiveServiceLauncher
 import io.github.minhhoang2608.devcaption.domain.LiveSessionController
 import io.github.minhhoang2608.devcaption.domain.LiveTranslator
 import io.github.minhhoang2608.devcaption.domain.MicPermission
@@ -95,6 +98,8 @@ import io.github.minhhoang2608.devcaption.domain.ModelAvailability
 import io.github.minhhoang2608.devcaption.domain.ModelCatalog
 import io.github.minhhoang2608.devcaption.domain.ModelListManager
 import io.github.minhhoang2608.devcaption.domain.NoDraftTranslator
+import io.github.minhhoang2608.devcaption.domain.NotificationPermission
+import io.github.minhhoang2608.devcaption.domain.NotificationPromptStore
 import io.github.minhhoang2608.devcaption.domain.ObservableKeyStore
 import io.github.minhhoang2608.devcaption.domain.OfflinePackManager
 import io.github.minhhoang2608.devcaption.domain.OpenRouterSessionSummarizer
@@ -543,6 +548,14 @@ class AppContainer(
   /** The system's answer in the E2E build too, so that a flow can deny the permission. */
   val micPermission: MicPermission by lazy { AndroidMicPermission(appContext) }
 
+  val notificationPermission: NotificationPermission by lazy {
+    AndroidNotificationPermission(appContext)
+  }
+
+  val notificationPromptStore: NotificationPromptStore by lazy {
+    DataStoreNotificationPromptStore(appContext.settingsDataStore)
+  }
+
   /** The rows shown on Trực tiếp before listening; local data only, no network client. */
   val readinessChecker: ReadinessChecker by lazy {
     if (isE2E) FakeReadinessChecker()
@@ -578,6 +591,8 @@ class AppContainer(
           .limitedParallelism(1)
     )
 
+  val liveServiceLauncher: LiveServiceLauncher by lazy { AndroidLiveServiceLauncher(appContext) }
+
   /** Real controller in both modes; E2E feeds it fake speech and a fake translator, no network. */
   val liveSessionController: LiveSessionController by lazy {
     RealLiveSessionController(
@@ -585,7 +600,7 @@ class AppContainer(
       speechEngineFactory,
       liveTranslator,
       rateLimiter,
-      AndroidLiveServiceLauncher(appContext),
+      liveServiceLauncher,
       // One thread: LiveContext and CaptionQueue are not thread-safe.
       singleThreadScope(),
       usageCounter,

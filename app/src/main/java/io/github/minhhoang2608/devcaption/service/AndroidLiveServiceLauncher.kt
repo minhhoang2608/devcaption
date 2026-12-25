@@ -13,4 +13,12 @@ class AndroidLiveServiceLauncher(private val context: Context) : LiveServiceLaun
   override fun stopService() {
     context.stopService(Intent(context, LiveCaptionService::class.java))
   }
+
+  override fun repostNotification() {
+    // Only called while a session runs, from the visible app, so the start is allowed.
+    context.startService(
+      Intent(context, LiveCaptionService::class.java)
+        .setAction(LiveCaptionService.ACTION_REPOST_NOTIFICATION)
+    )
+  }
 }
