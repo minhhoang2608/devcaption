@@ -2,18 +2,24 @@ package io.github.minhhoang2608.devcaption.ui.live
 
 import android.app.Application
 import android.provider.Settings
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.minhhoang2608.devcaption.domain.ListenState
 import io.github.minhhoang2608.devcaption.service.AndroidLiveServiceLauncher
 import io.github.minhhoang2608.devcaption.service.LiveCaptionService
 import io.github.minhhoang2608.devcaption.ui.theme.DevCaptionTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,12 +36,12 @@ class LiveNotificationBannerTest {
   private var never = 0
   private var close = 0
 
-  private fun show(state: LiveUiState) =
+  private fun show(state: LiveUiState, onStop: () -> Unit = {}) =
     rule.setContent {
       DevCaptionTheme {
         LiveScreen(
           state,
-          onStartStop = {},
+          onStartStop = onStop,
           onOpenSettings = {},
           onOpenSystemSettings = {},
           onNotificationEnable = { enable++ },
@@ -56,6 +62,42 @@ class LiveNotificationBannerTest {
     rule.onNodeWithText("Không nhắc lại").performClick()
     rule.onNodeWithContentDescription("Đóng").performClick()
     assertEquals(listOf(1, 1, 1), listOf(enable, never, close))
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w320dp-h640dp")
+  fun narrowScreen_bannerIsShort_stopButtonVisible() {
+    var stops = 0
+    show(LiveUiState(listen = ListenState.Listening, showNotificationBanner = true)) { stops++ }
+    val banner = rule.onNodeWithTag("live_notif_banner").getUnclippedBoundsInRoot()
+    assertTrue(banner.bottom - banner.top <= 200.dp)
+    rule.onNodeWithContentDescription("Đóng").assertIsDisplayed()
+    rule.onNodeWithTag("live_start_stop").assertIsDisplayed().performClick()
+    assertEquals(1, stops)
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w360dp-h640dp")
+  fun largeFont_bannerTextReadable_stopButtonVisible() {
+    var stops = 0
+    rule.setContent {
+      val d = LocalDensity.current
+      CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+        DevCaptionTheme {
+          LiveScreen(
+            LiveUiState(listen = ListenState.Listening, showNotificationBanner = true),
+            onStartStop = { stops++ },
+            onOpenSettings = {},
+            onOpenSystemSettings = {},
+          )
+        }
+      }
+    }
+    val banner = rule.onNodeWithTag("live_notif_banner").getUnclippedBoundsInRoot()
+    assertTrue(banner.bottom - banner.top <= 320.dp)
+    rule.onNodeWithContentDescription("Đóng").assertIsDisplayed()
+    rule.onNodeWithTag("live_start_stop").assertIsDisplayed().performClick()
+    assertEquals(1, stops)
   }
 
   @Test

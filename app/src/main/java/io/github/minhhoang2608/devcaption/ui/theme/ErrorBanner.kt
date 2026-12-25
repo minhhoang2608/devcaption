@@ -3,6 +3,8 @@ package io.github.minhhoang2608.devcaption.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,8 +38,10 @@ private const val STACK_FONT_SCALE = 1.3f
 /**
  * Error banner at the top of a screen (the bar of the mockup LiveNoCredit): a rounded box in the
  * alert colours with 16dp beside it and an optional pill action. At a large font the action goes
- * under the text, so that no word breaks.
+ * under the text, so that no word breaks. With two actions the text and × share the first line and
+ * the buttons wrap below at any font scale.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ErrorBanner(
   text: String,
@@ -69,7 +73,24 @@ internal fun ErrorBanner(
           .padding(vertical = 6.dp),
     )
   }
-  if (LocalDensity.current.fontScale > STACK_FONT_SCALE) {
+  if (secondaryAction != null) {
+    // Two actions: text and × on line 1, the buttons below (wrapping when too narrow), so the
+    // text is never squeezed between the buttons.
+    Column(box, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(verticalAlignment = Alignment.Top) {
+        message(Modifier.weight(1f))
+        onClose?.let { CloseButton(it, closeDescription, closeTag) }
+      }
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        ActionButton(secondaryAction, singleLine = true)
+        action?.let { ActionButton(it, singleLine = true) }
+      }
+    }
+  } else if (LocalDensity.current.fontScale > STACK_FONT_SCALE) {
     Column(box) {
       message(Modifier.fillMaxWidth())
       Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -104,7 +125,11 @@ private fun CloseButton(onClose: () -> Unit, description: String, tag: String) {
 }
 
 @Composable
-private fun ActionButton(action: BannerAction, modifier: Modifier = Modifier) {
+private fun ActionButton(
+  action: BannerAction,
+  modifier: Modifier = Modifier,
+  singleLine: Boolean = false,
+) {
   Button(
     onClick = action.onClick,
     shape = PillShape,
@@ -116,6 +141,11 @@ private fun ActionButton(action: BannerAction, modifier: Modifier = Modifier) {
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     modifier = modifier.testTag(action.tag).heightIn(min = 44.dp),
   ) {
-    Text(action.label, fontWeight = FontWeight.Bold)
+    Text(
+      action.label,
+      fontWeight = FontWeight.Bold,
+      softWrap = !singleLine,
+      maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+    )
   }
 }
