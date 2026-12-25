@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +31,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -229,4 +231,25 @@ internal fun SessionRenameContent(
       }
     }
   }
+}
+
+/** "Xoá phiên này?" – the transcript and its summary leave the phone only after "Xoá". */
+@Composable
+internal fun SessionDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.session_delete_title)) },
+    text = { Text(stringResource(R.string.session_delete_text)) },
+    confirmButton = {
+      TextButton(onClick = onConfirm, modifier = Modifier.testTag("session_delete_confirm")) {
+        Text(stringResource(R.string.session_delete_confirm))
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss, modifier = Modifier.testTag("session_delete_cancel")) {
+        Text(stringResource(R.string.session_cancel))
+      }
+    },
+    modifier = Modifier.testTag("session_delete_dialog"),
+  )
 }

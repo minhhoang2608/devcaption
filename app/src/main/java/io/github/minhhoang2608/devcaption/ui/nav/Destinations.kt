@@ -14,6 +14,9 @@ fun imageRoute(uri: String) =
 /** SavedStateHandle flag set on the previous screen when the user taps "Ảnh khác". */
 const val PICK_IMAGE_KEY = "pick_image"
 
+/** SavedStateHandle key on Lịch sử: the session the transcript screen asked to delete. */
+const val DELETED_SESSION_KEY = "deleted_session"
+
 const val TRANSCRIPT_ROUTE = "transcript/{sessionId}"
 
 fun transcriptRoute(sessionId: Long) = "transcript/$sessionId"

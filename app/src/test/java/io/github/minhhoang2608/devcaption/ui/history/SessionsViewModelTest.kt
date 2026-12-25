@@ -192,4 +192,19 @@ class SessionsViewModelTest {
       assertEquals(listOf(second), vm.state.value.sessions.map { it.id })
       assertNull(repo.session(1).first())
     }
+
+  @Test
+  fun repeatedDeleteOfThePendingId_keepsItRestorable() =
+    runTest(dispatcher) {
+      vm.state.launchIn(backgroundScope)
+      runCurrent()
+      vm.onDelete(1)
+      runCurrent()
+      vm.onDelete(1)
+      runCurrent()
+      assertEquals(listOf(1L), repo.pendingDeletes())
+      vm.onUndo()
+      runCurrent()
+      assertEquals(listOf(1L), vm.state.value.sessions.map { it.id })
+    }
 }

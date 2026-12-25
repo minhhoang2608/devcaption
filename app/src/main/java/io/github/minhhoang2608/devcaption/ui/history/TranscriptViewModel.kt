@@ -33,6 +33,7 @@ class TranscriptViewModel(
   private val meName: String,
   private val dateFormat: DateTimeFormatter,
   private val summaryRetry: SummaryRetry,
+  recordingSessionId: StateFlow<Long?> = MutableStateFlow(null),
 ) : ViewModel() {
   private val query = MutableStateFlow("")
   private val exports = Channel<ExportRequest>(Channel.BUFFERED)
@@ -60,6 +61,9 @@ class TranscriptViewModel(
               labels.displayName(it, speakers[it], meName)
             },
         )
+      }
+      .combine(recordingSessionId) { ui, recordingId ->
+        ui.copy(canDelete = !ui.missing && !ui.loading && recordingId != sessionId)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscriptUiState())
 
@@ -113,9 +117,18 @@ class TranscriptViewModel(
       meName: String,
       dateFormat: DateTimeFormatter,
       summaryRetry: SummaryRetry,
+      recordingSessionId: StateFlow<Long?> = MutableStateFlow(null),
     ): ViewModelProvider.Factory = viewModelFactory {
       initializer {
-        TranscriptViewModel(sessionId, repository, labels, meName, dateFormat, summaryRetry)
+        TranscriptViewModel(
+          sessionId,
+          repository,
+          labels,
+          meName,
+          dateFormat,
+          summaryRetry,
+          recordingSessionId,
+        )
       }
     }
   }

@@ -74,6 +74,10 @@
     <string name="session_rename_title">Đổi tên phiên</string>
     <string name="session_rename_field">Tiêu đề</string>
     <string name="session_cancel">Huỷ</string>
+    <string name="session_delete">Xoá phiên</string>
+    <string name="session_delete_title">Xoá phiên này?</string>
+    <string name="session_delete_text">Bản ghi và tóm tắt sẽ bị xoá khỏi máy.</string>
+    <string name="session_delete_confirm">Xoá</string>
     <string name="session_save">Lưu</string>
     <string name="session_duration">%1$d phút</string>
     <string name="session_duration_seconds">%1$d giây</string>

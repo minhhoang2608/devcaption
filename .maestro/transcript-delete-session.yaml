@@ -1,0 +1,44 @@
+appId: io.github.minhhoang2608.devcaption
+---
+# Xoá phiên from the transcript menu: cancel keeps it, confirm returns to Lịch sử with an undo bar.
+- runFlow: subflows/reset-state.yaml
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "tab_history"
+    timeout: 15000
+- tapOn:
+    id: "tab_history"
+- tapOn:
+    id: "history_tab_sessions"
+- tapOn:
+    id: "session_item_1"
+- assertVisible:
+    id: "screen_transcript"
+- tapOn:
+    id: "transcript_more"
+- tapOn:
+    id: "transcript_delete"
+- assertVisible: "Xoá phiên này?"
+- assertVisible: "Bản ghi và tóm tắt sẽ bị xoá khỏi máy."
+- tapOn:
+    id: "session_delete_cancel"
+- assertVisible:
+    id: "screen_transcript"
+- tapOn:
+    id: "transcript_more"
+- tapOn:
+    id: "transcript_delete"
+- tapOn:
+    id: "session_delete_confirm"
+- extendedWaitUntil:
+    visible: "Đã xoá 1 phiên"
+    timeout: 10000
+- assertNotVisible:
+    id: "session_item_1"
+- tapOn:
+    id: "sessions_undo"
+- extendedWaitUntil:
+    visible:
+      id: "session_item_1"
+    timeout: 10000

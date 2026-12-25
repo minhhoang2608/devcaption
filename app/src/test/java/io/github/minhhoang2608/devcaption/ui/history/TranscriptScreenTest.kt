@@ -87,7 +87,7 @@ class TranscriptScreenTest {
       )
     )
 
-  private fun show(dark: Boolean = false, fontScale: Float = 1f) =
+  private fun show(dark: Boolean = false, fontScale: Float = 1f, deletable: Boolean = true) =
     rule.setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
         DevCaptionTheme(darkTheme = dark) {
@@ -98,10 +98,53 @@ class TranscriptScreenTest {
             onExport = { calls += "export:${it.ext}" },
             onBack = { calls += "back" },
             zone = ZoneId.of("Asia/Ho_Chi_Minh"),
+            onDelete = { calls += "delete" },
           )
         }
       }
     }
+
+  private fun openDeleteDialog() {
+    state = state.copy(canDelete = true)
+    show()
+    rule.onNodeWithTag("transcript_more").performClick()
+    rule.onNodeWithTag("transcript_delete").performClick()
+    rule.waitForIdle()
+  }
+
+  @Test
+  fun deleteMenu_opensTheDialogWithItsCopy() {
+    openDeleteDialog()
+    rule.onNodeWithText("Xoá phiên này?").assertIsDisplayed()
+    rule.onNodeWithText("Bản ghi và tóm tắt sẽ bị xoá khỏi máy.").assertIsDisplayed()
+    rule.onNodeWithTag("session_delete_cancel").assertIsDisplayed()
+    rule.onNodeWithTag("session_delete_confirm").assertIsDisplayed()
+    assertTrue(calls.none { it == "delete" })
+  }
+
+  @Test
+  fun deleteDialog_cancelOnlyClosesIt() {
+    openDeleteDialog()
+    rule.onNodeWithTag("session_delete_cancel").performClick()
+    rule.waitForIdle()
+    rule.onNodeWithTag("session_delete_dialog").assertDoesNotExist()
+    assertTrue(calls.none { it == "delete" })
+  }
+
+  @Test
+  fun deleteDialog_confirmCallsOnDeleteOnce() {
+    openDeleteDialog()
+    rule.onNodeWithTag("session_delete_confirm").performClick()
+    rule.waitForIdle()
+    assertEquals(1, calls.count { it == "delete" })
+  }
+
+  @Test
+  fun deleteMenu_isHiddenWhileTheSessionIsRecorded() {
+    state = state.copy(canDelete = false)
+    show()
+    rule.onNodeWithTag("transcript_more").assertDoesNotExist()
+  }
 
   private fun openRename() {
     show()

@@ -14,4 +14,6 @@ data class TranscriptUiState(
   val summaryState: SessionSummaryState = SessionSummaryState.NONE,
   /** The session has captions at all, whatever the search box filters. */
   val hasCaptions: Boolean = false,
+  /** The session can be deleted: it is loaded and not the one being recorded right now. */
+  val canDelete: Boolean = false,
 )

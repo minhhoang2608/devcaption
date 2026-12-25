@@ -1,6 +1,7 @@
 package io.github.minhhoang2608.devcaption.ui.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.minhhoang2608.devcaption.DevCaptionApp
 import io.github.minhhoang2608.devcaption.R
 import io.github.minhhoang2608.devcaption.domain.SessionRepository
 import io.github.minhhoang2608.devcaption.domain.SessionSummary
@@ -53,6 +57,7 @@ import io.github.minhhoang2608.devcaption.domain.SummaryStatus
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.StateFlow
 
 private val headerDate = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
@@ -62,6 +67,12 @@ fun TranscriptRoute(
   repository: SessionRepository,
   summaryRetry: SummaryRetry,
   onBack: () -> Unit,
+  onDeleted: (Long) -> Unit,
+  recordingSessionId: StateFlow<Long?> =
+    (LocalContext.current.applicationContext as DevCaptionApp)
+      .container
+      .sessionRecordingObserver
+      .recordingSessionId,
 ) {
   val labels = SpeakerLabels(stringResource(R.string.live_speaker_label))
   val meName = stringResource(R.string.live_speaker_me)
@@ -76,6 +87,7 @@ fun TranscriptRoute(
           meName,
           headerDate.withZone(ZoneId.systemDefault()),
           summaryRetry,
+          recordingSessionId,
         ),
     )
   val state by vm.state.collectAsStateWithLifecycle()
@@ -88,6 +100,7 @@ fun TranscriptRoute(
     vm::export,
     onBack,
     onRetrySummary = vm::retrySummary,
+    onDelete = { onDeleted(sessionId) },
   )
 }
 
@@ -103,9 +116,12 @@ fun TranscriptScreen(
   modifier: Modifier = Modifier,
   zone: ZoneId = ZoneId.systemDefault(),
   onRetrySummary: () -> Unit = {},
+  onDelete: () -> Unit = {},
 ) {
   var renaming by rememberSaveable { mutableStateOf(false) }
   var exporting by rememberSaveable { mutableStateOf(false) }
+  var menuOpen by rememberSaveable { mutableStateOf(false) }
+  var confirmingDelete by rememberSaveable { mutableStateOf(false) }
   Scaffold(
     modifier =
       modifier
@@ -143,6 +159,30 @@ fun TranscriptScreen(
           ) {
             Icon(painterResource(R.drawable.ic_share), stringResource(R.string.transcript_export))
           }
+          if (state.canDelete) {
+            Box {
+              IconButton(
+                onClick = { menuOpen = true },
+                modifier = Modifier.testTag("transcript_more"),
+              ) {
+                Icon(
+                  painterResource(R.drawable.ic_more_vert),
+                  stringResource(R.string.session_delete),
+                )
+              }
+              DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                  text = { Text(stringResource(R.string.session_delete)) },
+                  leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
+                  onClick = {
+                    menuOpen = false
+                    confirmingDelete = true
+                  },
+                  modifier = Modifier.testTag("transcript_delete"),
+                )
+              }
+            }
+          }
         },
         colors =
           TopAppBarDefaults.topAppBarColors(
@@ -174,6 +214,14 @@ fun TranscriptScreen(
         onDismiss = { renaming = false },
       )
     }
+  if (confirmingDelete && state.canDelete)
+    SessionDeleteDialog(
+      onConfirm = {
+        confirmingDelete = false
+        onDelete()
+      },
+      onDismiss = { confirmingDelete = false },
+    )
   if (exporting)
     TranscriptExportSheet(
       onExport = {

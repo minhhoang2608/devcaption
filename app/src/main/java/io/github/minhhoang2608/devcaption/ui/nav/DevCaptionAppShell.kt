@@ -292,8 +292,11 @@ fun DevCaptionAppShell(
           )
         }
       }
-      composable(TopLevelTab.History.route) {
+      composable(TopLevelTab.History.route) { entry ->
         ShellPage(TopLevelTab.History.route, paddings) {
+          val handle = entry.savedStateHandle
+          val deletedRequest by
+            handle.getStateFlow<Long?>(DELETED_SESSION_KEY, null).collectAsState()
           HistoryRoute(
             historyRepository,
             sessionRepository,
@@ -304,6 +307,8 @@ fun DevCaptionAppShell(
             onOpenSession = { navController.navigate(transcriptRoute(it)) },
             onTryTranslate = { navController.switchTab(TopLevelTab.Translate) },
             onStartListening = { navController.switchTab(TopLevelTab.Live) },
+            deletedSessionRequest = deletedRequest,
+            onDeletedSessionConsumed = { handle[DELETED_SESSION_KEY] = null },
           )
         }
       }
@@ -318,6 +323,16 @@ fun DevCaptionAppShell(
             sessionRepository,
             summaryRetry,
             onBack = { navController.popBackStack() },
+            onDeleted = { id ->
+              // Lịch sử hides the session and shows the undo bar (#730).
+              navController.popBackStack()
+              if (navController.currentDestination?.route != TopLevelTab.History.route) {
+                navController.switchTab(TopLevelTab.History)
+              }
+              navController
+                .getBackStackEntry(TopLevelTab.History.route)
+                .savedStateHandle[DELETED_SESSION_KEY] = id
+            },
           )
         }
       }

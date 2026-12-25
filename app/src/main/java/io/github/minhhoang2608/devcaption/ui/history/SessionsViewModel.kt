@@ -61,6 +61,8 @@ class SessionsViewModel(
 
   /** Hides [id] and offers to undo for [undoMillis]; only the newest delete is offered. */
   fun onDelete(id: Long) {
+    // A second hide of the pending id would commit it at once and lose the undo.
+    if (id == deleted.value) return
     viewModelScope.launch {
       if (!deletion.hide(id)) return@launch
       undoTimer?.cancel()
