@@ -20,18 +20,29 @@ data class AppSettings(
   val micDenied: Boolean = false,
   /** Consent to send images to the vision AI (OpenRouter); asked once, UNSET until answered. */
   val visionAiConsent: VisionAiConsent = VisionAiConsent.UNSET,
-  /** OpenRouter model that reads images. */
-  val visionModel: String = DEFAULT_VISION_MODEL,
-  /** Vision model tried when [visionModel] fails; null = none. Never equal to [visionModel]. */
-  val visionBackupModel: String? = DEFAULT_VISION_BACKUP_MODEL,
+  /**
+   * Ordered OpenRouter models that read images: the first is tried first, the others when it fails.
+   * 1 to [MAX_VISION_MODELS] distinct ids.
+   */
+  val visionModels: List<String> = listOf(DEFAULT_VISION_MODEL, DEFAULT_VISION_BACKUP_MODEL),
   /** Saved colour mode; [ThemeMode.AUTO] follows the system. */
   val themeMode: ThemeMode = ThemeMode.AUTO,
 ) {
   init {
     require(models.isNotEmpty()) { "models must not be empty" }
-    require(visionModel.isNotBlank()) { "visionModel must not be blank" }
-    require(visionBackupModel != visionModel) { "visionBackupModel must differ from visionModel" }
+    require(visionModels.isNotEmpty()) { "visionModels must not be empty" }
+    require(visionModels.size <= MAX_VISION_MODELS) { "too many visionModels" }
+    require(visionModels.all { it.isNotBlank() }) { "visionModels must not hold blanks" }
+    require(visionModels.distinct().size == visionModels.size) { "visionModels must be distinct" }
   }
+
+  /** The first vision model. */
+  val visionModel: String
+    get() = visionModels.first()
+
+  /** The second vision model, null when the list holds one. */
+  val visionBackupModel: String?
+    get() = visionModels.getOrNull(1)
 
   /** Always derived from the Vietnamese size, so the two can never drift apart. */
   val captionSizeEnSp: Int
@@ -48,6 +59,7 @@ data class AppSettings(
 
     /** Retired default backups (no longer on OpenRouter); only the settings migration reads it. */
     val OLD_VISION_BACKUP_MODELS = setOf("mistralai/mistral-small-3.1-24b-instruct:free")
+    const val MAX_VISION_MODELS = 5
     val CAPTION_SIZE_RANGE = 16..32
   }
 }

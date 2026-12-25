@@ -54,6 +54,15 @@ interface SettingsRepository {
   /** Blank is ignored. Setting the current backup as main swaps the two (see [VisionModels]). */
   suspend fun setVisionModel(id: String)
 
+  /** Appends [id] to the vision list. False (no change) on a blank or duplicate id or 5 models. */
+  suspend fun addVisionModel(id: String): Boolean
+
+  /** Moves [id] one place up or down in the vision list. False when unknown or at that end. */
+  suspend fun moveVisionModel(id: String, up: Boolean): Boolean
+
+  /** Removes [id] from the vision list. False when unknown or the last model left. */
+  suspend fun removeVisionModel(id: String): Boolean
+
   /** Null or blank clears the backup. Returns false (no change) when [id] equals the main model. */
   suspend fun setVisionBackupModel(id: String?): Boolean
 }

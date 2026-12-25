@@ -99,4 +99,31 @@ class FakeSettingsRepositoryTest {
     r.setVisionModel("")
     assertEquals(AppSettings.DEFAULT_VISION_BACKUP_MODEL, r.settings.first().visionModel)
   }
+
+  @Test
+  fun visionListAddKeepsEarlierModelsAndStopsAtFive() = runTest {
+    val r = FakeSettingsRepository()
+    val first = r.settings.first().visionModels
+    assertEquals(true, r.addVisionModel("c:free"))
+    assertEquals(first + "c:free", r.settings.first().visionModels)
+    assertEquals(false, r.addVisionModel("c:free"))
+    assertEquals(true, r.addVisionModel("d:free"))
+    assertEquals(true, r.addVisionModel("e:free"))
+    assertEquals(false, r.addVisionModel("f:free"))
+    assertEquals(5, r.settings.first().visionModels.size)
+  }
+
+  @Test
+  fun visionListMoveAndRemoveWithThreeModels() = runTest {
+    val r = FakeSettingsRepository(AppSettings(visionModels = listOf("a", "b", "c")))
+    assertEquals(true, r.moveVisionModel("c", up = true))
+    assertEquals(listOf("a", "c", "b"), r.settings.first().visionModels)
+    assertEquals(false, r.moveVisionModel("a", up = true))
+    assertEquals(false, r.moveVisionModel("b", up = false))
+    assertEquals(true, r.removeVisionModel("a"))
+    assertEquals(listOf("c", "b"), r.settings.first().visionModels)
+    assertEquals(true, r.removeVisionModel("b"))
+    assertEquals(false, r.removeVisionModel("c"))
+    assertEquals(listOf("c"), r.settings.first().visionModels)
+  }
 }

@@ -59,8 +59,7 @@ class ModelListScreenTest {
     prefs =
       when (kind) {
         ModelListKind.TRANSLATE -> prefs.copy(selectedModels = ids)
-        ModelListKind.VISION ->
-          prefs.copy(visionModel = ids.first(), visionBackupModel = ids.getOrNull(1))
+        ModelListKind.VISION -> prefs.copy(visionModels = ids)
       }
   }
 
@@ -124,7 +123,7 @@ class ModelListScreenTest {
 
   @Test
   fun visionList_usesTheSameRowsAndMenu() {
-    prefs = PrefsState(visionModel = "v1:free", visionBackupModel = "v2:free")
+    prefs = PrefsState(visionModels = listOf("v1:free", "v2:free"))
     show(ModelListKind.VISION)
     row("pref_vision_model_0").assertTextEquals("1", "v1:free", "Đang dùng")
     row("pref_vision_model_1").assertTextEquals("2", "v2:free", "Dự phòng")
@@ -133,6 +132,19 @@ class ModelListScreenTest {
     menu("pref_vision_model", 0, "remove")
     row("pref_vision_model_0").assertTextEquals("1", "v1:free", "Đang dùng")
     rule.onNodeWithTag("pref_vision_model_1").assertDoesNotExist()
+  }
+
+  @Test
+  fun visionList_threeModelsAreNumbered_andFiveDisableAdd() {
+    prefs = PrefsState(visionModels = listOf("v1:free", "v2:free", "v3:free"))
+    show(ModelListKind.VISION)
+    row("pref_vision_model_2").assertTextEquals("3", "v3:free", "Dự phòng")
+    rule.onNodeWithTag("model_add_limit").assertDoesNotExist()
+    prefs = PrefsState(visionModels = List(5) { "v$it:free" })
+    rule
+      .onNodeWithTag("model_add_limit")
+      .assertTextEquals("Tối đa 5 model. Xoá bớt một model để thêm model khác.")
+    rule.onNodeWithText("Thêm model").assertIsNotEnabled()
   }
 
   @Test
@@ -189,7 +201,7 @@ class ModelListScreenTest {
 
   @Test
   fun sheet_addsByTypedId_withoutAFreeList() {
-    prefs = PrefsState(visionModel = "v1:free", modelSheetOpen = true)
+    prefs = PrefsState(visionModels = listOf("v1:free"), modelSheetOpen = true)
     show(ModelListKind.VISION)
     rule.onNodeWithText("Model miễn phí trên OpenRouter").assertDoesNotExist()
     rule.onNodeWithTag("pref_model_add").assertIsNotEnabled()
@@ -208,6 +220,7 @@ class ModelListScreenTest {
         ModelAddError.NotFound to "Không tìm thấy model này trên OpenRouter.",
         ModelAddError.Unverified to "Không kiểm tra được model, thử lại khi có mạng.",
         ModelAddError.AlreadyInList to "Model này đã có trong danh sách.",
+        ModelAddError.ListFull to "Tối đa 5 model. Xoá bớt một model để thêm model khác.",
       )
     assertEquals(ModelAddError.entries.toSet(), texts.keys)
     texts.forEach { (error, text) ->

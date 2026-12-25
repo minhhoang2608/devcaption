@@ -50,8 +50,7 @@ class ImageTranslatorLayoutTest {
       models = listOf("a"),
       offlineOnly = false,
       visionAiConsent = VisionAiConsent.ALLOWED,
-      visionModel = "main/m:free",
-      visionBackupModel = "backup/b:free",
+      visionModels = listOf("main/m:free", "backup/b:free"),
     )
 
   private class Source : ImageSource {

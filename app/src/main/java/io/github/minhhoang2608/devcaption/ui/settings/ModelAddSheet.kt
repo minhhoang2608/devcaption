@@ -169,5 +169,6 @@ private fun ModelAddError.text(): String =
       ModelAddError.NotFound -> R.string.pref_model_not_found
       ModelAddError.Unverified -> R.string.pref_model_unverified
       ModelAddError.AlreadyInList -> R.string.pref_model_duplicate
+      ModelAddError.ListFull -> R.string.settings_vision_models_max
     }
   )

@@ -71,6 +71,7 @@ enum class ModelAddError {
   NotFound,
   Unverified,
   AlreadyInList,
+  ListFull,
 }
 
 /** Preferences and offline-pack sections of Cài đặt. */
@@ -99,8 +100,7 @@ data class PrefsState(
   val pack: PackState = PackState.NotDownloaded,
   /** True only when the user allowed sending images to an AI model. */
   val visionAi: Boolean = false,
-  val visionModel: String = AppSettings().visionModel,
-  val visionBackupModel: String? = null,
+  val visionModels: List<String> = AppSettings().visionModels,
   /** Free vision models from the catalog that are not selected yet. */
   val visionCatalog: List<String> = emptyList(),
 ) {
@@ -108,7 +108,7 @@ data class PrefsState(
   fun models(kind: ModelListKind): List<String> =
     when (kind) {
       ModelListKind.TRANSLATE -> selectedModels
-      ModelListKind.VISION -> listOfNotNull(visionModel, visionBackupModel)
+      ModelListKind.VISION -> visionModels
     }
 
   /** The free models that can be added to [kind]. */
@@ -215,8 +215,7 @@ class SettingsViewModel(
                   showLatency = s.showLatency,
                   speechSource = s.speechSource,
                   visionAi = s.visionAiConsent == VisionAiConsent.ALLOWED,
-                  visionModel = s.visionModel,
-                  visionBackupModel = s.visionBackupModel,
+                  visionModels = s.visionModels,
                 )
                 .withCatalog()
           )
@@ -327,7 +326,7 @@ class SettingsViewModel(
   private fun PrefsState.withCatalog(): PrefsState =
     copy(
       catalogModels = cachedModels.filter { it !in selectedModels },
-      visionCatalog = cachedVisionModels.filter { it != visionModel && it != visionBackupModel },
+      visionCatalog = cachedVisionModels.filter { it !in visionModels },
     )
 
   fun onModelIdInput(text: String) {
@@ -369,6 +368,7 @@ class SettingsViewModel(
           when (result) {
             AddResult.Added -> null
             AddResult.AlreadyInList -> ModelAddError.AlreadyInList
+            AddResult.ListFull -> ModelAddError.ListFull
             AddResult.NotFound -> ModelAddError.NotFound
             AddResult.Unverified -> ModelAddError.Unverified
           }

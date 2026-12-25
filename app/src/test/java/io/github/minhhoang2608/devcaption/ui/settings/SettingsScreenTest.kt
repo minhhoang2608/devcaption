@@ -248,7 +248,7 @@ class SettingsScreenTest {
         prefs =
           PrefsState(
             selectedModels = listOf("a:free", "b:free"),
-            visionBackupModel = "v2:free",
+            visionModels = listOf("v1:free", "v2:free"),
             pack = PackState.Downloaded,
           ),
         callsToday = 39,
@@ -272,6 +272,7 @@ class SettingsScreenTest {
         prefs =
           PrefsState(
             selectedModels = listOf("a:free"),
+            visionModels = listOf("v1:free"),
             pack = PackState.Downloading(62),
             speechSource = SpeechSource.SONIOX,
           )

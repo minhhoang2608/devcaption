@@ -60,8 +60,8 @@ class AppSettingsTest {
   @Test
   fun visionBackupMustDifferFromMain() {
     org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
-      AppSettings(visionModel = "a", visionBackupModel = "a")
+      AppSettings(visionModels = listOf("a", "a"))
     }
-    AppSettings(visionModel = "a", visionBackupModel = null)
+    AppSettings(visionModels = listOf("a"))
   }
 }

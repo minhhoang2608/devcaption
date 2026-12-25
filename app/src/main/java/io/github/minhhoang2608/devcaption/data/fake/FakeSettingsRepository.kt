@@ -85,16 +85,46 @@ class FakeSettingsRepository(
 
   override suspend fun setVisionModel(id: String) =
     state.update {
-      val r = VisionModels.setMain(it.visionModel, it.visionBackupModel, id) ?: return@update it
-      it.copy(visionModel = r.first, visionBackupModel = r.second)
+      val r = VisionModels.setMainIn(it.visionModels, id) ?: return@update it
+      it.copy(visionModels = r)
     }
 
   override suspend fun setVisionBackupModel(id: String?): Boolean {
     var ok = false
     state.update {
-      val r = VisionModels.setBackup(it.visionModel, id)
-      ok = r.accepted
-      if (r.accepted) it.copy(visionBackupModel = r.backup) else it
+      val r = VisionModels.setBackupIn(it.visionModels, id)
+      ok = r != null
+      if (r == null) it else it.copy(visionModels = r)
+    }
+    return ok
+  }
+
+  override suspend fun addVisionModel(id: String): Boolean {
+    var ok = false
+    state.update {
+      val r = VisionModels.add(it.visionModels, id)
+      ok = r != null
+      if (r == null) it else it.copy(visionModels = r)
+    }
+    return ok
+  }
+
+  override suspend fun moveVisionModel(id: String, up: Boolean): Boolean {
+    var ok = false
+    state.update {
+      val r = ModelList.move(it.visionModels, id, up)
+      ok = r != null
+      if (r == null) it else it.copy(visionModels = r)
+    }
+    return ok
+  }
+
+  override suspend fun removeVisionModel(id: String): Boolean {
+    var ok = false
+    state.update {
+      val r = ModelList.remove(it.visionModels, id)
+      ok = r != null
+      if (r == null) it else it.copy(visionModels = r)
     }
     return ok
   }
