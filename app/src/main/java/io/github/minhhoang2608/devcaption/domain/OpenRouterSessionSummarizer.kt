@@ -45,6 +45,11 @@ class OpenRouterSessionSummarizer(
         }
     if (lines.isEmpty()) return fail(SummaryFailure.API_ERROR)
 
+    val speakerCount =
+      session.segments.filter { it.textEn.isNotBlank() }.map { it.speakerIndex }.distinct().size
+    val durationSec =
+      session.summary.durationSec.takeIf { it > 0 }
+        ?: ((session.segments.maxOfOrNull { it.startMs } ?: 0L) / 1000).toInt()
     val masked = ProtectedSegments.mask(lines.joinToString("\n"))
     val glossaryLines = GlossaryApplier.promptLines(masked.text, glossary.all())
     val parts = TranscriptChunker.split(masked.text.split('\n'), tokenBudget)
@@ -52,22 +57,52 @@ class OpenRouterSessionSummarizer(
     return try {
       val summary =
         if (parts.size == 1) {
-          call(SummaryPromptBuilder.part(parts[0], glossaryLines), masked.segments)
+          call(
+            SummaryPromptBuilder.part(
+              parts[0],
+              glossaryLines,
+              speakerCount = speakerCount,
+              targetPoints = SummaryPromptBuilder.targetPoints(durationSec),
+            ),
+            masked.segments,
+          )
         } else {
           val partSummaries =
             parts.mapIndexed { i, part ->
               try {
-                call(SummaryPromptBuilder.part(part, glossaryLines, i, parts.size), masked.segments)
+                call(
+                  SummaryPromptBuilder.part(
+                    part,
+                    glossaryLines,
+                    i,
+                    parts.size,
+                    speakerCount,
+                    SummaryPromptBuilder.targetPoints(durationSec / parts.size),
+                  ),
+                  masked.segments,
+                )
               } catch (e: Failed) {
                 // A shortened summary would look complete, so say that a part is missing.
                 throw if (e.reason == SummaryFailure.API_ERROR) Failed(SummaryFailure.PARTIAL)
                 else e
               }
             }
-          call(SummaryPromptBuilder.combine(partSummaries, glossaryLines), masked.segments)
+          call(
+            SummaryPromptBuilder.combine(
+              partSummaries,
+              glossaryLines,
+              speakerCount,
+              SummaryPromptBuilder.targetPoints(durationSec),
+            ),
+            masked.segments,
+          )
         }
       val restored = ProtectedSegments.restoreSummary(summary, masked.segments)
-      SummarizeResult.Success(SummaryEmptyGroups.drop((restored as RestoreResult.Ok).text))
+      var text = SummaryGroups.dropTitle((restored as RestoreResult.Ok).text)
+      if (speakerCount <= 1) {
+        text = SummaryGroups.dropGroups(text, listOf("quyết định", "việc cần làm"))
+      }
+      SummarizeResult.Success(SummaryEmptyGroups.drop(text))
     } catch (e: Failed) {
       fail(e.reason)
     }

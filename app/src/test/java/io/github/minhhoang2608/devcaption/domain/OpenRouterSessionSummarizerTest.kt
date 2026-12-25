@@ -172,4 +172,33 @@ class OpenRouterSessionSummarizerTest {
     )
     assertTrue(engine.calls.isEmpty())
   }
+
+  private val groupedReply =
+    "# Cuộc họp kỹ thuật\n## Chủ đề\nA\n## Quyết định đã chốt\n- x\n## Việc cần làm\n- y\n## Các ý chính\n- z"
+
+  @Test
+  fun oneSpeakerPromptAndReplyHaveNoDecisionsTasksOrTitle() = runTest {
+    val engine = RecordingEngine { _, _ -> groupedReply }
+    val rig = SummarizerRig(engine)
+    val result = rig.summarizer.summarize(rig.detail(0 to "Open the terminal", 0 to "Then run it"))
+    assertFalse(engine.calls.single().first.system.contains("- Quyết định đã chốt"))
+    assertEquals(SummarizeResult.Success("## Chủ đề\nA\n## Các ý chính\n- z"), result)
+  }
+
+  @Test
+  fun twoSpeakersKeepDecisionsAndTasks() = runTest {
+    val engine = RecordingEngine { _, _ -> "## Chủ đề\nA\n## Quyết định đã chốt\n- x" }
+    val rig = SummarizerRig(engine)
+    val result = rig.summarizer.summarize(rig.detail(0 to "Open it", 1 to "Ok, we ship it"))
+    assertTrue(engine.calls.single().first.system.contains("- Quyết định đã chốt"))
+    assertEquals(SummarizeResult.Success("## Chủ đề\nA\n## Quyết định đã chốt\n- x"), result)
+  }
+
+  @Test
+  fun blankSegmentsOfASecondSpeakerDoNotCount() = runTest {
+    val engine = RecordingEngine { _, _ -> "ổn" }
+    val rig = SummarizerRig(engine)
+    rig.summarizer.summarize(rig.detail(0 to "Open it", 1 to " "))
+    assertFalse(engine.calls.single().first.system.contains("- Quyết định đã chốt"))
+  }
 }

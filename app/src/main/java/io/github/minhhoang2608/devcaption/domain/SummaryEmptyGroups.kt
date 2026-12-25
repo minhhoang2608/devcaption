@@ -19,7 +19,7 @@ object SummaryEmptyGroups {
         "quyết định|việc|nhiệm vụ|số liệu|con số|câu hỏi"
     )
 
-  private class Heading(val name: String, val inlineRest: String)
+  internal class Heading(val name: String, val inlineRest: String)
 
   fun drop(text: String): String {
     val lines = text.lines()
@@ -55,7 +55,7 @@ object SummaryEmptyGroups {
     return out.joinToString("\n")
   }
 
-  private fun heading(line: String): Heading? {
+  internal fun heading(line: String): Heading? {
     HASH.matchEntire(line)?.let {
       return Heading(name(it.groupValues[1]), "")
     }
@@ -68,7 +68,7 @@ object SummaryEmptyGroups {
     return null
   }
 
-  private fun name(raw: String): String =
+  internal fun name(raw: String): String =
     raw.lowercase().replace(Regex("""[:"'“”()*]"""), "").trim()
 
   private fun isEmptyItem(item: String): Boolean {
