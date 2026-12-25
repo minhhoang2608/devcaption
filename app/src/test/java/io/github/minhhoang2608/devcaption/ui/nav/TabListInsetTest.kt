@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -267,5 +269,66 @@ class TabListInsetTest(private val dark: Boolean, private val fontScale: Float) 
       lowestBottomIn(rule.onNodeWithTag("live_idle").fetchSemanticsNode()),
       "bottom_bars",
     )
+  }
+
+  private fun deleteFirstRow() {
+    waitForTag("history_item_$COUNT")
+    val config = rule.onNodeWithTag("history_item_$COUNT").fetchSemanticsNode().config
+    val delete = config[SemanticsActions.CustomActions].first { it.label == "Xoá" }
+    rule.runOnUiThread { delete.action() }
+    waitForTag("history_undo_bar")
+    rule.waitForIdle()
+  }
+
+  private fun assertUndoAbove(vararg bars: String) {
+    assertAbove("undo bar", bottom("history_undo_bar"), *bars)
+    rule.onNodeWithTag("history_undo").assertIsDisplayed().assertHasClickAction()
+  }
+
+  @Test
+  fun history_undoBar_aboveTheBars() {
+    show()
+    openTab("tab_history")
+    deleteFirstRow()
+    assertUndoAbove("bottom_bars")
+  }
+
+  @Test
+  fun listening_history_undoBar_aboveTheListeningBar() {
+    show()
+    try {
+      listenOn("tab_history")
+      deleteFirstRow()
+      assertUndoAbove("listening_bar", "bottom_bars")
+    } finally {
+      stopListening()
+    }
+  }
+
+  private fun pasteWithEmptyClipboard() {
+    waitForTag("translate_paste")
+    rule.onNodeWithTag("translate_paste").performClick()
+    waitForTag("translate_snackbar")
+    rule.onNodeWithText("Clipboard không có chữ").assertIsDisplayed()
+    rule.waitForIdle()
+  }
+
+  @Test
+  fun translate_snackbar_aboveTheBars() {
+    show()
+    pasteWithEmptyClipboard()
+    assertAbove("snackbar", bottom("translate_snackbar"), "bottom_bars")
+  }
+
+  @Test
+  fun listening_translate_snackbar_aboveTheListeningBar() {
+    show()
+    try {
+      listenOn("tab_translate")
+      pasteWithEmptyClipboard()
+      assertAbove("snackbar", bottom("translate_snackbar"), "listening_bar", "bottom_bars")
+    } finally {
+      stopListening()
+    }
   }
 }

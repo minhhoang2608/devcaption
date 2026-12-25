@@ -57,6 +57,7 @@ import io.github.minhhoang2608.devcaption.ui.components.GradientPillButton
 import io.github.minhhoang2608.devcaption.ui.components.Segment
 import io.github.minhhoang2608.devcaption.ui.components.SegmentedSelector
 import io.github.minhhoang2608.devcaption.ui.components.UndoBar
+import io.github.minhhoang2608.devcaption.ui.nav.LocalShellBottomInset
 import io.github.minhhoang2608.devcaption.ui.nav.plusShellBottom
 import io.github.minhhoang2608.devcaption.ui.theme.LocalDevCaptionColors
 import io.github.minhhoang2608.devcaption.ui.theme.LocalMotion
@@ -180,6 +181,7 @@ fun HistoryScreen(
 private fun DeletedMessage(visible: Boolean, onUndo: () -> Unit) {
   val motion = LocalMotion.current
   val rise = with(LocalDensity.current) { MotionTokens.UndoRise.roundToPx() }
+  val inset = LocalShellBottomInset.current
   AnimatedVisibility(
     visible,
     enter =
@@ -192,7 +194,9 @@ private fun DeletedMessage(visible: Boolean, onUndo: () -> Unit) {
       stringResource(R.string.history_undo),
       onUndo,
       actionTestTag = "history_undo",
-      modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+      modifier =
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp + inset)
+          .testTag("history_undo_bar"),
     )
   }
 }
