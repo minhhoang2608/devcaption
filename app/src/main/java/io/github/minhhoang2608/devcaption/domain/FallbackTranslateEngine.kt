@@ -47,7 +47,9 @@ class FallbackTranslateEngine(
       }
       usageCounter.record(now)
       try {
-        val result = withTimeout(timeoutMillis) { online.translate(text, direction, model) }
+        val raw = withTimeout(timeoutMillis) { online.translate(text, direction, model) }
+        val result = raw.copy(text = TranslationLabel.strip(text, raw.text))
+        if (result.text.isBlank()) throw EmptyResponse()
         if (ReplyGuard.isChatReply(text, result.text, direction)) throw ChatReply()
         return result
       } catch (e: TimeoutCancellationException) {

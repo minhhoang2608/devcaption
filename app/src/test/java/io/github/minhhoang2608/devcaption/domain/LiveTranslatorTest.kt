@@ -342,6 +342,31 @@ class LiveTranslatorTest {
   }
 
   @Test
+  fun leadingLabelIsStrippedFromStreamAndFinalReply() = runTest {
+    val online =
+      Streaming(
+        listOf(
+          0L to "**",
+          0L to "**Bản dịch:**\n\nChúng",
+          0L to "**Bản dịch:**\n\nChúng ta bắt đầu",
+        )
+      )
+    val partials = mutableListOf<List<String?>>()
+    val r = translator(online).translate(batch("We start"), LiveContext()) { partials += it }
+    assertTrue(
+      partials.flatten().none { it != null && (it.contains("Bản dịch") || it.contains("**")) }
+    )
+    assertEquals("Chúng ta bắt đầu", r.sentences[0].vietnamese)
+  }
+
+  @Test
+  fun labelOnItsOwnLineKeepsLinesMapped() = runTest {
+    val online = Online { _, _ -> "Bản dịch:\nMột\nHai" }
+    val r = translator(online).translate(batch("one", "two"), LiveContext())
+    assertEquals(listOf("Một", "Hai"), r.sentences.map { it.vietnamese })
+  }
+
+  @Test
   fun streamedLinesGoToTheirSentences() = runTest {
     val partials = mutableListOf<List<String?>>()
     translator(Streaming(listOf(0L to "một\nha", 0L to "một\nhai"))).translate(

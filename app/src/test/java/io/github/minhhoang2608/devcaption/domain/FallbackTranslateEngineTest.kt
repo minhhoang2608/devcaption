@@ -58,6 +58,20 @@ class FallbackTranslateEngineTest {
   }
 
   @Test
+  fun leadingLabelIsStrippedAndLabelOnlyReplyTriesNextModel() = runTest {
+    val labelled: (String) -> suspend () -> TranslateResult = { text ->
+      { TranslateResult(text, TranslationSource.OPENROUTER, model = "a") }
+    }
+    val online =
+      ScriptedModelEngine(mapOf("a" to labelled("**Bản dịch:**\n\nXin chào"), "b" to ok("b")))
+    assertEquals("Xin chào", engine(online).translate("hello", Direction.EN_VI).text)
+    val only = ScriptedModelEngine(mapOf("a" to labelled("**Bản dịch:**"), "b" to ok("b")))
+    assertEquals("vi:b", engine(only).translate("hello", Direction.EN_VI).text)
+    val kept = ScriptedModelEngine(mapOf("a" to labelled("Bản dịch: x")))
+    assertEquals("Bản dịch: x", engine(kept).translate("Translation: x", Direction.EN_VI).text)
+  }
+
+  @Test
   fun twoFailuresGoOfflineAndNeverTryThird() = runTest {
     val online =
       ScriptedModelEngine(
