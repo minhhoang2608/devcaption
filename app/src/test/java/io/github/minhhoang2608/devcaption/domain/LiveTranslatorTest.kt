@@ -418,4 +418,15 @@ class LiveTranslatorTest {
     assertEquals(listOf("a"), online.models)
     assertEquals(LiveSource.Offline, r.source)
   }
+
+  @Test
+  fun lineCountMismatchJudgesWholeBatch() = runTest {
+    val reply = "Vâng thưa ông\nChúng ta nên phát hành bản này hôm nay sau khi review\nĐược chứ"
+    val online = Online { _, _ -> reply }
+    val r =
+      translator(online, limiter = FakeRateLimiter())
+        .translate(batch("Yes sir", "We should ship the release today after review"), LiveContext())
+    assertEquals(listOf("a"), online.models)
+    assertEquals(LiveSource.Online, r.source)
+  }
 }

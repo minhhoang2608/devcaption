@@ -228,11 +228,21 @@ class RealLiveTranslator(
           LiveSentence(en, if (i == 0) restored.trim().ifEmpty { null } else null)
         }
       }
-    if (
-      sentences.any {
-        it.vietnamese?.let { vi -> ReplyGuard.isChatReply(it.en, vi, Direction.EN_VI) } == true
+    val chatty =
+      if (lines.size == batch.sentences.size) {
+        sentences.any {
+          it.vietnamese?.let { vi -> ReplyGuard.isChatReply(it.en, vi, Direction.EN_VI) } == true
+        }
+      } else {
+        // Line-count mismatch: the whole reply sits on sentence 0, so judge it against the batch.
+        restored.isNotBlank() &&
+          ReplyGuard.isChatReply(
+            batch.sentences.joinToString(" "),
+            restored.trim(),
+            Direction.EN_VI,
+          )
       }
-    ) {
+    if (chatty) {
       return Attempt.ChatReply
     }
     remember(context, sentences)
