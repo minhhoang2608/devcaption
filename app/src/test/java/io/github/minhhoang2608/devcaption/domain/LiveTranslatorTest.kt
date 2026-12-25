@@ -2,6 +2,7 @@ package io.github.minhhoang2608.devcaption.domain
 
 import io.github.minhhoang2608.devcaption.data.fake.FakeGlossaryRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeModelAvailability
+import io.github.minhhoang2608.devcaption.data.fake.FakeRateLimiter
 import io.github.minhhoang2608.devcaption.data.fake.FakeSettingsRepository
 import io.github.minhhoang2608.devcaption.data.fake.FakeUsageCounter
 import io.github.minhhoang2608.devcaption.data.fake.InMemoryKeyStore
@@ -63,7 +64,11 @@ class LiveTranslatorTest {
     }
   }
 
-  private fun translator(online: PromptCompletionEngine, offlineEngine: TranslateEngine = offline) =
+  private fun translator(
+    online: PromptCompletionEngine,
+    offlineEngine: TranslateEngine = offline,
+    limiter: RateLimiter? = null,
+  ) =
     RealLiveTranslator(
       online,
       offlineEngine,
@@ -73,6 +78,7 @@ class LiveTranslatorTest {
       usage,
       availability,
       clock,
+      rateLimiter = limiter,
     )
 
   private fun batch(vararg s: String, engine: CaptionEngine = CaptionEngine.Llm) =
@@ -371,5 +377,45 @@ class LiveTranslatorTest {
     assertEquals(LiveSource.Offline, r.source)
     assertEquals(LiveWarning.Timeout, r.warning)
     assertEquals(15_000, currentTime)
+  }
+
+  private val chat = "Dạ, tôi đã sẵn sàng. Bạn có đoạn văn bản cần dịch không?"
+
+  @Test
+  fun shortReplyBatchUsesTableWithoutCall() = runTest {
+    val online = Online { _, _ -> throw IllegalStateException("no call expected") }
+    val r = translator(online).translate(batch("K?"), LiveContext())
+    assertEquals("Ok?", r.sentences.single().vietnamese)
+    assertTrue(online.models.isEmpty())
+    assertEquals(0, llm())
+  }
+
+  @Test
+  fun mixedBatchSendsOnlyOtherSentences() = runTest {
+    val online = Online { _, _ -> "Cho lên luôn đi." }
+    val r = translator(online).translate(batch("Okay", "Ship it."), LiveContext())
+    assertEquals(listOf("Ok", "Cho lên luôn đi."), r.sentences.map { it.vietnamese })
+    assertEquals(1, online.models.size)
+    assertFalse(online.prompts.single().user.contains("Okay"))
+  }
+
+  @Test
+  fun chatReplyTriesSecondModelThenOffline() = runTest {
+    val online = Online { _, _ -> chat }
+    val ctx = LiveContext()
+    val r = translator(online, limiter = FakeRateLimiter()).translate(batch("Can you hear?"), ctx)
+    assertEquals(listOf("a", "b"), online.models)
+    assertEquals(LiveSource.Offline, r.source)
+    assertEquals(LiveWarning.ModelError, r.warning)
+    assertEquals("offline:Can you hear?", r.sentences.single().vietnamese)
+    assertTrue(ctx.recent().none { it.toString().contains("sẵn sàng") })
+  }
+
+  @Test
+  fun chatReplyWithoutLimiterGoesOffline() = runTest {
+    val online = Online { _, _ -> chat }
+    val r = translator(online).translate(batch("Can you hear?"), LiveContext())
+    assertEquals(listOf("a"), online.models)
+    assertEquals(LiveSource.Offline, r.source)
   }
 }

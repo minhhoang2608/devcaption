@@ -82,12 +82,47 @@ class RealLiveTranslator(
   private val totalTimeoutMillis: Long = 15_000,
   /** Models that kept thinking with thinking off go behind the others. */
   private val thinkingModels: ThinkingModels = ThinkingModels(),
+  /** Grants the slot for a retry on a second model; null means no retry. */
+  private val rateLimiter: RateLimiter? = null,
 ) : LiveTranslator {
 
   override suspend fun translate(batch: CaptionBatch, context: LiveContext): LiveTranslation =
     translate(batch, context) {}
 
   override suspend fun translate(
+    batch: CaptionBatch,
+    context: LiveContext,
+    onPartial: (List<String?>) -> Unit,
+  ): LiveTranslation {
+    val table = batch.sentences.map { ShortReplyTable.lookup(it) }
+    if (table.all { it == null }) return translateModel(batch, context, onPartial)
+    // Short fillers and replies come from the table; only the other sentences reach a model.
+    val rest = batch.sentences.filterIndexed { i, _ -> table[i] == null }
+    if (rest.isEmpty()) {
+      return LiveTranslation(
+        batch.sentences.mapIndexed { i, en -> LiveSentence(en, table[i]) },
+        LiveSource.Online,
+      )
+    }
+    val restIndexes = table.indices.filter { table[it] == null }
+    val inner =
+      translateModel(batch.copy(sentences = rest), context) { partial ->
+        onPartial(
+          List(batch.sentences.size) { i ->
+            val j = restIndexes.indexOf(i)
+            if (j >= 0) partial.getOrNull(j) else table[i]
+          }
+        )
+      }
+    var next = 0
+    val merged =
+      batch.sentences.mapIndexed { i, en ->
+        table[i]?.let { LiveSentence(en, it) } ?: inner.sentences[next++]
+      }
+    return inner.copy(sentences = merged)
+  }
+
+  private suspend fun translateModel(
     batch: CaptionBatch,
     context: LiveContext,
     onPartial: (List<String?>) -> Unit,
@@ -107,6 +142,19 @@ class RealLiveTranslator(
             when (val r = tryOnline(batch, context, s.keepTerms, model, onPartial)) {
               is Attempt.Done -> return r.translation
               is Attempt.Failed -> r.warning
+              Attempt.ChatReply -> {
+                val second = thinkingModels.pick(s.models, availability.unavailable.first() + model)
+                val limiter = rateLimiter
+                if (second != null && limiter != null && limiter.tryAcquire(clock.instant())) {
+                  when (val r2 = tryOnline(batch, context, s.keepTerms, second, onPartial)) {
+                    is Attempt.Done -> return r2.translation
+                    is Attempt.Failed -> r2.warning
+                    Attempt.ChatReply -> LiveWarning.ModelError
+                  }
+                } else {
+                  LiveWarning.ModelError
+                }
+              }
             }
           }
         }
@@ -118,6 +166,9 @@ class RealLiveTranslator(
     data class Done(val translation: LiveTranslation) : Attempt
 
     data class Failed(val warning: LiveWarning = LiveWarning.ModelError) : Attempt
+
+    /** The model chatted instead of translating; the reply is dropped. */
+    data object ChatReply : Attempt
   }
 
   private suspend fun tryOnline(
@@ -177,6 +228,13 @@ class RealLiveTranslator(
           LiveSentence(en, if (i == 0) restored.trim().ifEmpty { null } else null)
         }
       }
+    if (
+      sentences.any {
+        it.vietnamese?.let { vi -> ReplyGuard.isChatReply(it.en, vi, Direction.EN_VI) } == true
+      }
+    ) {
+      return Attempt.ChatReply
+    }
     remember(context, sentences)
     return Attempt.Done(
       LiveTranslation(
